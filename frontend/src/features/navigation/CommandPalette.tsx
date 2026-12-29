@@ -72,7 +72,7 @@ const PALETTE_ITEM_CLASS = [
 ].join(' ');
 
 const PALETTE_SURFACE_CLASS =
-  'surface-floating bg-muted fixed pixel-center z-dialog w-full rounded-large flex flex-col overflow-hidden origin-center shadow-[var(--shadow-floating-border-small)] [transition:max-width_300ms_ease-out,height_300ms_ease-out,top_300ms_ease-out,background-color_300ms_ease-out] data-starting-style:transition-none data-ending-style:transition-none outline-none motion-reduce:transition-none';
+  'surface-floating bg-muted fixed pixel-center z-dialog w-full rounded-large flex flex-col overflow-hidden origin-center shadow-[var(--shadow-floating-border-small)] [transition:max-width_300ms_ease-out,height_300ms_ease-out,top_300ms_ease-out,background-color_300ms_ease-out] data-starting-style:transition-none data-ending-style:transition-none data-ending-style:opacity-0 outline-none motion-reduce:transition-none';
 
 const PALETTE_BACKDROP_CLASS =
   'fixed inset-0 z-dialog bg-[var(--background-color-overlay-backdrop)] transition-none';
@@ -105,7 +105,7 @@ const PaletteRow = forwardRef<HTMLDivElement, PaletteRowProps>(function PaletteR
   const hint = item.hint ?? (keybindingHint ? <kbd className="inline-block align-middle select-none font-sans text-[11px] leading-2.5 border border-muted bg-muted text-default rounded-small shadow-[inset_0_-1px_0_var(--border-color-muted)] py-1 px-1">{keybindingHint}</kbd> : null);
   const description = item.disabled ? item.disabledDescription ?? null : item.description ?? null;
   const showTrailing = !highlighted && Boolean(description || hint);
-  const rowClass = [PALETTE_ITEM_CLASS, highlighted ? 'bg-control-transparent-active' : '', item.disabled ? 'opacity-60' : '']
+  const rowClass = [PALETTE_ITEM_CLASS, highlighted ? 'bg-control-transparent-active' : '', item.disabled ? 'opacity-50' : '']
     .filter(Boolean)
     .join(' ');
 
@@ -389,6 +389,10 @@ export const CommandPalette = forwardRef<HTMLDivElement, CommandPaletteProps>(fu
         >
           {currentPage?.hasCustomBody && currentPage.renderBody ? (
             currentPage.renderBody(query)
+          ) : currentPage?.onSubmit ? (
+            <div className="flex flex-1 items-center justify-center px-4 text-center">
+              <div className="text-body-ui text-disabled">Press Enter to save, Escape to cancel</div>
+            </div>
           ) : (
             <>
               {showEmpty ? (

@@ -9,9 +9,11 @@
   - Account：未登录显示 Sign in to GitHub…（打开 Settings → GitHub 的 PAT 登录）；已登录显示 Switch to @账号（`set_default_github_account`）、Manage accounts…（Settings → Account）、Sign out（`logout_github`）。
   - Sessions：来自 `sessionStore` 的真实会话（非归档，按更新时间倒序，最多 8 条），空则不显示。
   - Repositories：来自 `repositoryStore` / `list_repositories` 的真实仓库（仅已登录，空则不显示）。
-  - Navigation：Go to 各路由命令与 Open settings。
+  - Navigation：Go to 各路由命令（含 `Get started` → `/get-started`）与 Open settings。
 - 执行命令统一走 `NavigationHost` 的 `runCommand` → `executeNavigationCommand`（navigate / dispatch 窗口事件 / `rightPanelStore.toggleRightPanel` / Settings 弹窗 tab）。
-- 快捷键（`useCommandShortcuts`）在输入框外与输入框内（`inFormFields`）均可用；匹配后 `preventDefault` + `stopImmediatePropagation`，避免与壳层自身按键处理（如 Ctrl+B）重复触发。
+- 快捷键（`useCommandShortcuts`）分 capture（document）与 bubble（window）两阶段，策略 `phase` 默认 `bubble`（F6 区域命令为 `capture`）；在输入框外与输入框内（`inFormFields`）均可用；匹配后 `preventDefault` + `stopImmediatePropagation`，避免与壳层自身按键处理（如 Ctrl+B）重复触发。
+- 命令定义含原版 `navigation.landmark.previous` / `navigation.landmark.next`（F6/Shift+F6，capture）；F6 实际焦点移动由 `f6Nav.installF6NavKeyboardHandler` 执行。
+- `Get started` 命令面板项依赖 `routes.tsx` 的 `/get-started` 路由（T04 `worker-get-started` 负责注册）。
 - 原版文案、class 名与默认键位来自 `router-*`、`command-palette-*`、`keybindingsStore-*`、`useCommandShortcuts-*`、`breadcrumbs-*`、`f6Nav-*`、`workflowNavigation-*`、`quickOpenConnectedRepos-*`。
 
 详细调研与接口见 `docs/research/02-routing.md`、`docs/subsystems/02-routing.md`。

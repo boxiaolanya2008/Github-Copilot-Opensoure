@@ -8,29 +8,29 @@ export interface UseCommandShortcutsOptions {
   contexts?: string[];
 }
 
-const NON_TEXT_INPUT_TYPES = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'range', 'reset', 'submit']);
+const EDITABLE_TAG_NAMES = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 const FORM_FIELD_ROLES = new Set([
-  'combobox',
-  'listbox',
+  'searchbox',
+  'slider',
+  'spinbutton',
   'menuitem',
   'menuitemcheckbox',
   'menuitemradio',
   'option',
   'radio',
-  'searchbox',
-  'slider',
-  'spinbutton',
   'textbox',
 ]);
 
+function composedTarget(event: Event): EventTarget | null {
+  return typeof event.composedPath === 'function' ? event.composedPath()[0] ?? null : event.target;
+}
+
 export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  if (target.isContentEditable) return true;
-  if (target instanceof HTMLTextAreaElement) return true;
-  if (target instanceof HTMLInputElement) return !NON_TEXT_INPUT_TYPES.has(target.type);
-  if (target instanceof HTMLSelectElement) return true;
+  if (EDITABLE_TAG_NAMES.has(target.tagName)) return true;
   const role = target.getAttribute('role');
-  return role !== null && FORM_FIELD_ROLES.has(role);
+  if (role !== null && FORM_FIELD_ROLES.has(role)) return true;
+  return target.isContentEditable;
 }
 
 const IS_MAC =
@@ -123,34 +123,44 @@ export function useCommandShortcuts(
   useEffect(() => {
     if (!enabled) return;
     const contexts = contextsKey.split(',');
-    const lastCommandForRepeat = { current: null as ActiveKeybinding | null };
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing) return;
-      const editable = isEditableTarget(event.target);
-      for (const binding of getActiveKeybindings(contexts)) {
-        const handler = handlersRef.current[binding.commandId];
-        if (!handler) continue;
-        const input = matchKeybinding(event, binding);
-        if (input === null) continue;
-        if (editable && !binding.inFormFields) continue;
-        if (event.repeat && !binding.repeats) {
-          if (lastCommandForRepeat.current?.commandId === binding.commandId) {
-            event.preventDefault();
-            event.stopPropagation();
+    const createPhaseListener = (phase: 'capture' | 'bubble') => {
+      let lastBinding: ActiveKeybinding | null = null;
+      return (event: KeyboardEvent) => {
+        if (event.defaultPrevented || event.isComposing) return;
+        const editable = isEditableTarget(composedTarget(event));
+        for (const binding of getActiveKeybindings(contexts)) {
+          if (binding.phase !== phase) continue;
+          const handler = handlersRef.current[binding.commandId];
+          if (!handler) continue;
+          const input = matchKeybinding(event, binding);
+          if (input === null) continue;
+          if (editable && !binding.inFormFields) continue;
+          if (event.repeat && !binding.repeats) {
+            if (lastBinding?.commandId === binding.commandId) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+            continue;
           }
-          continue;
+          event.preventDefault();
+          if (phase === 'capture') event.stopPropagation();
+          event.stopImmediatePropagation();
+          if (!event.repeat) lastBinding = binding;
+          handler(input, event);
+          return;
         }
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (!event.repeat) lastCommandForRepeat.current = binding;
-        handler(input, event);
-        return;
-      }
+      };
     };
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    const captureListener = createPhaseListener('capture');
+    const bubbleListener = createPhaseListener('bubble');
+    document.addEventListener('keydown', captureListener, true);
+    window.addEventListener('keydown', bubbleListener);
+    return () => {
+      document.removeEventListener('keydown', captureListener, true);
+      window.removeEventListener('keydown', bubbleListener);
+    };
   }, [enabled, contextsKey]);
 }
 

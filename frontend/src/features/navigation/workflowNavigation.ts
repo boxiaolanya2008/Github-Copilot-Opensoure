@@ -25,6 +25,13 @@ export interface WorkflowRunSummary {
   takenOverAt?: string;
   sessionType?: string;
   workflowTakenOverAt?: string;
+  errorMessage?: string;
+}
+
+const TRUST_REPOSITORY_ERROR_MESSAGE = 'Trust this repository to run this automation with Allow All';
+
+export function isFailedAutomationTrustRun(run: WorkflowRunSummary): boolean {
+  return run.status === 'failed' && run.errorMessage === TRUST_REPOSITORY_ERROR_MESSAGE;
 }
 
 export interface WorkflowTaskSummary {
@@ -154,6 +161,7 @@ export function resolveRunPanelTarget(
   options: ResolveRunPanelOptions = {},
 ): RunPanelTarget | null {
   const sessionId = run.sessionId;
+  if (!sessionId && !run.workspaceId && isFailedAutomationTrustRun(run)) return null;
   if (run.workspaceId === undefined && sessionId !== undefined) {
     return getRunSessionUnavailableReason(run) === null ? { kind: 'chat', sessionId } : null;
   }
