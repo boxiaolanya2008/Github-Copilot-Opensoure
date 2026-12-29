@@ -405,6 +405,19 @@ export interface WorkspacePickDirectoryResult {
   directories: WorkspaceDirectoryChoice[];
 }
 
+export const WORKSPACE_PICK_LOCAL_FOLDER_COMMAND = 'pick_local_folder';
+
+export interface WorkspacePickLocalFolderParams {
+  title?: string;
+  initialPath?: string;
+}
+
+export interface WorkspacePickLocalFolderResult {
+  path: string | null;
+  cancelled: boolean;
+  error?: string;
+}
+
 export interface WorkspaceListFilesResult {
   path: string;
   entries: WorkspaceFileEntry[];

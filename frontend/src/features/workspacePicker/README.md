@@ -10,9 +10,37 @@ GitHub repositories into workspaces.
 - `WORKSPACE_PICKER_STRINGS` — verbatim UI copy.
 - `prepareSettingsTab(tab)` — stores the settings tab and dispatches `copilot:open-settings-tab` before navigating to `/settings`.
 - API helpers: `listPickerWorkspaces`, `openPickerWorkspaceByPath`, `openPickerWorkspaceByRepository`,
-  `pickDirectoryListing`, `listGithubRepositories`, `detectGithubAccount`, `normalizePickerWorkspace`, `basenameOf`,
+  `pickDirectoryListing`, `pickLocalFolder`, `listGithubRepositories`, `detectGithubAccount`, `normalizePickerWorkspace`, `basenameOf`,
   `errorMessage`, `isGithubAuthError`.
-- Types: `PickerWorkspace`, `PickerDirectoryListing`, `PickerDirectoryChoice`, `PickerRepository`, `WorkspacePickerProps`.
+- `useFolderPicker({ onPicked, onFallback, title?, initialPath? })` — native folder picker flow for `Open folder`.
+- Types: `PickerWorkspace`, `PickerDirectoryListing`, `PickerDirectoryChoice`, `PickerRepository`, `WorkspacePickerProps`,
+  `WorkspacePickLocalFolderParams`, `WorkspacePickLocalFolderResult`, `UseFolderPickerOptions`, `FolderPickerController`.
+
+## Native folder picker (Open folder)
+
+`pickLocalFolder({ title?, initialPath? })` invokes `pick_local_folder` and normalizes the response
+`{ path: string | null, cancelled: boolean, error?: string }`. The RPC has no client timeout because a native OS
+dialog can stay open indefinitely.
+
+`useFolderPicker` wires `Open folder` to the OS dialog:
+
+```ts
+const folderPicker = useFolderPicker({
+  title: STRINGS.selectFolderTitle,
+  initialPath: dirInput || dirListing?.path || undefined,
+  onPicked: (path) => handleOpenFolder(path),
+  onFallback: openFolderView,
+});
+```
+
+- `onSelect={() => void folderPicker.pickFolder()}` on the `Open folder` row.
+- `busy` (`picking || opening`) disables the row and suppresses duplicate dialogs.
+- `picking` is true while the native dialog is open (`Select a folder` / `Opening folder…`).
+- A picked path calls `onPicked(path)` (existing `handleOpenFolder` → `workspaces.open`).
+- Cancelling returns silently with no error.
+- An RPC failure, `result.error`, or `onPicked` rejection falls back to `onFallback` (the folder browser view,
+  which calls `workspaces.pickDirectory`) and exposes the message in `error` for the folder view to render.
+- Call `clearError()` when opening the menu or leaving the folder view.
 
 ## Props
 
@@ -31,6 +59,7 @@ GitHub repositories into workspaces.
 |---|---|---|
 | List workspaces | `list_workspaces({ include_archived: false })` | Filters archived records; normalizes `path`/`displayPath` |
 | Open local folder | `workspaces.open({ path })` | Errors (missing folder, not a directory) shown inline |
+| Native folder dialog | `pick_local_folder({ title?, initialPath? })` | Returns `{ path, cancelled, error? }`; failure falls back to `workspaces.pickDirectory` |
 | Browse folders | `workspaces.pickDirectory({ path? })` | Returns `{ path, parent, roots, directories }` |
 | Clone/open repo | `workspaces.open({ repoFullName, branch })` | Clones to `~/.copilot-rebuild/workspaces/<owner>__<repo>` |
 | GitHub repositories | `list_repositories({})` | Unauthorized errors switch to the Connect GitHub state |
