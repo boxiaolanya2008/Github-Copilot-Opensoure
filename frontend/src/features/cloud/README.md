@@ -23,6 +23,6 @@ import { useCloudStore, loadProjects } from '@/stores/cloudStore';
 </CloudConnectionGate>
 ```
 
-`cloudStore` actions: `refreshStatus`, `completeAuth`, `refreshMe`, `logout`, `loadProjects`, `createProject`, `loadWorkflows`, `startWorkflowRun`, `loadTakeoff`, `loadDreams`, `startDream`, `loadFactories`, `createFactory`, plus `clearCloudError`, `resetCloudStore` and `bindCloudEvents`. Every action records failures in `state.error` and leaves the UI usable.
+`cloudStore` actions: `refreshStatus`, `completeAuth(ticket, state?)` (forwards `state` to `cloud_auth_complete`; older callers may omit it), `refreshMe`, `logout`, `loadProjects`, `createProject`, `loadWorkflows`, `startWorkflowRun`, `loadTakeoff`, `loadDreams`, `startDream`, `loadFactories`, `createFactory`, plus `clearCloudError`, `resetCloudStore` and `bindCloudEvents`. Every action records failures in `state.error` and leaves the UI usable.
 
 See `docs/research/43-cloud-auth.md` and `docs/subsystems/43-cloud-auth.md`.
