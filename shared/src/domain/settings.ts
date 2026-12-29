@@ -51,8 +51,10 @@ export const PROXY_RPC = {
 } as const;
 
 const SENSITIVE_SETTING_KEY_PATTERN = /(api[-_.]?key|token|secret|password|passwd|credential|authorization)/i;
+const OAUTH_OVERRIDE_SETTING_KEYS = new Set(['github.oauthClientSecret']);
 
 export function isSensitiveSettingKey(key: string): boolean {
+  if (OAUTH_OVERRIDE_SETTING_KEYS.has(key)) return false;
   return SENSITIVE_SETTING_KEY_PATTERN.test(key);
 }
 
@@ -527,7 +529,7 @@ export const SETTINGS_SECTION_META: Record<string, { title: string; description?
   'account-github-enterprise': { title: 'GitHub Enterprise Cloud (*.ghe.com)', description: 'Connect your enterprise account to access repositories on ghe.com.' },
   'account-github-enterprise-server': { title: 'GitHub Enterprise Server', description: 'Connect your self-hosted server to access repositories and issues. Copilot requires a GitHub.com or Enterprise Cloud account.' },
   'managed-policies-access': { title: 'Your Copilot access', description: 'Your plan and the Copilot policies that GitHub reports for you.' },
-  'github-oauth-client': { title: 'OAuth client ID', description: 'Client ID used for GitHub device flow sign-in. Also read from the GITHUB_OAUTH_CLIENT_ID environment variable.' },
+  'github-oauth-client': { title: 'GitHub OAuth', description: 'GitHub OAuth sign-in is configured by the app (or by the GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET environment variables). Settings only hold an optional custom OAuth App override for this device.' },
   'github-pat-signin': { title: 'Sign in with a personal access token', description: 'Connect a GitHub account with a personal access token. The token is verified with GitHub and stored only in the local app database; it is never returned to the interface.' },
   'experimental-experiments': { title: 'Experiments' },
   'voice-mode-input-device': { title: 'Input device', description: 'Choose which microphone Voice dictation should use when recording.' },

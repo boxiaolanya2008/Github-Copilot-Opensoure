@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { wsInvoke } from '@/protocol/client';
 import { accountStore, requestAccountsList, useAccountStore } from '@/stores/accountStore';
 import { updateSetting, useSetting } from '@/stores/settingsStore';
@@ -7,56 +7,240 @@ import { InlineBanner, SettingsButton, SettingsTextInput } from '../SettingsCont
 import { sectionMeta } from '../meta';
 
 const GITHUB_SIGN_IN_COMMAND = 'account_sign_in';
+const GITHUB_OAUTH_CONFIG_COMMAND = 'github_oauth_config';
 const DEFAULT_GITHUB_HOST = 'github.com';
 
-function OAuthClientSecretForm() {
-  const savedSecret = useSetting<string>('github.oauthClientSecret');
-  const [draft, setDraft] = useState(savedSecret ?? '');
-  const [status, setStatus] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+type OAuthConfigSource = 'env' | 'settings' | null;
+
+interface GithubOAuthConfigStatus {
+  configured: boolean;
+  clientIdConfigured: boolean;
+  clientSecretConfigured: boolean;
+  source: OAuthConfigSource;
+}
+
+function parseConfigStatus(result: unknown): GithubOAuthConfigStatus | null {
+  if (!result || typeof result !== 'object') return null;
+  const record = result as Record<string, unknown>;
+  const source = record.source === 'env' || record.source === 'settings' ? record.source : null;
+  return {
+    configured: record.configured === true,
+    clientIdConfigured: record.clientIdConfigured === true,
+    clientSecretConfigured: record.clientSecretConfigured === true,
+    source,
+  };
+}
+
+function configStatusLabel(status: GithubOAuthConfigStatus | null, failed: boolean): string {
+  if (failed) return 'Status unavailable';
+  if (!status) return 'Checking…';
+  if (!status.configured) return 'Not configured';
+  return status.source === 'settings' ? 'Configured in settings' : 'Configured by the app';
+}
+
+interface OAuthOverrideFormProps {
+  savedClientId: string;
+  savedSecret: string;
+  onConfigChanged: () => Promise<void>;
+}
+
+function OAuthOverrideForm({ savedClientId, savedSecret, onConfigChanged }: OAuthOverrideFormProps) {
+  const [open, setOpen] = useState(false);
+  const [clientIdDraft, setClientIdDraft] = useState('');
+  const [secretDraft, setSecretDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setDraft(savedSecret ?? '');
-  }, [savedSecret]);
-
-  const trimmed = draft.trim();
-  const dirty = trimmed !== (savedSecret ?? '');
+  const trimmedClientId = clientIdDraft.trim();
+  const trimmedSecret = secretDraft.trim();
+  const canSave = !saving && (trimmedClientId.length > 0 || trimmedSecret.length > 0);
+  const hasSavedOverride = savedClientId.length > 0 || savedSecret.length > 0;
 
   const save = async () => {
+    if (!canSave) return;
     setSaving(true);
     setError(null);
-    setStatus(null);
-    const ok = await updateSetting('github.oauthClientSecret', trimmed);
+    setStatusMessage(null);
+    let ok = true;
+    if (trimmedClientId.length > 0) {
+      ok = (await updateSetting('github.oauthClientId', trimmedClientId)) && ok;
+    }
+    if (trimmedSecret.length > 0) {
+      ok = (await updateSetting('github.oauthClientSecret', trimmedSecret)) && ok;
+    }
     setSaving(false);
-    if (ok) setStatus(trimmed ? 'OAuth client secret saved.' : 'OAuth client secret cleared.');
-    else setError('Could not save the OAuth client secret. Check the connection to the backend and try again.');
+    if (!ok) {
+      setError('Could not save the custom OAuth override. Check the connection to the backend and try again.');
+      return;
+    }
+    setClientIdDraft('');
+    setSecretDraft('');
+    setStatusMessage('Custom OAuth override saved.');
+    await onConfigChanged();
+  };
+
+  const clear = async () => {
+    setSaving(true);
+    setError(null);
+    setStatusMessage(null);
+    let ok = await updateSetting('github.oauthClientId', '');
+    ok = (await updateSetting('github.oauthClientSecret', '')) && ok;
+    setSaving(false);
+    if (!ok) {
+      setError('Could not clear the custom OAuth override. Check the connection to the backend and try again.');
+      return;
+    }
+    setClientIdDraft('');
+    setSecretDraft('');
+    setStatusMessage('Custom OAuth override cleared. OAuth uses the app configuration.');
+    await onConfigChanged();
   };
 
   return (
-    <div className="mt-3 flex max-w-[420px] flex-col gap-3" data-subsetting-id="oauth-client-secret">
-      <SettingsTextInput
-        label="GitHub OAuth client secret"
-        value={draft}
-        placeholder="••••••••••••••••"
-        type="password"
-        autoComplete="off"
-        spellCheck={false}
-        hint="Only used by the local backend to exchange GitHub OAuth codes for tokens during browser sign-in. Prefer the GITHUB_OAUTH_CLIENT_SECRET environment variable; when empty, the environment variable is used."
-        onValueChange={setDraft}
-      />
-      <div className="flex items-center gap-1">
-        <SettingsButton variant="primary" disabled={!dirty || saving} onClick={() => void save()}>
-          {saving ? 'Saving…' : 'Save'}
+    <div className="mt-4 max-w-[520px]" data-subsetting-id="oauth-custom-override">
+      <SettingsButton
+        variant="invisible"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? '▾' : '▸'} Use a custom GitHub OAuth App
+      </SettingsButton>
+      {open && (
+        <div className="mt-2 flex flex-col gap-3 rounded-medium border border-muted p-4">
+          <p className="text-body-small text-muted">
+            Override the OAuth App configured by the app with your own GitHub OAuth App on this device. Leave these empty
+            to keep using the app configuration.
+          </p>
+          <SettingsTextInput
+            label="Custom OAuth client ID"
+            value={clientIdDraft}
+            placeholder="Your GitHub OAuth App client ID"
+            autoComplete="off"
+            spellCheck={false}
+            hint="Not a secret. Only enter a value to override the app configuration."
+            onValueChange={setClientIdDraft}
+          />
+          <SettingsTextInput
+            label="Custom OAuth client secret"
+            value={secretDraft}
+            placeholder="Enter a client secret"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            hint="Only used by the local backend to exchange GitHub OAuth codes for tokens. Stored locally on this device and never shown again."
+            onValueChange={setSecretDraft}
+          />
+          <div className="flex items-center gap-1">
+            <SettingsButton variant="primary" disabled={!canSave} onClick={() => void save()}>
+              {saving ? 'Saving…' : 'Save override'}
+            </SettingsButton>
+            {hasSavedOverride && (
+              <SettingsButton variant="invisible" disabled={saving} onClick={() => void clear()}>
+                Clear override
+              </SettingsButton>
+            )}
+          </div>
+          {statusMessage && <InlineBanner tone="info">{statusMessage}</InlineBanner>}
+          {error && <InlineBanner tone="error">{error}</InlineBanner>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function OAuthStatusSection() {
+  const savedClientId = useSetting<string>('github.oauthClientId');
+  const savedSecret = useSetting<string>('github.oauthClientSecret');
+  const normalizedClientId = typeof savedClientId === 'string' ? savedClientId.trim() : '';
+  const normalizedSecret = typeof savedSecret === 'string' ? savedSecret.trim() : '';
+
+  const [configStatus, setConfigStatus] = useState<GithubOAuthConfigStatus | null>(null);
+  const [configFailed, setConfigFailed] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [noticeError, setNoticeError] = useState<string | null>(null);
+  const [clearingLegacy, setClearingLegacy] = useState(false);
+
+  const refreshConfig = useCallback(async () => {
+    try {
+      const result = await wsInvoke<unknown>(GITHUB_OAUTH_CONFIG_COMMAND, {}, { queueIfDisconnected: false });
+      const parsed = parseConfigStatus(result);
+      setConfigStatus(parsed);
+      setConfigFailed(parsed === null);
+    } catch {
+      setConfigStatus(null);
+      setConfigFailed(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshConfig();
+  }, [refreshConfig]);
+
+  const legacyUnused = normalizedClientId.length > 0 && configStatus?.source === 'env' && configStatus.clientIdConfigured;
+  const legacyHasValue = normalizedClientId.length > 0;
+
+  const clearLegacy = async () => {
+    setClearingLegacy(true);
+    setNotice(null);
+    setNoticeError(null);
+    const ok = await updateSetting('github.oauthClientId', '');
+    setClearingLegacy(false);
+    if (!ok) {
+      setNoticeError('Could not clear the saved OAuth client ID. Check the connection to the backend and try again.');
+      return;
+    }
+    setNotice('Saved OAuth client ID cleared. OAuth uses the app configuration.');
+    await refreshConfig();
+  };
+
+  const statusLabel = configStatusLabel(configStatus, configFailed);
+
+  return (
+    <div className="flex max-w-[520px] flex-col gap-3" data-subsetting-id="oauth-status">
+      <div className="flex items-center justify-between gap-3 rounded-medium border border-muted p-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-body-ui font-medium text-default">{statusLabel}</p>
+          <p className="mt-0.5 text-body-small text-muted">
+            {configFailed
+              ? 'Could not read the OAuth configuration from the backend.'
+              : configStatus
+                ? `Client ID: ${configStatus.clientIdConfigured ? 'configured' : 'not set'} · Client secret: ${configStatus.clientSecretConfigured ? 'configured' : 'not set'}`
+                : 'Reading the OAuth configuration from the backend…'}
+          </p>
+        </div>
+        <SettingsButton variant="invisible" disabled={clearingLegacy} onClick={() => void refreshConfig()}>
+          Refresh
         </SettingsButton>
-        {dirty && (
-          <SettingsButton variant="invisible" disabled={saving} onClick={() => setDraft(savedSecret ?? '')}>
-            Cancel
-          </SettingsButton>
-        )}
       </div>
-      {status && <InlineBanner tone="info">{status}</InlineBanner>}
-      {error && <InlineBanner tone="error">{error}</InlineBanner>}
+
+      {legacyUnused && (
+        <InlineBanner tone="info">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              A GitHub OAuth client ID saved in settings is superseded by the app configuration and is unused. You can
+              clear the saved value.
+            </span>
+            <SettingsButton variant="invisible" disabled={clearingLegacy} onClick={() => void clearLegacy()}>
+              {clearingLegacy ? 'Clearing…' : 'Clear saved value'}
+            </SettingsButton>
+          </span>
+        </InlineBanner>
+      )}
+      {!legacyUnused && legacyHasValue && (
+        <InlineBanner tone="info">
+          A GitHub OAuth client ID override is saved in settings. Use “Use a custom GitHub OAuth App” below to review or
+          clear it.
+        </InlineBanner>
+      )}
+      {notice && <InlineBanner tone="info">{notice}</InlineBanner>}
+      {noticeError && <InlineBanner tone="error">{noticeError}</InlineBanner>}
+
+      <OAuthOverrideForm
+        savedClientId={normalizedClientId}
+        savedSecret={normalizedSecret}
+        onConfigChanged={refreshConfig}
+      />
     </div>
   );
 }
@@ -66,57 +250,6 @@ function extractSignedInLogin(result: unknown): string | null {
   const record = result as Record<string, unknown>;
   const account = (record.account ?? record) as Record<string, unknown>;
   return typeof account.login === 'string' && account.login.length > 0 ? account.login : null;
-}
-
-function OAuthClientIdForm() {
-  const savedClientId = useSetting<string>('github.oauthClientId');
-  const [draft, setDraft] = useState(savedClientId ?? '');
-  const [status, setStatus] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    setDraft(savedClientId ?? '');
-  }, [savedClientId]);
-
-  const trimmed = draft.trim();
-  const dirty = trimmed !== (savedClientId ?? '');
-
-  const save = async () => {
-    setSaving(true);
-    setError(null);
-    setStatus(null);
-    const ok = await updateSetting('github.oauthClientId', trimmed);
-    setSaving(false);
-    if (ok) setStatus(trimmed ? 'OAuth client ID saved.' : 'OAuth client ID cleared.');
-    else setError('Could not save the OAuth client ID. Check the connection to the backend and try again.');
-  };
-
-  return (
-    <div className="mt-5 flex max-w-[420px] flex-col gap-3" data-subsetting-id="oauth-client-id">
-      <SettingsTextInput
-        label="GitHub OAuth client ID"
-        value={draft}
-        placeholder="Iv1.0123456789abcdef"
-        autoComplete="off"
-        spellCheck={false}
-        hint="Not a secret. Create an OAuth App in GitHub developer settings to obtain one. When empty, GITHUB_OAUTH_CLIENT_ID is used."
-        onValueChange={setDraft}
-      />
-      <div className="flex items-center gap-1">
-        <SettingsButton variant="primary" disabled={!dirty || saving} onClick={() => void save()}>
-          {saving ? 'Saving…' : 'Save'}
-        </SettingsButton>
-        {dirty && (
-          <SettingsButton variant="invisible" disabled={saving} onClick={() => setDraft(savedClientId ?? '')}>
-            Cancel
-          </SettingsButton>
-        )}
-      </div>
-      {status && <InlineBanner tone="info">{status}</InlineBanner>}
-      {error && <InlineBanner tone="error">{error}</InlineBanner>}
-    </div>
-  );
 }
 
 function PatSignInForm() {
@@ -221,8 +354,7 @@ export function GitHubSettingsView() {
   return (
     <div className="space-y-9">
       <SettingsSection meta={sectionMeta('github-oauth-client')}>
-        <OAuthClientIdForm />
-        <OAuthClientSecretForm />
+        <OAuthStatusSection />
       </SettingsSection>
       <SettingsSection meta={sectionMeta('github-pat-signin')}>
         <PatSignInForm />
