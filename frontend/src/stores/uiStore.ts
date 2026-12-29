@@ -1,5 +1,8 @@
+import { useEffect } from 'react';
 import { createStore, useStore, type EqualityFn, type Store } from '@/lib/store';
 import { uid } from '@/lib/utils';
+import { isDesktopRuntime } from '@/lib/native';
+import { wsInvoke } from '@/protocol/client';
 
 export type ViewHeaderTone = 'default' | (string & {});
 
@@ -69,6 +72,8 @@ export interface UiState {
   setCreateProjectMode: (mode: string | null) => void;
   setShowQuickOpen: (open: boolean) => void;
   openCommandPalette: (initialValue?: string | null, intent?: QuickOpenIntent | null) => void;
+  openQuickOpenBulkActions: (page: unknown) => void;
+  openQuickOpenCommandChoice: (choice: unknown) => void;
   closeCommandPalette: () => void;
   toggleCommandPalette: () => void;
   clearQuickOpenInitialValue: () => void;
@@ -95,6 +100,7 @@ export interface UiState {
   setSidebarCollapsed: (collapsed: boolean) => void;
   toggleSidebar: () => void;
   revealSidebar: () => boolean;
+  takeSidebarReveal: () => boolean;
   reconcileSidebarCollapseForOnboarding: (hasCompletedOnboarding: boolean) => void;
   setFullscreen: (fullscreen: boolean) => void;
   setPanelPresentMode: (present: boolean) => void;
@@ -127,6 +133,7 @@ function applyFullscreenAttribute(fullscreen: boolean): void {
 
 const initialFullscreen = false;
 applyFullscreenAttribute(initialFullscreen);
+let sidebarRevealPending = false;
 
 export const uiStore: Store<UiState> = createStore<UiState>(
   {
@@ -176,6 +183,23 @@ export const uiStore: Store<UiState> = createStore<UiState>(
         ...(initialValue !== undefined && initialValue !== null ? { quickOpenInitialValue: initialValue } : {}),
         ...(intent !== undefined && intent !== null ? { quickOpenIntent: intent } : {}),
       });
+    },
+
+    openQuickOpenBulkActions(page) {
+      const state = uiStore.getState();
+      if (state.showQuickOpen) {
+        state.setQuickOpenBulkActionsPage(page);
+        return;
+      }
+      state.setQuickOpenBulkActions(page);
+      state.setQuickOpenIntent('bulk-actions');
+      state.setShowQuickOpen(true);
+    },
+
+    openQuickOpenCommandChoice(choice) {
+      const state = uiStore.getState();
+      state.setQuickOpenCommandChoice(choice);
+      state.setShowQuickOpen(true);
     },
 
     closeCommandPalette() {
@@ -263,7 +287,7 @@ export const uiStore: Store<UiState> = createStore<UiState>(
     },
 
     setShowSessionUsage(show) {
-      uiStore.setState(show ? { showSessionUsage: true } : { showSessionUsage: false, sessionUsageSessionId: null });
+      uiStore.setState({ showSessionUsage: show });
     },
 
     openSessionUsageDialog(sessionId) {
@@ -284,8 +308,17 @@ export const uiStore: Store<UiState> = createStore<UiState>(
 
     revealSidebar() {
       const wasCollapsed = uiStore.getState().isSidebarCollapsed;
-      if (wasCollapsed) uiStore.setState({ isSidebarCollapsed: false });
+      if (wasCollapsed) {
+        sidebarRevealPending = true;
+        uiStore.setState({ isSidebarCollapsed: false });
+      }
       return wasCollapsed;
+    },
+
+    takeSidebarReveal() {
+      const revealed = sidebarRevealPending;
+      sidebarRevealPending = false;
+      return revealed;
     },
 
     reconcileSidebarCollapseForOnboarding(hasCompletedOnboarding) {
@@ -294,7 +327,6 @@ export const uiStore: Store<UiState> = createStore<UiState>(
 
     setFullscreen(fullscreen) {
       if (uiStore.getState().isFullscreen === fullscreen) return;
-      applyFullscreenAttribute(fullscreen);
       uiStore.setState({ isFullscreen: fullscreen });
     },
 
@@ -362,11 +394,59 @@ export const uiStore: Store<UiState> = createStore<UiState>(
   'UiStore',
 );
 
+let lastFullscreen = initialFullscreen;
 uiStore.subscribe((state, previous) => {
   if (state.isFeedbackRequested && state.isSidebarCollapsed && !previous.isSidebarCollapsed) {
     uiStore.setState({ isFeedbackRequested: false });
   }
+  if (state.isFullscreen !== lastFullscreen) {
+    lastFullscreen = state.isFullscreen;
+    applyFullscreenAttribute(state.isFullscreen);
+  }
 });
+
+export function useFeedbackRequest(callback: () => void): void {
+  const requested = useStore(uiStore, (state) => state.isFeedbackRequested);
+  const collapsed = useStore(uiStore, (state) => state.isSidebarCollapsed);
+  useEffect(() => {
+    if (!requested || collapsed) return;
+    uiStore.setState({ isFeedbackRequested: false });
+    callback();
+  }, [requested, collapsed, callback]);
+}
+
+export function initializeAppWindowActivity(onActivityChange?: () => void): () => void {
+  if (typeof window === 'undefined') return () => {};
+  let disposed = false;
+  let lastActive: boolean | null = null;
+  const update = (active: boolean): void => {
+    if (disposed) return;
+    uiStore.getState().setAppWindowActive(active);
+    if (lastActive !== null && lastActive !== active) onActivityChange?.();
+    lastActive = active;
+  };
+  const detect = (): boolean => document.visibilityState === 'visible' && document.hasFocus();
+  const onFocus = (): void => update(true);
+  const onBlur = (): void => update(false);
+  const onVisibilityChange = (): void => update(detect());
+  window.addEventListener('focus', onFocus);
+  window.addEventListener('blur', onBlur);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  update(detect());
+  if (isDesktopRuntime()) {
+    void wsInvoke<boolean>('get_app_window_activity')
+      .then((active) => {
+        if (typeof active === 'boolean') update(active);
+      })
+      .catch(() => {});
+  }
+  return () => {
+    disposed = true;
+    window.removeEventListener('focus', onFocus);
+    window.removeEventListener('blur', onBlur);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  };
+}
 
 export function selectToasts(state: UiState): UiToast[] {
   return state.toasts;

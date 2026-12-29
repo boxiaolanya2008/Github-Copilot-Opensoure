@@ -94,3 +94,64 @@
 - `frontend/src/lib/utils.ts`：`cx/uid/formatDate/timeAgo/formatBytes/truncate/debounce`，其中 `formatBytes`、`timeAgo`、`formatDate` 的输出与原版实现逐字一致。
 - `frontend/src/stores/appStore.ts`：连接状态（订阅 `onSocketStatus`，初值 `getSocketStatus()`）、`bootstrap`（`bootstrap_app_state`）、设置（`get_settings`/`update_setting`，乐观更新失败回滚）、账户（`accounts` + `activeAccount`）、主题（`copilot.first-paint-theme.v2` 读写 + DOM 属性同步 + 系统配色监听）、引导完成标记（`copilot-onboarding` v2）、侧栏当前选中（`sidebarSelection`）、app state 值写入（`set_app_state_value` / `set_app_state_value_merged`）。
 - `frontend/src/stores/uiStore.ts`：对应原版 `ShellUiStore` 全部字段与分格弹层开关；侧栏折叠/展开、命令面板开关、右侧面板（`rightPanel: { isOpen, tab }`）、toast 队列（`toasts`/`pushToast`/`dismissToast`/`clearToasts`）。
+
+## 7. T09 复核：与 bundle 的差异与修正（2026-12-29）
+
+复核切片：`stores-core-B9-ANKEp.js`、`firstPaintTheme-DCN5lDeJ.js`、`firstPaintThemeSync-B4gq1ivk.js`、
+`scheduleIdlePrefetch-B4N-lVJ5.js`（live 主题应用 `Yu/Xu`）、`useWebSocketTransport-B_zITPWP.js`（`ShellUiStore`）、
+`onboardingStore-D0c5WrQK.js`、`formatBytes-CoNO5eYi.js`、`time-ago-format-1OEl4uEw.js`。
+
+### 7.1 first-paint 主题快照契约（`firstPaintTheme-DCN5lDeJ.js`）
+
+- 键 `copilot.first-paint-theme.v2`；校验函数（原 `c`）要求：`themeName` 为 string；`imageThemeBackground` 缺省或 `^#[0-9a-f]{6}$`；
+  `mode` ∈ light/dark/system；`backgrounds` 与 `appearance` 为对象；`appearance.colorVisionProfile` **必须是 `null` 或匹配
+  `^[a-z][a-z0-9_-]*$` 的字符串**（缺省会被判非法）；github 源要求 `variants.light` 匹配 `^light(?:_high_contrast)?$`、
+  `variants.dark` 匹配 `^dark(?:_dimmed)?(?:_high_contrast)?$`；external 源要求 `visualMode` 为 `null` 或匹配同一 token 规则。
+- 应用（原 `a`/`d`）：`data-theme-source=github`、`data-high-contrast`（variant 以 `_high_contrast` 结尾）、
+  `data-color-mode=tone`、`data-<tone>-theme=variant`、移除另一侧主题属性、`data-theme-tone=tone`、移除 `data-visual-mode`、
+  `style.colorScheme=tone`；external 源只设置 `data-theme-tone`、`data-high-contrast`（visualMode === high-contrast）、
+  `style.colorScheme` 并移除 `data-color-vision-profile`；两种源都会用 `backgrounds[tone]`（六位 hex）写
+  `--first-paint-background`。
+- `firstPaintThemeSync-B4gq1ivk.js` 写快照时：github 源 `appearance = { source, variants: { light, dark }, colorVisionProfile }`；
+  external 源 `appearance = { source, visualMode: visualMode === 'default' ? null : visualMode, colorVisionProfile }`；
+  `backgrounds` 至少含当前 tone 的背景色；有图片主题时附带 `imageThemeBackground`。
+
+### 7.2 live 主题应用（`scheduleIdlePrefetch-B4N-lVJ5.js` 的 `Yu/Xu`）
+
+- github 源：`data-theme-source=github`，写 `data-color-mode` 与 `data-<tone>-theme`，移除另一侧、移除 `data-visual-mode`。
+- external 源：`data-theme-source=external`，**移除** `data-color-mode`/`data-dark-theme`/`data-light-theme`；
+  visualMode 非 `default` 时写 `data-visual-mode`，否则移除；`data-wallpaper-theme` 由图片主题开关。
+- 两源公共：`data-high-contrast`、`data-color-vision-profile`（空则移除）、`data-theme-tone`、`style.colorScheme`。
+
+### 7.3 `ShellUiStore`（`useWebSocketTransport-B_zITPWP.js`）
+
+- `setShowSessionUsage(t)` 仅写 `{ showSessionUsage: t }`，**不**清空 `sessionUsageSessionId`。
+- `revealShellSidebar` 仅在折叠时置内部 reveal 标记并展开；`takeShellSidebarReveal` 读取并清除该标记（成对语义）。
+- `isFullscreen` 的 `data-fullscreen` 通过 `subscribe` 与上次值比较后同步（直接 setState 也会生效）。
+- `openQuickOpenBulkActions(page)`：面板已开时只更新 `quickOpenBulkActionsPage`；未开时写 `quickOpenBulkActions`、
+  intent=`bulk-actions` 并打开。`openQuickOpenAtChoice(choice)`：写 `quickOpenCommandChoice` 并打开。
+- `useShellFeedbackRequest(cb)`：当 `isFeedbackRequested && !isSidebarCollapsed` 时清除标记并调用 cb。
+- `initializeAppWindowActivity(cb)`：桌面运行时通过 `get_app_window_activity` 与焦点/可见性事件同步 `isAppWindowActive`。
+- 原版 `ShellUiStore` 无 `rightPanel`/`toasts`/`openCommandPalette` 等字段；这些是本重建项目扩展（右侧面板/通知层复用），保留。
+
+### 7.4 `stores-core` persist 中间件
+
+原版 persist 暴露 `getInitialState/hasHydrated/onHydrate/onFinishHydration/rehydrate/clearStorage/getOptions/setOptions`；
+JSON envelope 为 `{ state, version }`，合并默认 `{ ...current, ...persisted }`；版本不一致且无 `migrate` 时使用初始值。
+`createStore` 未传名称时自动生成 `AnonymousStore1..N`。
+
+### 7.5 共同点（未改动）
+
+- `formatBytes`（1024 进制、`wholeKilobytes`）、`timeAgo`（阈值与 `short` 文本）、`formatDate`（en-US + UTC 合成）与 bundle 逐字一致。
+- `onboardingStore` 版本 2、存储键 `copilot-onboarding` 与迁移 `t<2 ? { hasCompletedOnboarding: false } : e` 一致。
+
+### 7.6 修正记录
+
+- `frontend/src/lib/store.ts`：`createStore` 匿名名称；`createPersistedStore` 补齐 `getInitialState/hasHydrated/onHydrate/onFinishHydration`，`rehydrate` 后回写与通知。
+- `frontend/src/stores/appStore.ts`：`ThemeState` 增加 `visualMode/backgrounds/imageThemeBackground`；读校验严格对齐原版正则；
+  `applyThemeToDocument` 区分 github/external 属性集（external 移除 color-mode/light/dark theme、写 visual-mode、`--first-paint-background`）；
+  `writeFirstPaintTheme` 始终写入 `colorVisionProfile`（null 或 token），修复此前 github 源缺字段导致原版校验失败的问题。
+- `frontend/src/stores/uiStore.ts`：`setShowSessionUsage` 不再清空 sessionId；新增 `takeSidebarReveal`、`openQuickOpenBulkActions`、
+  `openQuickOpenCommandChoice`、`useFeedbackRequest`、`initializeAppWindowActivity`；全屏属性改由订阅同步。
+- 未改动：`frontend/src/lib/utils.ts`（核对无差异）。
+- 遗留（非本任务文件）：`frontend/src/stores/settingsStore.ts`（T06）另有一套 `applyThemeToDocument`，与本节主题属性契约存在重叠，后续由 T06 对齐。

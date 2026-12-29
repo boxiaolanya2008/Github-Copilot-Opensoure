@@ -18,7 +18,10 @@ export interface ThemeState {
   source: ThemeSource;
   lightTheme: string;
   darkTheme: string;
+  visualMode: string | null;
   colorVisionProfile: string | null;
+  backgrounds: Partial<Record<ThemeTone, string>>;
+  imageThemeBackground?: string | null;
 }
 
 export interface AppAccount {
@@ -108,30 +111,84 @@ const DEFAULT_THEME: ThemeState = {
   source: 'github',
   lightTheme: 'light',
   darkTheme: 'dark',
+  visualMode: null,
   colorVisionProfile: null,
+  backgrounds: {},
 };
+
+const FIRST_PAINT_BACKGROUND_VAR = '--first-paint-background';
+const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
+const THEME_TOKEN_PATTERN = /^[a-z][a-z0-9_-]*$/;
+const LIGHT_THEME_PATTERN = /^light(?:_high_contrast)?$/;
+const DARK_THEME_PATTERN = /^dark(?:_dimmed)?(?:_high_contrast)?$/;
+
+function normalizeColorVisionProfile(value: string | null): string | null {
+  if (!value || value === 'none' || value === 'legacy') return null;
+  return THEME_TOKEN_PATTERN.test(value) ? value : null;
+}
+
+function normalizeLightTheme(value: string): string {
+  return LIGHT_THEME_PATTERN.test(value) ? value : 'light';
+}
+
+function normalizeDarkTheme(value: string): string {
+  return DARK_THEME_PATTERN.test(value) ? value : 'dark';
+}
+
+function normalizeVisualMode(value: string | null | undefined): string {
+  if (!value || value === 'default' || !THEME_TOKEN_PATTERN.test(value)) return 'default';
+  return value;
+}
 
 export function applyThemeToDocument(theme: ThemeState): ThemeTone {
   const tone = resolveThemeTone(theme.mode);
   if (typeof document === 'undefined') return tone;
   const root = document.documentElement;
-  const variant = tone === 'dark' ? theme.darkTheme : theme.lightTheme;
-  const highContrast = variant.endsWith('_high_contrast');
-  root.setAttribute('data-theme-source', theme.source);
-  root.setAttribute('data-theme-tone', tone);
-  root.style.colorScheme = tone;
-  if (theme.source === 'github') {
-    root.toggleAttribute('data-high-contrast', highContrast);
+  const github = theme.source === 'github';
+  const variant = github
+    ? tone === 'dark'
+      ? normalizeDarkTheme(theme.darkTheme)
+      : normalizeLightTheme(theme.lightTheme)
+    : tone;
+  const visualMode = normalizeVisualMode(theme.visualMode);
+  const colorVisionProfile = normalizeColorVisionProfile(theme.colorVisionProfile);
+  const highContrast = github ? variant.endsWith('_high_contrast') : visualMode === 'high-contrast';
+  const wallpaper = typeof theme.imageThemeBackground === 'string' && HEX_COLOR_PATTERN.test(theme.imageThemeBackground);
+  root.setAttribute('data-theme-source', github ? 'github' : 'external');
+  root.toggleAttribute('data-wallpaper-theme', wallpaper);
+  root.toggleAttribute('data-high-contrast', highContrast);
+  if (colorVisionProfile) root.setAttribute('data-color-vision-profile', colorVisionProfile);
+  else root.removeAttribute('data-color-vision-profile');
+  if (github) {
     root.setAttribute('data-color-mode', tone);
     root.setAttribute(`data-${tone}-theme`, variant);
     root.removeAttribute(`data-${tone === 'dark' ? 'light' : 'dark'}-theme`);
-    if (theme.colorVisionProfile) root.setAttribute('data-color-vision-profile', theme.colorVisionProfile);
-    else root.removeAttribute('data-color-vision-profile');
+    root.removeAttribute('data-visual-mode');
   } else {
-    root.toggleAttribute('data-high-contrast', highContrast);
-    root.removeAttribute('data-color-vision-profile');
+    root.removeAttribute('data-color-mode');
+    root.removeAttribute('data-dark-theme');
+    root.removeAttribute('data-light-theme');
+    if (visualMode === 'default') root.removeAttribute('data-visual-mode');
+    else root.setAttribute('data-visual-mode', visualMode);
+  }
+  root.setAttribute('data-theme-tone', tone);
+  root.style.colorScheme = tone;
+  const background = theme.backgrounds[tone];
+  if (typeof background === 'string' && HEX_COLOR_PATTERN.test(background)) {
+    root.style.setProperty(FIRST_PAINT_BACKGROUND_VAR, background);
+  } else {
+    root.style.removeProperty(FIRST_PAINT_BACKGROUND_VAR);
   }
   return tone;
+}
+
+function readBackgrounds(value: Record<string, unknown>): Partial<Record<ThemeTone, string>> {
+  const backgrounds: Partial<Record<ThemeTone, string>> = {};
+  for (const tone of ['light', 'dark'] as const) {
+    const entry = value[tone];
+    if (typeof entry === 'string' && HEX_COLOR_PATTERN.test(entry)) backgrounds[tone] = entry;
+  }
+  return backgrounds;
 }
 
 function readFirstPaintTheme(): Partial<ThemeState> | null {
@@ -141,17 +198,29 @@ function readFirstPaintTheme(): Partial<ThemeState> | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return null;
+    if (typeof parsed.themeName !== 'string') return null;
+    if (
+      parsed.imageThemeBackground !== undefined &&
+      (typeof parsed.imageThemeBackground !== 'string' || !HEX_COLOR_PATTERN.test(parsed.imageThemeBackground))
+    ) {
+      return null;
+    }
     if (parsed.mode !== 'light' && parsed.mode !== 'dark' && parsed.mode !== 'system') return null;
+    if (!isRecord(parsed.backgrounds) || !isRecord(parsed.appearance)) return null;
     const appearance = parsed.appearance;
-    if (!isRecord(appearance)) return null;
-    if (appearance.source !== 'github' && appearance.source !== 'external') return null;
+    const rawProfile = appearance.colorVisionProfile;
+    if (rawProfile !== null && (typeof rawProfile !== 'string' || !THEME_TOKEN_PATTERN.test(rawProfile))) return null;
+    const colorVisionProfile = normalizeColorVisionProfile(rawProfile);
+    const backgrounds = readBackgrounds(parsed.backgrounds);
     const mode = parsed.mode;
-    const themeName = typeof parsed.themeName === 'string' ? parsed.themeName : DEFAULT_THEME.themeName;
-    const colorVisionProfile =
-      typeof appearance.colorVisionProfile === 'string' ? appearance.colorVisionProfile : null;
+    const themeName = parsed.themeName;
+    const imageThemeBackground =
+      typeof parsed.imageThemeBackground === 'string' ? parsed.imageThemeBackground : undefined;
     if (appearance.source === 'github') {
       const variants = appearance.variants;
-      if (!isRecord(variants) || typeof variants.light !== 'string' || typeof variants.dark !== 'string') return null;
+      if (!isRecord(variants)) return null;
+      if (typeof variants.light !== 'string' || !LIGHT_THEME_PATTERN.test(variants.light)) return null;
+      if (typeof variants.dark !== 'string' || !DARK_THEME_PATTERN.test(variants.dark)) return null;
       return {
         themeName,
         mode,
@@ -159,16 +228,29 @@ function readFirstPaintTheme(): Partial<ThemeState> | null {
         source: 'github',
         lightTheme: variants.light,
         darkTheme: variants.dark,
+        visualMode: null,
         colorVisionProfile,
+        backgrounds,
+        ...(imageThemeBackground !== undefined ? { imageThemeBackground } : {}),
       };
     }
-    return {
-      themeName,
-      mode,
-      tone: resolveThemeTone(mode),
-      source: 'external',
-      colorVisionProfile,
-    };
+    if (appearance.source === 'external') {
+      const visualMode = appearance.visualMode;
+      if (visualMode !== null && (typeof visualMode !== 'string' || !THEME_TOKEN_PATTERN.test(visualMode))) return null;
+      return {
+        themeName,
+        mode,
+        tone: resolveThemeTone(mode),
+        source: 'external',
+        lightTheme: 'light',
+        darkTheme: 'dark',
+        visualMode: normalizeVisualMode(visualMode),
+        colorVisionProfile,
+        backgrounds,
+        ...(imageThemeBackground !== undefined ? { imageThemeBackground } : {}),
+      };
+    }
+    return null;
   } catch {
     return null;
   }
@@ -176,18 +258,28 @@ function readFirstPaintTheme(): Partial<ThemeState> | null {
 
 function writeFirstPaintTheme(theme: ThemeState): void {
   if (typeof localStorage === 'undefined') return;
-  const snapshot = {
+  const github = theme.source === 'github';
+  const colorVisionProfile = normalizeColorVisionProfile(theme.colorVisionProfile);
+  const visualMode = normalizeVisualMode(theme.visualMode);
+  const appearance = github
+    ? {
+        source: 'github' as const,
+        variants: { light: normalizeLightTheme(theme.lightTheme), dark: normalizeDarkTheme(theme.darkTheme) },
+        colorVisionProfile,
+      }
+    : {
+        source: 'external' as const,
+        visualMode: visualMode === 'default' ? null : visualMode,
+        colorVisionProfile,
+      };
+  const snapshot: Record<string, unknown> = {
     themeName: theme.themeName,
+    ...(typeof theme.imageThemeBackground === 'string' && HEX_COLOR_PATTERN.test(theme.imageThemeBackground)
+      ? { imageThemeBackground: theme.imageThemeBackground }
+      : {}),
     mode: theme.mode,
-    backgrounds: {},
-    appearance:
-      theme.source === 'github'
-        ? {
-            source: 'github' as const,
-            variants: { light: theme.lightTheme, dark: theme.darkTheme },
-            ...(theme.colorVisionProfile ? { colorVisionProfile: theme.colorVisionProfile } : {}),
-          }
-        : { source: 'external' as const, visualMode: 'default' },
+    appearance,
+    backgrounds: { ...theme.backgrounds },
   };
   try {
     localStorage.setItem(FIRST_PAINT_THEME_KEY, JSON.stringify(snapshot));
