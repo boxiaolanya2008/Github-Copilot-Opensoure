@@ -33,7 +33,7 @@ export function SidebarFooter({ user }: SidebarFooterProps) {
           <button
             type="button"
             className={SIDEBAR_FOOTER_USER_ROW_CLASS}
-            aria-label={signedIn ? `${displayName}, open account settings` : 'Sign in to GitHub'}
+            aria-label={signedIn ? `${displayName}, open user menu` : 'Sign in to GitHub'}
             tabIndex={0}
             aria-haspopup={signedIn ? undefined : 'dialog'}
             aria-expanded={signedIn ? undefined : false}
