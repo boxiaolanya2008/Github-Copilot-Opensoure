@@ -126,10 +126,19 @@ Frontend also consumes (`frontend/src/stores/sessionStore.ts` `onServerEvent`):
 `general_chat_sessions_list` (`{ sessions, states? }`), `general_chat_sessions_changed` (refresh),
 `session_created`, `session_updated`, `session_renamed`, `session_archived`, `session_restored`,
 `session_deleted`, `session_deletion_succeeded`, `session_read_states`, `session_read_state_set`,
-`session_resumed`, `session_mode_changed`, `session_event` (`session.title_changed`, `session.archived`,
+`session_resumed`, `session_mode_changed`, `session_title_updated`, `session_metadata_updated`,
+`session_working_directory_changed`, `session_event` (`session.title_changed`, `session.archived`,
 `session.restored`, `session.aborted`). Socket `open` triggers a forced refresh.
 List-affecting backend mutations (`create_session`, `delete_session`, `rename_session`, `archive_session`,
 `restore_session`, `fork_session`) broadcast `general_chat_sessions_changed` so all clients refresh.
+Request/response events matching the bundle: `get_session_read_states` with a string `request_id` replies to the
+caller via `ctx.send` with `{ type: 'session_read_states', request_id, states }` while still returning `{ states }`
+as command data; `set_session_read_state` broadcasts `{ type: 'session_read_state_set', session_id, is_read }` and,
+when given `request_id`, sends the requester `{ type: 'session_read_state_set', session_id, request_id, is_read }`.
+`rename_session` broadcasts `session_title_updated { session_id, title }` and
+`session_metadata_updated { session_id, title, updated_at }` (and sends `session_rename_error { session_id, message }`
+to the caller on failure); `update_session` broadcasts `session_title_updated` / `session_metadata_updated` for a
+title change and `session_working_directory_changed { session_id, cwd }` for `cwd`.
 
 ## Frontend store (`frontend/src/stores/sessionStore.ts`)
 

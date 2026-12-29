@@ -1046,6 +1046,22 @@ export function initSessionStore(): void {
           updateSessionLocal(event.session_id, { currentMode: event.mode });
         }
         break;
+      case SESSION_EVENTS.titleUpdated:
+      case SESSION_EVENTS.metadataUpdated:
+        if (typeof event.session_id === 'string' && typeof event.title === 'string') {
+          updateSessionLocal(event.session_id, {
+            title: event.title,
+            ...(typeof event.updated_at === 'string' ? { updatedAt: event.updated_at } : {}),
+          });
+        } else if (typeof event.session_id === 'string' && typeof event.updated_at === 'string') {
+          updateSessionLocal(event.session_id, { updatedAt: event.updated_at });
+        }
+        break;
+      case SESSION_EVENTS.workingDirectoryChanged:
+        if (typeof event.session_id === 'string' && typeof event.cwd === 'string') {
+          updateSessionLocal(event.session_id, { cwd: event.cwd });
+        }
+        break;
       case SESSION_EVENTS.readStates:
         applyReadStates(event.states);
         break;
