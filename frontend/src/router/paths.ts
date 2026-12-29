@@ -1,6 +1,7 @@
 export const PATHS = {
   home: '/',
   onboarding: '/onboarding',
+  getStarted: '/get-started',
   newSession: '/new',
   chats: '/chats',
   chatDetail: (chatId: string) => `/chats/${encodeURIComponent(chatId)}`,
