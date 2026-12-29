@@ -27,6 +27,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { openSystemBrowser } from '../cloud/browser';
 import { startOAuthCallbackServer, type OAuthCallbackServer } from '../github/oauthCallbackServer';
+import { getGithubOAuthStatus, resolveGithubOAuthConfig } from '../github/oauthConfig';
 import {
   ACCOUNT_COMMANDS,
   ACCOUNT_EVENTS,
@@ -349,8 +350,9 @@ export function registerCommands(registry: CommandRegistry, deps: AccountDepende
     return broadcastAccounts();
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     cancelFlows();
+    await cancelOAuthFlow();
     clearStoredAccounts(db);
     broadcast({ type: ACCOUNT_EVENTS.logoutSuccess });
     broadcast({ type: ACCOUNT_EVENTS.accountsChanged, accounts: [], gist_sharing_unavailable_reason: null });
@@ -382,6 +384,13 @@ export function registerCommands(registry: CommandRegistry, deps: AccountDepende
   });
 
   registerIfAbsent(ACCOUNT_COMMANDS.githubOAuthStart, async (params) => {
+    const config = resolveGithubOAuthConfig(db);
+    if (!config.clientId || !config.clientSecret) {
+      throw new GithubAuthError(
+        'GitHub OAuth is not configured. Set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET in .env, or save them in GitHub settings.',
+        'github_oauth_not_configured',
+      );
+    }
     await cancelOAuthFlow();
     const rawHost = params.host;
     const host = normalizeGithubHost(rawHost);
@@ -460,13 +469,15 @@ export function registerCommands(registry: CommandRegistry, deps: AccountDepende
     };
   });
 
+  registerIfAbsent(ACCOUNT_COMMANDS.githubOAuthConfig, () => getGithubOAuthStatus(db));
+
   registerIfAbsent(ACCOUNT_COMMANDS.removeAccount, (params) => handleRemoveAccount(String(params.account_id ?? params.accountId ?? '')));
   registerIfAbsent(ACCOUNT_COMMANDS.removeAccountAlias, (params) => handleRemoveAccount(String(params.account_id ?? params.id ?? params.accountId ?? '')));
 
   registerIfAbsent(ACCOUNT_COMMANDS.setDefaultGithubAccount, (params) => handleSetDefault(String(params.account_id ?? params.accountId ?? '')));
   registerIfAbsent(ACCOUNT_COMMANDS.switchAccountAlias, (params) => handleSetDefault(String(params.account_id ?? params.id ?? params.accountId ?? '')));
 
-  registerIfAbsent(ACCOUNT_COMMANDS.logoutGithub, handleLogout);
+  registerIfAbsent(ACCOUNT_COMMANDS.logoutGithub, () => handleLogout());
 
   registerIfAbsent(ACCOUNT_COMMANDS.getAccountAuthStatuses, () => ({
     statuses: loadStoredAccounts(db).map((account) => ({
