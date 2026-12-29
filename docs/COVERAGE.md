@@ -78,11 +78,11 @@
 | R40 | redo-40 | 原版视觉 QA（图标 / 字体 / 主题 / 语法目录） | `docs/research/40-visual-qa.md` | `docs/subsystems/40-visual-qa.md` | complete | 549 | syntax:332, icon:136, theme:66, js-view:12, js-state:2, worker:1 |
 | R41 | redo-41 | 模型提供商 / LLM | `docs/research/41-llm-providers.md` | `docs/subsystems/41-llm-providers.md` | complete | 0 | — |
 | R42 | redo-42 | Get Started 独立引导页 | `docs/research/42-get-started.md` | `docs/subsystems/42-get-started.md` | complete | 0 | — |
-| R43 | redo-43 | 云端浏览器认证与 kcool.work API | — | — | missing | 0 | — |
-| R44 | redo-44 | 云端界面（项目 / 工作流 / Takeoff / Dreaming / 工厂） | — | — | missing | 0 | — |
-| R45 | redo-45 | 独立登录与引导页 | — | — | missing | 0 | — |
-| R46 | redo-46 | UI 交互修复（composer 弹层 / 设置滚动 / 下拉组件） | — | — | missing | 0 | — |
-| R47 | redo-47 | 第二轮视觉 QA | — | — | missing | 0 | — |
+| R43 | redo-43 | 云端浏览器认证与 kcool.work API | `docs/research/43-cloud-auth.md` | `docs/subsystems/43-cloud-auth.md` | complete | 0 | — |
+| R44 | redo-44 | 云端界面（项目 / 工作流 / Takeoff / Dreaming / 工厂） | `docs/research/44-cloud-ui.md` | `docs/subsystems/44-cloud-ui.md` | complete | 0 | — |
+| R45 | redo-45 | 独立登录与引导页 | `docs/research/45-auth-pages.md` | `docs/subsystems/45-auth-pages.md` | complete | 0 | — |
+| R46 | redo-46 | UI 交互修复（composer 弹层 / 设置滚动 / 下拉组件） | `docs/research/46-ui-fixes.md` | `docs/subsystems/46-ui-fixes.md` | complete | 0 | — |
+| R47 | redo-47 | 第二轮视觉 QA | `docs/research/47-visual-qa-round2.md` | `docs/subsystems/47-visual-qa-round2.md` | complete | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -158,8 +158,8 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 42 / partial 0 / missing 5（共 47）
-- docs/research 编号文件数：42；docs/subsystems 编号文件数：42
+- 领域文档：complete 47 / partial 0 / missing 0（共 47）
+- docs/research 编号文件数：47；docs/subsystems 编号文件数：48
 
 ## 归类规则摘要
 

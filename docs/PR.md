@@ -41,4 +41,33 @@
 | #56 | feat: T14 align composer and new session page with bundle | feat/t14-s10-composer | merged | 2026-12-29 | — | Closes #55；frontend tsc 通过。 |
 | #58 | feat: T27 align i18n, flags and LLM providers with bundle | feat/t27-s27-s28-i18n-llm | merged | 2026-12-29 | — | Closes #57；三包 tsc 通过，llm 测试 18 passed。 |
 | #60 | feat: T10 align settings views and RPC with bundle | feat/t10-s06-settings | merged | 2026-12-29 | — | Closes #59；三包 tsc 通过。 |
-| #72 | chore: R2-30 register S43-S47, update changelog/readme and repo conventions | feat/r2-30-conventions | open | 2026-12-29 | — | Closes #70；audit-coverage --write --write-index 可运行（complete 42 / partial 0 / missing 5），其余本轮 Issue/PR 由协调者合并后登记。 |
+| #72 | chore: R2-30 register S43-S47, update changelog/readme and repo conventions | feat/r2-30-conventions | merged | 2026-12-29 | — | Closes #70；audit S01–S47 全部 complete，CHANGELOG 3.2.0，vitest 别名。 |
+| #62 | fix: R2-01 render composer menus outside the input bar | feat/r2-01-composer-popup | merged | 2026-12-29 | — | Closes #61；portal 定位，tsc 通过。 |
+| #64 | feat: R2-09 add cloud auth and cloud data shared contracts | feat/r2-09-cloud-shared | merged | 2026-12-29 | — | Closes #63；增量 6ac4697 适配 https / myapp://auth/callback / state。 |
+| #66 | fix: R2-08 keep home focused and link to standalone onboarding/sign-in | feat/r2-08-home-clean | merged | 2026-12-29 | — | Closes #65；frontend tsc 通过。 |
+| #68 | test: R2-26 add auth pages tests and smoke script | feat/r2-26-auth-tests | merged | 2026-12-29 | — | Closes #67；smoke 4/4。 |
+| #73 | feat: R2-12 add browser cloud login flow and myapp deep-link handling | feat/r2-12-cloud-frontend | merged | 2026-12-29 | — | Closes #69；增量 6974e80 适配 /auth/callback + state。 |
+| #74 | feat: R2-04 adopt styled Select across settings and model providers | feat/r2-04-select-views | merged | 2026-12-29 | — | Closes #71；tsc 通过。 |
+| #76 | feat: R2-05 add standalone sign-in page | feat/r2-05-signin-page | merged | 2026-12-29 | — | Closes #75；tsc 通过。 |
+| #78 | test: R2-13 add kcool.work dev fake server and cloud auth flow tests | feat/r2-13-cloud-fake | merged | 2026-12-29 | — | Closes #77；增量 67a6eb3，smoke 14 checks。 |
+| #80 | feat: R2-10 add cloud OAuth client for kcool.work | feat/r2-10-cloud-backend | merged | 2026-12-29 | — | Closes #79；增量 d37f6d1，36 tests。 |
+| #82 | feat: R2-29 add account menu and cloud account section components | feat/r2-29-account-menu | merged | 2026-12-29 | — | Closes #81；协调者修正 cloudStore action 调用。 |
+| #86 | docs: R2-23 add cloud UI research and subsystem docs | feat/r2-23-cloud-docs | merged | 2026-12-29 | — | Closes #85。 |
+| #87 | feat: R2-07 register sign-in, onboarding and cloud routes with shell entries | feat/r2-07-router-shell | merged | 2026-12-29 | — | Closes #83；挂载 OnboardingEntryRedirect。 |
+| #89 | test: R2-24 add cloud deeplink and store tests | feat/r2-24-cloud-tests | merged | 2026-12-29 | — | Closes #84；增量 420b480，39 passed。 |
+| #91 | feat: R2-14 add cloud store and shared cloud UI components | feat/r2-14-cloud-store | merged | 2026-12-29 | — | Closes #90；增量 e737334。 |
+| #92 | feat: R2-03 add GitHub-style Select and use it in SettingsSelect | feat/r2-03-ui-select | merged | 2026-12-29 | — | Closes #88；tsc 通过。 |
+| #94 | feat: R2-19 complete cloud project shell UI | feat/r2-19-cloud-project | merged | 2026-12-29 | — | Closes #93。 |
+| #98 | feat: R2-22 add backend cloud data store and proxy | feat/r2-22-cloud-backend-data | merged | 2026-12-29 | — | Closes #95；19 tests。 |
+| #100 | feat: R2-18 complete Dreaming cloud UI | feat/r2-18-cloud-dream | merged | 2026-12-29 | — | Closes #96。 |
+| #101 | feat: R2-15 complete cloud projects UI | feat/r2-15-cloud-projects | merged | 2026-12-29 | — | Closes #97。 |
+| #102 | feat: R2-17 complete Takeoff cloud project UI | feat/r2-17-cloud-takeoff | merged | 2026-12-29 | — | Closes #99。 |
+| #105 | feat: R2-21 complete workflows page with cloud connection gate | feat/r2-21-cloud-workflows-shell | merged | 2026-12-29 | — | Closes #103。 |
+| #106 | fix: R2-06 restore standalone onboarding flow | feat/r2-06-onboarding-page | merged | 2026-12-29 | — | Closes #104。 |
+| #109 | feat: R2-20 complete software factories cloud UI | feat/r2-20-cloud-factories | merged | 2026-12-29 | — | Closes #107。 |
+| #110 | test: R2-28 add composer menu and select control tests | feat/r2-28-ui-tests | merged | 2026-12-29 | — | Closes #108；42 passed。 |
+| #112 | feat: R2-11 add backend cloud auth and cloud data commands | feat/r2-11-cloud-commands | merged | 2026-12-29 | — | Closes #111；增量 bf12e91（state 校验/深链自动完成），18 passed。 |
+| #114 | fix: R2-02 make settings dialog scrollable with auto-hiding scrollbar | feat/r2-02-settings-scroll | merged | 2026-12-29 | — | Closes #113；无头 Edge 实测滚动正常。 |
+| #116 | feat: R2-16 complete cloud workflow run UI | feat/r2-16-cloud-workflow | merged | 2026-12-29 | — | Closes #115。 |
+| #118 | docs: R2-27 round-2 visual QA checklist and screenshots | feat/r2-27-visual-qa | merged | 2026-12-29 | — | Closes #117。 |
+| #120 | feat: R2-25 add sign-in, onboarding and cloud UI i18n strings | feat/r2-25-auth-i18n | merged | 2026-12-29 | — | Closes #119；catalog 690。 |

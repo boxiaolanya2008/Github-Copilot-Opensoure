@@ -44,4 +44,33 @@ stay in `open` status until pushed.
 | #55 | T14: S10 Composer/NewSession 对照 bundle 核对与补齐 | closed | P1 | 2026-12-29 | home-glass 外壳、输入行 grid、footer、环境默认 Computer、文案对齐。PR #56。 |
 | #57 | T27: align i18n, flags/telemetry/experiments and LLM providers with bundle | closed | P1 | 2026-12-29 | i18n catalog 513 条、实验页属性、LLM provider 文案与 docs 41。PR #58。 |
 | #59 | T10: 设置与偏好（S06）对照原版核对与补齐 | closed | P1 | 2026-12-29 | SETTINGS_TABS 补齐排序、主题属性与 first-paint schema、zoom 范围、文案与 id 对齐。PR #60。 |
-| #70 | R2-30: 仓库约定与文档登记收尾（S43–S47 登记、ISSUES/PR、CHANGELOG、README） | closed | P2 | 2026-12-29 | audit-coverage DOMAINS 登记 S43–S47 并重生成 INDEX/COVERAGE（S43–S47 暂 missing，随分支合并转 complete）；CHANGELOG [3.2.0]；README/README-ZH 补 /sign-in /onboarding /get-started、云端页面与 CLOUD_API_BASE；package.json 3.2.0；LICENSE/AGENTS.md/CLAUDE.md 核对。PR #72。 |
+| #70 | R2-30: 仓库约定与文档登记收尾（S43–S47 登记、ISSUES/PR、CHANGELOG、README） | closed | P2 | 2026-12-29 | audit-coverage DOMAINS 登记 S43–S47 并重生成 INDEX/COVERAGE；CHANGELOG [3.2.0]；README/README-ZH 补 /sign-in /onboarding /get-started、云端页面与 CLOUD_API_BASE；package.json 3.2.0；LICENSE/AGENTS.md/CLAUDE.md 核对。PR #72。 |
+| #61 | R2-01 fix: render composer menus outside the input bar | closed | P0 | 2026-12-29 | ComposerMenu 改 createPortal + fixed 锚点定位，向上展开不遮挡输入栏。PR #62。 |
+| #63 | R2-09 add cloud auth and cloud data shared contracts | closed | P0 | 2026-12-29 | shared/domain/cloud.ts 19 条 cloud_* 命令与类型；6ac4697 适配 https + myapp://auth/callback + state。PR #64。 |
+| #65 | R2-08 keep home focused and link to standalone onboarding/sign-in | closed | P1 | 2026-12-29 | 首页精简，入口链接到 /onboarding 与 /sign-in。PR #66。 |
+| #67 | R2-26 add auth pages tests and smoke script | closed | P2 | 2026-12-29 | 路由/页面契约测试与 smoke-auth.mjs。PR #68。 |
+| #69 | R2-12 add browser cloud login flow and myapp deep-link handling | closed | P0 | 2026-12-29 | CloudBrowserLogin、deepLink、cloudAuthStore；6974e80 适配 /auth/callback 与 state。PR #73。 |
+| #71 | R2-04 adopt styled Select across settings and model providers | closed | P1 | 2026-12-29 | Active model 等改用 @/components/ui/Select。PR #74。 |
+| #75 | R2-05 add standalone sign-in page | closed | P0 | 2026-12-29 | 独立 /sign-in 页面（设备码/企业/浏览器云端登录）。PR #76。 |
+| #77 | R2-13 add kcool.work dev fake server and cloud auth flow tests | closed | P1 | 2026-12-29 | fake 服务器 + smoke-cloud 14 checks；67a6eb3 适配 /auth/callback、state、form。PR #78。 |
+| #79 | R2-10 add cloud OAuth client for kcool.work | closed | P0 | 2026-12-29 | 后端 cloud client/store/browser/deepLink；d37f6d1 适配 form-urlencoded、state、单实例深链。PR #80。 |
+| #81 | R2-29 add account menu and cloud account section components | closed | P2 | 2026-12-29 | features/accountMenu 组件，协调者修正为 cloudStore 模块级 action 调用。PR #82。 |
+| #83 | R2-07 register sign-in, onboarding and cloud routes with shell entries | closed | P0 | 2026-12-29 | 路由常量/壳层入口/OnboardingEntryRedirect 挂载。PR #87。 |
+| #84 | R2-24 add cloud deeplink and store tests | closed | P2 | 2026-12-29 | 深链/store 单测；420b480 适配 callback+state 契约。PR #89。 |
+| #85 | R2-23 add cloud UI research and subsystem docs | closed | P2 | 2026-12-29 | docs 44 云端界面文档。PR #86。 |
+| #88 | R2-03 add GitHub-style Select and use it in SettingsSelect | closed | P0 | 2026-12-29 | 自定义 Select（portal/键盘/ARIA/Primer 样式），SettingsSelect 委托。PR #92。 |
+| #90 | R2-14 add cloud store and shared cloud UI components | closed | P0 | 2026-12-29 | cloudStore + CloudConnectionGate 等；e737334 支持 completeAuth(ticket, state?)。PR #91。 |
+| #93 | R2-19 complete cloud project shell UI | closed | P1 | 2026-12-29 | ProjectShellView 头部/标签/空态与门禁。PR #94。 |
+| #95 | R2-22 add backend cloud data store and proxy | closed | P1 | 2026-12-29 | backend/src/cloudData SQLite CRUD + kcool.work 代理与降级。PR #98。 |
+| #96 | R2-18 complete Dreaming cloud UI | closed | P1 | 2026-12-29 | DreamRunView 列表/详情/启动。PR #100。 |
+| #97 | R2-15 complete cloud projects UI | closed | P1 | 2026-12-29 | CloudProjectsView 列表/搜索/创建弹窗。PR #101。 |
+| #99 | R2-17 complete Takeoff cloud project UI | closed | P1 | 2026-12-29 | Takeoff 列表/详情/阶段清单。PR #102。 |
+| #103 | R2-21 complete workflows page with cloud connection gate | closed | P1 | 2026-12-29 | WorkflowsPage 接 CloudConnectionGate 与云端工作流。PR #105。 |
+| #104 | R2-06 restore standalone onboarding flow | closed | P0 | 2026-12-29 | /onboarding 完整步骤、OnboardingEntryRedirect、?reset=1。PR #106。 |
+| #107 | R2-20 complete software factories cloud UI | closed | P1 | 2026-12-29 | 工厂卡片/弹窗/详情视图。PR #109。 |
+| #108 | R2-28 add composer menu and select control tests | closed | P2 | 2026-12-29 | 弹层定位与 Select 纯函数测试 42 passed。PR #110。 |
+| #111 | R2-11 add backend cloud auth and cloud data commands | closed | P0 | 2026-12-29 | 19 条云命令；bf12e91 加 state 校验、form-urlencoded、深链自动完成。PR #112。 |
+| #113 | R2-02 make settings dialog scrollable with auto-hiding scrollbar | closed | P0 | 2026-12-29 | 设置弹窗滚轮分发与按需滚动条。PR #114。 |
+| #115 | R2-16 complete cloud workflow run UI | closed | P1 | 2026-12-29 | CloudWorkflowView 运行历史/时间线/日志。PR #116。 |
+| #117 | R2-27 round-2 visual QA checklist and screenshots | closed | P2 | 2026-12-29 | 18 张截图与 QA 清单。PR #118。 |
+| #119 | R2-25 add sign-in, onboarding and cloud UI i18n strings | closed | P2 | 2026-12-29 | catalog 690 条，删除旧 SignIn 键。PR #120。 |

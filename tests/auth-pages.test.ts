@@ -26,7 +26,7 @@ const cloudBrowserLoginExists = sourceExists(cloudBrowserLogin);
 describe('auth pages: router contract', () => {
   it('registers /onboarding as a real route and never redirects it away', () => {
     expect(routesSource).toContain("import OnboardingPage from '../pages/OnboardingPage'");
-    expect(routesSource).toMatch(/<Route\s+path="onboarding"\s+element=\{<OnboardingPage\s*\/>\}/);
+    expect(routesSource).toMatch(/<Route\s+path=\{routePath\(PATHS\.onboarding\)\}\s+element=\{<OnboardingPage\s*\/>\}/);
     const redirects = routesSource.match(/<Navigate\b[^>]*\/>/g) ?? [];
     expect(redirects.filter((jsx) => jsx.includes('onboarding'))).toEqual([]);
   });
@@ -38,7 +38,7 @@ describe('auth pages: router contract', () => {
 
   it('registers /get-started backed by GetStartedPage', () => {
     expect(routesSource).toContain("import GetStartedPage from '../pages/GetStartedPage'");
-    expect(routesSource).toMatch(/<Route\s+path="get-started"\s+element=\{<GetStartedPage\s*\/>\}/);
+    expect(routesSource).toMatch(/<Route\s+path=\{routePath\(PATHS\.getStarted\)\}\s+element=\{<GetStartedPage\s*\/>\}/);
   });
 
   it('registers all cloud routes from the spec', () => {
@@ -49,11 +49,17 @@ describe('auth pages: router contract', () => {
       'projects/:projectId',
       'takeoff/:projectId?',
       'dreaming/:accountId/:scope/:runId',
-      'workflows',
     ];
     for (const routePath of cloudRoutes) {
-      expect(routesSource, `missing route ${routePath}`).toContain(`path="${routePath}"`);
+      expect(pathsSource, `missing cloud pattern ${routePath}`).toContain(`'${routePath}'`);
     }
+    expect(routesSource).toContain('CLOUD_ROUTE_PATTERNS.cloudProjects');
+    expect(routesSource).toContain('CLOUD_ROUTE_PATTERNS.cloudWorkflow');
+    expect(routesSource).toContain('CLOUD_ROUTE_PATTERNS.softwareFactories');
+    expect(routesSource).toContain('CLOUD_ROUTE_PATTERNS.project');
+    expect(routesSource).toContain('CLOUD_ROUTE_PATTERNS.takeoff');
+    expect(routesSource).toContain('CLOUD_ROUTE_PATTERNS.dreaming');
+    expect(routesSource).toContain('PATHS.workflows');
   });
 
   it('declares cloud path helpers in paths.ts', () => {
@@ -107,7 +113,7 @@ describe('auth pages: page component contracts', () => {
     const cloudLoginSource = readSource(cloudBrowserLogin);
     expect(cloudLoginSource).toMatch(/export\s+(?:function|const)\s+CloudBrowserLogin\b/);
     expect(cloudLoginSource).toContain('CloudBrowserLogin');
-    expect(cloudLoginSource).toMatch(/startBrowserCloudAuth|CLOUD_COMMANDS\.authStart|cloud_auth_start/);
+    expect(cloudLoginSource).toMatch(/useCloudAuth|startBrowserCloudAuth|CLOUD_COMMANDS\.authStart|cloud_auth_start/);
   });
 
   it('OnboardingPage imports CloudBrowserLogin once the cloud auth module exists', () => {
