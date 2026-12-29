@@ -84,8 +84,28 @@ export default function OnboardingPage() {
   useEffect(() => {
     if (isOnboardingResetRequested(search)) {
       onboardingStore.getState().resetOnboarding();
+      finalizedRef.current = false;
+      setCompleting(false);
+      setStep('welcome');
+      return;
+    }
+    const queryStep = new URLSearchParams(search).get('step');
+    if (queryStep && (VALID_STEPS as string[]).includes(queryStep)) {
+      finalizedRef.current = false;
+      setCompleting(false);
+      setStep(queryStep as OnboardingStep);
     }
   }, [search]);
+
+  useEffect(
+    () => () => {
+      if (accountStore.getState().isAuthenticating) {
+        void requestCancelLogin().catch(() => {});
+        accountStore.getState().clearAuthFlow();
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (step === 'complete') setCompleting(true);
@@ -129,7 +149,7 @@ export default function OnboardingPage() {
     [goTo],
   );
 
-  const handleCloudSignedIn = useCallback(() => {
+  const handleBrowserSignedIn = useCallback(() => {
     accountStore.getState().clearAuthFlow();
     void requestAccountsList().catch(() => {});
     goTo('repositories');
@@ -256,7 +276,7 @@ export default function OnboardingPage() {
                 }}
                 onSignIn={() => enterAuthorize()}
                 onEnterpriseSignIn={() => goTo('enterprise')}
-                onCloudSignedIn={handleCloudSignedIn}
+                onSignedIn={handleBrowserSignedIn}
                 onHeadlineRevealed={() => setHeadlineRevealed(true)}
                 headlineRevealed={headlineRevealed}
                 shortcutLabel={shortcutLabel}
@@ -363,7 +383,7 @@ function WelcomeStep({
   onContinueAsUser,
   onSignIn,
   onEnterpriseSignIn,
-  onCloudSignedIn,
+  onSignedIn,
   onHeadlineRevealed,
   headlineRevealed,
   shortcutLabel,
@@ -373,7 +393,7 @@ function WelcomeStep({
   onContinueAsUser: () => void;
   onSignIn: () => void;
   onEnterpriseSignIn: () => void;
-  onCloudSignedIn: () => void;
+  onSignedIn: () => void;
   onHeadlineRevealed: () => void;
   headlineRevealed: boolean;
   shortcutLabel: string;
@@ -396,7 +416,7 @@ function WelcomeStep({
           {segments}
         </WordReveal>
       </p>
-      <div className={`flex flex-col gap-3 self-start ${headlineRevealed ? 'opacity-0 animate-onboarding-cta-reveal' : 'opacity-0'}`}>
+      <div className={`flex flex-col gap-3 self-start w-full ${headlineRevealed ? 'opacity-0 animate-onboarding-cta-reveal' : 'opacity-0'}`}>
         {isSignedIn && account ? (
           <>
             <div className="flex items-center gap-3 max-md:flex-col max-md:items-stretch">
@@ -434,39 +454,48 @@ function WelcomeStep({
                 sign in with GitHub Enterprise Cloud (*.ghe.com)
               </button>
             </p>
+            <p id={descriptionId} className="text-body-ui text-muted">
+              {note} Authorize the app there, then return here to continue.
+            </p>
+            <div className="border-t border-muted pt-4 flex flex-col gap-4">
+              <GitHubBrowserLogin onSignedIn={onSignedIn} />
+              <CloudBrowserLogin onSignedIn={onSignedIn} />
+            </div>
           </>
         ) : (
-          <div className="flex items-center gap-3 max-md:flex-col max-md:items-stretch">
-            <Button
-              variant="primary"
-              size="large"
-              onClick={onSignIn}
-              className={BUTTON_MOBILE_CLASS}
-              aria-label="Sign in to GitHub, Mod + d. Opens in a new browser tab."
-              aria-describedby={descriptionId}
-              trailingVisual={<ArrowUpRightIcon size={16} />}
-            >
-              Sign in to GitHub
-            </Button>
-            <Button
-              variant="default"
-              size="large"
-              onClick={onEnterpriseSignIn}
-              className={BUTTON_MOBILE_CLASS}
-              aria-label={`Sign in to GitHub Enterprise Cloud (*.ghe.com), ${MOD_KEY_LABEL} + e`}
-              data-shortcut={enterpriseShortcut}
-            >
-              Sign in to GitHub Enterprise Cloud (*.ghe.com)
-            </Button>
-          </div>
+          <>
+            <GitHubBrowserLogin onSignedIn={onSignedIn} />
+            <p id={descriptionId} className="text-body-ui text-muted">
+              {note} Authorize the app there, then return here to continue.
+            </p>
+            <div className="border-t border-muted pt-4 flex flex-col gap-4">
+              <div className="flex items-center gap-3 max-md:flex-col max-md:items-stretch">
+                <Button
+                  variant="default"
+                  size="large"
+                  onClick={onSignIn}
+                  className={BUTTON_MOBILE_CLASS}
+                  aria-label="Sign in to GitHub, Mod + d. Opens in a new browser tab."
+                  aria-describedby={descriptionId}
+                  trailingVisual={<ArrowUpRightIcon size={16} />}
+                >
+                  Sign in to GitHub
+                </Button>
+                <Button
+                  variant="default"
+                  size="large"
+                  onClick={onEnterpriseSignIn}
+                  className={BUTTON_MOBILE_CLASS}
+                  aria-label={`Sign in to GitHub Enterprise Cloud (*.ghe.com), ${MOD_KEY_LABEL} + e`}
+                  data-shortcut={enterpriseShortcut}
+                >
+                  Sign in to GitHub Enterprise Cloud (*.ghe.com)
+                </Button>
+              </div>
+              <CloudBrowserLogin onSignedIn={onSignedIn} />
+            </div>
+          </>
         )}
-        <p id={descriptionId} className="text-body-ui text-muted">
-          {note} Authorize the app there, then return here to continue.
-        </p>
-        <div className="border-t border-muted pt-4">
-          <GitHubBrowserLogin onSignedIn={onCloudSignedIn} />
-          <CloudBrowserLogin onSignedIn={onCloudSignedIn} />
-        </div>
       </div>
     </div>
   );
