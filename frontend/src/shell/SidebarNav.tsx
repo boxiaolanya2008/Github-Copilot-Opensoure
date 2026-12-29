@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentType, type SVGProps } from '
 import { useLocation, useNavigate } from 'react-router-dom';
 import { cx } from '@/lib/utils';
 import { SIDEBAR_NAV_ITEMS, activeSidebarNavItemId, type SidebarNavItemId } from '@/router/navConfig';
+import { PATHS } from '@/router/paths';
 import { SIDEBAR_NAV_ITEM_CLASS } from './classes';
 import {
   BlocksIcon,
@@ -14,6 +15,7 @@ import {
   ShieldIcon,
   SlidersIcon,
   SparklesIcon,
+  UserRoundIcon,
 } from './icons';
 import { sidebarActions, useSidebarStore } from './sidebarStore';
 
@@ -38,7 +40,8 @@ const NAV_ICONS: Record<SidebarNavItemId, NavIcon> = {
   extensions: BlocksIcon,
 };
 
-const GET_STARTED_PATH = '/get-started';
+const GET_STARTED_PATH = PATHS.getStarted;
+const ONBOARDING_PATH = PATHS.onboarding;
 
 const NAV_ITEMS: SidebarNavItem[] = SIDEBAR_NAV_ITEMS.map((item) => ({
   id: item.id,
@@ -163,6 +166,28 @@ export function SidebarNav({ onEditSidebar }: SidebarNavProps) {
               <SparklesIcon size={16} />
             </div>
             <span>Get started</span>
+          </button>
+        </li>
+        <li className="flex min-w-0 items-center">
+          <button
+            type="button"
+            data-testid="sidebar-onboarding"
+            data-command="navigation.onboarding"
+            aria-current={pathname === ONBOARDING_PATH ? 'page' : undefined}
+            data-selected={pathname === ONBOARDING_PATH}
+            className={SIDEBAR_NAV_ITEM_CLASS}
+            onClick={() => navigate(ONBOARDING_PATH)}
+          >
+            <div
+              data-leading-visual="true"
+              className={cx(
+                'flex size-5 shrink-0 items-center justify-center text-muted',
+                pathname === ONBOARDING_PATH ? 'text-default' : 'text-muted',
+              )}
+            >
+              <UserRoundIcon size={16} />
+            </div>
+            <span>Onboarding</span>
           </button>
         </li>
         {overflowItems.length > 0 ? (

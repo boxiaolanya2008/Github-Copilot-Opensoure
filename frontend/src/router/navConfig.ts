@@ -1,3 +1,5 @@
+import { PATHS } from './paths';
+
 export type SidebarNavItemId =
   | 'home'
   | 'my-copilot'
@@ -18,14 +20,14 @@ export interface SidebarNavItem {
 export const SIDEBAR_NAV_ITEM_ATTRIBUTE = 'data-sidebar-nav-item';
 
 export const SIDEBAR_NAV_ITEMS: readonly SidebarNavItem[] = [
-  { id: 'home', label: 'New', path: '/', commandId: 'navigation.home' },
-  { id: 'my-copilot', label: 'My Copilot', path: '/my-copilot', commandId: 'navigation.my-copilot' },
-  { id: 'pulls', label: 'Pull requests', path: '/pulls', commandId: 'navigation.pulls' },
-  { id: 'issues', label: 'Issues', path: '/issues', commandId: 'navigation.issues' },
-  { id: 'security', label: 'Security', path: '/security', commandId: 'navigation.security' },
-  { id: 'spaces', label: 'Dashboards', path: '/spaces', commandId: 'navigation.dashboards' },
-  { id: 'workflows', label: 'Automations', path: '/workflows', commandId: 'navigation.automations' },
-  { id: 'extensions', label: 'Customize', path: '/extensions', commandId: 'navigation.customize' },
+  { id: 'home', label: 'New', path: PATHS.home, commandId: 'navigation.home' },
+  { id: 'my-copilot', label: 'My Copilot', path: PATHS.myCopilot, commandId: 'navigation.my-copilot' },
+  { id: 'pulls', label: 'Pull requests', path: PATHS.pulls, commandId: 'navigation.pulls' },
+  { id: 'issues', label: 'Issues', path: PATHS.issues, commandId: 'navigation.issues' },
+  { id: 'security', label: 'Security', path: PATHS.security, commandId: 'navigation.security' },
+  { id: 'spaces', label: 'Dashboards', path: PATHS.spaces, commandId: 'navigation.dashboards' },
+  { id: 'workflows', label: 'Automations', path: PATHS.workflows, commandId: 'navigation.automations' },
+  { id: 'extensions', label: 'Customize', path: PATHS.extensions, commandId: 'navigation.customize' },
 ];
 
 export const SIDEBAR_NAV_COMMAND_BY_ID: Partial<Record<SidebarNavItemId, { id: string }>> = {
@@ -48,7 +50,7 @@ export function getSidebarNavItem(id: SidebarNavItemId): SidebarNavItem | undefi
 export function isSidebarNavItemActive(id: SidebarNavItemId, pathname: string): boolean {
   switch (id) {
     case 'home':
-      return pathname === '/' || pathname === '/new' || pathname.startsWith('/new/');
+      return pathname === PATHS.home || pathname === PATHS.newSession || pathname.startsWith(`${PATHS.newSession}/`);
     case 'my-copilot':
       return pathname.startsWith('/my-copilot');
     case 'pulls':
@@ -61,10 +63,10 @@ export function isSidebarNavItemActive(id: SidebarNavItemId, pathname: string): 
       return pathname.startsWith('/spaces') || pathname.startsWith('/dashboard');
     case 'workflows':
       return (
-        pathname.startsWith('/workflows') ||
+        pathname.startsWith(PATHS.workflows) ||
         pathname.startsWith('/cloud') ||
-        pathname.startsWith('/software-factories') ||
-        pathname.startsWith('/templates')
+        pathname.startsWith(PATHS.softwareFactories) ||
+        pathname.startsWith(PATHS.templates)
       );
     case 'extensions':
       return pathname.startsWith('/extensions');

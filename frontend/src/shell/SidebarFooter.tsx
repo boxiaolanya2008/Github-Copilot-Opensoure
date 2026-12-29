@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PATHS } from '@/router/paths';
 import { GHOST_ICON_BUTTON_CLASS, SIDEBAR_FOOTER_USER_ROW_CLASS } from './classes';
 import { MessageCircleHeartIcon, SettingsIcon, UserRoundIcon } from './icons';
 import type { SidebarUser } from './useSidebarData';
@@ -17,7 +18,7 @@ export function SidebarFooter({ user }: SidebarFooterProps) {
   const initial = (user.name || user.login || 'G').slice(0, 1).toUpperCase();
 
   const openAccount = () => {
-    navigate(signedIn ? '/settings' : '/onboarding');
+    navigate(signedIn ? PATHS.settings : PATHS.signIn);
   };
 
   return (
@@ -34,6 +35,7 @@ export function SidebarFooter({ user }: SidebarFooterProps) {
             type="button"
             className={SIDEBAR_FOOTER_USER_ROW_CLASS}
             aria-label={signedIn ? `${displayName}, open user menu` : 'Sign in to GitHub'}
+            data-testid="sidebar-sign-in"
             tabIndex={0}
             aria-haspopup={signedIn ? undefined : 'dialog'}
             aria-expanded={signedIn ? undefined : false}
@@ -79,7 +81,7 @@ export function SidebarFooter({ user }: SidebarFooterProps) {
             className={GHOST_ICON_BUTTON_CLASS}
             aria-label="Settings, Ctrl + Comma"
             data-command="app.settings.open"
-            onClick={() => navigate('/settings')}
+            onClick={() => navigate(PATHS.settings)}
           >
             <span aria-hidden="true" className="flex items-center justify-center">
               <SettingsIcon size={16} />
