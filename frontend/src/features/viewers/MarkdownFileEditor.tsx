@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import { formatFileSize } from '@shared/domain/files';
 import { renderMarkdownToHtml } from './renderMarkdown';
@@ -16,22 +16,24 @@ export interface MarkdownFileEditorProps {
   path?: string;
 }
 
-type MarkdownMode = 'edit' | 'split' | 'preview';
+type MarkdownMode = 'live' | 'raw';
+
+type ToolbarActionKind = 'wrap' | 'prefix' | 'codeBlock' | 'link' | 'indent' | 'outdent' | 'table';
 
 interface ToolbarAction {
   id: string;
   label: string;
   glyph: string;
-  kind: 'wrap' | 'prefix' | 'codeBlock' | 'link';
+  kind: ToolbarActionKind;
+  startsGroup?: boolean;
   before?: string;
   after?: string;
   prefix?: string;
 }
 
 const MODE_OPTIONS: ReadonlyArray<{ id: MarkdownMode; label: string }> = [
-  { id: 'edit', label: 'Edit' },
-  { id: 'split', label: 'Split' },
-  { id: 'preview', label: 'Preview' },
+  { id: 'live', label: 'Rich text editing' },
+  { id: 'raw', label: 'Raw' },
 ];
 
 const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
@@ -40,11 +42,14 @@ const TOOLBAR_ACTIONS: readonly ToolbarAction[] = [
   { id: 'italic', label: 'Add italic text', glyph: 'I', kind: 'wrap', before: '*', after: '*' },
   { id: 'quote', label: 'Add quote', glyph: 'Q', kind: 'prefix', prefix: '> ' },
   { id: 'code', label: 'Add code', glyph: '`', kind: 'wrap', before: '`', after: '`' },
-  { id: 'codeBlock', label: 'Add code block', glyph: '{}', kind: 'codeBlock' },
+  { id: 'code-block', label: 'Add code block', glyph: '{}', kind: 'codeBlock' },
   { id: 'link', label: 'Add link', glyph: 'L', kind: 'link' },
-  { id: 'bulletList', label: 'Add bullet list', glyph: '-', kind: 'prefix', prefix: '- ' },
-  { id: 'numberedList', label: 'Add numbered list', glyph: '1.', kind: 'prefix', prefix: '1. ' },
-  { id: 'taskList', label: 'Add task list', glyph: '[]', kind: 'prefix', prefix: '- [ ] ' },
+  { id: 'unordered-list', label: 'Add bullet list', glyph: '-', kind: 'prefix', prefix: '- ', startsGroup: true },
+  { id: 'ordered-list', label: 'Add numbered list', glyph: '1.', kind: 'prefix', prefix: '1. ' },
+  { id: 'task-list', label: 'Add task list', glyph: '[]', kind: 'prefix', prefix: '- [ ] ' },
+  { id: 'outdent', label: 'Decrease indent', glyph: '<<', kind: 'outdent' },
+  { id: 'indent', label: 'Increase indent', glyph: '>>', kind: 'indent' },
+  { id: 'table', label: 'Add table', glyph: '+', kind: 'table', startsGroup: true },
 ];
 
 function prefixLines(value: string, selectionStart: number, selectionEnd: number, prefix: string): { next: string; start: number; end: number } {
@@ -57,6 +62,17 @@ function prefixLines(value: string, selectionStart: number, selectionEnd: number
     .join('\n');
   const next = value.slice(0, lineStart) + prefixed + value.slice(selectionEnd);
   return { next, start: lineStart, end: lineStart + prefixed.length };
+}
+
+function outdentLines(value: string, selectionStart: number, selectionEnd: number): { next: string; start: number; end: number } {
+  const lineStart = value.lastIndexOf('\n', selectionStart - 1) + 1;
+  const block = value.slice(lineStart, selectionEnd);
+  const outdented = block
+    .split('\n')
+    .map((line) => line.replace(/^ {1,2}/, ''))
+    .join('\n');
+  const next = value.slice(0, lineStart) + outdented + value.slice(selectionEnd);
+  return { next, start: lineStart, end: lineStart + outdented.length };
 }
 
 export function MarkdownFileEditor({
@@ -75,7 +91,6 @@ export function MarkdownFileEditor({
     enabled: remote,
   });
   const [localSaving, setLocalSaving] = useState(false);
-  const [localSaved, setLocalSaved] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const localTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -90,14 +105,12 @@ export function MarkdownFileEditor({
       ? 'saving'
       : localError
         ? 'error'
-        : localSaved
-          ? 'saved'
-          : 'idle'
+        : 'idle'
     : saveStatus;
   const statusError = onSave ? localError : saveError;
 
   const [draft, setDraft] = useState(baseValue);
-  const [mode, setMode] = useState<MarkdownMode>('split');
+  const [mode, setMode] = useState<MarkdownMode>('live');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -120,13 +133,12 @@ export function MarkdownFileEditor({
       localTimer.current = null;
     }
     setLocalError(null);
-    setLocalSaved(false);
     if (!onSave) resetSaveStatus();
   };
 
   const updateDraft = (next: string) => {
     setDraft(next);
-    if (localError !== null || localSaved || saveStatus === 'error' || saveStatus === 'saved') clearFeedback();
+    if (status === 'error' || status === 'saved') clearFeedback();
     onChange?.(next);
   };
 
@@ -163,6 +175,20 @@ export function MarkdownFileEditor({
       return;
     }
 
+    if (action.kind === 'indent') {
+      const result = prefixLines(draft, selectionStart, selectionEnd, '  ');
+      updateDraft(result.next);
+      restoreSelection(result.start, result.end);
+      return;
+    }
+
+    if (action.kind === 'outdent') {
+      const result = outdentLines(draft, selectionStart, selectionEnd);
+      updateDraft(result.next);
+      restoreSelection(result.start, result.end);
+      return;
+    }
+
     if (action.kind === 'codeBlock') {
       const before = selected.startsWith('\n') || selectionStart === 0 ? '```\n' : '\n```\n';
       const after = '\n```\n';
@@ -170,6 +196,14 @@ export function MarkdownFileEditor({
       updateDraft(next);
       const caretStart = selectionStart + before.length;
       restoreSelection(caretStart, caretStart + selected.length);
+      return;
+    }
+
+    if (action.kind === 'table') {
+      const table = '| Column 1 | Column 2 |\n| --- | --- |\n| Cell 1 | Cell 2 |';
+      const next = draft.slice(0, selectionStart) + table + draft.slice(selectionEnd);
+      updateDraft(next);
+      restoreSelection(selectionStart + 2, selectionStart + 10);
       return;
     }
 
@@ -190,16 +224,10 @@ export function MarkdownFileEditor({
       }
       setLocalSaving(true);
       setLocalError(null);
-      setLocalSaved(false);
       try {
         await onSave();
         onChange?.(draft);
         setLocalSaving(false);
-        setLocalSaved(true);
-        localTimer.current = setTimeout(() => {
-          localTimer.current = null;
-          setLocalSaved(false);
-        }, 2500);
       } catch (error) {
         setLocalSaving(false);
         setLocalError(errorMessage(error));
@@ -219,10 +247,6 @@ export function MarkdownFileEditor({
     }
   };
 
-  const showEditor = (mode === 'edit' || mode === 'split') && !binary && !loading && !loadError;
-  const showPreview = (mode === 'preview' || mode === 'split') && !binary && !loading && !loadError;
-  const formattingDisabled = !editable;
-
   const statusText =
     status === 'error'
       ? statusError ?? 'Save failed.'
@@ -230,9 +254,83 @@ export function MarkdownFileEditor({
         ? 'Saving…'
         : dirty
           ? 'Unsaved changes'
-          : status === 'saved'
-            ? 'Saved'
-            : '';
+          : '';
+
+  const toolbar = (
+    <div
+      className="flex min-h-[37px] w-full items-center gap-1 overflow-hidden border-b border-default bg-muted py-1 pr-2 pl-1"
+      data-markdown-toolbar=""
+    >
+      <div
+        role="group"
+        aria-label="Editor mode"
+        data-button-group=""
+        className="inline-flex shrink-0 [&_button:not(:first-of-type)]:-ml-[var(--button-group-overlap,1px)] [&_button:not(:first-of-type)]:rounded-l-none [&_button:not(:last-of-type)]:rounded-r-none"
+      >
+        {MODE_OPTIONS.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            role="radio"
+            aria-checked={mode === option.id}
+            aria-label={option.label}
+            title={option.label}
+            onClick={() => setMode(option.id)}
+            className={[
+              'inline-flex h-6 items-center justify-center rounded-small border px-2 text-body-small focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default',
+              mode === option.id
+                ? 'border-default bg-button-invisible-active text-default'
+                : 'border-transparent text-muted hover:bg-control-transparent-hover hover:text-default',
+            ].join(' ')}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <div className="ml-auto flex min-w-0 items-center justify-end gap-0.5">
+        {editable ? (
+          <div
+            className="-m-0.5 flex min-w-0 items-center overflow-hidden p-0.5"
+            role="group"
+            aria-label="Formatting"
+          >
+            {TOOLBAR_ACTIONS.map((action) => (
+              <Fragment key={action.id}>
+                {action.startsGroup ? (
+                  <div aria-hidden="true" className="mx-1 h-4 border-l border-muted" />
+                ) : null}
+                <button
+                  type="button"
+                  title={action.label}
+                  aria-label={action.label}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => applyAction(action)}
+                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-small text-body-small text-muted hover:bg-control-transparent-hover hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+                >
+                  {action.glyph}
+                </button>
+              </Fragment>
+            ))}
+          </div>
+        ) : null}
+        {statusText ? (
+          <span
+            role={status === 'error' ? 'alert' : 'status'}
+            data-testid="markdown-file-status"
+            className={`max-w-[240px] shrink-0 truncate px-1 text-caption ${status === 'error' ? 'text-attention' : 'text-muted'}`}
+            title={statusText}
+          >
+            {statusText}
+          </span>
+        ) : null}
+        {canSave ? (
+          <ViewerButton onClick={() => void handleSave()} disabled={savingState}>
+            {savingState ? 'Saving…' : 'Save'}
+          </ViewerButton>
+        ) : null}
+      </div>
+    </div>
+  );
 
   let body: ReactNode;
   if (loading) {
@@ -264,43 +362,57 @@ export function MarkdownFileEditor({
         {file && file.size > 0 ? <p className="text-caption text-muted">{formatFileSize(file.size)}</p> : null}
       </div>
     );
-  } else {
+  } else if (mode === 'raw') {
     body = (
       <>
         {truncated ? (
           <div
-            className="border-b border-muted bg-muted px-3 py-1.5 text-caption text-muted"
+            className="border-b border-muted bg-muted px-4 py-2 text-body-ui text-default"
             data-testid="markdown-file-truncated"
           >
             This file is too large to edit safely. Showing a truncated preview
             {file && file.size > 0 ? ` (${formatFileSize(file.size)} total)` : ''}.
           </div>
         ) : null}
-        <div className="_writingSpace_1on8c_19 flex min-h-0 flex-1">
-          {showEditor ? (
-            <div
-              className={[
-                'relative flex min-h-0 min-w-0 flex-1 flex-col',
-                mode === 'split' ? 'border-r border-default' : '',
-              ].join(' ')}
-              data-canvas-markdown-editor=""
-            >
-              <textarea
-                ref={textareaRef}
-                className="markdown-source-input"
-                value={draft}
-                onChange={(event) => updateDraft(event.target.value)}
-                readOnly={!editable}
-                spellCheck={false}
-                placeholder="Write notes"
-                aria-label="Canvas Markdown editor"
-                wrap="on"
-              />
+        <div className="flex h-full min-h-0 flex-col bg-default">
+          {toolbar}
+          <div className="flex min-h-0 min-w-0 flex-1">
+            <div className="relative flex h-full min-h-0 min-w-0 flex-col bg-default" data-canvas-markdown-editor="">
+              <div className="relative min-h-0 flex-1 overflow-hidden bg-default">
+                <textarea
+                  ref={textareaRef}
+                  className="markdown-source-input"
+                  value={draft}
+                  onChange={(event) => updateDraft(event.target.value)}
+                  readOnly={!editable}
+                  spellCheck={false}
+                  placeholder="Write notes"
+                  aria-label="Canvas Markdown editor"
+                  wrap="on"
+                />
+              </div>
             </div>
-          ) : null}
-          {showPreview ? (
+          </div>
+        </div>
+      </>
+    );
+  } else {
+    body = (
+      <>
+        {truncated ? (
+          <div
+            className="border-b border-muted bg-muted px-4 py-2 text-body-ui text-default"
+            data-testid="markdown-file-truncated"
+          >
+            This file is too large to edit safely. Showing a truncated preview
+            {file && file.size > 0 ? ` (${formatFileSize(file.size)} total)` : ''}.
+          </div>
+        ) : null}
+        <div className="flex h-full min-h-0 flex-col bg-default">
+          {toolbar}
+          <div className="flex min-h-0 flex-1">
             <div
-              className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto overscroll-contain py-3"
+              className="relative min-h-0 flex-1 overflow-auto overscroll-contain py-3 [contain:content] [overflow-anchor:none]"
               data-canvas-markdown-preview-scroller=""
             >
               <div
@@ -309,7 +421,7 @@ export function MarkdownFileEditor({
                 dangerouslySetInnerHTML={{ __html: previewHtml }}
               />
             </div>
-          ) : null}
+          </div>
         </div>
       </>
     );
@@ -317,72 +429,10 @@ export function MarkdownFileEditor({
 
   return (
     <div
-      className="flex h-full min-h-0 flex-col bg-default"
-      data-testid="markdown-file-editor"
+      className={`flex h-full min-h-0 flex-col overflow-hidden bg-default ${readOnly ? '' : '_writingSpace_1on8c_19'}`}
+      data-testid="canvas-markdown-editor-scroll-area"
       onKeyDown={handleKeyDown}
     >
-      <div
-        className="flex min-h-[37px] w-full items-center gap-1 border-b border-default bg-muted py-1 pr-2 pl-1"
-        data-markdown-toolbar=""
-      >
-        <div
-          role="group"
-          aria-label="Editor mode"
-          className="inline-flex shrink-0 items-center gap-0.5 rounded-medium border border-default bg-default p-0.5"
-        >
-          {MODE_OPTIONS.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={mode === option.id}
-              onClick={() => setMode(option.id)}
-              className={[
-                'inline-flex h-6 items-center justify-center rounded-small px-2 text-body-small focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default',
-                mode === option.id
-                  ? 'bg-button-invisible-active text-default'
-                  : 'text-muted hover:bg-control-transparent-hover hover:text-default',
-              ].join(' ')}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-        <div className="ml-auto flex min-w-0 items-center justify-end gap-0.5">
-          {showEditor ? (
-            <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Formatting">
-              {TOOLBAR_ACTIONS.map((action) => (
-                <button
-                  key={action.id}
-                  type="button"
-                  title={action.label}
-                  aria-label={action.label}
-                  disabled={formattingDisabled}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => applyAction(action)}
-                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-small text-body-small text-muted hover:bg-control-transparent-hover hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {action.glyph}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {statusText ? (
-            <span
-              role={status === 'error' ? 'alert' : 'status'}
-              data-testid="markdown-file-status"
-              className={`max-w-[240px] shrink-0 truncate px-1 text-caption ${status === 'error' ? 'text-attention' : 'text-muted'}`}
-              title={statusText}
-            >
-              {statusText}
-            </span>
-          ) : null}
-          {canSave ? (
-            <ViewerButton onClick={() => void handleSave()} disabled={savingState}>
-              {savingState ? 'Saving…' : 'Save'}
-            </ViewerButton>
-          ) : null}
-        </div>
-      </div>
       {body}
     </div>
   );

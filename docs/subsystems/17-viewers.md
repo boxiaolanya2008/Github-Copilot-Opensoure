@@ -69,13 +69,14 @@ interface CodeFileViewerProps {
 ```
 
 - 语言：`language ?? (工作区读取结果的语言) ?? detectFileLanguage(path)`。
+- 外层 DOM 对齐原版 `CodeFileEditorImpl`：根 `relative flex h-full min-h-0 flex-col bg-default`，编辑器容器 `min-h-0 flex-1`，底部操作条 `absolute right-3 bottom-3 z-raised flex items-center gap-1 rounded-medium border border-default surface-overlay p-1 shadow-floating-small`。
 - 可控模式：传 `content` 时按原行为渲染；`onChange` 且非只读时渲染 `<textarea class="cm-content cm-code-textarea">`，编辑即时回调 `onChange`；`Ctrl/Cmd+S` 与 `Apply changes` 调用 `onChange(draft)`（或 `onSave(draft)`）。
-- 工作区模式：传 `workspaceId` 且不传 `content` 时，自动调用 `read_workspace_file` 加载；`Ctrl/Cmd+S`、`Apply changes` 按钮或横幅 `Save` 调用 `write_workspace_file` 保存（若同时传入 `onSave` 则由 `onSave` 接管保存）。
-- 保存反馈：保存中显示 `Saving…`；成功横幅显示 `Saved`（2.5 秒）并清 dirty；失败横幅显示 `role="alert"` 与错误文案，继续编辑后清除反馈。`onSaved(content)` 在保存成功时触发，`onDirtyChange(dirty)` 在 dirty 变化时触发。
-- 状态保护：`loading` 显示 `Loading file…`；加载失败显示错误与 `Retry`；`binary:true` 显示二进制提示（不可编辑）；`truncated:true`（>2MB）显示截断提示并强制只读；无内容且未选工作区显示 `Select a workspace to open a file.`。
-- 未保存状态：`dirty` 为真或本地草稿与基准内容不同即 dirty；可编辑时操作条显示 `Discard changes` 与 `Apply changes`（工作区模式下为 `Save changes`），带原版 `aria-label`。
-- 复制路径：底部操作条 `Copy path` 写入剪贴板，1.5 秒内显示 `Copied`。
-- DOM 锚点：`data-testid="code-file-viewer"`、`code-file-editor`、`code-file-editor-actions`、`code-file-viewer-loading`、`code-file-viewer-error`、`code-file-viewer-binary`、`code-file-viewer-truncated`、`code-file-viewer-empty`、`data-language`。
+- 工作区模式：传 `workspaceId` 且不传 `content` 时，自动调用 `read_workspace_file` 加载；`Ctrl/Cmd+S` 或 `Apply changes` 按钮调用 `write_workspace_file` 保存（若同时传入 `onSave` 则由 `onSave` 接管保存）。
+- 操作条仅在可编辑且 dirty（`dirty` 为真或草稿与基准内容不同）时渲染，两个 `size="small"` 按钮：`Discard changes`（default）与 `Apply changes`（primary；保存中显示 `Applying...`），`aria-label` 为 `Discard changes, ${path}` 与 `${applying ? 'Applying...' : 'Apply changes'}, ${path}`。无原版不存在的 Copy path 按钮。
+- 保存反馈：保存失败显示 warning tone 的 `FileViewBanner`（`role="alert"`），继续编辑后清除反馈；`onSaved(content)` 在保存成功时触发，`onDirtyChange(dirty)` 在 dirty 变化时触发。
+- 状态保护：`loading` 显示 `Loading file…`；加载失败显示错误与 `Retry`；`binary:true` 显示二进制提示（不可编辑）；`truncated:true`（>2MB）显示 info tone 的 `Large file — read-only` 横幅并强制只读；无内容且未选工作区显示 `Select a workspace to open a file.`。
+- 编辑器内容属性：`aria-label="Edit file, ${path}"`、`data-file-keyboard-surface`、`data-selectable="true"`、`spellCheck={false}`；只读内容 `role="textbox"`、`tabIndex={0}`、`aria-readonly="true"`。
+- DOM 锚点：`data-testid="code-file-viewer"`、`code-file-editor`、`code-file-editor-actions`、`code-file-viewer-loading`、`code-file-viewer-error`、`code-file-viewer-binary`、`code-file-viewer-empty`、`data-language`。
 
 ### `MarkdownFileEditor`
 
@@ -93,11 +94,13 @@ interface MarkdownFileEditorProps {
 
 - 可控模式：`value` 驱动；内部草稿随 `value` 同步；输入变化调用 `onChange`；`onSave` 存在时 `Ctrl/Cmd+S` 与 `Save` 按钮调用它（Promise 拒绝时显示错误）。
 - 工作区模式：传 `workspaceId`+`path` 且不传 `value` 时自动 `read_workspace_file` 加载，保存走 `write_workspace_file`；加载/错误/二进制/截断（只读）均有对应提示与 `Retry`。
-- 状态提示：工具栏 `data-testid="markdown-file-status"` 显示 `Unsaved changes` / `Saving…` / `Saved` / 错误文案（`role="alert"`）。
-- 模式：`Edit` / `Split`（默认）/ `Preview`，按钮组 `role="group" aria-label="Editor mode"`，`aria-pressed` 标识当前模式。
-- 工具栏 `data-markdown-toolbar`：格式化动作（仅编辑/分栏可见，不可编辑时禁用）：`Add heading`、`Add bold text`、`Add italic text`、`Add quote`、`Add code`、`Add code block`、`Add link`、`Add bullet list`、`Add numbered list`、`Add task list`。
-- 预览：`renderMarkdownToHtml(draft)` 注入 `.prose.prose-sm` 内容容器，复用原版类名与 `MarkdownFileEditor-*.css`。
-- DOM 锚点：`data-testid="markdown-file-editor"`、`markdown-file-loading`、`markdown-file-error`、`markdown-file-binary`、`markdown-file-truncated`、`markdown-file-status`、`data-markdown-toolbar`、`data-canvas-markdown-editor`、`data-canvas-markdown-preview-scroller`。
+- 外层 DOM 对齐原版：根 `flex h-full min-h-0 flex-col overflow-hidden bg-default`（可编辑时追加 `_writingSpace_1on8c_19`），`data-testid="canvas-markdown-editor-scroll-area"`；工具栏位于 `flex h-full min-h-0 flex-col bg-default` 分支容器内。
+- 状态提示：工具栏 `data-testid="markdown-file-status"` 显示 `Unsaved changes` / `Saving…` / 错误文案（`role="alert"`）。
+- 模式：`Rich text editing`（默认，`live`，渲染预览）/ `Raw`（`raw`，源码 textarea）；按钮组 `data-button-group="" role="group" aria-label="Editor mode"`，选项 `role="radio"` + `aria-checked`。
+- 工具栏 `data-markdown-toolbar`（`flex min-h-[37px] w-full items-center gap-1 overflow-hidden border-b border-default bg-muted py-1 pr-2 pl-1`）：格式化动作按原版分组并用 `mx-1 h-4 border-l border-muted` 分隔：`Add heading`、`Add bold text`、`Add italic text`、`Add quote`、`Add code`、`Add code block`、`Add link`；`Add bullet list`、`Add numbered list`、`Add task list`、`Decrease indent`、`Increase indent`；`Add table`（不可编辑时隐藏）。
+- 预览：`renderMarkdownToHtml(draft)` 注入 `.prose.prose-sm` 内容容器（`_sectionRhythm_1on8c_35 _centeredContent_1on8c_7 prose prose-sm max-w-none py-3 text-body-medium text-default`），滚动容器 `relative min-h-0 flex-1 overflow-auto overscroll-contain py-3 [contain:content] [overflow-anchor:none]`，复用原版类名与 `markdown-file-editor.css`。
+- 源码模式：placeholder `Write notes`、`aria-label="Canvas Markdown editor"`，外层 `relative flex h-full min-h-0 flex-col bg-default` 与内容包裹 `relative min-h-0 flex-1 overflow-hidden bg-default`。
+- DOM 锚点：`canvas-markdown-editor-scroll-area`、`markdown-file-loading`、`markdown-file-error`、`markdown-file-binary`、`markdown-file-truncated`、`markdown-file-status`、`data-markdown-toolbar`、`data-canvas-markdown-editor`、`data-canvas-markdown-preview-scroller`。
 
 ### `FileTree`
 
@@ -141,20 +144,19 @@ interface DirectoryPickerProps {
 
 ```ts
 interface FileViewBannerProps {
-  path: string;
-  dirty: boolean;
-  readOnly?: boolean;
-  onSave?: () => void;
-  saving?: boolean;
-  saved?: boolean;
-  error?: string | null;
-  notice?: string | null;
+  message: string;
+  className?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
+  tone?: 'info' | 'warning';
 }
 ```
 
-- 原版容器结构；`dirty` 或 `error` 为 warning tone（`role="alert"`、alert 图标），否则 info tone（`role="status"`、status 图标）。
-- 状态文案优先级：`error` → `Saving…` → `Unsaved changes` → `Saved` → `notice` → `Read-only` → `Saved`；元素 `data-testid="file-view-banner-status"`。
-- `onSave` 存在且非只读时显示 `Save` 按钮，`!dirty || saving` 时禁用。
+- 逐字对齐原版 `FileViewBanner-DSb2kYBi.js`：容器 `flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 ${toneClass} ${className}`，图标 `span.shrink-0`（warning 追加 `text-attention`）内 `size={14}` 图标，正文 `div.min-w-0.flex-1 > p.text-body-ui`，右侧可选 `size="small" variant="default"` 按钮。
+- `tone="warning"` 为 `border-attention-muted bg-attention-muted text-default`、alert 图标、`role="alert"`；`tone="info"`（默认）为 `border-muted bg-muted text-default`、status 图标、`role="status"`。
+- `actionLabel` 与 `onAction` 同时存在才渲染主按钮，`secondaryActionLabel` 与 `onSecondaryAction` 同时存在才渲染次按钮。
 
 ### `TruncatedPath`
 
@@ -191,7 +193,7 @@ interface TruncatedPathProps {
 
 ## 样式与保真
 
-- 组件直接使用原版 CSS 已编译的 Tailwind 工具类，不新增颜色/间距令牌；`viewers.css` 仅补充原版 CodeMirror 运行时不导出的 `.cm-*` 布局、语法 token 映射与目录选择器输入框样式，全部颜色引用现有 `--syntax-color-*` / `--text-color-*` / `--background-color-*` 变量。
+- 组件直接使用原版 CSS 已编译的 Tailwind 工具类，不新增颜色/间距令牌；`viewers.css` 仅补充原版 CodeMirror 运行时不导出的 `.cm-*` 主题（字号 12px、行高 20px、`.cm-gutters` 48px 宽且背景为 `--background-color-diffBlob-normalNum`、`.cm-content` padding `0 0 48px`、`.cm-line` padding `8px/16px`、activeLine 与选区背景变量）、语法 token 映射与目录选择器输入框样式，全部颜色引用现有 `--syntax-color-*` / `--text-color-*` / `--background-color-*` 变量。
 - 已删除目录选择器内置的示例目录树；未选择工作区时的空态均为真实文案，无假数据。
 
 ## 验证
