@@ -3,7 +3,7 @@ import { wsInvoke } from '@/protocol/client';
 import { requestAccountsList } from '@/stores/accountStore';
 import { ACCOUNT_COMMANDS } from '@shared/domain/accounts';
 import { Button } from '@/features/auth/Button';
-import { ArrowUpRightIcon } from '@/features/auth/icons';
+import { ArrowUpRightIcon, SpinnerIcon } from '@/features/auth/icons';
 
 interface GitHubOAuthStartResult {
   started?: boolean;
@@ -22,12 +22,29 @@ interface GitHubOAuthStatusResult {
 export interface GitHubBrowserLoginProps {
   onSignedIn?: (login?: string) => void;
   host?: string;
+  label?: string;
   className?: string;
 }
 
 const POLL_INTERVAL_MS = 1200;
+const DEFAULT_LABEL = 'Sign in with GitHub in browser';
 
-export function GitHubBrowserLogin({ onSignedIn, host, className }: GitHubBrowserLoginProps) {
+function errorCode(caught: unknown): string | undefined {
+  if (typeof caught === 'object' && caught !== null && 'code' in caught) {
+    const code = (caught as { code?: unknown }).code;
+    if (typeof code === 'string') return code;
+  }
+  return undefined;
+}
+
+function describeOAuthError(message: string | undefined, code?: string): string {
+  if (code === 'github_oauth_not_configured' || /oauth.*not configured/i.test(message ?? '')) {
+    return 'GitHub OAuth is not configured on this server. Ask an administrator to configure OAuth (GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET), then try again.';
+  }
+  return message && message.trim().length > 0 ? message : 'GitHub authorization failed. Try again.';
+}
+
+export function GitHubBrowserLogin({ onSignedIn, host, label = DEFAULT_LABEL, className }: GitHubBrowserLoginProps) {
   const [phase, setPhase] = useState<'idle' | 'pending' | 'error'>('idle');
   const [authorizeUrl, setAuthorizeUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +81,7 @@ export function GitHubBrowserLogin({ onSignedIn, host, className }: GitHubBrowse
           } else if (result?.status === 'error') {
             stopPolling();
             setPhase('error');
-            setError(result.message ?? 'GitHub authorization failed. Try again.');
+            setError(describeOAuthError(result.message));
           } else if (result?.status === 'idle') {
             stopPolling();
             setPhase('idle');
@@ -91,7 +108,7 @@ export function GitHubBrowserLogin({ onSignedIn, host, className }: GitHubBrowse
     } catch (caught) {
       if (!mountedRef.current) return;
       setPhase('error');
-      setError(caught instanceof Error ? caught.message : String(caught));
+      setError(describeOAuthError(caught instanceof Error ? caught.message : String(caught), errorCode(caught)));
     }
   }, [host, startPolling]);
 
@@ -103,44 +120,47 @@ export function GitHubBrowserLogin({ onSignedIn, host, className }: GitHubBrowse
     await wsInvoke(ACCOUNT_COMMANDS.cancelGithubAuth, {}, { timeoutMs: 5000 }).catch(() => {});
   }, [stopPolling]);
 
+  const reopen = useCallback(() => {
+    if (!authorizeUrl) return;
+    window.open(authorizeUrl, '_blank', 'noopener,noreferrer');
+  }, [authorizeUrl]);
+
   return (
     <div className={className} data-testid="github-browser-login">
       {phase === 'pending' ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-body-ui text-default" role="status">
-            Waiting for you to authorize with GitHub in your browser…
+        <div className="flex flex-col gap-3" aria-live="polite">
+          <p className="flex items-center gap-2 text-body-ui font-medium text-default" role="status">
+            <SpinnerIcon size={16} className="shrink-0 text-muted" />
+            Waiting for you to authorize…
           </p>
+          <p className="text-body-small text-muted">Finish signing in with GitHub in your browser, then return here.</p>
           <div className="flex flex-wrap items-center gap-2">
             {authorizeUrl && (
-              <a
-                href={authorizeUrl}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="inline-flex items-center gap-1 text-body-ui text-default underline underline-offset-2"
-              >
+              <Button variant="default" size="small" onClick={reopen} trailingVisual={<ArrowUpRightIcon size={14} />}>
                 Open GitHub again
-                <ArrowUpRightIcon size={14} />
-              </a>
+              </Button>
             )}
-            <Button variant="default" size="small" onClick={() => void cancel()}>
+            <Button variant="invisible" size="small" onClick={() => void cancel()}>
               Cancel
             </Button>
           </div>
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <Button
-            variant="primary"
-            size="large"
-            onClick={() => void start()}
-            aria-label="Sign in with GitHub in browser"
-            trailingVisual={<ArrowUpRightIcon size={16} />}
-          >
-            Sign in with GitHub in browser
-          </Button>
+          <div className="self-start">
+            <Button
+              variant="primary"
+              size="large"
+              onClick={() => void start()}
+              aria-label={`${label}, opens in your browser`}
+              trailingVisual={<ArrowUpRightIcon size={16} />}
+            >
+              {label}
+            </Button>
+          </div>
           {phase === 'error' && error && (
-            <p className="text-body-small text-danger" role="alert">
-              {error}
+            <p className="rounded-medium border border-danger px-3 py-2 text-body-small text-danger" role="alert">
+              <span data-selectable="true">{error}</span>
             </p>
           )}
         </div>

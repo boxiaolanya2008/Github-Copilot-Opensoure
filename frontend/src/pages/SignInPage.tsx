@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   accountStore,
   bindAccountEvents,
@@ -14,15 +14,24 @@ import { GitHubBrowserLogin } from '@/features/auth/GitHubBrowserLogin';
 import { AccountDeviceCodeView } from '@/features/auth/AccountDeviceCodeView';
 import { Button } from '@/features/auth/Button';
 import { EnterpriseAccountForm } from '@/features/auth/EnterpriseAccountForm';
-import { ArrowUpRightIcon } from '@/features/auth/icons';
+import { onboardingStore } from '@/features/onboarding/onboardingStore';
 
 type SignInPhase = 'idle' | 'enterprise' | 'login' | 'success';
 
 const BRAND_TITLE_CLASS =
   'font-[family-name:var(--font-sans-display)] text-title-medium leading-[32px] lg:text-title-large lg:leading-[44px] font-medium tracking-[-0.5px]';
 
+function resolveReturnTarget(state: unknown): string {
+  if (typeof state === 'object' && state !== null && 'from' in state) {
+    const from = (state as { from?: unknown }).from;
+    if (typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/sign-in')) return from;
+  }
+  return '/';
+}
+
 export default function SignInPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const accounts = useAccountStore((state) => state.accounts);
   const authError = useAccountStore((state) => state.authError);
   const userCode = useAccountStore((state) => state.userCode);
@@ -33,6 +42,15 @@ export default function SignInPage() {
   const sawCodeRef = useRef(false);
   const phaseRef = useRef<SignInPhase>(phase);
   phaseRef.current = phase;
+
+  const returnTarget = resolveReturnTarget(location.state);
+  const returnTargetRef = useRef(returnTarget);
+  returnTargetRef.current = returnTarget;
+
+  const finishSignIn = useCallback(() => {
+    const destination = onboardingStore.getState().hasCompletedOnboarding ? returnTargetRef.current : '/onboarding';
+    navigate(destination, { replace: true });
+  }, [navigate]);
 
   useEffect(() => {
     const unbind = bindAccountEvents();
@@ -160,7 +178,7 @@ export default function SignInPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" size="large" onClick={() => navigate('/')}>
+          <Button variant="primary" size="large" onClick={finishSignIn}>
             Continue as @{defaultAccount.login}
           </Button>
         </div>
@@ -172,66 +190,50 @@ export default function SignInPage() {
         <div className="flex flex-col gap-4">
           <h1 className="sr-only">Sign in to GitHub</h1>
           {brand}
-          <div className="flex flex-col gap-2 self-start">
-            {defaultAccount ? (
-              <>
-                <div className="flex items-center gap-3">
-                  {defaultAccount.avatarUrl && (
-                    <img src={defaultAccount.avatarUrl} alt="" width={32} height={32} className="shrink-0 rounded-full" />
-                  )}
-                  <Button variant="primary" size="large" onClick={() => navigate('/')}>
-                    Continue as @{defaultAccount.login}
-                  </Button>
-                  <Button
-                    variant="default"
-                    size="large"
-                    onClick={() => startLogin()}
-                    aria-label="Use a different account, Mod + d. Opens in a new browser tab."
-                    trailingVisual={<ArrowUpRightIcon size={16} />}
-                  >
-                    Use a different account
-                  </Button>
-                </div>
-                <p className="text-body-ui text-muted">
-                  Or{' '}
-                  <button
-                    type="button"
-                    onClick={() => setPhase('enterprise')}
-                    className="show-underlines-target text-body-ui text-default underline-offset-2 cursor-pointer hover:underline hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default bg-transparent border-none p-0"
-                  >
-                    sign in with GitHub Enterprise Cloud (*.ghe.com)
-                  </button>
-                </p>
-              </>
-            ) : (
-              <>
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <Button
-                    variant="primary"
-                    size="large"
-                    onClick={() => startLogin()}
-                    aria-label="Sign in to GitHub, Mod + d. Opens in a new browser tab."
-                    trailingVisual={<ArrowUpRightIcon size={16} />}
-                  >
-                    Sign in to GitHub
-                  </Button>
-                  <Button variant="default" size="large" onClick={() => setPhase('enterprise')}>
-                    Sign in to GitHub Enterprise Cloud (*.ghe.com)
-                  </Button>
-                </div>
-                <p className="text-body-ui text-muted">
-                  Sign-in opens your default browser. Authorize the app there, then return here to continue.
-                </p>
-              </>
+          <div className="flex flex-col gap-3">
+            {defaultAccount && (
+              <div className="flex items-center gap-3">
+                {defaultAccount.avatarUrl && (
+                  <img src={defaultAccount.avatarUrl} alt="" width={32} height={32} className="shrink-0 rounded-full" />
+                )}
+                <Button variant="primary" size="large" onClick={finishSignIn}>
+                  Continue as @{defaultAccount.login}
+                </Button>
+              </div>
+            )}
+            <GitHubBrowserLogin
+              onSignedIn={finishSignIn}
+              label={defaultAccount ? 'Use a different account' : undefined}
+            />
+            {!defaultAccount && (
+              <p className="text-body-ui text-muted">
+                Sign-in opens your default browser. Authorize the app there, then return here to continue.
+              </p>
             )}
           </div>
         </div>
-        <section className="border-t border-muted pt-4">
-          <GitHubBrowserLogin onSignedIn={() => setPhase('success')} />
-        </section>
-        <section className="border-t border-muted pt-4">
-          <CloudBrowserLogin />
-        </section>
+        <details className="group border-t border-muted pt-4" data-testid="sign-in-more-options">
+          <summary className="cursor-pointer select-none text-body-ui text-muted hover:text-default">
+            Other sign-in options
+          </summary>
+          <div className="mt-4 flex flex-col gap-5">
+            <section className="flex flex-col gap-3">
+              <h2 className="text-body-ui leading-body-ui font-semibold text-default">Use device code instead</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="default" size="medium" onClick={() => startLogin()}>
+                  Sign in with device code
+                </Button>
+                <Button variant="invisible" size="medium" onClick={() => setPhase('enterprise')}>
+                  Sign in to GitHub Enterprise Cloud (*.ghe.com)
+                </Button>
+              </div>
+            </section>
+            <section className="border-t border-muted pt-4">
+              <h2 className="mb-2 text-body-ui leading-body-ui font-semibold text-default">Cloud sign-in</h2>
+              <CloudBrowserLogin />
+            </section>
+          </div>
+        </details>
       </div>
     );
   }
