@@ -1,10 +1,11 @@
 import {
   CLOUD_API_BASE_ENV,
+  CLOUD_AUTH_RETURN_URL,
   CLOUD_ERROR_CODES,
   CLOUD_ME_PATH,
   CLOUD_TOKEN_PATH,
+  CLOUD_WEB_AUTH_PATH,
   DEFAULT_CLOUD_API_BASE,
-  buildCloudAuthUrl,
   buildCloudUrl,
   type CloudErrorCode,
   type CloudUser,
@@ -23,6 +24,7 @@ export interface CloudClientOptions {
 
 export interface CloudTokenExchangeResult {
   token: string;
+  user: CloudUser | null;
   expiresAt: string | null;
   baseUrl: string;
 }
@@ -67,7 +69,7 @@ export function normalizeCloudBaseUrl(raw: string): string {
   return trimmed;
 }
 
-// Priority: CLOUD_API_BASE env, then the stored setting, then the built-in http://kcool.work default.
+// Priority: CLOUD_API_BASE env, then the stored setting, then the built-in kcool.work default.
 export function resolveCloudBaseUrl(settingBase?: string | null, env: NodeJS.ProcessEnv = process.env): string {
   const candidates = [env[CLOUD_API_BASE_ENV], settingBase, DEFAULT_CLOUD_API_BASE];
   for (const candidate of candidates) {
@@ -76,9 +78,12 @@ export function resolveCloudBaseUrl(settingBase?: string | null, env: NodeJS.Pro
   return DEFAULT_CLOUD_API_BASE;
 }
 
-export function buildAuthUrl(options?: CloudClientOptions | string | null): string {
+export function buildAuthUrl(options?: CloudClientOptions | string | null, state?: string | null): string {
   const settingBase = typeof options === 'string' ? options : options?.baseUrl;
-  return buildCloudAuthUrl(resolveCloudBaseUrl(settingBase));
+  const params = new URLSearchParams({ return: CLOUD_AUTH_RETURN_URL });
+  const trimmedState = typeof state === 'string' ? state.trim() : '';
+  if (trimmedState) params.set('state', trimmedState);
+  return `${buildCloudUrl(resolveCloudBaseUrl(settingBase), CLOUD_WEB_AUTH_PATH)}?${params.toString()}`;
 }
 
 function extractErrorInfo(payload: unknown, fallbackText: string): { code?: string; message?: string } {
@@ -232,8 +237,8 @@ export async function exchangeTicket(ticket: string, options: CloudClientOptions
     url,
     {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ ticket: trimmed }),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+      body: new URLSearchParams({ ticket: trimmed }).toString(),
     },
     options,
     'Cloud ticket exchange',
@@ -247,7 +252,7 @@ export async function exchangeTicket(ticket: string, options: CloudClientOptions
       code,
     );
   }
-  return { token: extracted.token, expiresAt: extracted.expiresAt, baseUrl };
+  return { token: extracted.token, user: normalizeCloudUser(payload), expiresAt: extracted.expiresAt, baseUrl };
 }
 
 function findUserRecord(payload: unknown): Record<string, unknown> | null {

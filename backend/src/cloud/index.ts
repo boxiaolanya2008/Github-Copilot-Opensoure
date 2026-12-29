@@ -38,6 +38,16 @@ export {
   type OpenBrowserResult,
 } from './browser';
 export {
+  createSingleInstanceDeepLinkHandler,
+  extractDeepLinkFromArgv,
+  parseCloudDeepLink,
+  type CloudDeepLinkAcceptedPayload,
+  type CloudDeepLinkPayload,
+  type CloudDeepLinkRejectReason,
+  type SingleInstanceDeepLinkHandler,
+  type SingleInstanceDeepLinkOptions,
+} from './deepLink';
+export {
   CLOUD_ERROR_CODES,
   type CloudErrorCode,
   type CloudSession,
