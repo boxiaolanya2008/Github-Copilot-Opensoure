@@ -13,7 +13,7 @@ const HIDDEN_NAV_STORAGE_KEY = 'sidebarHiddenNavItems';
 const EXPANDED_GROUPS_STORAGE_KEY = 'sidebarExpandedGroups';
 const SECTION_EXPANDED_STORAGE_KEY = 'sidebarSectionExpanded';
 
-const DEFAULT_HIDDEN_NAV_ITEMS = ['my-copilot', 'issues', 'security', 'spaces'];
+const DEFAULT_HIDDEN_NAV_ITEMS = ['issues', 'spaces'];
 
 export interface SidebarState {
   collapsed: boolean;

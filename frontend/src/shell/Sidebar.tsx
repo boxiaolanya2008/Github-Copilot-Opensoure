@@ -9,7 +9,7 @@ import { sidebarActions, sidebarStore, SIDEBAR_WIDTH_LIMITS, useSidebarStore } f
 import type { SidebarProjectRow, SidebarUser } from './useSidebarData';
 
 const SCROLL_AREA_STYLE = {
-  '--sidebar-scroll-fade-bg': 'var(--background-color-muted)',
+  '--sidebar-scroll-fade-bg': 'var(--background-color-default)',
   '--sidebar-scroll-fade-size': '2.5rem',
 } as CSSProperties;
 
@@ -165,7 +165,13 @@ export function Sidebar({ projects, user, repositoryNames, workspaceNames }: Sid
                 ref={scrollRef}
                 data-testid="sidebar-scroll-viewport"
                 data-offscreen-pause-root="true"
-                className="relative z-base h-full overflow-x-hidden overflow-y-auto overscroll-x-none scroll-pb-(--sidebar-scroll-fade-size) rounded-none scroll-pt-(--sidebar-scroll-fade-size)"
+                data-sidebar-scroll-mask={expanded ? '' : undefined}
+                data-fade-top={expanded && scrollFade.top ? '' : undefined}
+                data-fade-bottom={expanded && scrollFade.bottom ? '' : undefined}
+                className={cx(
+                  'relative z-base h-full overflow-x-hidden overflow-y-auto overscroll-x-none scroll-pb-(--sidebar-scroll-fade-size) rounded-none',
+                  expanded && 'scroll-pt-(--sidebar-scroll-fade-size)',
+                )}
                 onScroll={updateScrollFade}
               >
                 <div className="pt-0.5 pb-4">

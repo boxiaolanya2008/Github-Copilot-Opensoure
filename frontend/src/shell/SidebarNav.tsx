@@ -38,6 +38,8 @@ const NAV_ICONS: Record<SidebarNavItemId, NavIcon> = {
   extensions: BlocksIcon,
 };
 
+const GET_STARTED_PATH = '/get-started';
+
 const NAV_ITEMS: SidebarNavItem[] = SIDEBAR_NAV_ITEMS.map((item) => ({
   id: item.id,
   label: item.label,
@@ -142,6 +144,27 @@ export function SidebarNav({ onEditSidebar }: SidebarNavProps) {
             onSelect={() => navigate(item.path)}
           />
         ))}
+        <li className="flex min-w-0 items-center">
+          <button
+            type="button"
+            data-testid="sidebar-get-started"
+            aria-current={pathname === GET_STARTED_PATH ? 'page' : undefined}
+            data-selected={pathname === GET_STARTED_PATH}
+            className={SIDEBAR_NAV_ITEM_CLASS}
+            onClick={() => navigate(GET_STARTED_PATH)}
+          >
+            <div
+              data-leading-visual="true"
+              className={cx(
+                'flex size-5 shrink-0 items-center justify-center text-muted',
+                pathname === GET_STARTED_PATH ? 'text-default' : 'text-muted',
+              )}
+            >
+              <SparklesIcon size={16} />
+            </div>
+            <span>Get started</span>
+          </button>
+        </li>
         {overflowItems.length > 0 ? (
           <li className="relative flex min-w-0 items-center">
             <button
