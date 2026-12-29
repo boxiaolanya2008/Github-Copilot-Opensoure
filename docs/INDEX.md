@@ -12,10 +12,10 @@
 | S90 | [COVERAGE.md](COVERAGE.md) | present | 资产到领域覆盖矩阵、类别统计、哈希 chunk 解析、未归类清单（`tools/audit-coverage.mjs`） |
 | S91 | [ISSUES.md](ISSUES.md) | present | Issue 记录 |
 | S92 | [PR.md](PR.md) | present | Pull Request 记录 |
-| S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛） |
+| S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛） |
 | S94 | [SPEC.md](SPEC.md) | present | v2 保真契约与线协议规格 |
 
-## 领域登记表（S01–S47）
+## 领域登记表（S01–S52）
 
 | ID | 成员 | 领域 | 状态 | research | subsystem |
 |---|---|---|---|---|---|
@@ -31,12 +31,12 @@
 | S10 | redo-10 | Composer 输入框 / NewSession | complete | [research/10-composer.md](research/10-composer.md) | [subsystems/10-composer.md](subsystems/10-composer.md) |
 | S11 | redo-11 | 工作区 | complete | [research/11-workspaces.md](research/11-workspaces.md) | [subsystems/11-workspace-picker.md](subsystems/11-workspace-picker.md)<br>[subsystems/11-workspaces.md](subsystems/11-workspaces.md) |
 | S12 | redo-12 | 终端 | complete | [research/12-terminal.md](research/12-terminal.md) | [subsystems/12-right-panel.md](subsystems/12-right-panel.md)<br>[subsystems/12-terminal.md](subsystems/12-terminal.md) |
-| S13 | redo-13 | Git / Diff 视图 | complete | [research/13-git-diff.md](research/13-git-diff.md) | [subsystems/13-canvas.md](subsystems/13-canvas.md)<br>[subsystems/13-git-diff.md](subsystems/13-git-diff.md) |
+| S13 | redo-13 | Git / Diff 视图 | complete | [research/13-git-diff.md](research/13-git-diff.md) | [subsystems/13-git-diff.md](subsystems/13-git-diff.md) |
 | S14 | redo-14 | Pull Requests | complete | [research/14-pulls.md](research/14-pulls.md) | [subsystems/14-pulls.md](subsystems/14-pulls.md) |
 | S15 | redo-15 | Issues / My Work / Inbox | complete | [research/15-work-items.md](research/15-work-items.md) | [subsystems/15-inbox-mywork.md](subsystems/15-inbox-mywork.md)<br>[subsystems/15-work-items.md](subsystems/15-work-items.md) |
 | S16 | redo-16 | 仓库与代码浏览 | complete | [research/16-repositories.md](research/16-repositories.md) | [subsystems/16-repositories.md](subsystems/16-repositories.md) |
 | S17 | redo-17 | 文件查看器 / 编辑器 | complete | [research/17-viewers.md](research/17-viewers.md) | [subsystems/17-viewers.md](subsystems/17-viewers.md) |
-| S18 | redo-18 | Spaces 画布宿主 / 3D 场景 | complete | [research/18-canvas.md](research/18-canvas.md) | [subsystems/18-canvas.md](subsystems/18-canvas.md) |
+| S18 | redo-18 | Spaces 画布宿主 / 3D 场景 | complete | [research/18-canvas.md](research/18-canvas.md) | [subsystems/13-canvas.md](subsystems/13-canvas.md)<br>[subsystems/18-canvas.md](subsystems/18-canvas.md) |
 | S19 | redo-19 | 工作流 / 云项目 / 软件工厂 / Takeoff | complete | [research/19-workflows.md](research/19-workflows.md) | [subsystems/19-workflows.md](subsystems/19-workflows.md) |
 | S20 | redo-20 | 扩展 / MCP / 技能 / 连接器 | complete | [research/20-extensions.md](research/20-extensions.md) | [subsystems/20-extensions.md](subsystems/20-extensions.md) |
 | S21 | redo-21 | 语音与 Dispatch | complete | [research/21-voice.md](research/21-voice.md) | [subsystems/21-voice.md](subsystems/21-voice.md) |
@@ -66,5 +66,10 @@
 | S45 | redo-45 | 独立登录与引导页 | complete | [research/45-auth-pages.md](research/45-auth-pages.md) | [subsystems/45-auth-pages.md](subsystems/45-auth-pages.md) |
 | S46 | redo-46 | UI 交互修复（composer 弹层 / 设置滚动 / 下拉组件） | complete | [research/46-ui-fixes.md](research/46-ui-fixes.md) | [subsystems/46-ui-fixes.md](subsystems/46-ui-fixes.md) |
 | S47 | redo-47 | 第二轮视觉 QA | complete | [research/47-visual-qa-round2.md](research/47-visual-qa-round2.md) | [subsystems/47-visual-qa-round2.md](subsystems/47-visual-qa-round2.md) |
+| S48 | redo-48 | 账户菜单与云端账户分区 | partial | — | [subsystems/48-account-menu.md](subsystems/48-account-menu.md) |
+| S49 | redo-49 | GitHub OAuth 浏览器登录（统一配置） | missing | — | — |
+| S50 | redo-50 | 登录门禁（RequireAuth） | missing | — | — |
+| S51 | redo-51 | 原生文件夹选择器 | missing | — | — |
+| S52 | redo-52 | 第三轮视觉 QA | missing | — | — |
 
-汇总（生成日期 2026-12-29）：complete 47 / partial 0 / missing 0。
+汇总（生成日期 2026-12-29）：complete 47 / partial 1 / missing 4。
