@@ -2,6 +2,23 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.2.0] - 2026-12-29 — 第二轮收敛：UI 交互修复、独立登录/引导入口与 kcool.work 云端架构
+
+### Added
+- **云端浏览器认证（S43）**：`shared/src/domain/cloud.ts`（`CLOUD_COMMANDS`、云端记录类型与端点常量）、后端 `cloud_auth_start` / `cloud_auth_complete` / `cloud_auth_cancel` / `cloud_status` / `cloud_me` / `cloud_logout` 与云端数据命令、SQLite 云会话存储、跨平台打开系统浏览器、前端 `features/cloudAuth`（`CloudBrowserLogin`、`myapp://auth` 深链解析与回调捕获）、kcool.work 开发期假服务 `scripts/dev-cloud-fake.mjs` 与 `scripts/smoke-cloud.mjs`；默认 `http://kcool.work`，可用 `CLOUD_API_BASE` 覆盖。
+- **云端界面（S44）**：`stores/cloudStore.ts` 与 `features/cloud` 公共组件（`CloudConnectionGate` / 空态 / 加载 / 错误）；补齐云端项目、工作流运行、Takeoff、Dreaming、项目壳层（`ProjectShellView`）与软件工厂界面，替换 `CloudNotConnected` 死路占位；新增云端路由 `/cloud-projects`、`/cloud/:workflowId/:runId?`、`/takeoff`、`/projects/:projectId`、`/software-factories`、`/dreaming/:accountId/:scope/:runId`。
+- **独立登录与引导页（S45）**：新增独立 `/sign-in` 页面（GitHub 设备码登录 + 浏览器云端登录入口）；恢复完整独立 `/onboarding` 引导流并可强制重新进入；首页精简为原版内容并链接到独立登录/引导页。
+- **UI 交互修复（S46）**：Composer 菜单通过 portal 渲染到视口顶层（向上展开不再叠在输入栏内）；设置弹窗内容区与导航可正常滚动且滚动条按需显示；新增 GitHub Primer 风格自定义 `Select`（listbox 键盘导航 / portal 定位 / aria）并在设置页与模型提供商选择器中替换原生 `<select>`。
+- **第二轮视觉 QA（S47）**：`docs/research/47-visual-qa-round2.md`、`docs/subsystems/47-visual-qa-round2.md` 与 `docs/qa/round2/` 核对清单及截图。
+
+### Changed
+- `tools/audit-coverage.mjs`：`DOMAINS` 登记 S43 `cloud-auth`、S44 `cloud-ui`、S45 `auth-pages`、S46 `ui-fixes`、S47 `visual-qa-round2`；重新生成 `docs/COVERAGE.md` 与 `docs/INDEX.md`（S01–S47）。
+- `README.md` / `README-ZH.md`：补充独立路由、云端页面、`CLOUD_API_BASE` 环境变量与云端登录协议说明。
+- 登录/引导/云端界面 i18n 文案补充与校对；新增云端深链/store 测试、登录页测试与冒烟脚本、Composer 菜单与 Select 控件测试。
+
+### Notes
+- 本轮各任务的 Issue / PR 编号由协调者合并后统一登记至 `docs/ISSUES.md` 与 `docs/PR.md`；S43–S47 的 research/subsystem 文档随对应分支合并后，重跑 `node tools/audit-coverage.mjs --write --write-index` 即转为 `complete`。
+
 ## [3.1.0] - 2026-12-29 — T30 原生/UI 部件对齐、文档审计与仓库约定收尾
 
 ### Added

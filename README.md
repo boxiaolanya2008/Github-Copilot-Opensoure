@@ -32,6 +32,19 @@ npm test           # vitest suites
 npm run build      # frontend production build
 ```
 
+## Auth, routes and cloud access
+
+- Standalone routes: `/sign-in` (GitHub device flow + browser cloud sign-in), `/onboarding` (welcome /
+  enterprise / authorize / repositories / health check), `/get-started` (original Get Started checklist).
+- Cloud pages: `/cloud-projects`, `/cloud/:workflowId/:runId?`, `/takeoff`, `/takeoff/:projectId`,
+  `/projects/:projectId`, `/software-factories`, `/dreaming/:accountId/:scope/:runId`. They use
+  `CloudConnectionGate` and send unauthenticated users to `/sign-in`.
+- Browser cloud sign-in talks to a kcool.work-compatible API over plain HTTP: the app opens
+  `${CLOUD_API_BASE}/index.php?return=myapp://auth`, receives a one-time `ticket` via the `myapp://auth`
+  redirect, exchanges it at `/api/token.php`, and calls `/api/me.php` with `Authorization: Bearer <token>`.
+  Set `CLOUD_API_BASE` to override the default `http://kcool.work` (backend `cloud.*` commands and the
+  dev fake `scripts/dev-cloud-fake.mjs`).
+
 ## Process
 
 1. Read-only `[planner]` members survey every file in `github-app-no-soure/` and write
