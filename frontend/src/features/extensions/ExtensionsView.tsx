@@ -2,14 +2,18 @@ import { useEffect, useMemo } from 'react';
 import {
   EXTENSION_FILTERS,
   EXTENSION_SECTION_ORDER,
+  EXTENSION_SURFACES,
   EXTENSION_TYPE_DESCRIPTIONS,
-  EXTENSION_TYPE_EMPTY_MESSAGES,
   EXTENSION_TYPE_LABELS,
+  EXTENSION_TYPE_LEARN_MORE,
+  extensionEmptyMessage,
   filterLabel,
   filterMatchesType,
+  filterSearchLabel,
   matchesExtensionQuery,
   type ExtensionFilter,
   type ExtensionItem,
+  type ExtensionSurface,
   type ExtensionType,
 } from '@shared/domain/extensions';
 import {
@@ -34,25 +38,37 @@ import { PopoverMenu, type PopoverAction } from './PopoverMenu';
 
 function SectionHeader({
   id,
-  label,
-  description,
+  type,
   count,
   action,
 }: {
   id: string;
-  label: string;
-  description: string;
+  type: ExtensionType;
   count?: number;
   action?: { label: string; onClick: () => void };
 }) {
+  const learnMore = EXTENSION_TYPE_LEARN_MORE[type];
   return (
     <div className="flex items-start justify-between gap-3 border-b border-muted pb-3">
       <div className="min-w-0 flex-1">
         <h2 id={id} className="flex items-center gap-2 text-title-small font-semibold text-default">
-          <span>{label}</span>
+          <span>{EXTENSION_TYPE_LABELS[type]}</span>
           {count !== undefined ? <span className="text-caption font-normal text-muted">{count}</span> : null}
         </h2>
-        <p className="mt-0.5 text-body-small text-muted">{description}</p>
+        <p className="mt-0.5 text-body-small text-muted">
+          {EXTENSION_TYPE_DESCRIPTIONS[type]}{' '}
+          {learnMore ? (
+            <a
+              href={learnMore}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Learn more. Opens in a new browser tab."
+              className="inline-flex items-center gap-0.5 text-link hover:underline focus-visible:rounded-small focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+            >
+              Learn more
+            </a>
+          ) : null}
+        </p>
       </div>
       {action ? (
         <button
@@ -67,9 +83,28 @@ function SectionHeader({
   );
 }
 
+function TypeFilterMenu({ filter, onSelect }: { filter: ExtensionFilter; onSelect: (next: ExtensionFilter) => void }) {
+  const options: PopoverAction[] = EXTENSION_FILTERS.map((entry) => ({
+    key: entry.id,
+    label: entry.label,
+    description: entry.description,
+    onClick: () => onSelect(entry.id),
+  }));
+  return (
+    <PopoverMenu
+      label={`Filter by type: ${filterLabel(filter)}`}
+      testId="customize-type-filter-trigger"
+      trigger={<span className="whitespace-nowrap text-muted">{filterLabel(filter)}</span>}
+      triggerClassName="inline-flex h-7 items-center gap-1 rounded-medium border border-default bg-button-default-rest px-2.5 text-body-small font-medium text-default hover:bg-button-default-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+      actions={options}
+    />
+  );
+}
+
 export function ExtensionsView() {
   const items = useExtensionStore(extensionSelectors.items);
   const pending = useExtensionStore(extensionSelectors.pending);
+  const surface = useExtensionStore(extensionSelectors.surface);
   const filter = useExtensionStore(extensionSelectors.filter);
   const searchQuery = useExtensionStore(extensionSelectors.searchQuery);
   const dialog = useExtensionStore(extensionSelectors.dialog);
@@ -103,14 +138,14 @@ export function ExtensionsView() {
     return map;
   }, [filteredItems]);
 
-  const counts = useMemo(() => {
-    const base: Record<ExtensionType, number> = { mcp: 0, skill: 0, extension: 0, connector: 0 };
-    for (const item of items) base[item.type] += 1;
-    return base;
-  }, [items]);
-
   const totalItems = items.length;
-  const visibleTypes = EXTENSION_SECTION_ORDER.filter((type) => filter === 'all' || type === filter);
+  const visibleTypes = EXTENSION_SECTION_ORDER.filter(
+    (type) => filter === 'all' || type === filter || (filter === 'mcp' && type === 'connector'),
+  );
+
+  const setSurface = (next: ExtensionSurface) => {
+    extensionStore.setState({ surface: next, searchQuery: '' });
+  };
 
   const setFilter = (next: ExtensionFilter) => {
     extensionStore.setState({ filter: next });
@@ -146,8 +181,22 @@ export function ExtensionsView() {
       : null;
 
   const addActions: PopoverAction[] = [
-    { key: 'mcp', label: 'Add MCP server…', onClick: () => openDialog({ kind: 'add-mcp' }) },
-    { key: 'extension', label: 'Add extension…', onClick: () => openDialog({ kind: 'add-entry' }) },
+    {
+      key: 'mcp',
+      label: 'MCP Server…',
+      onClick: () => {
+        setSurface('installed');
+        openDialog({ kind: 'add-mcp' });
+      },
+    },
+    {
+      key: 'extension',
+      label: 'Extension…',
+      onClick: () => {
+        setSurface('installed');
+        openDialog({ kind: 'add-entry' });
+      },
+    },
   ];
 
   const retryLoad = () => {
@@ -155,43 +204,51 @@ export function ExtensionsView() {
     void loadExtensions();
   };
 
-  const showMarketplace = filter === 'all' || filter === 'extension';
+  const browseCatalog = () => setSurface('discover');
 
   return (
     <div className="@container flex h-full min-h-0 flex-col overflow-hidden bg-default">
-      <header className="flex shrink-0 flex-col gap-3 border-b border-muted px-6 py-4" data-customize-header="">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-title-medium font-semibold text-default">Customize</h1>
+      <header
+        className="sticky top-0 z-raised flex min-h-11 shrink-0 items-center gap-2 border-b border-muted bg-default pr-[var(--view-header-trailing-inset,12px)] pl-[var(--content-leading-inset)]"
+        data-content-leading-inset=""
+      >
+        <h1 className="sr-only">Customize</h1>
+        <div className="@container min-w-0 flex-1">
           <div
-            role="tablist"
-            aria-label="Customize filters"
-            data-customize-category-tabs-root=""
-            className="flex min-w-0 flex-1 flex-wrap items-center gap-1"
+            className="flex min-w-0 items-center justify-end gap-2 @max-[26rem]:flex-wrap @max-[26rem]:items-stretch @max-[26rem]:gap-y-2"
+            data-customize-category-header-row=""
           >
-            {EXTENSION_FILTERS.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                role="tab"
-                aria-selected={filter === entry.id}
-                onClick={() => setFilter(entry.id)}
-                className={`inline-flex h-7 items-center rounded-medium px-2.5 text-body-ui font-medium focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default ${
-                  filter === entry.id ? 'bg-neutral-muted text-default' : 'text-muted hover:text-default'
-                }`}
+            <div className="min-w-0 flex-1" data-customize-category-drag-region="">
+              <div
+                role="tablist"
+                aria-label="Customize sections"
+                data-customize-category-tabs-root=""
+                className="flex min-w-0 items-center gap-1 @max-[26rem]:py-0"
               >
-                {entry.label}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="relative">
+                {EXTENSION_SURFACES.map((entry) => (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={surface === entry.id}
+                    onClick={() => setSurface(entry.id)}
+                    className={`inline-flex h-7 shrink-0 items-center rounded-medium px-2.5 text-body-ui font-medium focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default ${
+                      surface === entry.id ? 'bg-neutral-muted text-default' : 'text-muted hover:text-default'
+                    }`}
+                  >
+                    {entry.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="relative w-64 shrink-0 @max-[26rem]:order-last @max-[26rem]:w-full @max-[26rem]:basis-full @max-[34rem]:w-48 @[48rem]:w-80 @[64rem]:w-96">
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(event) => extensionStore.setState({ searchQuery: event.target.value })}
-                placeholder={searchPlaceholder(filter)}
-                aria-label={searchAriaLabel(filter)}
-                className="h-8 w-64 rounded-medium border border-default bg-default pl-2.5 pr-7 text-body-ui text-default"
+                placeholder={searchPlaceholder(surface, filter)}
+                aria-label={searchAriaLabel(surface, filter)}
+                className="h-8 w-full rounded-medium border border-default bg-default pl-2.5 pr-7 text-body-ui text-default"
               />
               {searchQuery ? (
                 <button
@@ -204,32 +261,43 @@ export function ExtensionsView() {
                 </button>
               ) : null}
             </div>
-            <PopoverMenu
-              label="Add"
-              testId="extensions-add-menu-trigger"
-              triggerClassName="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-medium bg-button-primary-rest px-2 text-body-ui font-medium text-on-emphasis hover:bg-button-primary-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-              trigger={
-                <span className="inline-flex items-center gap-1">
-                  <span aria-hidden="true">＋</span>
-                  <span>Add</span>
-                </span>
-              }
-              actions={addActions}
-            />
+            <div className="flex shrink-0 items-center gap-2 @max-[26rem]:max-w-full @max-[26rem]:flex-wrap @max-[26rem]:justify-end">
+              <PopoverMenu
+                label="Add extension"
+                testId="extensions-add-menu-trigger"
+                triggerClassName="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-medium bg-button-primary-rest px-2 text-body-ui font-medium text-on-emphasis hover:bg-button-primary-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                trigger={
+                  <span className="inline-flex items-center gap-1">
+                    <span aria-hidden="true">＋</span>
+                    <span>Add</span>
+                  </span>
+                }
+                actions={addActions}
+              />
+            </div>
           </div>
         </div>
-        {actionError ? (
-          <p role="alert" className="text-body-ui text-danger" data-selectable="true">
-            {actionError}
-          </p>
-        ) : null}
       </header>
 
+      {actionError ? (
+        <p role="alert" className="shrink-0 border-b border-muted px-6 py-2 text-body-ui text-danger" data-selectable="true">
+          {actionError}
+        </p>
+      ) : null}
+
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-        {status === 'error' ? (
-          <div className="flex flex-col items-center gap-3 py-16 text-center">
-            <h2 className="text-title-small font-semibold text-default">Couldn’t load extensions</h2>
-            <p className="text-body-ui text-muted">{error}</p>
+        {surface === 'discover' ? (
+          <div className="flex flex-col gap-6">
+            <MarketplaceSearch />
+          </div>
+        ) : surface === 'organization' ? (
+          <p className="py-8 text-center text-body-ui text-muted">Your organization hasn’t shared any plugins.</p>
+        ) : status === 'error' ? (
+          <div className="flex flex-col items-start gap-2 py-4">
+            <h2 className="text-body-ui font-semibold text-default">Couldn’t load extensions</h2>
+            <p className="text-body-ui text-muted" data-selectable="true">
+              {error}
+            </p>
             <button
               type="button"
               onClick={retryLoad}
@@ -240,46 +308,41 @@ export function ExtensionsView() {
           </div>
         ) : status === 'loading' && items.length === 0 ? (
           <p className="py-8 text-center text-body-ui text-muted">Loading extensions…</p>
+        ) : totalItems === 0 && !queryActive ? (
+          <div className="flex flex-col items-center gap-3 py-16 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-neutral-muted text-muted">
+              <span aria-hidden="true">＋</span>
+            </span>
+            <div>
+              <p className="text-body-ui font-medium text-default">Nothing installed</p>
+              <p className="mt-1 text-caption text-muted">
+                Browse the catalog to find MCP servers, plugins, skills, extensions, and canvases.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={browseCatalog}
+              className="mt-2 inline-flex h-8 items-center rounded-medium bg-button-primary-rest px-3 text-body-ui font-medium text-on-emphasis hover:bg-button-primary-hover"
+            >
+              Browse catalog
+            </button>
+          </div>
         ) : (
           <div className="flex flex-col gap-9">
-            {totalItems === 0 && !queryActive ? (
-              <div className="flex flex-col items-center gap-3 py-10 text-center">
-                <span className="flex size-12 items-center justify-center rounded-full bg-neutral-muted text-muted">
-                  <span aria-hidden="true">＋</span>
-                </span>
-                <div>
-                  <p className="text-body-ui font-medium text-default">Nothing configured yet</p>
-                  <p className="mt-1 text-caption text-muted">
-                    Add an MCP server or an extension, or place a SKILL.md in ~/.copilot/skills or .github/skills.
-                  </p>
-                </div>
-                <div className="mt-2 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openDialog({ kind: 'add-mcp' })}
-                    className="inline-flex h-8 items-center rounded-medium bg-button-primary-rest px-3 text-body-ui font-medium text-on-emphasis hover:bg-button-primary-hover"
-                  >
-                    Add MCP server
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openDialog({ kind: 'add-entry' })}
-                    className="inline-flex h-8 items-center rounded-medium border border-default bg-button-default-rest px-3 text-body-ui font-medium text-default hover:bg-button-default-hover"
-                  >
-                    Add extension
-                  </button>
-                </div>
-              </div>
-            ) : null}
+            <div className="flex items-center justify-end">
+              <TypeFilterMenu filter={filter} onSelect={setFilter} />
+            </div>
 
             {queryActive && filteredItems.length === 0 ? (
               <div className="flex flex-col items-center gap-3 py-8 text-center">
-                <h3 className="text-body-ui font-medium text-default">No results</h3>
-                <p className="text-body-ui text-muted">Nothing in {filterLabel(filter).toLowerCase()} matches “{searchQuery.trim()}”.</p>
+                <h3 className="text-body-ui font-semibold text-default">No results</h3>
+                <p className="text-body-ui text-muted">
+                  No {filterSearchLabel(filter)} match "{searchQuery.trim()}".
+                </p>
                 <button
                   type="button"
                   onClick={() => extensionStore.setState({ searchQuery: '' })}
-                  className="inline-flex h-7 items-center rounded-medium border border-default px-2.5 text-body-small font-medium text-default"
+                  className="inline-flex h-7 items-center rounded-medium border border-default bg-button-default-rest px-2.5 text-body-small font-medium text-default hover:bg-button-default-hover"
                 >
                   Clear search
                 </button>
@@ -293,16 +356,10 @@ export function ExtensionsView() {
                     : type === 'extension'
                       ? { label: 'Add extension', onClick: () => openDialog({ kind: 'add-entry' }) }
                       : undefined;
-                const headingId = `extensions-${type}-heading`;
+                const headingId = `installed-${type}-heading`;
                 return (
                   <section key={type} className="flex flex-col" aria-labelledby={headingId}>
-                    <SectionHeader
-                      id={headingId}
-                      label={EXTENSION_TYPE_LABELS[type]}
-                      description={EXTENSION_TYPE_DESCRIPTIONS[type]}
-                      count={sectionItems.length > 0 ? sectionItems.length : undefined}
-                      action={addAction}
-                    />
+                    <SectionHeader id={headingId} type={type} count={sectionItems.length > 0 ? sectionItems.length : undefined} action={addAction} />
                     {sectionItems.length > 0 ? (
                       <ul role="list" aria-labelledby={headingId} className="divide-y divide-muted rounded-medium border border-muted">
                         {sectionItems.map((item) => (
@@ -319,10 +376,9 @@ export function ExtensionsView() {
                       </ul>
                     ) : (
                       <div className="flex flex-col items-center gap-3 py-8 text-center">
-                        <p className="text-body-ui text-muted">
-                          {type === 'connector' ? connectorNote : EXTENSION_TYPE_EMPTY_MESSAGES[type]}
-                        </p>
-                        {addAction && totalItems > 0 ? (
+                        <p className="text-body-ui text-muted">{extensionEmptyMessage(type)}</p>
+                        {type === 'connector' ? <p className="text-caption text-muted">{connectorNote}</p> : null}
+                        {addAction ? (
                           <button
                             type="button"
                             onClick={addAction.onClick}
@@ -337,25 +393,9 @@ export function ExtensionsView() {
                 );
               })
             )}
-
-            {showMarketplace ? <MarketplaceSearch /> : null}
           </div>
         )}
       </div>
-
-      <footer
-        className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-muted px-6 py-2 text-caption text-muted"
-        data-extensions-footer=""
-      >
-        <span>
-          {counts.mcp} MCP servers · {counts.skill} skills · {counts.extension} extensions · {counts.connector} connectors
-        </span>
-        <span>
-          {totalItems === 0
-            ? 'Not configured — add an MCP server, extension, or SKILL.md to get started.'
-            : 'Connectors not configured.'}
-        </span>
-      </footer>
 
       {dialog?.kind === 'add-mcp' ? (
         <McpServerDialog item={null} onSubmit={handleSubmitMcp} onClose={closeDialog} />

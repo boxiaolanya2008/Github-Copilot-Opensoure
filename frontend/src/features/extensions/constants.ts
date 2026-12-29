@@ -1,4 +1,4 @@
-import type { ExtensionFilter, ExtensionItem, McpServerStatus } from '@shared/domain/extensions';
+import type { ExtensionFilter, ExtensionItem, ExtensionSurface, McpServerStatus } from '@shared/domain/extensions';
 import { EXTENSION_SECTION_ORDER, EXTENSION_TYPE_LABELS, filterSearchLabel } from '@shared/domain/extensions';
 
 export const SECTION_ORDER = EXTENSION_SECTION_ORDER;
@@ -31,12 +31,16 @@ export function canToggleItem(item: ExtensionItem): boolean {
   return item.type !== 'connector';
 }
 
-export function searchPlaceholder(filter: ExtensionFilter): string {
-  if (filter === 'all') return 'Search MCP servers, skills and extensions…';
-  return `Search ${filterSearchLabel(filter)}…`;
+export function searchPlaceholder(surface: ExtensionSurface, filter: ExtensionFilter): string {
+  const label = filterSearchLabel(filter);
+  if (surface === 'organization') return 'Search your organization’s plugins…';
+  if (surface === 'installed') return filter === 'all' ? 'Search installed…' : `Search installed ${label}…`;
+  return filter === 'all' ? 'Search MCP servers, plugins, skills and more…' : `Search ${label}…`;
 }
 
-export function searchAriaLabel(filter: ExtensionFilter): string {
-  if (filter === 'all') return 'Search MCP servers, skills and extensions';
-  return `Search ${filterSearchLabel(filter)}`;
+export function searchAriaLabel(surface: ExtensionSurface, filter: ExtensionFilter): string {
+  const label = filterSearchLabel(filter);
+  if (surface === 'organization') return 'Search your organization’s plugins';
+  if (surface === 'installed') return filter === 'all' ? 'Search installed integrations' : `Search installed ${label}`;
+  return filter === 'all' ? 'Search MCP servers, plugins, skills and more' : `Search ${label}`;
 }

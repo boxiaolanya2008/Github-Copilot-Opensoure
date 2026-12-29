@@ -35,9 +35,11 @@
 
 ### 2.1 标题、分区标签、类型筛选
 
-- 标题：`Customize`
-- 顶部分区标签（`aria-label="Customize sections"`，`data-customize-category-tabs-root`）：`Browse`、`Installed`、`From your organization`
-- 类型筛选（`All types`）：`All types` / `MCP` / `Plugins` / `Skills` / `Extensions` / `Canvas`
+- 标题：`Customize`（分类标签存在时为 `sr-only` 的 `h1`，位于 header 内）
+- 顶部 header 来自 `category-header-shell-B6tDPWBo.js`：`header` 含 `data-customize-category-header-row`、`data-customize-category-drag-region`，搜索框宽度 `w-64 @max-[34rem]:w-48 @[48rem]:w-80 @[64rem]:w-96`
+- 顶部分区标签（`aria-label="Customize sections"`，`data-customize-category-tabs-root`）：`Browse`（`discover`）、`Installed`（`installed`）、`From your organization`（`organization`）
+- 类型筛选（`All types`，触发器 `aria-label="Filter by type: <label>"`、`data-testid="customize-type-filter-trigger"`）：`All types` / `MCP` / `Plugins` / `Skills` / `Extensions` / `Canvas`
+- 连接器不单独作为筛选项，`connector` 条目在 `MCP` 筛选中显示（原版 `Dl`：`e===connector ? t===mcp : e===t`）
 - 类型描述：
   - MCP：`External tools and data for agents.`
   - Plugins：`Preconfigured Copilot capabilities.`
@@ -55,17 +57,18 @@
 ### 2.2 Header 动作菜单
 
 - 添加按钮：`Add`（`aria-label="Add extension"`，`data-testid="extensions-add-menu-trigger"`）
-  - `MCP Server…`
-  - `Plugin…`
-  - `Skill` → `Install…` / `Create…`
-  - `Canvas from URL…`
+  - `MCP Server…`（`data-testid="extensions-add-menu-mcp"`）
+  - `Plugin…`（`data-testid="extensions-add-menu-plugin"`）
+  - `Skill` → `Install…` / `Create…`（`extensions-add-menu-skill` / `extensions-add-menu-install-skill` / `extensions-add-menu-skills`）
+  - `Canvas from URL…`（`data-testid="extensions-add-menu-canvas"`）
 - 头部溢出菜单：`Install plugin…`、`Manage marketplaces…`
 
 ### 2.3 列表区（Installed）
 
-- 分区标题：原版 `MCP Servers` / `Plugins` / `Skills` / `Extensions` / `Canvas` / `Connectors`
-- 分区标题行包含描述与 `Learn more`（`aria-label="Learn more. Opens in a new browser tab."`）、数量、操作按钮
+- 分区标题（`Sg` 定义）：`MCP Servers` / `Plugins` / `Skills` / `Extensions` / `Canvas` / `Connectors`
+- 分区标题行包含描述与 `Learn more`（`aria-label="Learn more. Opens in a new browser tab."`，链接 github docs）、数量、操作按钮
 - 空态：`You don’t have any <emptyLabel> installed.`（`MCP servers` / `plugins` / `skills` / `extensions` / `canvas extensions` / `connectors`）
+- 搜索无结果（`pf` 组件）：标题 `No results`，正文 `No <resourceLabel> match "<query>".`，按钮 `Clear search`（原版使用直引号）
 - 整页空态：`Nothing installed` / `Browse the catalog to find MCP servers, plugins, skills, extensions, and canvases.` / `Browse catalog`
 - 组织空态：`Your organization hasn’t shared any plugins.`
 - 失败态：`Couldn’t load extensions`、`Couldn’t load MCP servers`、`Couldn’t load canvas extensions`、`Couldn’t load connectors.`、`Loading plugins…`、`Loading extensions…`、`Retry`
@@ -94,13 +97,13 @@
 
 ### 2.6 MCP 表单（Add / Edit server）
 
-- 标题：`Add MCP server` / `Edit server`，提交按钮 `Add server` / `Save`，取消 `Cancel`
-- 字段与文案：
+- 标题：外层 `Add MCP server`，表单标题 `Edit server` / `Add server`；提交按钮 `Add server` / `Save`，取消 `Cancel`
+- 字段与文案（`useMcpCatalogPolicy-D411cqo4.js`）：
   - `Name`；错误 `Use a name with at most 100 characters.`
-  - `Type`：`Local` / `HTTP` / `SSE`
-  - Local：`Command`（placeholder `npx`）；错误 `Error: Command is required.`；`Arguments`（说明 `Separate arguments with spaces, or enter a JSON array if an argument contains spaces or is empty.`）
-  - HTTP / SSE：`URL`（placeholder `https://…`；说明 `Enter a public HTTPS MCP URL without credentials or a fragment.`）
-  - `Advanced configuration`：`Environment variables`（`Set environment variables for the server process.`）、`Headers`（`Send additional headers with each request.`）、`Timeout`（`Seconds`）、`Authentication type`（`No authentication` / `OAuth`）、`Availability`（`This computer` / `All environments`；非 OAuth 说明 `Only OAuth servers can be available in all environments.`）
+  - `Type`：`Local` / `HTTP` / `SSE`（`Ki = {local:'Local', http:'HTTP', sse:'SSE'}`）
+  - Local：`Command`（placeholder `npx`）；错误 `Error: Command is required.`；`Arguments`（optional，placeholder `/tmp`，说明 `Separate arguments with spaces, or enter a JSON array if an argument contains spaces or is empty.`）
+  - HTTP / SSE：`URL`（placeholder `https://api.example.com/mcp/`；说明 `Enter a public HTTPS MCP URL without credentials or a fragment.`；错误前缀 `Error: `）
+  - `Advanced configuration`（折叠区，可选字段）：`Environment variables`（optional，`API_KEY` / `your-api-key`，说明 `Set environment variables for the server process.`）、`Headers`（optional，`X-Example` / `value`，说明 `Send additional headers with each request.`）、`Timeout`（optional，`Seconds`）、`Authentication type`（`No authentication` / `OAuth`）、`Availability`（`This computer` / `All environments`；非 OAuth 说明 `Only OAuth servers can be available in all environments.`，已添加后 `Availability can't be changed after adding a server.`）
 - Add server 选择器（McpSettingsView）：`Add server`、`Search MCP servers...`、`No matching MCP servers found`、`Add custom server`、`Add MCP server`
 - 原版目录预置配置：
   - `microsoft/markitdown`：local，`uvx markitdown-mcp`
@@ -173,10 +176,21 @@
 - 技能身份（`globalSkillIdentity`）：`{ name, source, projectPath, path }`，排序键 `JSON.stringify([name, source, projectPath ?? '', path ?? ''])`。
 - 技能来源目录与显示名（`extensionHelpers`）：`builtin → Built-in`、`personal → Personal`、`project → Project: <project>`、`plugin → Plugin: <pluginName>`、`remote → Remote`、默认 `Other`。
 - 插件来源文案：`Marketplace: <marketplace>`、`GitHub: <owner/repo>`、`Built-in`。
-- Featured 数据 14 条（4 MCP、2 Plugins、2 Skills、6 Canvas）已完整收录到 `FEATURED_ITEMS`，图标全部指向 `frontend/public/featured-assets/`、`mcp-icons/` 等真实存在的文件。
+- Featured 数据（`extensionsFeatured`：4 MCP、2 Plugins、2 Skills、6 Canvas）在原版 bundle 中存在，当前实现不加载演示推荐数据。
 
 ## 5. 与计划的差异 / 缺口
 
-- 原版 `ExtensionsView` 包含完整目录搜索（GitHub 目录分页、限流倒计时、技能安装审核、canvas 安装、MCP 同意弹窗、插件操作进度浮层）。本切片实现了核心浏览/已安装/组织分区、类型筛选、搜索、Featured、列表行、安装/卸载/启用/配置/连接器/MCP 表单/市场管理；目录远程搜索与技能安装审核流程未还原，留作后续补齐。
-- 原版 `McpSettingsView` 用在设置页（R06），本切片的 `McpServerDialog` 复刻了它的 Add server 文案与字段，但未直接复用其选择器组件。
+- 原版 `ExtensionsView` 包含完整目录搜索（GitHub 目录分页、限流倒计时、技能安装审核、canvas 安装、MCP 同意弹窗、插件操作进度浮层）。本切片实现了核心的 `Installed` 列表与 `Browse`/`From your organization` 分区、类型筛选、搜索、列表行、安装/卸载/启用/配置/连接器说明/MCP 表单与 GitHub 仓库搜索；插件市场化、Skills 安装审核、Canvas 安装、Featured 推荐和目录远程分页未还原，`Browse` 仅提供真实 GitHub 仓库搜索，`From your organization` 固定显示空态 `Your organization hasn’t shared any plugins.`。
+- 原版 `McpSettingsView` 用在设置页（R06）；本切片的 `McpServerDialog` 复刻了它的表单字段、标题与校验文案（`Local`/`HTTP`/`SSE`、`Advanced configuration`、`Enter a public HTTPS MCP URL without credentials or a fragment.`），但未实现 Add server 选择器（目录预置项）以及 `Authentication type` / `Availability` 字段（当前配置契约不持久化这两个属性，避免假 UI）。
+- 原版类型筛选含 `Plugins` 与 `Canvas`；本切片数据模型只有 MCP / Skills / Extensions / Connectors，筛选器相应为 `All types` / `MCP` / `Skills` / `Extensions`，连接器条目归入 `MCP` 筛选。
+- 原版 `Add` 菜单含 `Plugin…`、`Skill` 子菜单与 `Canvas from URL…`；本切片仅提供 `MCP Server…` 与 `Extension…`（真实可保存的配置），其余菜单项与头部 `Manage marketplaces…` 未实现。
 - 契约要求的通用命令（`extensions_list` / `extensions_install` / `extensions_uninstall` / `extensions_set_enabled` / `mcp_list_servers` / `mcp_save_server` / `connectors_list` / `skills_list`）与上述原版命令在 `backend/src/commands/extensions.ts` 同时注册，原版命令名作为别名。
+
+## 6. 实现对齐记录（2026-12-29）
+
+- Header 按 `category-header-shell` 重构：`sr-only` 标题 `Customize`、`role="tablist" aria-label="Customize sections"` 的 `Browse` / `Installed` / `From your organization` 标签、`data-customize-category-header-row` / `data-customize-category-drag-region` / `data-customize-category-tabs-root`、响应式搜索宽度 class。
+- 搜索 placeholder / aria-label 按原版 `Or`/`jr` 规则随 surface 与 filter 变化；类型筛选用 Popover 下拉，`aria-label="Filter by type: <label>"` 与 `data-testid="customize-type-filter-trigger"`。
+- 分区标题改为 `MCP Servers` / `Skills` / `Extensions` / `Connectors`，含原版描述与 `Learn more`（新标签页链接 docs.github.com）；空态为 `You don’t have any <label> installed.`；整页空态为 `Nothing installed` + `Browse catalog` 按钮；组织空态为 `Your organization hasn’t shared any plugins.`；搜索无结果文案 `No <label> match "<query>".`。
+- 删除原版不存在的自造底部计数 footer；`Add` 按钮补齐 `aria-label="Add extension"` 与 `data-testid="extensions-add-menu-trigger"`。
+- `ExtensionRow` 菜单 `Edit` 改为原版 `Edit configuration`。
+- `McpServerDialog`：传输类型标签改为 `Local`/`HTTP`/`SSE`；编辑标题 `Edit server`；URL placeholder / 提示 / `Error:` 前缀、Arguments placeholder `/tmp`、Advanced configuration 折叠区与字段说明均按原版逐字对齐。
