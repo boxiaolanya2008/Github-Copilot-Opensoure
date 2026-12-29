@@ -1,0 +1,16 @@
+{
+  "name": "@copilot-rebuild/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./protocol": "./src/protocol.ts",
+    "./syntax": "./src/syntax/index.ts",
+    "./domain/*": "./src/domain/*.ts",
+    "./mock/*": "./src/mock/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

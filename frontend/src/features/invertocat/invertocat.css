@@ -1,0 +1,263 @@
+.invertocat-canvas {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+}
+
+.invertocat-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2-5) var(--space-3-5, 14px);
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.invertocat-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.invertocat-meta {
+  margin-left: auto;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.invertocat-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 220px;
+  overflow: hidden;
+  transition: background-color var(--duration-slow) ease;
+}
+
+.invertocat-mascot-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-3);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.invertocat-mascot-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.invertocat-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  overflow: visible;
+}
+
+.invertocat-figure {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.invertocat-tentacle {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+}
+
+.invertocat-eye {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.invertocat-svg.is-animated .invertocat-tentacle {
+  animation: invertocat-tentacle-sway 2.6s ease-in-out infinite;
+}
+
+.invertocat-svg.is-animated .invertocat-tentacle--1 {
+  animation-delay: -0.2s;
+}
+
+.invertocat-svg.is-animated .invertocat-tentacle--2 {
+  animation-delay: -0.6s;
+}
+
+.invertocat-svg.is-animated .invertocat-tentacle--3 {
+  animation-delay: -1s;
+}
+
+.invertocat-svg.is-animated .invertocat-tentacle--4 {
+  animation-delay: -1.4s;
+}
+
+.invertocat-svg.is-animated .invertocat-tentacle--5 {
+  animation-delay: -1.8s;
+}
+
+.invertocat-svg.is-animated .invertocat-figure {
+  animation: invertocat-bob 3.4s ease-in-out infinite;
+}
+
+.invertocat-svg.is-animated .invertocat-eye {
+  animation: invertocat-blink 5.2s ease-in-out infinite;
+}
+
+.invertocat-svg.is-waving .invertocat-tentacle {
+  animation: invertocat-tentacle-sway 0.55s ease-in-out infinite;
+}
+
+.invertocat-svg.is-waving .invertocat-tentacle--2 {
+  animation-delay: -0.12s;
+}
+
+.invertocat-svg.is-waving .invertocat-tentacle--3 {
+  animation-delay: -0.24s;
+}
+
+.invertocat-svg.is-waving .invertocat-tentacle--4 {
+  animation-delay: -0.36s;
+}
+
+.invertocat-svg.is-waving .invertocat-tentacle--5 {
+  animation-delay: -0.48s;
+}
+
+.invertocat-svg.is-waving .invertocat-figure {
+  animation: invertocat-wave-rock 0.55s ease-in-out infinite;
+}
+
+@keyframes invertocat-tentacle-sway {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes invertocat-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(-1deg);
+  }
+}
+
+@keyframes invertocat-wave-rock {
+  0%,
+  100% {
+    transform: rotate(-4deg) translateY(0);
+  }
+  50% {
+    transform: rotate(4deg) translateY(-8px);
+  }
+}
+
+@keyframes invertocat-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+.invertocat-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--bg-subtle);
+}
+
+.invertocat-theme-group,
+.invertocat-action-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.invertocat-theme-button,
+.invertocat-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-height-sm);
+  padding: 0 var(--space-2-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-compact);
+  background: var(--bg-elevated);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--duration-fast) ease-out, border-color var(--duration-fast) ease-out;
+}
+
+.invertocat-theme-button:hover,
+.invertocat-button:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.invertocat-theme-button.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.invertocat-theme-button:focus-visible,
+.invertocat-button:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
+.invertocat-swatch {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  box-sizing: border-box;
+}
+
+.invertocat-caption {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border-muted);
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .invertocat-svg.is-animated .invertocat-tentacle,
+  .invertocat-svg.is-animated .invertocat-figure,
+  .invertocat-svg.is-animated .invertocat-eye,
+  .invertocat-svg.is-waving .invertocat-tentacle,
+  .invertocat-svg.is-waving .invertocat-figure {
+    animation: none;
+  }
+}

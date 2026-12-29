@@ -1,0 +1,132 @@
+import { daysAgo, hoursAgo } from './helpers';
+import type { MockInboxItem, MockNotification } from './types';
+
+export function createInboxItemsMock(): MockInboxItem[] {
+  return [
+    {
+      id: 'inbox-01',
+      kind: 'review-request',
+      title: '#101 feat(sessions): stream assistant replies over WebSocket',
+      source: '1Titan/1t-code',
+      repoId: 'repo-1t-code',
+      actor: 'octocat',
+      read: false,
+      createdAt: hoursAgo(2),
+    },
+    {
+      id: 'inbox-02',
+      kind: 'mention',
+      title: '@mona 在 #202 中提到了你：希望支持 office 文档画布附件',
+      source: '1Titan/1t-code',
+      repoId: 'repo-1t-code',
+      actor: 'octocat',
+      read: false,
+      createdAt: hoursAgo(4),
+    },
+    {
+      id: 'inbox-03',
+      kind: 'ci-failed',
+      title: 'unit-tests failed on #102 fix(workspaces): keep terminal tabs alive',
+      source: '1Titan/1t-code',
+      repoId: 'repo-1t-code',
+      actor: 'github-actions',
+      read: false,
+      createdAt: hoursAgo(6),
+    },
+    {
+      id: 'inbox-04',
+      kind: 'assign',
+      title: '#205 升级 markdown 渲染器以修复 XSS 风险 已指派给你',
+      source: '1Titan/1t-code',
+      repoId: 'repo-1t-code',
+      actor: 'security-bot',
+      read: false,
+      createdAt: hoursAgo(8),
+    },
+    {
+      id: 'inbox-05',
+      kind: 'comment',
+      title: 'mona 评论了 #106 vite.config.ts: Prefer reading the base from an env var',
+      source: 'octocat/Spoon-Knife',
+      repoId: 'repo-spoon-knife',
+      actor: 'mona',
+      read: true,
+      createdAt: daysAgo(1, 5),
+    },
+    {
+      id: 'inbox-06',
+      kind: 'review-request',
+      title: '#104 Add Copilot setup steps for contributors',
+      source: 'octocat/hello-world',
+      repoId: 'repo-hello-world',
+      actor: 'mona',
+      read: true,
+      createdAt: daysAgo(1, 2),
+    },
+    {
+      id: 'inbox-07',
+      kind: 'security',
+      title: 'Dependabot alert: high severity in markdown-renderer',
+      source: '1Titan/1t-code',
+      repoId: 'repo-1t-code',
+      actor: 'dependabot',
+      read: false,
+      createdAt: daysAgo(2, 4),
+    },
+    {
+      id: 'inbox-08',
+      kind: 'assign',
+      title: '#201 Space 画布在窗口缩放后不刷新布局 已指派给你',
+      source: '1Titan/1t-code',
+      repoId: 'repo-1t-code',
+      actor: 'mona',
+      read: true,
+      createdAt: daysAgo(6, 2),
+    },
+  ];
+}
+
+export function createNotificationsMock(): MockNotification[] {
+  return [
+    {
+      id: 'notif-01',
+      kind: 'session',
+      title: '会话需要你的回答',
+      body: '“Fix failing CI on Spoon-Knife pages-demo” 等待确认修复方式。',
+      read: false,
+      createdAt: hoursAgo(1),
+    },
+    {
+      id: 'notif-02',
+      kind: 'workflow',
+      title: 'Workflow “Nightly regression” 已完成',
+      body: '3 个步骤全部成功，耗时 4 分 12 秒。',
+      read: false,
+      createdAt: hoursAgo(3),
+    },
+    {
+      id: 'notif-03',
+      kind: 'pull-request',
+      title: '#101 有新的审查评论',
+      body: 'mona 在 backend/src/commands/sessions.ts:84 留下了评论。',
+      read: false,
+      createdAt: hoursAgo(4),
+    },
+    {
+      id: 'notif-04',
+      kind: 'release',
+      title: 'Copilot Desktop v0.4.0 可用',
+      body: '新增 Spaces 画布、MCP 工具面板与用量统计。',
+      read: true,
+      createdAt: daysAgo(2, 1),
+    },
+    {
+      id: 'notif-05',
+      kind: 'system',
+      title: '扩展更新',
+      body: 'GitHub MCP Server 可更新到 0.9.2。',
+      read: true,
+      createdAt: daysAgo(3, 2),
+    },
+  ];
+}

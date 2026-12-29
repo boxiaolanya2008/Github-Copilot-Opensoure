@@ -1,0 +1,184 @@
+/*
+ * Brand typography. The original bundle ships Mona Sans (display) and Monaspace Neon (code) as woff2/woff files;
+ * those binaries are not copied into the rebuild (see manifest.json for their original names). We reference the
+ * installed family through local() and fall back to the system stack when it is unavailable.
+ */
+
+@font-face {
+  font-family: 'Mona Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: local('Mona Sans Medium'), local('Mona Sans');
+}
+
+@font-face {
+  font-family: 'Monaspace Neon';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Monaspace Neon Regular'), local('Monaspace Neon');
+}
+
+@font-face {
+  font-family: 'Monaspace Neon';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: local('Monaspace Neon Medium'), local('Monaspace Neon');
+}
+
+@font-face {
+  font-family: 'Monaspace Neon';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: local('Monaspace Neon SemiBold'), local('Monaspace Neon');
+}
+
+@font-face {
+  font-family: 'Monaspace Neon';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: local('Monaspace Neon Bold'), local('Monaspace Neon');
+}
+
+@font-face {
+  font-family: 'Monaspace Neon';
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: local('Monaspace Neon Italic'), local('Monaspace Neon');
+}
+
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+  --font-display: 'Mona Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+  --font-mono: 'Monaspace Neon', 'Cascadia Code', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --syntax-comment: #6e7781;
+  --syntax-string: #0a3069;
+  --syntax-number: #0550ae;
+  --syntax-keyword: #cf222e;
+  --syntax-operator: #6e7781;
+  --syntax-identifier: #1f2328;
+  --syntax-punctuation: #57606a;
+}
+
+[data-theme='dark'] {
+  --syntax-comment: #8b949e;
+  --syntax-string: #a5d6ff;
+  --syntax-number: #79c0ff;
+  --syntax-keyword: #ff7b72;
+  --syntax-operator: #8b949e;
+  --syntax-identifier: #e6edf3;
+  --syntax-punctuation: #c9d1d9;
+}
+
+.font-sans {
+  font-family: var(--font-sans);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+.icon {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+.copilot-mark {
+  display: inline-block;
+  flex: none;
+  color: var(--fg-emphasis, #1f2328);
+}
+
+.copilot-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  min-width: 0;
+  color: var(--fg-emphasis, #1f2328);
+}
+
+.copilot-logo-text {
+  display: inline-flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.copilot-logo-name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: var(--text-md, 14px);
+  font-weight: 600;
+  color: var(--fg-emphasis, #1f2328);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copilot-logo-subtitle {
+  overflow: hidden;
+  font-size: var(--text-2xs, 11px);
+  color: var(--fg-muted, #59636e);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copilot-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2, 8px);
+}
+
+.copilot-wordmark-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.copilot-wordmark-subtitle {
+  font-size: var(--text-xs, 12px);
+  color: var(--fg-muted, #59636e);
+}
+
+.syntax-token-comment {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+
+.syntax-token-string {
+  color: var(--syntax-string);
+}
+
+.syntax-token-number {
+  color: var(--syntax-number);
+}
+
+.syntax-token-keyword {
+  color: var(--syntax-keyword);
+}
+
+.syntax-token-operator {
+  color: var(--syntax-operator);
+}
+
+.syntax-token-identifier {
+  color: var(--syntax-identifier);
+}
+
+.syntax-token-punctuation {
+  color: var(--syntax-punctuation);
+}
+
+.syntax-token-whitespace {
+  white-space: pre;
+}
