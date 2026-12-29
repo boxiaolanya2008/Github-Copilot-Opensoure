@@ -19,6 +19,8 @@ export const catalogSources = {
   cloud: ["features/cloud/**", "features/workflows/**", "features/softwareFactories/**", "pages/Cloud*.tsx", "pages/TakeoffPage.tsx", "pages/DreamingPage.tsx", "pages/ProjectPage.tsx"],
   modelProviders: ["features/modelProviders/**"],
   workspace: ["features/workspacePicker/**", "features/workspaces/**", "pages/WorkspacesPage.tsx", "pages/WorkspaceDetailPage.tsx", "pages/NewSessionPage.tsx"],
+  folderPicker: ["features/workspacePicker/**", "features/composer/**", "pages/NewSessionPage.tsx"],
+  newSession: ["features/navigation/**", "features/workspacePicker/**", "pages/NewSessionPage.tsx", "shell/**"],
   rightPanel: ["features/rightPanel/**"],
   experiments: ["features/experiments/**"],
   emptyStates: ["features/**", "pages/**"],
@@ -467,6 +469,26 @@ export const catalog = {
     runHealthCheck: "Run health check",
     openCopilotSettings: "Open Copilot settings",
     seeSubscriptions: "See subscriptions",
+    signInWithGitHubInBrowser: "Sign in with GitHub in browser",
+    waitingForYouToAuthorize: "Waiting for you to authorize with GitHub in your browser…",
+    openGitHubAgain: "Open GitHub again",
+    useDeviceCodeInstead: "Use device code instead",
+    oauthConfiguredByApp: "OAuth is configured by the app",
+    oauthConfiguredByAppShort: "Configured by the app",
+    oauthConfiguredInSettings: "Configured in settings",
+    oauthNotConfigured: "Not configured",
+    oauthStatusUnavailable: "Status unavailable",
+    oauthChecking: "Checking…",
+    oauthAdminHint: "Ask your administrator to set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET to enable browser sign-in.",
+    oauthRefresh: "Refresh",
+    oauthUseCustomApp: "Use a custom GitHub OAuth App",
+    oauthCustomClientId: "Custom OAuth client ID",
+    oauthCustomClientIdPlaceholder: "Your GitHub OAuth App client ID",
+    oauthCustomClientSecret: "Custom OAuth client secret",
+    oauthCustomClientSecretPlaceholder: "Enter a client secret",
+    oauthSaveOverride: "Save override",
+    oauthClearOverride: "Clear override",
+    oauthClearSavedValue: "Clear saved value",
   },
   cloudAuth: {
     title: "Sign in with GitHub in browser",
@@ -679,6 +701,30 @@ export const catalog = {
     thisFolderIsEmpty: "This folder is empty",
     noFilesFound: "No files found",
     chooseFileFromTree: "Choose a file from the tree to view or edit it.",
+    chooseWorkspace: "Choose a workspace",
+    workspaceFolders: "Workspace folders",
+    cloneRepository: "Clone repository",
+  },
+  folderPicker: {
+    dialogTitle: "Select a folder",
+    selectFolder: "Select folder",
+    openingFolder: "Opening folder…",
+    unavailable: "Folder selection isn't available",
+    unavailableHint: "Enter an absolute folder path instead.",
+    failed: "Couldn't open the folder picker.",
+    cloneRepository: "Clone repository",
+    cancel: "Cancel",
+  },
+  newSession: {
+    title: "New session",
+    chooseWorkspace: "Choose a workspace",
+    openFolder: "Open folder",
+    cloneRepository: "Clone repository",
+    workspaceFolders: "Workspace folders",
+    noWorkspacesYet: "No workspaces yet",
+    whereToWork: "Where to work",
+    loadingWorkspaces: "Loading workspaces…",
+    cloneRepositoryToCreateSession: "Clone repository to create session?",
   },
   rightPanel: {
     togglePanel: "Toggle panel",
@@ -786,6 +832,8 @@ export const getStartedStrings = catalog.getStarted;
 export const cloudStrings = catalog.cloud;
 export const modelProvidersStrings = catalog.modelProviders;
 export const workspaceStrings = catalog.workspace;
+export const folderPickerStrings = catalog.folderPicker;
+export const newSessionStrings = catalog.newSession;
 export const rightPanelStrings = catalog.rightPanel;
 export const experimentsStrings = catalog.experiments;
 export const emptyStateStrings = catalog.emptyStates;
