@@ -71,6 +71,8 @@ export const PATHS = {
     `/owners/github/${encodeURIComponent(accountId)}/${encodeURIComponent(owner)}`,
 } as const;
 
+export const PUBLIC_PATHS = [PATHS.signIn, PATHS.onboarding] as const;
+
 export const APP_CANVAS_PATH_PATTERNS = [
   '/app-canvases/:instanceId',
   '/app-canvases/builtin/:instanceId',

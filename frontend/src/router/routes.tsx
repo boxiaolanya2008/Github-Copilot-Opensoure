@@ -45,6 +45,7 @@ import SettingsPage from '../pages/SettingsPage';
 import NotFoundPage from '../features/navigation/NotFoundPage';
 import { CanvasGalleryPage, CanvasHost } from '@/features/canvas';
 import { APP_CANVAS_PATH_PATTERNS, CLOUD_ROUTE_PATTERNS, PATHS } from './paths';
+import { RequireAuth, SignInGate } from './RequireAuth';
 
 const routePath = (path: string) => path.replace(/^\//, '');
 
@@ -67,64 +68,66 @@ export function AppRoutes() {
   return (
     <>
       <Routes location={isSettingsOpen ? backgroundLocation ?? DEFAULT_BACKGROUND_LOCATION : location}>
-        <Route index element={<HomePage />} />
-        <Route path={routePath(PATHS.signIn)} element={<SignInPage />} />
+        <Route path={routePath(PATHS.signIn)} element={<SignInGate><SignInPage /></SignInGate>} />
         <Route path={routePath(PATHS.onboarding)} element={<OnboardingPage />} />
-        <Route path={routePath(PATHS.getStarted)} element={<GetStartedPage />} />
-        <Route path={routePath(PATHS.newSession)} element={<NewSessionPage />} />
-        <Route path={routePath(PATHS.chats)} element={<ChatsPage />} />
-        <Route path={`${routePath(PATHS.chats)}/:chatId`} element={<ChatDetailPage />} />
-        <Route path={routePath(PATHS.myCopilot)} element={<ChatsPage />} />
-        <Route path={routePath(PATHS.grid)} element={<GridPage />} />
-        <Route path={routePath(PATHS.workspaces)} element={<WorkspacesPage />} />
-        <Route path={`${routePath(PATHS.workspaces)}/:workspaceId`} element={<WorkspaceDetailPage />} />
-        <Route path={`${routePath(PATHS.spaces)}/:spaceId?`} element={<SpacesPage />} />
-        <Route path="canvases" element={<CanvasGalleryPage />} />
-        <Route path={routePath(APP_CANVAS_PATH_PATTERNS[1])} element={<CanvasHost mode="route" />} />
-        <Route path={routePath(APP_CANVAS_PATH_PATTERNS[0])} element={<CanvasHost mode="route" />} />
-        <Route path={routePath(APP_CANVAS_PATH_PATTERNS[2])} element={<CanvasHost mode="window" />} />
-        <Route path={routePath(PATHS.recent)} element={<RecentPage />} />
-        <Route path={routePath(PATHS.search)} element={<SearchPage />} />
-        <Route path={routePath(PATHS.pulls)} element={<PullsPage />} />
-        <Route path={`${routePath(PATHS.pulls)}/:number/*`} element={<PullDetailPage />} />
-        <Route path={routePath(PATHS.issues)} element={<IssuesPage />} />
-        <Route path={`${routePath(PATHS.issues)}/:number`} element={<IssueDetailPage />} />
-        <Route path={`${routePath(PATHS.myWork)}/*`} element={<MyWorkPage />} />
-        <Route path={`${routePath(PATHS.inbox)}/*`} element={<InboxPage />} />
-        <Route path={routePath(PATHS.commits)} element={<CommitsPage />} />
-        <Route path={`${routePath(PATHS.commits)}/:sha`} element={<CommitsPage />} />
-        <Route path={`${routePath(PATHS.code)}/*`} element={<CodePage />} />
-        <Route path="groups/:owner/:repo/:groupId" element={<GroupPage />} />
-        <Route path={`${routePath(PATHS.previewRepositories(''))}/:name`} element={<PreviewRepositoriesPage />} />
-        <Route path={routePath(PATHS.extensions)} element={<ExtensionsPage />} />
-        <Route path={routePath(PATHS.activity)} element={<ActivityPage />} />
-        <Route path={routePath(PATHS.pulse)} element={<PulsePage />} />
-        <Route path={routePath(PATHS.security)} element={<SecurityPage />} />
-        <Route path={routePath(PATHS.health)} element={<HealthPage />} />
-        <Route path={routePath(PATHS.dashboard)} element={<DashboardPage />} />
-        <Route path={`${routePath(PATHS.dashboardTab(''))}:dashboardTabId`} element={<DashboardPage />} />
-        <Route path={routePath(PATHS.templates)} element={<TemplatesPage />} />
-        <Route path={routePath(PATHS.workflows)} element={<WorkflowsPage />} />
-        <Route path={CLOUD_ROUTE_PATTERNS.cloudProjects} element={<CloudProjectsPage />} />
-        <Route path={CLOUD_ROUTE_PATTERNS.cloudWorkflow} element={<CloudWorkflowPage />} />
-        <Route path={CLOUD_ROUTE_PATTERNS.softwareFactories} element={<SoftwareFactoriesPage />} />
-        <Route path={CLOUD_ROUTE_PATTERNS.project} element={<ProjectPage />} />
-        <Route path={CLOUD_ROUTE_PATTERNS.takeoff} element={<TakeoffPage />} />
-        <Route path={CLOUD_ROUTE_PATTERNS.dreaming} element={<DreamingPage />} />
-        <Route path=":owner/:repo" element={<RepoLayoutPage />}>
-          <Route index element={<RepoCodePage />} />
-          <Route path="code/*" element={<RepoCodePage />} />
-          <Route path="commits" element={<RepoCommitsPage />} />
-          <Route path="commits/:sha" element={<RepoCommitDetailPage />} />
-          <Route path="pulls" element={<PullsPage />} />
-          <Route path="pulls/:number/*" element={<PullDetailPage />} />
-          <Route path="issues" element={<IssuesPage />} />
-          <Route path="issues/:number" element={<IssueDetailPage />} />
-          <Route path="security" element={<SecurityPage />} />
-          <Route path="pulse" element={<PulsePage />} />
-          <Route path="groups/:groupId" element={<GroupPage />} />
+        <Route element={<RequireAuth />}>
+          <Route index element={<HomePage />} />
+          <Route path={routePath(PATHS.getStarted)} element={<GetStartedPage />} />
+          <Route path={routePath(PATHS.newSession)} element={<NewSessionPage />} />
+          <Route path={routePath(PATHS.chats)} element={<ChatsPage />} />
+          <Route path={`${routePath(PATHS.chats)}/:chatId`} element={<ChatDetailPage />} />
+          <Route path={routePath(PATHS.myCopilot)} element={<ChatsPage />} />
+          <Route path={routePath(PATHS.grid)} element={<GridPage />} />
+          <Route path={routePath(PATHS.workspaces)} element={<WorkspacesPage />} />
+          <Route path={`${routePath(PATHS.workspaces)}/:workspaceId`} element={<WorkspaceDetailPage />} />
+          <Route path={`${routePath(PATHS.spaces)}/:spaceId?`} element={<SpacesPage />} />
+          <Route path="canvases" element={<CanvasGalleryPage />} />
+          <Route path={routePath(APP_CANVAS_PATH_PATTERNS[1])} element={<CanvasHost mode="route" />} />
+          <Route path={routePath(APP_CANVAS_PATH_PATTERNS[0])} element={<CanvasHost mode="route" />} />
+          <Route path={routePath(APP_CANVAS_PATH_PATTERNS[2])} element={<CanvasHost mode="window" />} />
+          <Route path={routePath(PATHS.recent)} element={<RecentPage />} />
+          <Route path={routePath(PATHS.search)} element={<SearchPage />} />
+          <Route path={routePath(PATHS.pulls)} element={<PullsPage />} />
+          <Route path={`${routePath(PATHS.pulls)}/:number/*`} element={<PullDetailPage />} />
+          <Route path={routePath(PATHS.issues)} element={<IssuesPage />} />
+          <Route path={`${routePath(PATHS.issues)}/:number`} element={<IssueDetailPage />} />
+          <Route path={`${routePath(PATHS.myWork)}/*`} element={<MyWorkPage />} />
+          <Route path={`${routePath(PATHS.inbox)}/*`} element={<InboxPage />} />
+          <Route path={routePath(PATHS.commits)} element={<CommitsPage />} />
+          <Route path={`${routePath(PATHS.commits)}/:sha`} element={<CommitsPage />} />
+          <Route path={`${routePath(PATHS.code)}/*`} element={<CodePage />} />
+          <Route path="groups/:owner/:repo/:groupId" element={<GroupPage />} />
+          <Route path={`${routePath(PATHS.previewRepositories(''))}/:name`} element={<PreviewRepositoriesPage />} />
+          <Route path={routePath(PATHS.extensions)} element={<ExtensionsPage />} />
+          <Route path={routePath(PATHS.activity)} element={<ActivityPage />} />
+          <Route path={routePath(PATHS.pulse)} element={<PulsePage />} />
+          <Route path={routePath(PATHS.security)} element={<SecurityPage />} />
+          <Route path={routePath(PATHS.health)} element={<HealthPage />} />
+          <Route path={routePath(PATHS.dashboard)} element={<DashboardPage />} />
+          <Route path={`${routePath(PATHS.dashboardTab(''))}:dashboardTabId`} element={<DashboardPage />} />
+          <Route path={routePath(PATHS.templates)} element={<TemplatesPage />} />
+          <Route path={routePath(PATHS.workflows)} element={<WorkflowsPage />} />
+          <Route path={CLOUD_ROUTE_PATTERNS.cloudProjects} element={<CloudProjectsPage />} />
+          <Route path={CLOUD_ROUTE_PATTERNS.cloudWorkflow} element={<CloudWorkflowPage />} />
+          <Route path={CLOUD_ROUTE_PATTERNS.softwareFactories} element={<SoftwareFactoriesPage />} />
+          <Route path={CLOUD_ROUTE_PATTERNS.project} element={<ProjectPage />} />
+          <Route path={CLOUD_ROUTE_PATTERNS.takeoff} element={<TakeoffPage />} />
+          <Route path={CLOUD_ROUTE_PATTERNS.dreaming} element={<DreamingPage />} />
+          <Route path=":owner/:repo" element={<RepoLayoutPage />}>
+            <Route index element={<RepoCodePage />} />
+            <Route path="code/*" element={<RepoCodePage />} />
+            <Route path="commits" element={<RepoCommitsPage />} />
+            <Route path="commits/:sha" element={<RepoCommitDetailPage />} />
+            <Route path="pulls" element={<PullsPage />} />
+            <Route path="pulls/:number/*" element={<PullDetailPage />} />
+            <Route path="issues" element={<IssuesPage />} />
+            <Route path="issues/:number" element={<IssueDetailPage />} />
+            <Route path="security" element={<SecurityPage />} />
+            <Route path="pulse" element={<PulsePage />} />
+            <Route path="groups/:groupId" element={<GroupPage />} />
+          </Route>
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
-        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       {isSettingsOpen && <SettingsPage backgroundLocation={backgroundLocation} />}
     </>
