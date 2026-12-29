@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { wsInvoke } from '@/protocol/client';
 import { WorkspaceIcon, type WorkspaceIconName } from '@/features/workspaces/WorkspaceIcon';
 import {
   detectGithubAccount,
@@ -20,15 +19,13 @@ import type {
   PickerWorkspace,
   WorkspacePickerProps,
 } from './types';
+import { useFolderPicker } from './useFolderPicker';
 
 type PickerView = 'list' | 'folder' | 'github';
-
-const NATIVE_PICKER_TIMEOUT_MS = 5 * 60 * 1000;
 
 const PANEL_STRINGS = {
   browseFolders: 'Browse folders',
   workspaceFolders: 'Workspace folders',
-  nativePickerFallback: 'Choose a folder below or enter its path.',
 } as const;
 
 interface PickerRowProps {
@@ -76,24 +73,6 @@ function PickerRow({ icon, title, description, trailing, disabled, muted, onSele
   );
 }
 
-interface NativeFolderPickerResult {
-  path: string | null;
-  cancelled: boolean;
-  error?: string;
-}
-
-async function pickLocalFolder(): Promise<NativeFolderPickerResult> {
-  const raw = await wsInvoke<unknown>(
-    'pick_local_folder',
-    { title: STRINGS.openFolderTitle },
-    { timeoutMs: NATIVE_PICKER_TIMEOUT_MS },
-  );
-  const record = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const path = typeof record.path === 'string' && record.path.trim().length > 0 ? record.path.trim() : null;
-  const error = typeof record.error === 'string' && record.error.trim().length > 0 ? record.error.trim() : undefined;
-  return { path, cancelled: record.cancelled === true, ...(error ? { error } : {}) };
-}
-
 export interface WorkspacePickerPanelProps {
   value: string | null;
   onSelect: (workspace: PickerWorkspace | null) => void;
@@ -125,9 +104,7 @@ export function WorkspacePickerPanel({
   const [dirInput, setDirInput] = useState('');
   const [dirLoading, setDirLoading] = useState(false);
   const [dirError, setDirError] = useState<string | null>(null);
-  const [folderNotice, setFolderNotice] = useState<string | null>(null);
 
-  const [pickingNative, setPickingNative] = useState(false);
   const [opening, setOpening] = useState(false);
   const [openingRepo, setOpeningRepo] = useState<string | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
@@ -177,18 +154,14 @@ export function WorkspacePickerPanel({
     }
   }, []);
 
-  const openFolderView = useCallback(
-    (notice?: string) => {
-      setView('folder');
-      setOpenError(null);
-      setDirError(null);
-      setDirListing(null);
-      setDirInput('');
-      setFolderNotice(notice ?? null);
-      void browseDirectory();
-    },
-    [browseDirectory],
-  );
+  const openFolderView = useCallback(() => {
+    setView('folder');
+    setOpenError(null);
+    setDirError(null);
+    setDirListing(null);
+    setDirInput('');
+    void browseDirectory();
+  }, [browseDirectory]);
 
   const handleOpenFolder = useCallback(
     async (rawPath: string) => {
@@ -212,24 +185,12 @@ export function WorkspacePickerPanel({
     [onSelect, upsertWorkspace],
   );
 
-  const handlePickLocalFolder = useCallback(async () => {
-    if (pickingNative) return;
-    setPickingNative(true);
-    setOpenError(null);
-    try {
-      const result = await pickLocalFolder();
-      if (result.cancelled) return;
-      if (result.path) {
-        await handleOpenFolder(result.path);
-        return;
-      }
-      openFolderView(result.error ?? PANEL_STRINGS.nativePickerFallback);
-    } catch {
-      openFolderView(PANEL_STRINGS.nativePickerFallback);
-    } finally {
-      setPickingNative(false);
-    }
-  }, [pickingNative, handleOpenFolder, openFolderView]);
+  const folderPicker = useFolderPicker({
+    title: STRINGS.selectFolderTitle,
+    initialPath: dirInput || dirListing?.path || undefined,
+    onPicked: (path) => handleOpenFolder(path),
+    onFallback: () => openFolderView(),
+  });
 
   const loadRepositories = useCallback(async () => {
     setLoadingRepos(true);
@@ -278,7 +239,14 @@ export function WorkspacePickerPanel({
   );
 
   const backButton = (
-    <button type="button" onClick={() => setView('list')} className={LINK_BUTTON_CLASS}>
+    <button
+      type="button"
+      onClick={() => {
+        setView('list');
+        folderPicker.clearError();
+      }}
+      className={LINK_BUTTON_CLASS}
+    >
       <WorkspaceIcon name="chevron-right" size={12} className="rotate-180 text-muted" />
       <span>{STRINGS.back}</span>
     </button>
@@ -367,15 +335,17 @@ export function WorkspacePickerPanel({
             <PickerRow
               icon="add"
               role="menuitem"
-              title={STRINGS.openFolder}
-              trailing={pickingNative ? STRINGS.opening : undefined}
-              disabled={pickingNative}
-              onSelect={() => void handlePickLocalFolder()}
+              title={folderPicker.picking ? STRINGS.openingFolder : STRINGS.openFolder}
+              disabled={opening || folderPicker.busy}
+              onSelect={() => void folderPicker.pickFolder()}
             />
             <button
               type="button"
-              disabled={pickingNative}
-              onClick={() => openFolderView()}
+              disabled={folderPicker.busy}
+              onClick={() => {
+                folderPicker.clearError();
+                openFolderView();
+              }}
               className="inline-flex h-6 cursor-pointer items-center gap-1 self-start rounded-medium border-0 bg-transparent px-2 pl-6 text-caption text-muted hover:bg-control-transparent-hover hover:text-default disabled:cursor-not-allowed disabled:opacity-50"
             >
               {PANEL_STRINGS.browseFolders}
@@ -397,8 +367,10 @@ export function WorkspacePickerPanel({
             {backButton}
             <span className="text-body-ui font-medium text-default">{STRINGS.openFolderTitle}</span>
           </div>
-          {folderNotice ? (
-            <p className="m-0 px-1 text-caption text-muted">{folderNotice}</p>
+          {folderPicker.error ? (
+            <p role="alert" className="m-0 px-1 text-body-small text-danger">
+              {folderPicker.error}
+            </p>
           ) : null}
           <form
             className="flex items-center gap-1.5"
