@@ -13,7 +13,7 @@ All notable changes to the reconstruction workspace are recorded here.
 
 ### Changed
 - 首页/设置/登录页/Onboarding 流程与 i18n 文案对齐第三轮需求；`New session` 菜单与工作区选择弹窗修复；定时与测试补充（OAuth 流程、登录门禁、文件夹选择器、UI 测试）。
-- `tools/audit-coverage.mjs`：`DOMAINS` 登记 S48 `account-menu`、S49 `oauth-login`、S50 `auth-gate`、S51 `folder-picker`、S52 `visual-qa-round3`；文档扫描支持按 slug 归属（`50-folder-picker.md` 归 S51，`50-auth-gate.md` 归 S50）；重生成 `docs/COVERAGE.md` 与 `docs/INDEX.md`。
+- `tools/audit-coverage.mjs`：`DOMAINS` 登记 S48 `account-menu`、S49 `oauth-login`、S50 `auth-gate`、S51 `folder-picker`、S52 `visual-qa-round3`、S53 `login-design`；文档扫描支持按 slug 归属（`50-folder-picker.md` 归 S51，`50-auth-gate.md` 归 S50，`50-login-design.md` 归 S53）；重生成 `docs/COVERAGE.md` 与 `docs/INDEX.md`。
 - `README.md` / `README-ZH.md`：新增 GitHub OAuth 登录配置说明（复制 `.env.example` 为 `.env` 并填写 `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET`，不写入真实凭据）。
 - `package.json` 版本升至 3.3.0。
 

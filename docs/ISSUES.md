@@ -74,4 +74,4 @@ stay in `open` status until pushed.
 | #115 | R2-16 complete cloud workflow run UI | closed | P1 | 2026-12-29 | CloudWorkflowView 运行历史/时间线/日志。PR #116。 |
 | #117 | R2-27 round-2 visual QA checklist and screenshots | closed | P2 | 2026-12-29 | 18 张截图与 QA 清单。PR #118。 |
 | #119 | R2-25 add sign-in, onboarding and cloud UI i18n strings | closed | P2 | 2026-12-29 | catalog 690 条，删除旧 SignIn 键。PR #120。 |
-| #135 | R3-19: 仓库约定与文档登记收尾（S48–S52、CHANGELOG 3.3.0、README OAuth 配置） | closed | P2 | 2026-12-30 | audit-coverage DOMAINS 登记 S48–S52 并按 slug 归属文档（50-folder-picker→S51、50-auth-gate→S50），重生成 COVERAGE/INDEX；CHANGELOG [3.3.0]；README/README-ZH 补 OAuth 配置（.env，无硬编码凭据）；package.json 3.3.0；LICENSE/AGENTS.md/CLAUDE.md 核对。PR #138。 |
+| #135 | R3-19: 仓库约定与文档登记收尾（S48–S52、CHANGELOG 3.3.0、README OAuth 配置） | closed | P2 | 2026-12-30 | audit-coverage DOMAINS 登记 S48–S53 并按 slug 归属文档（50-folder-picker→S51、50-auth-gate→S50、50-login-design→S53），重生成 COVERAGE/INDEX；CHANGELOG [3.3.0]；README/README-ZH 补 OAuth 配置（.env，无硬编码凭据）；package.json 3.3.0；LICENSE/AGENTS.md/CLAUDE.md 核对。PR #138。 |

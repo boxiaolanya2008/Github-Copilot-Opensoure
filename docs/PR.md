@@ -71,4 +71,4 @@
 | #116 | feat: R2-16 complete cloud workflow run UI | feat/r2-16-cloud-workflow | merged | 2026-12-29 | — | Closes #115。 |
 | #118 | docs: R2-27 round-2 visual QA checklist and screenshots | feat/r2-27-visual-qa | merged | 2026-12-29 | — | Closes #117。 |
 | #120 | feat: R2-25 add sign-in, onboarding and cloud UI i18n strings | feat/r2-25-auth-i18n | merged | 2026-12-29 | — | Closes #119；catalog 690。 |
-| #138 | chore: R3-19 register S49-S52 and document OAuth configuration | feat/r3-19-conventions | open | 2026-12-30 | — | Closes #135；audit S01–S52（S48 partial，S49–S52 missing 待各分支合并）；CHANGELOG 3.3.0；README OAuth 配置；`node tools/audit-coverage.mjs --write --write-index` 成功。 |
+| #138 | chore: R3-19 register S49-S52 and document OAuth configuration | feat/r3-19-conventions | open | 2026-12-30 | — | Closes #135；audit S01–S53（S48 partial，S49–S53 missing 待各分支合并）；CHANGELOG 3.3.0；README OAuth 配置；`node tools/audit-coverage.mjs --write --write-index` 成功。 |

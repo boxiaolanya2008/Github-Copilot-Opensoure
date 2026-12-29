@@ -79,6 +79,7 @@ const DOMAINS = [
   [50, 'auth-gate', '登录门禁（RequireAuth）'],
   [51, 'folder-picker', '原生文件夹选择器'],
   [52, 'visual-qa-round3', '第三轮视觉 QA'],
+  [53, 'login-design', '登录设计（浏览器 GitHub OAuth / 登录门禁 / 独立登录页）'],
 ].map(([id, slug, title]) => ({
   id,
   code: String(id).padStart(2, '0'),
@@ -563,7 +564,7 @@ function renderIndex(result) {
   lines.push(`| S90 | ${docCell('docs/COVERAGE.md', 'COVERAGE.md')} | ${docState('docs/COVERAGE.md')} | 资产到领域覆盖矩阵、类别统计、哈希 chunk 解析、未归类清单（\`tools/audit-coverage.mjs\`） |`);
   lines.push(`| S91 | ${docCell('docs/ISSUES.md', 'ISSUES.md')} | ${docState('docs/ISSUES.md')} | Issue 记录 |`);
   lines.push(`| S92 | ${docCell('docs/PR.md', 'PR.md')} | ${docState('docs/PR.md')} | Pull Request 记录 |`);
-  lines.push(`| S93 | ${docCell('docs/PLAN.md', 'PLAN.md')} | ${docState('docs/PLAN.md')} | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛） |`);
+  lines.push(`| S93 | ${docCell('docs/PLAN.md', 'PLAN.md')} | ${docState('docs/PLAN.md')} | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S53 第三轮收敛） |`);
   lines.push(`| S94 | ${docCell('docs/SPEC.md', 'SPEC.md')} | ${docState('docs/SPEC.md')} | v2 保真契约与线协议规格 |`);
   lines.push('');
   lines.push(`## 领域登记表（S01–S${String(result.domains.length).padStart(2, '0')}）`);
