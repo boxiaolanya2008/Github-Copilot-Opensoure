@@ -368,8 +368,8 @@ export function PullRequestDetailView() {
   };
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-default" data-work-item-header>
-      <header className="shrink-0 border-b border-muted bg-default px-4 pb-2 pt-3">
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-default" data-work-item-header data-content-leading-inset="">
+      <header className="shrink-0 border-b border-muted bg-default pb-2 pr-4 pl-[max(var(--content-leading-inset),16px)] pt-3">
         <div className="flex min-w-0 items-center gap-1.5 text-caption text-muted">
           <Link to="/pulls" className="hover:text-default">
             Pull requests
