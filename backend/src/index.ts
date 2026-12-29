@@ -13,6 +13,8 @@ export type CommandDeps = {
   db: ReturnType<typeof openDatabase>;
   broadcast: (payload: unknown) => void;
   connectionCount: () => number;
+  port: number;
+  token: string;
 };
 export type RegisterFn = (registry: CommandRegistry, deps: CommandDeps) => void;
 
@@ -62,6 +64,8 @@ export async function bootstrap(): Promise<RunningBackend> {
     db,
     broadcast: (payload) => server.broadcast(payload),
     connectionCount: () => server.connectionCount(),
+    port: server.port,
+    token,
   });
   console.log(`[backend] ws://127.0.0.1:${server.port}?token=${token} db=${dbPath} modules=${loadedModules.length} methods=${registry.list().length}`);
   if (seed.seeded) {

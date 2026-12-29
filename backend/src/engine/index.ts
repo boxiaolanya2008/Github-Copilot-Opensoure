@@ -282,6 +282,10 @@ function normalizeToolResult(raw: unknown): ToolResult {
   const record = raw as Record<string, unknown>;
   const error = typeof record.error === 'string' && record.error.length > 0 ? record.error : undefined;
   const ok = record.ok === false || record.success === false || error !== undefined ? false : true;
+  const metadata =
+    record.metadata && typeof record.metadata === 'object' && !Array.isArray(record.metadata)
+      ? (record.metadata as Record<string, unknown>)
+      : undefined;
   let content: string | undefined;
   if (typeof record.content === 'string') content = record.content;
   else if (typeof record.result === 'string') content = record.result;
@@ -293,8 +297,9 @@ function normalizeToolResult(raw: unknown): ToolResult {
       content = String(record.result);
     }
   }
-  if (ok) return { ok: true, content: content ?? '' };
-  return { ok: false, error: error ?? content ?? 'Tool execution failed', ...(content !== undefined ? { content } : {}) };
+  const withMetadata = metadata ? { metadata } : {};
+  if (ok) return { ok: true, content: content ?? '', ...withMetadata };
+  return { ok: false, error: error ?? content ?? 'Tool execution failed', ...(content !== undefined ? { content } : {}), ...withMetadata };
 }
 
 async function resolveTooling(): Promise<{ definitions: LlmToolDefinition[]; execute: (name: string, args: Record<string, unknown>, ctx: ToolContext) => Promise<ToolResult> }> {
@@ -348,6 +353,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
         source_type: sourceType,
         timestamp: new Date().toISOString(),
         kind,
+        ...(sourceType === 'assistant.message_delta' ? { ephemeral: true } : {}),
         data,
       },
     });
@@ -372,7 +378,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
     if (activeRuns.get(run.sessionId) === run) activeRuns.delete(run.sessionId);
   };
 
-  const failRun = (run: ActiveRun, error: unknown, code = 'engine_error'): void => {
+  const failRun = (run: ActiveRun, error: unknown, code = 'engine_error', errorType = 'engine'): void => {
     if (run.finished) return;
     releaseRun(run);
     const message = errorText(error);
@@ -407,7 +413,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
       // Persistence failures must not hide the original error event.
     }
     emitEvent(run.sessionId, 'error', 'session.error', 'status', {
-      errorType: 'engine',
+      errorType,
       code,
       message,
       turnId: run.turnId,
@@ -465,7 +471,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
       }
       if (disposed || run.cancelled || run.finished) return;
       if (!resolved) {
-        failRun(run, new AgentEngineError(NO_MODEL_PROVIDER_MESSAGE, 'no_model_provider'), 'no_model_provider');
+        failRun(run, new AgentEngineError(NO_MODEL_PROVIDER_MESSAGE, 'no_model_provider'), 'no_model_provider', 'model_call');
         return;
       }
       run.modelId = resolved.modelId;
@@ -539,7 +545,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
             abortRun(run, 'user');
             return;
           }
-          failRun(run, error, 'llm_error');
+          failRun(run, error, 'llm_error', 'model_call');
           return;
         }
         if (run.cancelled || run.finished || disposed) return;
@@ -607,9 +613,14 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
           if (disposed || run.cancelled || run.finished) return;
 
           const ok = outcome.ok;
+          const exitCode = typeof outcome.metadata?.exitCode === 'number' ? outcome.metadata.exitCode : undefined;
           const resultPayload = ok
-            ? { content: outcome.content ?? '' }
-            : { content: outcome.error ?? outcome.content ?? 'Tool execution failed', error: outcome.error ?? 'Tool execution failed' };
+            ? { content: outcome.content ?? '', ...(exitCode !== undefined ? { exitCode } : {}) }
+            : {
+                content: outcome.error ?? outcome.content ?? 'Tool execution failed',
+                error: outcome.error ?? 'Tool execution failed',
+                ...(exitCode !== undefined ? { exitCode } : {}),
+              };
           toolMessage.result = resultPayload;
           toolMessage.success = ok;
           toolMessage.status = ok ? 'complete' : 'failed';
@@ -621,6 +632,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
             turnId: run.turnId,
             success: ok,
             result: resultPayload,
+            ...(exitCode !== undefined ? { exitCode } : {}),
             ...(ok ? {} : { error: outcome.error ?? 'Tool execution failed' }),
           });
           turnMessages.push({
@@ -711,6 +723,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
     emitEvent(sessionId, 'user_message', 'user.message', 'message', {
       messageId: userMessageId,
       content: userText,
+      transformedContent: userText,
       attachments: attachments ?? [],
       turnId,
     });

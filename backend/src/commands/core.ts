@@ -13,6 +13,8 @@ const PROCESS_STARTED_AT = new Date().toISOString();
 export interface CoreCommandDeps {
   db: DatabaseSync;
   broadcast: (payload: unknown) => void;
+  port?: number;
+  token?: string;
 }
 
 function ensureInstanceId(db: DatabaseSync): string {
@@ -48,4 +50,10 @@ export function registerCommands(registry: CommandRegistry, deps: CoreCommandDep
     started_at: PROCESS_STARTED_AT,
     methods: registry.list(),
   }));
+
+  registry.register('get_websocket_info', () => {
+    const port = deps.port ?? Number(process.env.PORT || 7801);
+    const token = deps.token ?? process.env.WS_TOKEN ?? '';
+    return { port, token, renderer_token: token };
+  });
 }

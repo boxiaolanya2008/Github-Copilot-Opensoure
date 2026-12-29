@@ -1,7 +1,7 @@
 # R31 调研 — 后端会话流式引擎（Agent Engine）
 
 源切片目录：`github-app-no-soure/files/github-exe-extracted/assets/`（只读数据）。
-本文件记录从原版 bundle 中抽取到的会话事件、状态模型、任务开场与流式语义，以及重建实现时的映射决策。
+本文件记录从原版 bundle 中抽取到的会话事件、状态模型、任务开场与流式语义，以及重建实现（v3 真实 LLM + 工具循环）的映射。
 
 ## 1. 来源切片与结论
 
@@ -26,16 +26,16 @@ case`batch`: for(let r of n.events) t({type:`session_event`, session_id:e, ...})
 
 - 顶层：`{ type: 'session_event', session_id, runtime_generation?, runtime_binding_id?, event }`
 - 实时事件（无 `history_request_id`）通过 `e.type === 'session_event' && e.history_request_id === void 0` 判定。
-- 每个 `event` 带有 `id`（UUID）、`type`、`timestamp`、可选 `parentId`、`data`（部分事件带 `ephemeral`、`ephemeral` 事件不落库）。
+- 每个 `event` 带有 `id`（UUID）、`type`、`timestamp`、可选 `parentId`、`ephemeral`、`data`（`ephemeral` 事件不落库）。
 
 ### 1.2 内层事件类型（grep 统计，按出现次数）
 
 | 事件类型 | 次数 | 数据字段（从归约器抽取） |
 |---|---:|---|
-| `user.message` | 52 | `content`、`transformedContent`、`source`、`isAutopilotContinuation` |
+| `user.message` | 52 | `content`、`transformedContent`、`displayContent`、`source`、`messageId`、`attachments`、`isAutopilotContinuation` |
 | `assistant.turn_start` | 27 | 回合边界，触发任务完成/归属重置 |
 | `assistant.turn_end` | 14 | 清理该回合挂起的 shell/progress 输出 |
-| `assistant.message` | 25 | `content`、`messageId` |
+| `assistant.message` | 25 | `content`、`messageId`、`reasoningText?` |
 | `assistant.message_delta` | 23 | `deltaContent`、`messageId`（流式增量） |
 | `assistant.reasoning` / `assistant.reasoning_delta` | 14 / 23 | `content` / `deltaContent`、`reasoningId` |
 | `tool.execution_start` | 58 | `toolCallId`、`toolName`、`arguments`、`turnId`、`fusion` |
@@ -45,9 +45,9 @@ case`batch`: for(let r of n.events) t({type:`session_event`, session_id:e, ...})
 | `tool.execution_complete` | 48 | `toolCallId`、`toolName`、`success`、`result.content`、`exitCode` |
 | `session.idle` | 36 | 会话空闲（回合/任务结束信号） |
 | `session.abort` | 注释/状态集合 | 用户中止 |
-| `session.error` | 29 | `errorType`（如 `model_call`、`persistence`、`engine`）、`message` |
+| `session.error` | 29 | `errorType`（如 `model_call`、`persistence`、`notification`、`engine`）、`message`、`turnEnded` |
 | `session.task_complete` | 24 | `outcome`、`success`、`headline`、`blockedActions` |
-| `session.model_change` | 18 | `newModel`、`reasoningEffort`、`contextTier` |
+| `session.model_change` | 18 | `previousModel`、`newModel`、`reasoningEffort`、`contextTier` |
 | `session.start` / `session.resume` / `session.shutdown` | 10 / 15 / 15 | 会话生命周期 |
 | `session.warning` | 13 | `warningType` |
 | `permission.requested` / `permission.completed` | 8 / 7 | `requestId` |
@@ -56,7 +56,7 @@ case`batch`: for(let r of n.events) t({type:`session_event`, session_id:e, ...})
 
 `ephemeral` 事件集合：`$be = [assistant.message_start, assistant.message_delta, assistant.reasoning_delta, assistant.tool_call_delta]`，
 `exe = [assistant.message, assistant.reasoning, tool.execution_start, tool.execution_complete]`。
-这些事件不写入持久历史；重建引擎仍持久化最终消息到 SQLite `records`，但 `delta` 只作为增量事件广播。
+`session.error` 语义：`Rg(e)` 以 `data.errorType === 'model_call' && data.turnEnded !== true` 判定终止回合的模型调用错误。
 
 ### 1.3 会话状态模型
 
@@ -77,37 +77,57 @@ case`batch`: for(let r of n.events) t({type:`session_event`, session_id:e, ...})
 
 状态事实（`facts`）：`pull-request`（含 `state`、`mergeReady`、`agentMerge`）、`location`（`category`）、
 `scheduled`、`workflowOwned`、`ownWindow`、`pinned`。目录行状态会按子项优先级取最高。
-`missionControlStatusDescription` 提供离线/连接中文案：`Unknown`、`Creating`、`Connecting`、`Shutting down`、其余默认离线提示。
 
 ### 1.4 模型标识（源 bundle 中出现）
 
 `gpt-5.6-sol`、`gpt-5.6-sol-fast`、`gpt-5.6-luna`、`gpt-5.6-terra`、`gpt-5.5`、`gpt-5.4`、`gpt-5.3-codex`、
 `claude-opus-5`、`claude-opus-4.8`、`claude-opus-4.7`、`claude-opus-4.6`、`claude-opus-4.6-fast`、
-`claude-opus-4.6-1m`、`claude-sonnet-4.6`。原版模型图标位于 `model-icons/`（openai/anthropic/deepseek 等）。
-`gpt-5.6-sol` 为 v1/v2 会话域约定的默认模型。
+`claude-opus-4.6-1m`、`claude-sonnet-4.6`。原版模型图标位于 `model-icons/`。
+重建 v3 不再内置模型目录，模型来自用户在 Settings → Model providers 配置的真实 provider（`records.model_providers`）。
 
 ### 1.5 工具名
 
-从 `tool.execution_start` 相关代码可见：`toolName` 直接透传（如 `ask_user`、`exit_plan_mode`、`task`），
-展示层把它们归类为 `bash`（cli-command）、`view` 等。重建引擎选用 `bash` / `view` / `grep` 作为模拟工具名。
+原版 `tool.execution_start` 的 `toolName` 直接透传（如 `ask_user`、`exit_plan_mode`、`task`），展示层归类为 `bash`（cli-command）、
+`view`（file-read）等。重建 v3 工具集为真实工作区工具：`read_file`、`write_file`、`list_dir`、`search_files`、`run_command`、
+`git_status`、`git_diff`（`backend/src/agent/tools.ts`），对应 `backend/src/engine/toolsFallback.ts` 兜底实现。
 
 ## 2. 原版 → 重建命名映射
 
 | 原版/混淆名 | 重建领域名 |
 |---|---|
-| `session_event` 分发（`ONt`） | `emitSessionEvent` / `AgentEngine.emit` |
+| `session_event` 分发（`ONt`） | `emitEvent`（`backend/src/engine/index.ts`） |
 | 事件归约器（`O7`、`Nj`、`A0` 等） | 仅保留事件语义，不在后端重建前端归约 |
 | `O7.getState().sessions` | `activeRuns: Map<sessionId, ActiveRun>` |
-| `assistant.message_delta.data.deltaContent` | `StoredMessage.content` 增量累积 |
-| `sessionStatusModel` 状态优先级 `A` / `F` | 文档保留，前端状态徽章可引用 |
+| `assistant.message_delta.data.deltaContent` | `StoredMessage.content` 增量累积 + 流式快照 upsert |
+| `sessionStatusModel` 状态优先级 | 文档保留，会话状态由 `commands/sessions.ts` 写入 `sessions` 记录 |
 | `missionControlStatusDescription` | 文档保留，不进入引擎 |
 
-## 3. 重建决策与偏差
+## 3. 重建实现（v3 真实流式）
 
-1. **事件信封保持原版**：`{ type: 'session_event', session_id, event }`，`event` 含 `id/type/timestamp/kind/data`。
-2. **内层 `event.type` 采用原版点分名**（`assistant.message_delta` 等），另加 `event.kind`（`message`/`delta`/`status`）
-   对应任务书中的简化分类，便于只关心三类通道的订阅方。
-3. **不重建 reasoning / permission / subagent / fusion 等事件**：演示引擎只产生 user → tool? → assistant 流。
-4. **不写 `sessions` 集合**：会话 CRUD 属于 redo-08 的 `sessions` 域；引擎只写 `messages` 集合并广播事件。
-5. **时间控制**：整轮 1.5–4s（由回复长度决定，`clamp(900 + len*4, 1500, 4000)`），工具阶段最多 600ms。
-6. **取消**：立即清除定时器、落盘中断状态、广播 `session.abort` + `session.idle`。
+1. **模型与 API**：`createAgentEngine({ db, broadcast, onRunStateChange? })`；`resolveModelForRun` 先尝试
+   `backend/src/llm/index.ts` 的 `resolveProviderForModel`，回退引擎内置 `records.model_providers` + `kv['active_model']` 解析。
+   真实请求 OpenAI 兼容 `POST {baseUrl}/chat/completions` 或 Anthropic `POST {baseUrl}/v1/messages`，均 `stream: true`；
+   无可用 provider（enabled 且 apiKey 非空）时发 `session.error{errorType:'model_call', code:'no_model_provider'}`。
+2. **事件双写**：`event.type` 用 RUNTIME-SPEC 别名（`user_message`/`message_delta`/`message_completed`/`tool_call`/`tool_result`/
+   `status`/`error`），`event.source_type` 用原版点分名（`user.message`/`assistant.message_delta`/`assistant.message`/
+   `tool.execution_start`/`tool.execution_complete`/`assistant.turn_start`/`assistant.turn_end`/`session.abort`/`session.error`/
+   `session.idle`）。`assistant.message_delta` 事件附 `ephemeral: true`。
+3. **工具循环**：最多 12 轮；动态加载 `backend/src/agent/tools.ts` 的 `TOOL_DEFINITIONS` / `executeTool`，缺失时回退
+   `toolsFallback.ts`；工具结果 `{ ok, content?, error?, metadata? }` 归一化后回传模型；`run_command` 的 `metadata.exitCode`
+   透传到 `tool.execution_complete` 的 `data.exitCode` 与 `data.result.exitCode`。
+4. **持久化**：`records` collection `messages`（`id`/`sessionId`/`role`/`content`/`kind`/`status`/工具字段/`modelId`/`createdAt`）；
+   每条 delta upsert 流式快照，完成/取消/失败写最终状态；失败额外写一条 `kind:'error'`、`status:'error'` 的 assistant 消息。
+5. **取消**：`cancelRun` / 同会话再次 `startRun`（`reason:'replaced'`）/ `dispose` 触发 `AbortController.abort()`，
+   部分文本标记 `interrupted`（无内容则 `cancelled`），广播 `session.abort` + `session.idle`，不再产生迟到事件。
+6. **不重建**：reasoning / permission / elicitation / subagent / fusion / `session.model_change` / `session.task_complete` /
+   `session_history*` 回放、`runtime_generation`、`history_request_id`。
+
+### 3.1 与前端 reducers 的契约
+
+- `frontend/src/features/chats/chatEvents.ts`：`canonicalize` 同时接受原版点分名（`LEGACY_TYPE_MAP`）与重建别名，并读取
+  `data.phase`/`source_type` 对应 `status` 阶段。
+- `frontend/src/features/conversation/conversationApi.ts`：`applySessionEvent` 处理 `user.message`、`assistant.turn_start`、
+  `tool.execution_start/complete`、`assistant.message_delta`、`assistant.message`、`session.error`、`session.idle/abort` 等原始名，
+  并兼容 `message_delta`/`tool_call`/`tool_result` 等别名。
+- `frontend/src/stores/sessionStore.ts`：监听 `session_event` 的 `assistant.message_delta` / `tool_call` / `message_delta` 等，
+  用于会话运行态与未读更新。

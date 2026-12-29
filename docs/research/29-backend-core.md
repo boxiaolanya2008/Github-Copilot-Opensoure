@@ -64,6 +64,17 @@
 ## 5. 后端基线约束
 
 - `backend/src/index.ts` 通过 `readdirSync(commands)` 动态 `import` 每个 `*.ts` 并调用
-  `registerCommands(registry, { db, broadcast })`；命令模块互相独立，重复注册由 `CommandRegistry` 抛错。
-- `server.ts` 与 `registry.ts` 由 redo-04 拥有；本成员保持 `RegisterFn`/deps 形状不变。
+  `registerCommands(registry, deps)`；命令模块互相独立，重复注册由 `CommandRegistry` 抛错。
+- `server.ts` 与 `registry.ts` 由 T08 拥有；本成员保持 `RegisterFn`/deps 形状。
 - `node:sqlite` 的 `DatabaseSync` 是唯一持久化入口，表 `kv(key,value)` 与 `records(collection,id,data,updated_at)`。
+
+## 6. v3 核对（T28，2026-12-29）
+
+- `get_websocket_info`（原版 `useWebSocketTransport-B_zITPWP.js`：`let t=await mt(\`get_websocket_info\`); ... t.port / t.token / t.renderer_token`）
+  v3 前缺失；现已注册在 `backend/src/commands/core.ts`，`index.ts` 的 `CommandDeps` 增加 `port`、`token` 字段（由 `server.port` 与
+  `WS_TOKEN` 注入），返回 `{ port, token, renderer_token }`。
+- `bootstrap_app_state` / `set_app_state_value` 在 bundle 中经包装函数发送，未出现在 `shared/src/commands.ts` 的 733 条常量里，
+  但 `commands/app.ts` 已注册，形状与 §2 表一致。
+- 按 `docs/RUNTIME-SPEC.md` §6，v3 已删除全部演示 seed：`backend/src/seed.ts` 仅返回 `{ seeded:false, version:3, inserted:{} }`，
+  `shared/src/mock/**` 清空；首次启动数据库为空。
+- `backend/src/commands/files.ts` 为无其他任务归属的公共文件命令模块（8 条），依赖 `backend/src/workspace/fs.ts`（T15）。

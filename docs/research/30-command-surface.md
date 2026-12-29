@@ -659,5 +659,79 @@ transport 分块本身声明了 304 个命令的包装函数，其余分散在�
 ## 8. 还原边界
 
 - 本清单只统计通过 transport 的 `$`/`T_` 直接发出的命令；个别通过其他分块包装函数间接发送的命令，其字面量位于包装函数所在分块，同样被捕获。
-- 原版后端是 Tauri 宿主内的本地服务，含文件系统/GitHub API/进程管理等重能力；重建后端用 SQLite + 确定性演示数据实现可运行子集，其余命令由各领域命令模块模拟。
+- 原版后端是 Tauri 宿主内的本地服务，含文件系统/GitHub API/进程管理等重能力；重建后端（v3）用 SQLite + 真实 GitHub REST + 真实 LLM API 实现核心子集，其余命令为重建兼容别名或未实现（见第 10 节）。
 - 事件字段仅记录消费者实际读取的键；未在 bundle 中出现响应类型定义的命令按“通用 ack / 事件回包”处理。
+
+## 9. 服务端推送事件（bundle 分发器实测，119 个）
+
+来源：`useWebSocketTransport-B_zITPWP.js` 中处理服务端帧的 `switch(e.type)` 分支（从 `case \`session_read_states\`` 起约 120 KB 区间提取）。
+
+**会话/模型/传输**：`session_read_states`、`session_read_state_set`、`session_mcp_readiness_waiting`、`session_message_sent`、
+`session_message_delivery_unknown`、`project_identity_icon_assigned`、`session_title_updated`、`session_metadata_updated`、
+`session_rename_error`、`session_todos_result`、`my_copilot_profile_result`、`my_copilot_profile_changed`、`my_copilot_priorities_result`、
+`my_copilot_priorities_changed`、`my_copilot_scheduled_tasks_result`、`my_copilot_scheduled_tasks_changed`、
+`session_automation_mutation_result`、`session_liveness_result`、`session_working_directory_changed`、`session_local_access_updated`、
+`local_remote_access_updated`、`local_remote_access_stopped`、`session_remote_control_updated`、`session_usage_updated`、
+`agent_merge_usage_updated`、`session_managed_model_options`、`session_state_result`、`session_remote_availability_changed`、
+`session_mode_result`、`session_permission_mode_changed`、`session_permission_projection`、`session_sandbox_status_changed`、
+`session_mode_changed`、`session_provider_swap_started`、`session_provider_swap_completed`、`session_extensibility_refresh_failed`、
+`session_extensibility_result`、`session_extensibility_error`、`error`、`unauthorized`、`service_unavailable`。
+
+**仓库/工作区**：`repository_created`、`repository_create_failed`、`repository_create_progress`、`repository_clone_started`、
+`repository_requires_init`、`user_orgs_list`、`repository_list`、`repository_deleted`、`remote_repository_delete_confirmation_required`、
+`repository_updated`、`repository_origin_restored`、`repository_origin_updated`、`repository_reusable_worktree_settings`、
+`repository_reusable_worktree_action_result`、`repository_checkout_membership_changed`、`repository_renamed`、
+`repository_detected_default_branch`、`repository_code_search_index_status`、`repo_config_error`、`instructions`、`instructions_updated`、
+`instructions_discovered`、`instructions_discovery_failed`、`storage_location`、`worktree_location_update_failed`、`workspace_action_result`、
+`workspace_create_accepted`、`workspace_created`、`cli_session_visibility_changed`、`workspace_list`、`archived_workspaces_list`、
+`archived_workspaces_list_failed`、`managed_workspaces_list`、`workspace_commits_loading`、`workspace_commits_list`、`session_opened`、
+`session_peeked`、`remote_workspace_delete_confirmation_required`、`workspace_deleted`、`workspace_archived`、`work_preserved`、
+`work_restored`、`empty_workspaces_deleted`、`workspace_restored`、`workspaces_changed`、`auto_clean_pending`、`workspace_changed`、
+`workspace_detail`、`workspace_init_progress`、`workspace_clone_progress`、`workspace_activity_updated`、`workspace_disk_usage`、
+`deletion_storage_estimate`、`read_workspace_text_file_result`、`write_workspace_text_file_result`、`disk_space_pressure`、
+`quota_snapshot_updated`、`session_context_info`、`session_insights`。
+
+**账户/GitHub 认证**：`microsoft_services_consent_required`、`microsoft_services_consent_closed`、`account_login_progress`、
+`account_login_succeeded`、`account_login_failed`、`github_auth_success`、`github_auth_check_passed`、`default_model_reset`、
+`github_auth_info_updated`、`github_staff_info_updated`、`github_auth_issue`、`github_auth_required`、`github_auth_error`、
+`github_account_auth_error`、`github_account_auth_refreshed`、`github_logout_success`、`account_profile_updated`、`accounts_list`、
+`accounts_changed` 等。
+
+其他主分发器事件（不在上述 switch 中，由独立处理器消费）：`session_event`、`session_history`、`session_history_preview`、
+`session_history_progress`、`session_history_deferred`、`session_history_backfill_complete`、`session_history_chunk`、`session_history_part`、
+`session_history_retired`、`session_created`、`session_deleted`、`session_resumed`、`session_resume_cancelled`、`session_resume_failed`、
+`session_sync_warning`、`workspace_list`、`models_list`、`model_providers_list`、`provider_models_list`、`provider_test_result`、
+`provider_catalog_result`、`general_chat_sessions_list`、`general_chat_sessions_changed`、`canvas_catalog`、`diff_document_manifest`、
+`diff_document_rows`、`error_with_policy_helper`、`github_api_error`。
+
+## 10. v3 后端注册核对（T28，2026-12-29）
+
+- `shared/src/commands.ts`：733 条命令常量（原版 546 + 重建/历史别名）。以 tsx 加载 `backend/src/commands/*.ts`（26 个模块）
+  实际注册 **474** 条唯一命令；其中落在 733 条常量内 195 条，未注册 538 条；另有 279 条重建自定义别名不在常量表（`sessions.*`、
+  `workspaces.*`、`pulls_*`、`repos_*`、`mywork_list` 等，`docs/RUNTIME-SPEC.md` 使用）。
+- 本任务补齐：`core.ts` 新增 `get_websocket_info` → `{ port, token, renderer_token }`；`index.ts` 的 `CommandDeps` 增加 `port`/`token`。
+- 未注册的 538 条原版命令按领域归类：
+  - 会话高级能力：`ask_session_question`、`edit_session_message`、`restart_session`、`get_session_queue`、`update_session_queue_item`、
+    `session_history`、`load_older_session_history`、`peek_session`、`probe_session_liveness`、`set_session_mode`、`set_session_model` 等；
+  - 桌面宿主/进程/文件：`get_default_shell`、`get_shell_environment`、`reveal_main_window`、`get_app_window_activity`、`drain_pending_deep_links`、
+    `read_remote_resource`、`get_log_files` 的部分同义命令等；
+  - 本地模型 llama runner：`llama_runner_status`、`load_llama_runner`、`stop_llama_runner`、`download_local_model`、`browse_local_model_catalog` 等；
+  - 扩展画布 webview 租约：`app_extension_*`、`*_extension_canvas_webview`（约 45 条）；
+  - 云工作流/软件工厂/自动化/takeoff 扩展命令：`dynamic_workflow_*`、`mission_control_*`、`takeoff_*`、`run_session_automation` 等；
+  - 远端主机/SSH/WSL/沙箱：`remote_host_*`、`register_ssh_remote_host`、`register_wsl_remote_host`、`mission_control_*` 等；
+  - 协作/社交空间/artifact/plan：`artifact_*`、`get_space_*`、`watch_plan`、`update_plan`、`read_plan` 等；
+  - 其余为重建范围外的桌面专属命令（渲染器崩溃上报、Windows 任务栏、office 账户、实验开关快照等）。
+- 关键响应/事件形状（原版消费者实测）：
+
+| 命令 | 原版回包 |
+|---|---|
+| `get_session_read_states`（send + request_id） | 事件 `session_read_states { request_id, states[] }`；消费者 `k5e(request_id, states)` 遍历设置 `E5e` |
+| `set_session_read_state`（send + request_id） | 事件 `session_read_state_set { session_id, request_id, error? }`；消费者 `A5e(session_id, request_id, error)` |
+| `list_models`（send + request_id） | 事件 `models_list { request_id, models, copilot_models_unavailable, auto_tiers, provider_models_incomplete }` |
+| `get_websocket_info`（invoke） | `{ port, token, renderer_token }` |
+| `session_created` / `session_resumed` | 会话生命周期事件；`session_resumed` 可带 `request_id` 与上次超时状态 |
+| `session_event` | 实时事件 `history_request_id === undefined`；内层 `event.type` 为点分名，`ephemeral` 事件不落历史 |
+
+- 重建现状：`commands/sessions.ts`（T12）使用 invoke 响应返回 `{ states }`，`set_session_read_state` 广播
+  `session_read_state_set` 未带请求 `request_id`；标题/元数据广播使用 `session_renamed`/`session_updated` 而非原版
+  `session_title_updated`/`session_metadata_updated`。已在 `docs/subsystems/30-command-surface.md` §5.3 记录并转交 T12。
