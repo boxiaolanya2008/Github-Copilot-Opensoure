@@ -4,9 +4,8 @@ import { detectFileLanguage, formatFileSize, type FileLanguageId } from '@shared
 import { tokenizeLines } from './highlight';
 import { FileViewBanner } from './FileViewBanner';
 import { ViewerButton } from './buttons';
-import { CopyIcon } from './icons';
 import { errorMessage } from './workspaceFiles';
-import { useWorkspaceFile, type FileSaveStatus } from './useWorkspaceFile';
+import { useWorkspaceFile } from './useWorkspaceFile';
 
 export interface CodeFileViewerProps {
   path: string;
@@ -19,28 +18,6 @@ export interface CodeFileViewerProps {
   onSave?: (content: string) => void | Promise<void>;
   onSaved?: (content: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
-}
-
-function writeClipboardText(text: string): Promise<void> {
-  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-    return navigator.clipboard.writeText(text);
-  }
-  return new Promise((resolve, reject) => {
-    try {
-      const area = document.createElement('textarea');
-      area.value = text;
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.appendChild(area);
-      area.select();
-      const copied = document.execCommand('copy');
-      document.body.removeChild(area);
-      if (copied) resolve();
-      else reject(new Error('Copy failed'));
-    } catch (error) {
-      reject(error);
-    }
-  });
 }
 
 export function CodeFileViewer({
@@ -63,7 +40,6 @@ export function CodeFileViewer({
   });
 
   const [localSaving, setLocalSaving] = useState(false);
-  const [localSaved, setLocalSaved] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const localTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -77,8 +53,6 @@ export function CodeFileViewer({
   const editable = Boolean(onChange || workspaceId) && !readOnly && !binary && !truncated;
 
   const [draft, setDraft] = useState(baseContent);
-  const [copied, setCopied] = useState(false);
-  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -87,33 +61,23 @@ export function CodeFileViewer({
 
   useEffect(
     () => () => {
-      if (copyTimer.current) clearTimeout(copyTimer.current);
       if (localTimer.current) clearTimeout(localTimer.current);
     },
     [],
   );
 
-  const hasLocalChanges = editable && draft !== baseContent;
-  const showDirtyBanner = dirty || hasLocalChanges;
-  const savingState = onSave ? localSaving : saving;
-  const status: FileSaveStatus = onSave
-    ? localSaving
-      ? 'saving'
-      : localError
-        ? 'error'
-        : localSaved
-          ? 'saved'
-          : 'idle'
-    : saveStatus;
+  const dirtyState = dirty || (editable && draft !== baseContent);
+  const applying = onSave ? localSaving : saving;
   const statusError = onSave ? localError : saveError;
+  const errorMessageText = onSave ? localError : saveStatus === 'error' ? saveError : null;
   const notice = binary ? 'Binary file' : truncated ? 'Large file — read-only' : null;
   const value = editable ? draft : baseContent;
   const lines = useMemo(() => tokenizeLines(value, resolvedLanguage), [value, resolvedLanguage]);
   const lineCount = Math.max(1, lines.length);
 
   useEffect(() => {
-    onDirtyChange?.(showDirtyBanner);
-  }, [showDirtyBanner, onDirtyChange]);
+    onDirtyChange?.(dirtyState);
+  }, [dirtyState, onDirtyChange]);
 
   const clearFeedback = () => {
     if (localTimer.current) {
@@ -121,13 +85,12 @@ export function CodeFileViewer({
       localTimer.current = null;
     }
     setLocalError(null);
-    setLocalSaved(false);
     if (!onSave) resetSaveStatus();
   };
 
   const handleDraftChange = (next: string) => {
     setDraft(next);
-    if (localError !== null || localSaved || saveStatus === 'error' || saveStatus === 'saved') clearFeedback();
+    if (errorMessageText !== null) clearFeedback();
     onChange?.(next);
   };
 
@@ -140,16 +103,10 @@ export function CodeFileViewer({
       }
       setLocalSaving(true);
       setLocalError(null);
-      setLocalSaved(false);
       try {
         await onSave(draft);
         onChange?.(draft);
         setLocalSaving(false);
-        setLocalSaved(true);
-        localTimer.current = setTimeout(() => {
-          localTimer.current = null;
-          setLocalSaved(false);
-        }, 2500);
       } catch (error) {
         setLocalSaving(false);
         setLocalError(errorMessage(error));
@@ -169,20 +126,6 @@ export function CodeFileViewer({
     setDraft(baseContent);
     clearFeedback();
     if (!remote) onChange?.(baseContent);
-  };
-
-  const handleCopyPath = async () => {
-    try {
-      await writeClipboardText(path);
-      setCopied(true);
-      if (copyTimer.current) clearTimeout(copyTimer.current);
-      copyTimer.current = setTimeout(() => {
-        copyTimer.current = null;
-        setCopied(false);
-      }, 1500);
-    } catch {
-      setCopied(false);
-    }
   };
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -208,8 +151,8 @@ export function CodeFileViewer({
     </div>
   );
 
-  const showBanner = showDirtyBanner || status !== 'idle' || Boolean(notice) || binary || truncated;
   const hasContent = content !== undefined || file !== null;
+  const showError = Boolean(statusError) && !loadError;
 
   let body: ReactNode;
   if (remote && loading) {
@@ -252,71 +195,59 @@ export function CodeFileViewer({
         Select a workspace to open a file.
       </div>
     );
+  } else if (editable) {
+    body = (
+      <div className="cm-editor cm-editable">
+        <div className="cm-scroller">
+          <div className="cm-gutters" aria-hidden="true">
+            {lineNumbers}
+          </div>
+          <textarea
+            className="cm-content cm-code-textarea"
+            value={draft}
+            onChange={(event) => handleDraftChange(event.target.value)}
+            onScroll={handleEditorScroll}
+            spellCheck={false}
+            wrap="off"
+            aria-label={`Edit file, ${path}`}
+            data-file-keyboard-surface=""
+            data-selectable="true"
+          />
+        </div>
+      </div>
+    );
   } else {
     body = (
-      <>
-        {truncated ? (
-          <div
-            className="border-b border-muted bg-muted px-4 py-1.5 text-caption text-muted"
-            data-testid="code-file-viewer-truncated"
-          >
-            This file is too large to edit safely. Showing a truncated preview
-            {file && file.size > 0 ? ` (${formatFileSize(file.size)} total)` : ''}.
+      <div className="cm-editor">
+        <div className="cm-scroller">
+          <div className="cm-gutters" aria-hidden="true">
+            {lineNumbers}
           </div>
-        ) : null}
-        <div className="min-h-0 flex-1" data-testid="code-file-editor">
-          {editable ? (
-            <div className="cm-editor cm-editable">
-              <div className="cm-scroller">
-                <div className="cm-gutters" aria-hidden="true">
-                  {lineNumbers}
-                </div>
-                <textarea
-                  className="cm-content cm-code-textarea"
-                  value={draft}
-                  onChange={(event) => handleDraftChange(event.target.value)}
-                  onScroll={handleEditorScroll}
-                  spellCheck={false}
-                  wrap="off"
-                  aria-label={`Edit file, ${path}`}
-                  data-file-keyboard-surface=""
-                  data-selectable="true"
-                />
+          <div
+            className="cm-content"
+            role="textbox"
+            tabIndex={0}
+            aria-readonly="true"
+            aria-multiline="true"
+            aria-label={`Edit file, ${path}`}
+            data-file-keyboard-surface=""
+            data-selectable="true"
+            spellCheck={false}
+          >
+            {lines.map((lineTokens, lineIndex) => (
+              <div className="cm-line" key={lineIndex}>
+                {lineTokens.length === 0
+                  ? '\u200b'
+                  : lineTokens.map((token, tokenIndex) => (
+                      <span key={tokenIndex} className={`tok-${token.type}`}>
+                        {token.value}
+                      </span>
+                    ))}
               </div>
-            </div>
-          ) : (
-            <div className="cm-editor">
-              <div className="cm-scroller">
-                <div className="cm-gutters" aria-hidden="true">
-                  {lineNumbers}
-                </div>
-                <div
-                  className="cm-content"
-                  role="textbox"
-                  aria-readonly="true"
-                  aria-multiline="true"
-                  aria-label={`Edit file, ${path}`}
-                  data-file-keyboard-surface=""
-                  data-selectable="true"
-                  spellCheck={false}
-                >
-                  {lines.map((lineTokens, lineIndex) => (
-                    <div className="cm-line" key={lineIndex}>
-                      {lineTokens.length === 0
-                        ? '\u200b'
-                        : lineTokens.map((token, tokenIndex) => (
-                            <span key={tokenIndex} className={`tok-${token.type}`}>
-                              {token.value}
-                            </span>
-                          ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
+            ))}
+          </div>
         </div>
-      </>
+      </div>
     );
   }
 
@@ -327,47 +258,36 @@ export function CodeFileViewer({
       data-language={resolvedLanguage}
       onKeyDown={handleKeyDown}
     >
-      {showBanner ? (
-        <FileViewBanner
-          path={path}
-          dirty={showDirtyBanner}
-          readOnly={readOnly || binary || truncated}
-          saving={savingState}
-          saved={status === 'saved' && !showDirtyBanner}
-          error={status === 'error' ? statusError ?? 'Save failed.' : null}
-          notice={notice}
-          onSave={editable ? () => void applyChanges() : undefined}
-        />
-      ) : null}
-      <div className="flex min-h-0 flex-1 flex-col">{body}</div>
-      <div
-        className="absolute right-3 bottom-3 z-raised flex items-center gap-1 rounded-medium border border-default surface-overlay p-1 shadow-floating-small"
-        data-testid="code-file-editor-actions"
-      >
-        <ViewerButton aria-label="Copy path" title={path} onClick={() => void handleCopyPath()}>
-          <CopyIcon size={12} />
-          {copied ? 'Copied' : 'Copy path'}
-        </ViewerButton>
-        {editable ? (
-          <>
-            <ViewerButton
-              aria-label={`Discard changes, ${path}`}
-              disabled={!hasLocalChanges || savingState}
-              onClick={discardChanges}
-            >
-              Discard changes
-            </ViewerButton>
-            <ViewerButton
-              variant="primary"
-              aria-label={`${remote ? 'Save changes' : 'Apply changes'}, ${path}`}
-              disabled={!hasLocalChanges || savingState}
-              onClick={() => void applyChanges()}
-            >
-              {savingState ? 'Saving…' : remote ? 'Save changes' : 'Apply changes'}
-            </ViewerButton>
-          </>
-        ) : null}
+      {showError ? <FileViewBanner tone="warning" message={statusError ?? ''} /> : null}
+      {notice && !binary ? <FileViewBanner tone="info" message={notice} /> : null}
+      <div className="min-h-0 flex-1" data-testid="code-file-editor">
+        {body}
       </div>
+      {editable && dirtyState ? (
+        <div
+          className="absolute right-3 bottom-3 z-raised flex items-center gap-1 rounded-medium border border-default surface-overlay p-1 shadow-floating-small"
+          data-testid="code-file-editor-actions"
+        >
+          <ViewerButton
+            aria-label={`Discard changes, ${path}`}
+            size="small"
+            variant="default"
+            disabled={applying}
+            onClick={discardChanges}
+          >
+            Discard changes
+          </ViewerButton>
+          <ViewerButton
+            aria-label={`${applying ? 'Applying...' : 'Apply changes'}, ${path}`}
+            size="small"
+            variant="primary"
+            disabled={applying}
+            onClick={() => void applyChanges()}
+          >
+            {applying ? 'Applying...' : 'Apply changes'}
+          </ViewerButton>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,67 +1,48 @@
 import { AlertIcon, StatusIcon } from './icons';
-import { TruncatedPath } from './TruncatedPath';
 import { ViewerButton } from './buttons';
 
 export interface FileViewBannerProps {
-  path: string;
-  dirty: boolean;
-  readOnly?: boolean;
-  onSave?: () => void;
-  saving?: boolean;
-  saved?: boolean;
-  error?: string | null;
-  notice?: string | null;
+  message: string;
+  className?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
+  tone?: 'info' | 'warning';
 }
 
 export function FileViewBanner({
-  path,
-  dirty,
-  readOnly = false,
-  onSave,
-  saving = false,
-  saved = false,
-  error = null,
-  notice = null,
+  message,
+  className,
+  actionLabel,
+  onAction,
+  secondaryActionLabel,
+  onSecondaryAction,
+  tone = 'info',
 }: FileViewBannerProps) {
-  const warning = dirty || Boolean(error);
+  const warning = tone === 'warning';
   const toneClass = warning
     ? 'border-attention-muted bg-attention-muted text-default'
     : 'border-muted bg-muted text-default';
   const iconClass = `shrink-0${warning ? ' text-attention' : ''}`;
-  const statusText = error
-    ? error
-    : saving
-      ? 'Saving…'
-      : dirty
-        ? 'Unsaved changes'
-        : saved
-          ? 'Saved'
-          : notice
-            ? notice
-            : readOnly
-              ? 'Read-only'
-              : 'Saved';
+  const containerClass = `flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 ${toneClass} ${className ?? ''}`;
 
   return (
-    <div
-      role={warning ? 'alert' : 'status'}
-      data-testid="file-view-banner"
-      className={`flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-4 py-2 ${toneClass}`}
-    >
+    <div role={warning ? 'alert' : 'status'} className={containerClass} data-testid="file-view-banner">
       <span className={iconClass} aria-hidden="true">
         {warning ? <AlertIcon size={14} /> : <StatusIcon size={14} />}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-body-ui flex min-w-0 items-center gap-2">
-          <TruncatedPath path={path} className="font-mono text-caption" />
-          <span className="shrink-0 text-caption text-muted" data-testid="file-view-banner-status">
-            {statusText}
-          </span>
-        </p>
+        <p className="text-body-ui">{message}</p>
       </div>
-      {onSave && !readOnly ? (
-        <ViewerButton onClick={onSave} disabled={!dirty || saving}>
-          {saving ? 'Saving…' : 'Save'}
+      {actionLabel && onAction ? (
+        <ViewerButton size="small" variant="default" onClick={onAction}>
+          {actionLabel}
+        </ViewerButton>
+      ) : null}
+      {secondaryActionLabel && onSecondaryAction ? (
+        <ViewerButton size="small" variant="default" onClick={onSecondaryAction}>
+          {secondaryActionLabel}
         </ViewerButton>
       ) : null}
     </div>
