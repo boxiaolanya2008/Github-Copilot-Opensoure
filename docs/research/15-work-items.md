@@ -46,6 +46,8 @@
 
 命令名同时出现在 `store-BUnuLOjE.js` 的命令面板注册项中（如 `issue.create` 快捷键）。
 
+T19 复核补充（grep 全部 assets）：原版 bundle 中实际出现的 issue/inbox 相关命令为 `list_inbox_issues`、`list_inbox_prs`、`get_issue`、`create_issue`、`update_issue_title`、`update_issue_body`、`update_issue_comment`、`delete_issue_comment`、`minimize_issue_comment`、`unminimize_issue_comment`、`set_issue_labels`、`set_issue_assignees`、`close_issue`、`reopen_issue`、`set_issue_type`、`set_issue_milestone`、`set_issue_dependency`、`add_sub_issue`、`remove_sub_issue`、`reprioritize_sub_issue`、`set_close_issue_references`、`sub_issues_list`、`repo_issue_types`、`create_issue_comment`、`get_repo_assignees`。原版**没有** `mywork_list` / `my_work_list` / `inbox_list` / `inbox_mark_read` / `inbox_mark_all_read` / `inbox_respond`、`list_issues`、`list_repo_labels`、`update_issue`、`issues_*`；My work 列表由前端 inbox store 基于 `list_inbox_issues`/`list_inbox_prs` 与 GitHub notifications 聚合。重建侧保留 `mywork_list` / `inbox_*` 聚合命令属于有意差异（真实 GitHub REST 聚合），在 `docs/subsystems/15-inbox-mywork.md` 已记录。
+
 ## 3. 搜索语法（原版 query token）
 
 `state:open|closed`、`is:open|closed`、`assignee:@me|<login>`、`author:@me|<login>`、`mentions:@me|<login>`、`label:<name>`、`sort:updated|created|comments`、`order:asc|desc`，其余裸词按标题/仓库/标签文本匹配。`@me` 解析为当前默认用户（本还原实现为 `octocat`，原版由登录账户决定）。

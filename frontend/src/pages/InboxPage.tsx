@@ -51,12 +51,12 @@ export default function InboxPage() {
   return (
     <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 px-3 py-1">
-        <h1 className="min-w-0 flex-1 truncate text-body-ui font-medium text-default">
+        <span className="min-w-0 flex-1 truncate text-body-ui font-medium">
           Needs you
           {status === 'ready' && signedIn && total > 0 ? (
             <span className="ml-1.5 text-caption font-normal text-muted">{unread} unread</span>
           ) : null}
-        </h1>
+        </span>
         <div className="flex shrink-0 items-center justify-end gap-1">
           <div role="group" aria-label="Notification filter" className="inline-flex items-center gap-0.5 rounded-medium border border-default p-0.5">
             <button type="button" aria-pressed={!all} className={filterButtonClass(!all)} onClick={() => void setFilter(false)}>

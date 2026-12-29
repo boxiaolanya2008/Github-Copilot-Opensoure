@@ -1,4 +1,5 @@
 import { useSearchParams, useParams } from 'react-router-dom';
+import { MyWorkDetailPane } from '@/features/myWork/MyWorkDetailPane';
 import { IssueDetailView } from '@/features/workItems/IssueDetailView';
 
 export default function IssueDetailPage() {
@@ -15,8 +16,8 @@ export default function IssueDetailPage() {
   const backPath = owner && repo ? `/${owner}/${repo}/issues` : '/issues';
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+    <MyWorkDetailPane itemType="issue" className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <IssueDetailView owner={owner || null} repo={repo || null} number={number} backPath={backPath} />
-    </div>
+    </MyWorkDetailPane>
   );
 }
