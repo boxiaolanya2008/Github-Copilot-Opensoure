@@ -42,6 +42,79 @@ const TAB_LABELS: Record<string, string> = Object.fromEntries(SETTINGS_TABS.map(
 const ACTIVE_TAB_STORAGE_KEY = 'copilot:settings:active-tab';
 const KEYBOARD_SCROLL_STEP = 40;
 const KEYBOARD_SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End']);
+const SCROLLING_ATTR = 'data-scrolling';
+const SCROLLING_IDLE_MS = 700;
+
+const SETTINGS_SCROLLBAR_CSS = `
+[data-settings-layer] [data-settings-scroll]::-webkit-scrollbar,
+[data-settings-layer] [data-settings-scroll] :where(*)::-webkit-scrollbar,
+[data-settings-layer] nav[aria-label="Settings"] ul::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+[data-settings-layer] [data-settings-scroll]::-webkit-scrollbar-track,
+[data-settings-layer] [data-settings-scroll] :where(*)::-webkit-scrollbar-track,
+[data-settings-layer] nav[aria-label="Settings"] ul::-webkit-scrollbar-track {
+  background-color: transparent;
+}
+[data-settings-layer] [data-settings-scroll]::-webkit-scrollbar-thumb,
+[data-settings-layer] [data-settings-scroll] :where(*)::-webkit-scrollbar-thumb,
+[data-settings-layer] nav[aria-label="Settings"] ul::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  background-clip: content-box;
+  border: 2px solid transparent;
+  border-radius: 999px;
+}
+[data-settings-layer] [data-settings-scroll]:hover::-webkit-scrollbar-thumb,
+[data-settings-layer] [data-settings-scroll] :where(*):hover::-webkit-scrollbar-thumb,
+[data-settings-layer] [data-settings-scroll] [${SCROLLING_ATTR}]::-webkit-scrollbar-thumb,
+[data-settings-layer] [data-settings-scroll][${SCROLLING_ATTR}]::-webkit-scrollbar-thumb,
+[data-settings-layer] nav[aria-label="Settings"] ul:hover::-webkit-scrollbar-thumb,
+[data-settings-layer] nav[aria-label="Settings"] ul[${SCROLLING_ATTR}]::-webkit-scrollbar-thumb {
+  background-color: var(--app-scrollbar-thumb-color);
+}
+[data-settings-layer] [data-settings-scroll]:hover::-webkit-scrollbar-thumb:hover,
+[data-settings-layer] [data-settings-scroll] :where(*):hover::-webkit-scrollbar-thumb:hover,
+[data-settings-layer] nav[aria-label="Settings"] ul:hover::-webkit-scrollbar-thumb:hover {
+  background-color: var(--app-scrollbar-thumb-hover-color);
+}
+@supports not selector(::-webkit-scrollbar) {
+  [data-settings-layer] [data-settings-scroll],
+  [data-settings-layer] [data-settings-scroll] :where(*),
+  [data-settings-layer] nav[aria-label="Settings"] ul {
+    scrollbar-width: thin;
+    scrollbar-color: transparent transparent;
+  }
+  [data-settings-layer] [data-settings-scroll]:hover,
+  [data-settings-layer] nav[aria-label="Settings"] ul:hover {
+    scrollbar-color: var(--app-scrollbar-thumb-color) transparent;
+  }
+}
+`;
+
+function isScrollableY(element: HTMLElement): boolean {
+  if (element.scrollHeight <= element.clientHeight + 1) return false;
+  const overflowY = getComputedStyle(element).overflowY;
+  return overflowY === 'auto' || overflowY === 'scroll';
+}
+
+function findScrollableAncestor(target: EventTarget | null, boundary: HTMLElement | null): HTMLElement | null {
+  const start = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+  let element: Element | null = start;
+  while (element && element !== boundary) {
+    if (element instanceof HTMLElement && isScrollableY(element)) return element;
+    element = element.parentElement;
+  }
+  return null;
+}
+
+function findScrollableDescendant(root: HTMLElement | null): HTMLElement | null {
+  if (!root) return null;
+  for (const element of root.querySelectorAll<HTMLElement>('*')) {
+    if (isScrollableY(element)) return element;
+  }
+  return null;
+}
 
 function readStoredTab(): string {
   try {
@@ -194,16 +267,37 @@ export default function SettingsPage({ backgroundLocation = null }: SettingsPage
     const layer = layerRef.current;
     if (!layer) return;
     const handleWheel = (event: WheelEvent) => {
-      const scroller = scrollRef.current;
-      if (!scroller) return;
-      const target = event.target;
-      if (target instanceof Node && scroller.contains(target)) return;
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.clientHeight : 1;
+      if (event.defaultPrevented) return;
+      if (findScrollableAncestor(event.target, layer)) return;
+      const section = scrollRef.current;
+      const fallback = section && isScrollableY(section) ? section : findScrollableDescendant(section);
+      if (!fallback) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? fallback.clientHeight : 1;
       event.preventDefault();
-      scroller.scrollTop += event.deltaY * unit;
+      fallback.scrollTop += event.deltaY * unit;
     };
     layer.addEventListener('wheel', handleWheel, { passive: false });
     return () => layer.removeEventListener('wheel', handleWheel);
+  }, []);
+
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+    const timers = new WeakMap<HTMLElement, number>();
+    const handleScroll = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      target.setAttribute(SCROLLING_ATTR, '');
+      const existing = timers.get(target);
+      if (existing !== undefined) window.clearTimeout(existing);
+      const timer = window.setTimeout(() => {
+        target.removeAttribute(SCROLLING_ATTR);
+        timers.delete(target);
+      }, SCROLLING_IDLE_MS);
+      timers.set(target, timer);
+    };
+    layer.addEventListener('scroll', handleScroll, true);
+    return () => layer.removeEventListener('scroll', handleScroll, true);
   }, []);
 
   useEffect(() => {
@@ -215,7 +309,9 @@ export default function SettingsPage({ backgroundLocation = null }: SettingsPage
         return;
       }
       if (!KEYBOARD_SCROLL_KEYS.has(event.key) || isEditableTarget(event.target)) return;
-      const scroller = scrollRef.current;
+      const section = scrollRef.current;
+      const ancestor = findScrollableAncestor(event.target, layerRef.current);
+      const scroller = ancestor ?? (section && isScrollableY(section) ? section : findScrollableDescendant(section));
       if (!scroller) return;
       const pageStep = Math.max(scroller.clientHeight * 0.85, 80);
       switch (event.key) {
@@ -258,6 +354,7 @@ export default function SettingsPage({ backgroundLocation = null }: SettingsPage
       data-settings-layer=""
       className="fixed inset-0 z-dialog flex items-center justify-center p-4"
     >
+      <style>{SETTINGS_SCROLLBAR_CSS}</style>
       <div
         data-settings-backdrop=""
         aria-hidden="true"

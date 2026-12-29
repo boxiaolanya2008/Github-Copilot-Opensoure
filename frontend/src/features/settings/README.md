@@ -6,7 +6,7 @@
 
 | 文件 | 说明 |
 |---|---|
-| `SettingsSidebar.tsx` | 左列导航：账户头像/名称按钮（切到 `account`）、`Search settings…` 搜索框、`Skip to settings content`、按 `group`（main / advanced / customize）分组的标签列表与过滤 |
+| `SettingsSidebar.tsx` | 左列导航：账户头像/名称按钮（切到 `account`）、`Search settings…` 搜索框、`Skip to settings content`、按 `group`（main / advanced / customize）分组的标签列表与过滤；标签列表为独立可滚动区（`min-h-0 flex-1 overflow-y-auto overscroll-contain`，`data-settings-nav-scroll`），滚轮/PageDown 优先滚动自身 |
 | `SettingsControls.tsx` | 原版风格控件：开关、分段控制、下拉、按钮、文本输入/文本域、滑块、行内提示条 |
 | `SettingsRow.tsx` | `SettingsHeader` 与 `SettingsRow`（`data-settings-header` / `data-settings-row` / `data-subsetting-id`） |
 | `SettingsSection.tsx` | `SettingsSection`（`<section data-section-id>`） |
@@ -30,4 +30,5 @@
 - 分区元数据与默认值来自 `@shared/domain/settings`；读写与事件同步走 `@/stores/settingsStore`。
 - 敏感键（含 `apiKey`/`token`/`secret`/`password`/`credential`/`authorization`）不得写入设置：共享层 `coerceSettingValue` 拒绝，后端返回 `sensitive_setting_key`；API key 由 Model providers 的专用命令管理，GitHub token 由账户命令管理。
 - 页面不保留任何演示/模拟数据；无数据时显示真实空态或配置引导。
+- 弹窗滚动：滚轮与键盘按事件目标的可滚动祖先分发（左列列表、右列内容、Skills/MCP/Plugins 的嵌套列表各自滚动），非滚动区域回退到当前内容滚动容器；滚动条在弹窗作用域内为按需显示的 4px 细滑块（悬停或滚动时出现，静止透明），不沿用全局常驻轨道。
 - 详细契约、弹窗/滚轮实现与验证记录见 `docs/subsystems/06-settings.md`。

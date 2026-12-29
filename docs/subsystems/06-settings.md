@@ -26,7 +26,7 @@
 | `frontend/src/features/settings/views/DevelopersSettingsView.tsx` | Debug tools：14 个调试开关（`developers.debug.*` 持久化，含 `azure-devops-extension`）+ 遥测开关（`telemetry.enabled`，默认 false，控制后端 `telemetry_track` 是否写入本地 records events）+ Copilot quota / Previews 标题 |
 | `frontend/src/features/settings/views/OtherSettingsViews.tsx` | Computer Use；Model providers（直接渲染 feat-07 的 `ModelProvidersSettings`，其自带 Providers/Models 两个分区）；Cloud Projects；Voice dictation；Accounts（嵌入 `features/auth` 的 `AccountSettingsSection`，未加载时调用 `list_accounts`） |
 | `frontend/src/features/settings/views/AdditionalSettingsViews.tsx` | Companion devices（Stream Deck pairing：`stream_deck_pairing` status/reveal/reset，失败如实显示不可用）；Managed settings（`managed-settings-account` + `managed-policies-*` 只读分区）；ExP & settings（`exp-flags-inspector`，基于 `featureFlagStore` 的 flags 与覆盖开关）；Environments（`environments-*` 分区）；Agency（`agency-settings`）；MCP servers / Plugins / Skills（渲染 `features/extensions` 的 `ExtensionsView`） |
-| `frontend/src/pages/SettingsPage.tsx` | 设置弹窗：通过 `createPortal` 挂到 `document.body` 的 `data-settings-layer` + `data-settings-backdrop` + `data-settings-dialog-root` 壳层（`data-settings-content-root` / `data-settings-topbar` / `data-settings-scroll`）、标签内容路由、错误提示、关闭按钮、滚轮转发与键盘滚动、body 滚动锁、tab 记忆 |
+| `frontend/src/pages/SettingsPage.tsx` | 设置弹窗：通过 `createPortal` 挂到 `document.body` 的 `data-settings-layer` + `data-settings-backdrop` + `data-settings-dialog-root` 壳层（`data-settings-content-root` / `data-settings-topbar` / `data-settings-scroll`）、标签内容路由、错误提示、关闭按钮、按需显示细滚动条（scoped `::-webkit-scrollbar`）、可滚动祖先感知的滚轮转发与键盘滚动、body 滚动锁、tab 记忆 |
 | `frontend/src/features/settings/README.md` | 设置前端功能模块说明 |
 | `docs/research/06-settings.md` | 原版 chunk 调研记录 |
 
@@ -94,9 +94,12 @@
 ## 滚轮与键盘滚动（`frontend/src/pages/SettingsPage.tsx`）
 
 - 弹窗通过 `createPortal(..., document.body)` 渲染在 `#root` 之外，避免被 `AppShell` 中 `main.z-0` 的层叠上下文压到侧栏之下；最外层 `data-settings-layer` 为 `fixed inset-0 z-dialog flex items-center justify-center p-4`，遮罩 `data-settings-backdrop` 为 `absolute inset-0 bg-[var(--background-color-overlay-backdrop)]`，弹窗 `data-settings-dialog-root` 为 `role="dialog" aria-modal="true"`、`relative`、内联 `height: min(760px, calc(100vh - 4rem))`、`!w-[min(920px,calc(100vw-4rem))]`、`rounded-large border border-overlay surface-overlay shadow-floating-medium`。
-- `data-settings-scroll` 是唯一的右列滚动容器（`overflow-y-auto`）。在 layer 上注册 `wheel` 原生监听（`passive: false`）：滚轮目标在滚动容器内时交给浏览器原生滚动；落在左列、左列可滚列表、顶栏、遮罩或弹窗其他非滚动子元素上时 `preventDefault()` 并把 `deltaY`（按 `deltaMode` 折算像素/行/页）累加到 `scrollTop`，实现弹窗任意区域滚轮均可滚动右侧内容。
-- 键盘：window `keydown` 监听处理 `Escape`（关闭）以及非输入控件上的 `ArrowDown`/`ArrowUp`（±40px）、`PageDown`/`PageUp`（±0.85 视口高，最小 80px）、`Home`/`End`（顶部/底部），`preventDefault()` 防止焦点滚动干扰；`input`/`textarea`/`select`/`contenteditable` 内不劫持按键。
+- 右列滚动容器为 `data-settings-scroll`（`overflow-y-auto`）；内部自带滚动区的视图（如 MCP/Plugins/Skills 复用的 `ExtensionsView`，根节点 `overflow-hidden` 且内部另有 `overflow-y-auto` 列表）会在弹窗内形成嵌套滚动区。`scrollRef` 仍保存外层 section 引用。
+- 滚轮：layer 上注册 `wheel` 原生监听（`passive: false`）。事件目标向上找到首个可纵向滚动祖先（`overflow-y` 为 `auto`/`scroll` 且 `scrollHeight > clientHeight`，边界为 layer）时直接放行原生滚动，左列 `nav ul`（`min-h-0 flex-1 overflow-y-auto overscroll-contain`）与嵌套列表各自滚动；找不到时回退到外层 section（或其中的首个可滚动后代，如 Skills/MCP/Plugins 列表），`preventDefault()` 并把 `deltaY`（按 `deltaMode` 折算像素/行/页）累加到该容器 `scrollTop`，使顶栏、内边距、遮罩等非滚动区域上的滚轮也能驱动当前内容滚动。
+- 键盘：window `keydown` 监听处理 `Escape`（关闭）以及非输入控件上的 `ArrowDown`/`ArrowUp`（±40px）、`PageDown`/`PageUp`（±0.85 视口高，最小 80px）、`Home`/`End`（顶部/底部）；目标容器同样先取事件目标的可滚动祖先，再回退到外层 section 或其中的可滚动后代，`preventDefault()` 防止焦点滚动干扰；`input`/`textarea`/`select`/`contenteditable` 内不劫持按键。
+- 滚动条：原版全局 `html:not([data-platform=macos]) :where(*)::-webkit-scrollbar*` 会给所有滚动区渲染 8px 常驻轨道。弹窗内通过 `<style>` 注入 `data-settings-layer` 作用域规则（更高优先级）覆盖：`data-settings-scroll` 及其后代与左列 `nav ul` 轨道透明、滑块默认透明（`border: 2px solid transparent` + `background-clip: content-box`，视觉约 4px 细条），仅在容器悬停或 `data-scrolling`（layer 捕获阶段监听 `scroll`，写入并在 700ms 空闲后移除）时显示 `--app-scrollbar-thumb-color`，悬停滑块用 `--app-scrollbar-thumb-hover-color`；非 Chromium 内核通过 `@supports not selector(::-webkit-scrollbar)` 回退为 `scrollbar-width: thin`。
 - 切换标签时把 `scrollRef.current.scrollTop` 重置为 `0`。
+- 弹窗高度沿用原版 `min(760px, calc(100vh - 4rem))`，外层 `p-4` 保证小视口时随视口收缩，内容区不撑破弹窗。
 
 ## 样式与 DOM 约定
 
@@ -115,6 +118,7 @@
 - 本地临时验证截图（未入库）：`over-chats.png`（弹窗叠在 `/chats` 之上）与 `scrolled.png`（滚轮滚动后）。
 - 初验时 `App-qt0aIhk0.part1.css`/`part8.css` 拆分边界花括号不平衡导致 Vite `Unclosed block`，采用仓外拼接 CSS 的临时 harness 跑通；待 css 成员修复后已在真实前端 dev server（`node scripts/dev.mjs` + 后端 7801，Vite 5174）上复跑同一套 CDP 检查，20/20 通过。
 - T10（2026-12-29）：补齐缺失标签/分区/视图与主题属性修正后，`npx tsc --noEmit -p shared/tsconfig.json`、`backend/tsconfig.json`、`frontend/tsconfig.json` 均 0 错误；未重跑无头浏览器自动化。
+- R2-02（2026-12-29，Vite 5174 + 无头 Edge CDP 真实滚轮/键盘事件）：General 滚轮滚动外层 `data-settings-scroll`（300px）；左列 `nav ul` 滚轮滚动自身（scrollTop 0→65，外层保持 0）；Skills 页滚轮位于内容区、顶部 header、section 左侧内边距时均滚动内部 `ExtensionsView` 列表（scrollTop 0→300）；`PageDown` 在外层 section 聚焦时滚动内部列表（0→519），在左列按钮聚焦时滚动左列列表；滚动时目标元素带 `data-scrolling` 并在 700ms 后移除。`npx tsc --noEmit -p frontend/tsconfig.json` 0 错。
 
 ## 当前限制
 

@@ -46,7 +46,7 @@ export function SettingsSidebar({ activeTab, onSelectTab, onSkipToContent, user 
   const hasAccount = Boolean(accountLabel || user?.avatarUrl);
 
   return (
-    <nav aria-label="Settings" className="flex w-[240px] shrink-0 flex-col border-r border-muted pt-3 select-none">
+    <nav aria-label="Settings" className="flex min-h-0 w-[240px] shrink-0 flex-col border-r border-muted pt-3 select-none">
       {hasAccount && user && (
         <button
           type="button"
@@ -110,7 +110,8 @@ export function SettingsSidebar({ activeTab, onSelectTab, onSkipToContent, user 
       <ul
         role="listbox"
         aria-label="Settings"
-        className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4"
+        data-settings-nav-scroll=""
+        className="min-h-0 flex-1 space-y-0.5 overflow-y-auto overscroll-contain px-2 pb-4"
       >
         {visibleItems.map(({ tab, startsGroup }) => {
           const active = tab.tab === activeTab;
