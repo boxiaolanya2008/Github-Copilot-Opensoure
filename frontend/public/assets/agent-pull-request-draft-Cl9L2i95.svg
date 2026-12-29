@@ -1,0 +1,9 @@
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<g id="agent-pull-request-draft-icon">
+<path d="M6 9C7.65685 9 9 7.65685 9 6C9 4.34315 7.65685 3 6 3C4.34315 3 3 4.34315 3 6C3 7.65685 4.34315 9 6 9Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M18 5.99997V4.99997" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M18 11V10" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M6 9V21" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M17.2307 22.4418L15.1785 16.2852C14.9505 15.6012 15.6013 14.9504 16.2853 15.1784L22.4419 17.2306C23.258 17.5026 23.2327 18.6657 22.4055 18.902L19.6807 19.6806L18.9021 22.4054C18.6658 23.2326 17.5027 23.2579 17.2307 22.4418Z" fill="currentColor"/>
+</g>
+</svg>

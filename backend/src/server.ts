@@ -1,62 +1,75 @@
-import { WebSocketServer } from 'ws';
+import { WebSocketServer, type WebSocket } from 'ws';
 import { randomUUID } from 'node:crypto';
-import { SERVER_RPC_TIMEOUT_MS, WS_PATH } from '@copilot-rebuild/shared';
+import type { IncomingMessage } from 'node:http';
+import type { CommandRequest, CommandResponse } from '@copilot-rebuild/shared';
 import type { CommandRegistry } from './registry';
-import type { EventBus } from './events';
-import { RpcConnection } from './protocol';
 
 export interface ServerOptions {
   port: number;
   token: string;
   registry: CommandRegistry;
-  bus: EventBus;
-  requestTimeoutMs?: number;
-  host?: string;
-  path?: string;
 }
 
 export interface RunningServer {
   port: number;
+  broadcast: (payload: unknown) => void;
   close: () => Promise<void>;
 }
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
-  const wss = new WebSocketServer({
-    port: options.port,
-    path: options.path ?? WS_PATH,
-    ...(options.host ? { host: options.host } : {}),
-  });
-  const connections = new Map<string, RpcConnection>();
-  const requestTimeoutMs = options.requestTimeoutMs ?? SERVER_RPC_TIMEOUT_MS;
+  const wss = new WebSocketServer({ port: options.port });
+  const sockets = new Map<string, WebSocket>();
 
-  wss.on('connection', (socket, request) => {
+  const broadcast = (payload: unknown) => {
+    const text = JSON.stringify(payload);
+    for (const socket of sockets.values()) {
+      if (socket.readyState === socket.OPEN) socket.send(text);
+    }
+  };
+
+  wss.on('connection', (socket: WebSocket, request: IncomingMessage) => {
+    const url = new URL(request.url ?? '/', 'http://localhost');
+    const token = url.searchParams.get('token') ?? url.searchParams.get('ws_token');
     const clientId = randomUUID();
-    const connection = new RpcConnection(socket, request, {
-      clientId,
-      token: options.token,
-      registry: options.registry,
-      bus: options.bus,
-      requestTimeoutMs,
-      onClose: (closedId) => {
-        connections.delete(closedId);
-        options.bus.removeClient(closedId);
-      },
+
+    if (token !== options.token) {
+      socket.send(JSON.stringify({ request_id: 'auth', error: 'Invalid or missing token', error_code: 'unauthorized', data: null }));
+      socket.close(4401, 'unauthorized');
+      return;
+    }
+
+    sockets.set(clientId, socket);
+    const send = (payload: unknown) => {
+      if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(payload));
+    };
+
+    socket.on('message', async (raw) => {
+      let frame: CommandRequest;
+      try {
+        frame = JSON.parse(String(raw)) as CommandRequest;
+      } catch {
+        send({ request_id: '', error: 'Malformed JSON frame', error_code: 'bad_request', data: null });
+        return;
+      }
+      if (!frame || typeof frame.type !== 'string') return;
+      const { type, request_id, ...params } = frame;
+      const ctx = { clientId, send, broadcast };
+      try {
+        const data = await options.registry.dispatch(type, params, ctx);
+        if (request_id) send({ request_id, data: data ?? null });
+      } catch (err) {
+        const code = (err as { code?: string }).code ?? 'internal_error';
+        const message = err instanceof Error ? err.message : String(err);
+        if (request_id) send({ request_id, error: message, error_code: code, data: null });
+      }
     });
-    connections.set(clientId, connection);
-    connection.start();
+
+    socket.on('close', () => sockets.delete(clientId));
   });
 
   await new Promise<void>((resolve, reject) => {
-    const onError = (error: Error) => reject(error);
-    wss.once('error', onError);
-    wss.once('listening', () => {
-      wss.off('error', onError);
-      resolve();
-    });
-  });
-
-  wss.on('error', (error) => {
-    console.error('[ws] server error', error);
+    wss.once('listening', () => resolve());
+    wss.once('error', reject);
   });
 
   const address = wss.address();
@@ -64,10 +77,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 
   return {
     port,
+    broadcast,
     close: () =>
       new Promise<void>((resolve) => {
-        for (const connection of connections.values()) connection.terminate();
-        connections.clear();
+        for (const socket of sockets.values()) socket.terminate();
         wss.close(() => resolve());
       }),
   };

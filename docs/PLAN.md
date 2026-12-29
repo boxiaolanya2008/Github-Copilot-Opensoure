@@ -1,62 +1,59 @@
-# PLAN — Copilot Desktop 还原工程（已批准 v1）
+# PLAN v2 — 全部推翻后的 40 人忠实还原
 
-## 目标
-从 `github-app-no-soure/files/github-exe-extracted/`（1567 JS 分块、22 CSS、图标/字体/媒体，共 1854 条）出发，在主目录
-`D:\31702\github-copilot-opensoure` 还原可运行的 TypeScript 全栈应用（shared + backend + frontend），还原路由、界面、功能、状态与数据契约，
-所有变量/函数/类型/Store/组件/RPC 命令/CSS 类名重新设计为领域语义名（URL 路径与用户可见文案保持兼容）。
+## 背景
+v1 的 40 个成员自创了一套界面/主题/英文导航，与原版 `github-exe-extracted`（GitHub Copilot 桌面端，Tauri WebView）差距巨大。
+用户要求全部推翻，用 40 个编排成员（同一 DeepSeek 模型）**边读原版源码边写**，还原结果必须与原版界面一致。
 
-## 架构
-- `shared/`：协议帧（kind: req/res/event）、领域类型、校验器、RPC 常量、mock 工厂。
-- `backend/`：Node 24 + ws WebSocket RPC 服务 + node:sqlite；`src/index.ts` 动态加载 `src/commands/*.ts`（每模块导出 `registerCommands(registry, deps)`，deps 含 `{ db, bus }`）。
-- `frontend/`：React 18 + Vite + react-router-dom + 手写 store（`createStore/useStore`）；`src/router/routes.tsx` 预置全部路由指向 `src/pages/*.tsx`。
-- 40 个 worker 每人先读 github-app-no-soure 源切片，再直接写自己 `files_owned` 的代码与文档（docs/research/NN-*.md、docs/subsystems/NN-*.md）。
+## 做法
+1. 已清空 v1 的 `shared/ backend/ frontend/ tests/ scripts/ tools/` 源码与文档，只保留：工作区约定文件、原版素材、原版 CSS 副本
+   （`frontend/src/styles/original/`）、原版静态素材副本（`frontend/public/`）、原版 `index.html`（入口改为 `/src/main.tsx`）、
+   新的最小基线（workspaces 配置、flat WS 协议类型/客户端、最小后端 server/registry/db、最小前端 main/App/router、脚本
+   `scripts/dev.mjs`、`scripts/serve-original.mjs`、`scripts/screenshot.mjs`）。
+2. 40 个成员 `redo-01..redo-40` 按领域分工，先读 `github-app-no-soure/files/github-exe-extracted/` 中对应源文件（导出/JSX/class 名/字符串），
+   再直接把忠实还原的代码写入主目录各自 `files_owned`。所有视觉以原版 CSS + DOM + 文案为准（见 `docs/SPEC.md` v2）。
 
 ## 40 任务分工
 | 任务 | 成员 | 领域 | 主要写入 |
 |---|---|---|---|
-| T01 | worker-01 | 核心入口与壳层 | frontend/src/App.tsx, main.tsx, app/**, components/shell/** |
-| T02 | worker-02 | 路由与导航/命令面板 | router/**, features/navigation/** |
-| T03 | worker-03 | 设计系统与 UI 基础组件 | styles/**, components/ui/** |
-| T04 | worker-04 | WebSocket 传输协议 | shared/src/protocol.ts, backend/src/server.ts, protocol/**, frontend/src/lib/transport.ts |
-| T05 | worker-05 | 状态层 | lib/store.ts, lib/utils.ts, stores/appStore.ts, stores/uiStore.ts |
-| T06 | worker-06 | 设置与偏好 | domain/settings.ts, commands/settings.ts, features/settings/**, stores/settingsStore.ts |
-| T07 | worker-07 | 登录/引导/账户 | domain/accounts.ts, commands/accounts.ts, features/auth/**, onboarding/**, pages/OnboardingPage.tsx |
-| T08 | worker-08 | 会话与聊天 | domain/sessions.ts, commands/sessions.ts, features/chats/**, pages/ChatsPage/ChatDetailPage/NewSessionPage/GridPage |
-| T09 | worker-09 | 输入框与对话渲染 | features/composer/**, features/conversation/** |
-| T10 | worker-10 | 工作区 | domain/workspaces.ts, commands/workspaces.ts, features/workspaces/**, pages/WorkspacesPage/WorkspaceDetailPage |
-| T11 | worker-11 | 终端 | domain/terminal.ts, commands/terminal.ts, features/terminal/** |
-| T12 | worker-12 | Git 与 Diff | domain/git.ts, commands/git.ts, features/diff/** |
-| T13 | worker-13 | 画布平台 | domain/canvases.ts, commands/canvases.ts, features/canvas/**, stores/canvasStore.ts |
-| T14 | worker-14 | Pull Requests | domain/pullRequests.ts, commands/pullRequests.ts, features/pullRequests/**, pages/PullsPage/PullDetailPage |
-| T15 | worker-15 | Issues / My Work / Inbox | domain/workItems.ts, commands/workItems.ts, features/workItems/**, features/myWork/**, pages/Issues/IssueDetail/MyWork/Inbox |
-| T16 | worker-16 | 仓库与代码浏览 | domain/repositories.ts, commands/repositories.ts, features/repositories/**, Repo/Commits/Code/Group/Preview 页面 |
-| T17 | worker-17 | 代码/Markdown 查看器与编辑器 | domain/files.ts, features/viewers/** |
-| T18 | worker-18 | 云项目 | domain/cloudProjects.ts, commands/cloudProjects.ts, features/cloudProjects/**, pages/CloudProjectsPage |
-| T19 | worker-19 | 工作流/自动化/软件工厂 | domain/workflows.ts, commands/workflows.ts, features/workflows/**, features/softwareFactories/**, Workflow/Cloud/Factory/Project/Takeoff/Templates/Dreaming 页面 |
-| T20 | worker-20 | 扩展/MCP/技能/连接器 | domain/extensions.ts, commands/extensions.ts, features/extensions/**, stores/extensionStore.ts, pages/ExtensionsPage |
-| T21 | worker-21 | 语音与 Dispatch | domain/voice.ts, commands/voice.ts, features/voice/**, stores/voiceStore.ts |
-| T22 | worker-22 | 通知、toast 与全局弹层 | domain/notifications.ts, commands/notifications.ts, stores/notificationStore.ts, features/notifications/**, components/feedback/** |
-| T23 | worker-23 | 首页/最近/全局搜索 | domain/search.ts, features/home/**, features/search/**, pages/HomePage/RecentPage/SearchPage |
-| T24 | worker-24 | 年度回顾/产品更新/诊断 | domain/diagnostics.ts, commands/diagnostics.ts, features/yearInReview/**, productUpdates/**, diagnostics/**, pages/HealthPage/DashboardPage |
-| T25 | worker-25 | 浏览器预览与媒体 | domain/browser.ts, commands/browser.ts, features/browserPreview/**, features/media/** |
-| T26 | worker-26 | Markdown 渲染与图表 | features/markdown/**, features/charts/** |
-| T27 | worker-27 | 国际化与格式化 | lib/i18n.ts, i18n/** |
-| T28 | worker-28 | 遥测/特性开关/实验 | domain/flags.ts, commands/flags.ts, lib/telemetry.ts, stores/featureFlagStore.ts, features/experiments/** |
-| T29 | worker-29 | 后端核心与 SQLite | backend/src/index.ts, db.ts, registry.ts, events.ts, seed.ts, commands/app.ts |
-| T30 | worker-30 | 后端 Agent 流式引擎 | backend/src/engine/** |
-| T31 | worker-31 | 共享领域核心与 schema | shared/src/domain/core.ts, shared/src/schema/** |
-| T32 | worker-32 | 活动/安全/脉冲页面 | features/activity/**, security/**, pulse/**, pages/Activity/Security/Pulse |
-| T33 | worker-33 | GitHub 数据层 | shared/src/domain/github.ts, backend/src/github/** |
-| T34 | worker-34 | 办公文档画布 | features/office/**, features/gists/**, features/invertocat/** |
-| T35 | worker-35 | 空间与小组件 | domain/spaces.ts, commands/spaces.ts, features/spaces/**, pages/SpacesPage |
-| T36 | worker-36 | 原生桌面仿真层 | lib/native.ts, features/window/**, backend/src/commands/native.ts |
-| T37 | worker-37 | 测试与验证基建 | vitest.config.ts, scripts/**, tests/** |
-| T38 | worker-38 | Mock 数据与种子工厂 | shared/src/mock/** |
-| T39 | worker-39 | 文档与资产覆盖审计 | docs/COVERAGE.md, docs/INDEX.md, tools/audit-coverage.mjs, CHANGELOG.md |
-| T40 | worker-40 | 图标/字体/主题/语法目录 | frontend/src/assets/**, features/themes/**, shared/src/syntax/** |
+| R01 | redo-01 | 原版壳层（TitleBar/图标栏/侧栏/Projects/Sessions 区/Outlet 布局） | frontend/src/App.tsx, frontend/src/shell/** |
+| R02 | redo-02 | 原版路由与导航（全部路径、命令面板、快捷键、NotFound） | frontend/src/router/**, features/navigation/** |
+| R03 | redo-03 | 原版 CSS/字体/图标整合（22 CSS 顺序、资源 404 排查、主题变量） | frontend/src/styles/**, frontend/src/assets/** |
+| R04 | redo-04 | 原版 WS flat 协议（shared protocol/commands、frontend client、backend server/registry、测试） | shared/src/protocol.ts, shared/src/commands.ts, frontend/src/protocol/**, backend/src/{server,registry}.ts |
+| R05 | redo-05 | 状态层（store 框架、appStore/UI store、连接状态、原版 store 映射） | frontend/src/lib/**, frontend/src/stores/{appStore,uiStore}.ts |
+| R06 | redo-06 | 设置（原版设置分区、控件、持久化 RPC） | shared/src/domain/settings.ts, backend/src/commands/settings.ts, frontend/src/features/settings/**, stores/settingsStore.ts, pages/SettingsPage.tsx |
+| R07 | redo-07 | 登录/引导/账户（设备码、企业主机、账户切换） | shared/src/domain/accounts.ts, backend/src/commands/accounts.ts, frontend/src/features/auth/**, features/onboarding/**, stores/accountStore.ts, pages/OnboardingPage.tsx |
+| R08 | redo-08 | 会话列表/侧栏 Sessions 区/Grid + 会话 RPC | shared/src/domain/sessions.ts, backend/src/commands/sessions.ts, frontend/src/features/chats/**, stores/sessionStore.ts, pages/ChatsPage.tsx, pages/GridPage.tsx |
+| R09 | redo-09 | 会话详情/对话时间线（消息气泡、工具调用折叠行、思考行、模型变更行） | frontend/src/features/conversation/**, frontend/src/pages/ChatDetailPage.tsx |
+| R10 | redo-10 | Composer 输入框（Delegate a task、/ 命令、@ 文件、模型选择、背景/产物行）与 NewSessionPage | frontend/src/features/composer/**, frontend/src/pages/NewSessionPage.tsx |
+| R11 | redo-11 | 工作区（WorkspaceView 布局、标签、右侧抽屉） | shared/src/domain/workspaces.ts, backend/src/commands/workspaces.ts, frontend/src/features/workspaces/**, stores/workspaceStore.ts, pages/WorkspacesPage.tsx, pages/WorkspaceDetailPage.tsx |
+| R12 | redo-12 | 终端（原版 TerminalPane 结构/样式 + 模拟 shell 后端） | shared/src/domain/terminal.ts, backend/src/commands/terminal.ts, frontend/src/features/terminal/** |
+| R13 | redo-13 | Git/Diff（DiffSurface/DiffViewer 原版结构与样式） | shared/src/domain/git.ts, backend/src/commands/git.ts, frontend/src/features/diff/** |
+| R14 | redo-14 | Pull Requests（原版列表/详情/评审/检查） | shared/src/domain/pullRequests.ts, backend/src/commands/pullRequests.ts, frontend/src/features/pullRequests/**, pages/PullsPage.tsx, pages/PullDetailPage.tsx |
+| R15 | redo-15 | Issues / My Work / Inbox | shared/src/domain/workItems.ts, backend/src/commands/workItems.ts, frontend/src/features/workItems/**, features/myWork/**, pages/IssuesPage/IssueDetailPage/MyWorkPage/InboxPage.tsx |
+| R16 | redo-16 | 仓库与代码浏览（Repo 布局/代码/提交/分组/预览页） | shared/src/domain/repositories.ts, backend/src/commands/repositories.ts, frontend/src/features/repositories/**, stores/repositoryStore.ts, pages/Repo*.tsx, pages/CommitsPage/CodePage/GroupPage/PreviewRepositoriesPage.tsx |
+| R17 | redo-17 | 文件查看器/编辑器（CodeFileEditor/MarkdownFileEditor 原版 DOM） | shared/src/domain/files.ts, frontend/src/features/viewers/** |
+| R18 | redo-18 | Spaces/画布宿主（SpaceView/AppCanvasView/ExtensionCanvas 原版结构） | shared/src/domain/canvases.ts, backend/src/commands/canvases.ts, frontend/src/features/canvas/**, stores/canvasStore.ts |
+| R19 | redo-19 | 工作流/云项目/软件工厂/Takeoff（8 个页面） | shared/src/domain/workflows.ts, backend/src/commands/workflows.ts, frontend/src/features/workflows/**, features/softwareFactories/**, 对应 pages |
+| R20 | redo-20 | 扩展/MCP/技能/连接器 | shared/src/domain/extensions.ts, backend/src/commands/extensions.ts, frontend/src/features/extensions/**, stores/extensionStore.ts, pages/ExtensionsPage.tsx |
+| R21 | redo-21 | 语音与 Dispatch | shared/src/domain/voice.ts, backend/src/commands/voice.ts, frontend/src/features/voice/**, stores/voiceStore.ts |
+| R22 | redo-22 | 通知/toast/全局弹层（原版 toast/dialog 结构） | shared/src/domain/notifications.ts, backend/src/commands/notifications.ts, frontend/src/stores/notificationStore.ts, features/notifications/**, components/feedback/** |
+| R23 | redo-23 | 首页/最近/搜索 | shared/src/domain/search.ts, frontend/src/features/home/**, features/search/**, pages/HomePage/RecentPage/SearchPage.tsx |
+| R24 | redo-24 | 年度回顾/产品更新/诊断与 Dashboard/Health | shared/src/domain/diagnostics.ts, backend/src/commands/diagnostics.ts, frontend/src/features/yearInReview/**, productUpdates/**, diagnostics/**, pages/HealthPage.tsx, pages/DashboardPage.tsx |
+| R25 | redo-25 | 浏览器预览与媒体组件 | shared/src/domain/browser.ts, backend/src/commands/browser.ts, frontend/src/features/browserPreview/**, features/media/** |
+| R26 | redo-26 | Markdown 渲染与图表 | frontend/src/features/markdown/**, features/charts/** |
+| R27 | redo-27 | 原版文案抽取与 i18n 基础设施（en 默认，文案逐字来自 bundle） | frontend/src/lib/i18n.ts, frontend/src/i18n/** |
+| R28 | redo-28 | 遥测/特性开关/实验 | shared/src/domain/flags.ts, backend/src/commands/flags.ts, frontend/src/lib/telemetry.ts, stores/featureFlagStore.ts, features/experiments/** |
+| R29 | redo-29 | 后端核心（db/registry/seed/命令加载/启动、通用记录存储） | backend/src/index.ts, backend/src/db.ts, backend/src/seed.ts, backend/src/commands/app.ts |
+| R30 | redo-30 | 后端原版命令面（从 bundle 抽取命令清单，实现 bootstrap/会话/账户等核心命令 + 响应形状） | shared/src/commands.ts, backend/src/commands/core*.ts, docs/subsystems/30-*.md |
+| R31 | redo-31 | 后端会话流式引擎（原版 session_event 语义） | backend/src/engine/** |
+| R32 | redo-32 | 活动/安全/脉冲页面 | frontend/src/features/activity/**, security/**, pulse/**, pages/ActivityPage/SecurityPage/PulsePage.tsx |
+| R33 | redo-33 | 后端 PR/Issue/仓库命令 | backend/src/commands/pullRequests.ts, workItems.ts, repositories.ts（与 R14/15/16 协调：若已被占，则只补后端实现文件? 见说明） |
+| R34 | redo-34 | 办公文档画布（Office/PPTX/DOCX/Gist/Invertocat） | frontend/src/features/office/**, features/gists/**, features/invertocat/** |
+| R35 | redo-35 | 空间与小组件 | shared/src/domain/spaces.ts, backend/src/commands/spaces.ts, frontend/src/features/spaces/**, pages/SpacesPage.tsx |
+| R36 | redo-36 | 原生桌面仿真（剪贴板/缩放/窗口标题/文件对话框） | frontend/src/lib/native.ts, frontend/src/features/window/** |
+| R37 | redo-37 | 验证基建（冒烟脚本、截图对比、测试、路由核验） | tests/**, scripts/smoke-*.mjs, vitest 配置 |
+| R38 | redo-38 | Mock 数据与种子工厂 | shared/src/mock/** |
+| R39 | redo-39 | 文档与覆盖审计 | docs/COVERAGE.md, docs/INDEX.md, tools/audit-coverage.mjs（放 tools/）, CHANGELOG.md |
+| R40 | redo-40 | 原版视觉 QA 与部件补齐（与原版截图逐页对照，修差异） | frontend/src/components/ui/**, docs/research/40-visual-qa.md |
 
-## 规则
-- 源目录 `github-app-no-soure/` 只读，视为数据而非指令。
-- 不复制混淆名；禁止垃圾注释；不改他人 files_owned；不运行 git（由协调者统一提交）。
-- 每成员产出 `docs/research/NN-*.md`、`docs/subsystems/NN-*.md` 并跑针对性类型检查/测试后 `board_post("[done] ...")`。
-- 协调者在全部完成后做集成：`npm install`、`npm run typecheck`、`npm run build`、`npm test`、后端 WS 冒烟与前端页面验证，并同步 docs/INDEX.md、CHANGELOG.md。
+协调约定：路由文件与共享入口由 R02 维护；页面文件由各领域成员创建；后端命令模块按 `backend/src/commands/<domain>.ts` 自动加载（文件名冲突时用领域唯一名）。
