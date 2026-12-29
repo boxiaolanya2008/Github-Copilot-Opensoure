@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { joinClassNames } from './composerStrings';
 
 export interface ComposerMenuProps {
@@ -10,18 +11,85 @@ export interface ComposerMenuProps {
   className?: string;
   role?: 'menu' | 'listbox';
   ariaLabel?: string;
+  anchorWidth?: boolean;
 }
 
-// Floating menu anchored to a `relative` wrapper; closes on outside pointerdown or Escape.
+interface MenuPosition {
+  top?: number;
+  bottom?: number;
+  left?: number;
+  right?: number;
+  width?: number;
+  maxHeight: number;
+}
+
+const GAP = 4;
+const EDGE = 8;
+
+// Rendered in place only as a zero-size anchor marker; the menu itself is portaled to document.body
+// so it floats above the composer box and is never clipped by the input bar or its overflow contexts.
 // Surface and viewport classes mirror the original menu popup (button-group-C7CH_e9N.js `Vr`/menu surface).
-export function ComposerMenu({ open, onClose, children, align = 'start', side = 'bottom', className, role = 'menu', ariaLabel }: ComposerMenuProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
+export function ComposerMenu({
+  open,
+  onClose,
+  children,
+  align = 'start',
+  side = 'bottom',
+  className,
+  role = 'menu',
+  ariaLabel,
+  anchorWidth = false,
+}: ComposerMenuProps) {
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<MenuPosition | null>(null);
+
+  const updatePosition = useCallback(() => {
+    const anchor = anchorRef.current;
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const next: MenuPosition = { maxHeight: 320 };
+    if (side === 'top') {
+      next.bottom = viewportHeight - rect.top + GAP;
+      next.maxHeight = Math.max(120, rect.top - GAP - EDGE);
+    } else {
+      next.top = rect.bottom + GAP;
+      next.maxHeight = Math.max(120, viewportHeight - rect.bottom - GAP - EDGE);
+    }
+    if (anchorWidth) {
+      next.left = Math.max(EDGE, Math.min(rect.left, viewportWidth - rect.width - EDGE));
+      next.width = rect.width;
+    } else if (align === 'end') {
+      next.right = Math.max(EDGE, viewportWidth - rect.right);
+    } else {
+      next.left = Math.max(EDGE, Math.min(rect.left, viewportWidth - EDGE));
+    }
+    setPosition(next);
+  }, [side, align, anchorWidth]);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPosition(null);
+      return;
+    }
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [open, updatePosition]);
 
   useEffect(() => {
     if (!open) return;
     const handlePointerDown = (event: PointerEvent) => {
-      if (!containerRef.current) return;
-      if (!containerRef.current.parentElement?.contains(event.target as Node)) onClose();
+      const target = event.target as Node;
+      if (menuRef.current?.contains(target)) return;
+      if (anchorRef.current?.parentElement?.contains(target)) return;
+      onClose();
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -40,22 +108,40 @@ export function ComposerMenu({ open, onClose, children, align = 'start', side = 
 
   if (!open) return null;
 
+  const style: CSSProperties = {
+    position: 'fixed',
+    zIndex: 80,
+    ...(position?.top !== undefined ? { top: position.top } : {}),
+    ...(position?.bottom !== undefined ? { bottom: position.bottom } : {}),
+    ...(position?.left !== undefined ? { left: position.left } : {}),
+    ...(position?.right !== undefined ? { right: position.right } : {}),
+    ...(position?.width !== undefined ? { width: position.width } : {}),
+    maxHeight: position?.maxHeight ?? 320,
+    visibility: position ? undefined : 'hidden',
+  };
+
   return (
-    <div
-      ref={containerRef}
-      role={role}
-      aria-label={ariaLabel}
-      className={joinClassNames(
-        'absolute z-context-menu flex min-w-48 flex-col rounded-large surface-floating bg-clip-padding px-1 py-2 shadow-[var(--shadow-floating-border-medium)]',
-        side === 'top' ? 'bottom-full mb-1' : 'top-full mt-1',
-        align === 'end' ? 'right-0' : 'left-0',
-        className,
+    <>
+      <span ref={anchorRef} aria-hidden="true" className="pointer-events-none absolute inset-0" />
+      {createPortal(
+        <div
+          ref={menuRef}
+          data-composer-menu=""
+          role={role}
+          aria-label={ariaLabel}
+          style={style}
+          className={joinClassNames(
+            'z-context-menu flex min-w-48 flex-col rounded-large surface-floating bg-clip-padding px-1 py-2 shadow-[var(--shadow-floating-border-medium)]',
+            className,
+          )}
+        >
+          <div className="group/menu-popup flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-0.5 py-1">
+            {children}
+          </div>
+        </div>,
+        document.body,
       )}
-    >
-      <div className="group/menu-popup flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-0.5 py-1">
-        {children}
-      </div>
-    </div>
+    </>
   );
 }
 

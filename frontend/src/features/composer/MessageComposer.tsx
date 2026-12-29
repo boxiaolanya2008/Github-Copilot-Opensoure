@@ -413,6 +413,7 @@ export function MessageComposer({
             onFocus={() => setIsFocusWithin(true)}
             onBlur={(event) => {
               if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+              if ((event.relatedTarget as Element | null)?.closest?.('[data-composer-menu]')) return;
               setIsFocusWithin(false);
               setTrigger(null);
               dragDepthRef.current = 0;
@@ -434,6 +435,7 @@ export function MessageComposer({
                 align="start"
                 role="listbox"
                 ariaLabel={trigger.kind === 'command' ? 'Slash commands' : mentionSectionTitle(trigger.trigger)}
+                anchorWidth
                 className="w-full max-w-[766px]"
               >
                 {trigger.kind === 'mention' ? (

@@ -103,3 +103,12 @@ MessageComposer({
 - 外壳与 DOM：见 §3.1 视觉条目；`NewSessionPage` 静态 logo 改为 `data-testid="static-invertocat"`。
 - 未实现的原版能力（无对应后端）：添加菜单 `Create` / `Connect apps` / `@` `&` 引用 / `Agent` / OneDrive、Google Drive 分组；模型菜单 `Default model` runtime default 勾选项；agent 选择器。
 - 详细对照记录见 [docs/research/10-composer.md](../research/10-composer.md) §6。
+
+## 8. R2-01 Composer 弹层定位于顶层
+
+- `ComposerMenu` 不再用 `absolute` 相对触发按钮的 `relative` 包裹层定位，而是在原位置渲染零尺寸锚点 `<span aria-hidden className="pointer-events-none absolute inset-0">`，菜单本体经 `createPortal` 挂到 `document.body`，以 `position: fixed` + `z-index: 80`（同 `z-context-menu`）依据锚点 `getBoundingClientRect()` 定位。
+- `side="top"` 时菜单底边位于锚点上方 4px（`bottom = innerHeight - rect.top + 4`），`maxHeight = rect.top - 12`，因此向上展开的菜单位于输入栏上方、不被 composer 容器 `overflow` 裁切或叠在输入栏内；`side="bottom"` 时位于锚点下方 4px。
+- `align="start"` 左对齐锚点左边（夹到视口 8px 边距），`align="end"` 右对齐锚点右边；`anchorWidth` 使菜单宽度等于锚点宽度（`/` `@` 补全弹层使用，配合 `max-w-[766px]`）。
+- 窗口 `resize` 与捕获阶段 `scroll` 时重新计算位置；外部 `pointerdown`（菜单与锚点父元素之外）与 `Escape` 关闭；`role`/`aria-label` 及 `surface-floating` 等原版 class 保持不变。
+- `MessageComposer` 的 composer box `onBlur` 额外忽略焦点落入 `[data-composer-menu]`（弹层已不在 box DOM 内），避免点击弹层项时输入框失焦先关闭弹层。
+- 验证：`npx tsc --noEmit -p frontend/tsconfig.json`。
