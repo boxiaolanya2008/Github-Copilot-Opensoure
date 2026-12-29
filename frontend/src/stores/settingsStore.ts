@@ -78,14 +78,23 @@ function writeFirstPaintTheme(values: SettingsMap): void {
         : '';
     const fallback = resolved.tone === 'dark' ? '#0d1117' : '#ffffff';
     const background = /^#[0-9a-f]{6}$/i.test(computed) ? computed : fallback;
-    const backgrounds = resolved.tone === 'dark' ? { dark: background } : { light: background };
+    const both = { light: background, dark: background };
+    const highContrast = resolved.highContrast;
+    const variants = {
+      light: resolveTheme({ palette: values['appearance.theme.name'], mode: 'light', highContrast, prefersDark: false }).themeName,
+      dark: resolveTheme({ palette: values['appearance.theme.name'], mode: 'dark', highContrast, prefersDark: true }).themeName,
+    };
     localStorage.setItem(
       FIRST_PAINT_THEME_KEY,
       JSON.stringify({
-        themeName: resolved.themeName,
+        themeName: resolved.palette,
         mode: values['appearance.theme.mode'] ?? 'system',
-        appearance: { source: 'github' },
-        backgrounds,
+        backgrounds: both,
+        appearance: {
+          source: 'github',
+          variants,
+          colorVisionProfile: resolved.colorVisionProfile,
+        },
       }),
     );
   } catch {
@@ -106,9 +115,9 @@ export function applyThemeToDocument(values: SettingsMap): void {
   html.setAttribute('data-theme-source', 'github');
   html.setAttribute('data-color-mode', resolved.colorMode);
   html.setAttribute('data-theme-tone', resolved.tone);
-  html.setAttribute('data-light-theme', resolved.colorMode === 'light' ? resolved.themeName : 'light');
-  html.setAttribute('data-dark-theme', resolved.colorMode === 'dark' ? resolved.themeName : 'dark');
-  html.setAttribute('data-theme', resolved.themeName);
+  html.setAttribute(`data-${resolved.colorMode}-theme`, resolved.themeName);
+  html.removeAttribute(`data-${resolved.colorMode === 'dark' ? 'light' : 'dark'}-theme`);
+  html.removeAttribute('data-visual-mode');
   html.style.colorScheme = resolved.tone;
   html.toggleAttribute('data-high-contrast', resolved.highContrast);
   if (resolved.colorVisionProfile && resolved.colorVisionProfile !== 'none') {
@@ -116,22 +125,16 @@ export function applyThemeToDocument(values: SettingsMap): void {
   } else {
     html.removeAttribute('data-color-vision-profile');
   }
-  if (values['accessibility.differentiateWithoutColor'] === 'off') {
-    html.removeAttribute('data-differentiate-without-color');
-  } else {
-    html.setAttribute('data-differentiate-without-color', '');
-  }
+  html.toggleAttribute('data-differentiate-without-color', values['accessibility.differentiateWithoutColor'] === 'on');
+  html.toggleAttribute('data-show-underlines', values['accessibility.showUnderlines'] === true);
   const reduceMotion = values['accessibility.reduceMotion'];
-  const prefersReduced =
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduceMotion === 'always' || (reduceMotion === 'system' && prefersReduced)) {
-    html.setAttribute('data-reduced-motion', '');
-  } else {
-    html.removeAttribute('data-reduced-motion');
-  }
+  html.setAttribute(
+    'data-motion-preference',
+    reduceMotion === 'always' || reduceMotion === 'never' ? reduceMotion : 'system',
+  );
   const zoom = values['appearance.zoom'];
   if (typeof zoom === 'number' && Number.isFinite(zoom) && zoom > 0) {
-    html.style.setProperty('--app-zoom', String(zoom));
+    html.style.setProperty('--zoom-level', String(zoom));
   }
   const terminalFont = values['terminal.fontFamily'];
   if (typeof terminalFont === 'string' && terminalFont.trim().length > 0) {

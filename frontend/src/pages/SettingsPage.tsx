@@ -27,6 +27,16 @@ import {
   ModelProvidersSettingsView,
   VoiceModeSettingsView,
 } from '@/features/settings/views/OtherSettingsViews';
+import {
+  AgencySettingsView,
+  CompanionDevicesSettingsView,
+  EnvironmentsSettingsView,
+  ExpFlagsSettingsView,
+  ManagedSettingsView,
+  McpServersSettingsView,
+  PluginsSettingsView,
+  SkillsSettingsView,
+} from '@/features/settings/views/AdditionalSettingsViews';
 
 const TAB_LABELS: Record<string, string> = Object.fromEntries(SETTINGS_TABS.map((tab) => [tab.tab, tab.label]));
 const ACTIVE_TAB_STORAGE_KEY = 'copilot:settings:active-tab';
@@ -84,10 +94,26 @@ function renderTabView(tab: string) {
       return <AccountSettingsView />;
     case 'github':
       return <GitHubSettingsView />;
+    case 'managed-settings':
+      return <ManagedSettingsView />;
+    case 'companion-devices':
+      return <CompanionDevicesSettingsView />;
     case 'experimental':
       return <ExperimentalSettingsView />;
+    case 'exp-flags':
+      return <ExpFlagsSettingsView />;
+    case 'environments':
+      return <EnvironmentsSettingsView />;
+    case 'agency':
+      return <AgencySettingsView />;
     case 'developers':
       return <DevelopersSettingsView />;
+    case 'mcp-servers':
+      return <McpServersSettingsView />;
+    case 'plugins':
+      return <PluginsSettingsView />;
+    case 'skills':
+      return <SkillsSettingsView />;
     default:
       return <GeneralSettingsView />;
   }

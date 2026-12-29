@@ -202,7 +202,19 @@ Color vision profile（`$u`）：`none`（No adjustment）、`protanopia`（Red 
 - 主题 CSS 选择器使用 `[data-visual-refresh][data-theme-source=github][data-color-mode=light][data-light-theme=light]`、`...[data-dark-theme=dark_dimmed]` 等属性；高对比度用 `data-high-contrast`；色觉用 `data-color-vision-profile`。
 - 设置持久化在原版通过 `store-BUnuLOjE.js` 的 schema + 本地 store（`t.get/set`、`persist`）；后端同步为 WebSocket 命令（见子系统文档）。
 
-## 6. 还原缺口（如实记录）
+## 6. T10 逐项核对记录（2026-12-29）
+
+对照 `settingsSections-BTvW3YLw.js`、`App-CadoFbyw.js`（设置壳层 `H$`/`U$`/`W$`）、`firstPaintTheme-DCN5lDeJ.js`、`motionPreference-1XlG0QWA.js`、`useZoom-7dqUbkAW.js`、`AccessibilitySettingsView`/`AccessibilityPreferenceRows`/`SessionsSettingsView`/`NotificationsSettingsView`/`AppearanceSettingsView`/`CompanionDevicesSettingsView`/`ManagedSettingsView`/`ExpFlagsSettings`/`NetworkSettingsView`/`DevelopersSettingsView` 核对结果：
+
+- 标签：原版共 18 个主标签（`H$`）+ 3 个 Customize 标签（`U$`）。重建项目此前缺少 `companion-devices`、`managed-settings`、`exp-flags`、`agency`、`environments`、`mcp-servers`、`plugins`、`skills`，已补齐到 `SETTINGS_TABS`；分组与顺序对齐原版 `W$`：main 组 `general, notifications, account, managed-settings, sessions, themes, accessibility, voice, computer-use, network, companion-devices, model-providers, cloud-projects`（其中 `github` 为项目自有 PAT/设备流登录入口，插在 account 之后），advanced 组 `experimental, exp-flags, environments, agency, developers`，customize 组 `mcp-servers, plugins, skills`。侧栏按组加 `mt-2` 分隔。
+- 分区元数据：原版 `settingsSections` 以 `{id, title, description, keywords, gate, subsettings}` 定义；已补齐 `channel`、`close-to-tray`、`mode`、`font`、`interaction-hints`、10 个 announcement 子项、`screen-reader-transcript-mode`、`common`/`reviews`/`ci`/`conflicts`、`managed-settings-account` 与 8 个 `managed-policies-*`、`experimental-stream-deck-pairing`、`agency-settings`、`voice-mode-unsupported`、`microphone-permissions`、`environments-list/add/ssh`、`exp-flags-inspector`、`developers` 子项（`react-scan`…`alert-reference`、`line-range-tip` 等）与 `needs-you`。
+- 视图：新增 `AdditionalSettingsViews.tsx` 补齐 Companion devices（Stream Deck pairing）、Managed settings、ExP & settings（`featureFlagStore` 真实 flags 覆盖）、Environments、Agency 与 Customize 三个标签（渲染 `ExtensionsView`）；Accessibility announcements 的 `data-subsetting-id` 由 camelCase 修正为原版 kebab（`tool-calls`、`code-search`、`reading-files` 等）；Developers 调试项补 `Azure DevOps integration`；Network 代理加载态与诊断状态文案改为原版 `Loading…` / `Runtime connected` / `Runtime not connected` / `Runtime off`；General 补 `Recent model history` 分区（无历史存储时 Reset 禁用）。
+- 主题属性：原版 `firstPaintTheme.a()` 写 `data-theme-source`、`data-high-contrast`、`data-color-mode`、`data-{tone}-theme`（移除另一侧）、`data-theme-tone`、移除 `data-visual-mode`、`style.colorScheme`；`motionPreference` 写 `data-motion-preference`（`system`/`always`/`never`）；`accessibilityDisplayOptions` 写 `data-differentiate-without-color`（仅 `on` 或 system+原生）与 `data-show-underlines`；`useZoom` 写 `--zoom-level` 并按 0.75–2 钳制。`settingsStore.applyThemeToDocument` 已按其修正（此前写 `data-theme`、`data-reduced-motion`、`--app-zoom`，`data-differentiate-without-color` 对 `system` 也置位）。
+- 首屏主题：原版 `copilot.first-paint-theme.v2` 校验要求 `appearance.variants.{light,dark}` 与 `appearance.source='github'`；`settingsStore.writeFirstPaintTheme` 此前只写 `{source:'github'}` 导致 `appStore.readFirstPaintTheme` 丢弃快照，已改为写入原版 schema（`themeName` 为调色板名、`backgrounds.{light,dark}`、`variants`、`colorVisionProfile`）。
+- 持久化 RPC：后端命令名与响应形状（`get_settings` → `{values, settings, revision}`、`update_setting`/`reset_setting` → `{key, value, revision}`、代理凭据三项）与前端 `SETTINGS_RPC`/`PROXY_RPC`、`settingsStore`、`NetworkSettingsView` 一致；`coerceSettingValue` 的 `appearance.zoom` 范围由 0.5–4 修正为原版钳制范围 0.75–2。
+- 验证：`npx tsc --noEmit -p shared/backend/frontend` 均 0 错误；本次未改动后端命令实现（仅共享校验范围变化）。
+
+## 7. 还原缺口（如实记录）
 
 - `experimental` 列表、`model-providers`、`cloud-projects`、`account`、`environments`、`managed-settings`、`companion-devices`、`agency`、`exp-flags` 仅还原分区元数据与少量开关，未接入实验/供应商/账户后端数据。
 - General 的存储位置选择使用 `window.prompt` 代替原生目录对话框；系统声音列表、壁纸选择、最近模型历史重置未实现实际效果。

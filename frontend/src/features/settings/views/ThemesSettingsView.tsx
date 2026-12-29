@@ -98,7 +98,7 @@ export function ThemesSettingsView() {
       />
 
       <SettingsSection meta={{ ...sectionMeta('themes-palette'), title: 'Palettes', description: 'Choose your colors.' }}>
-        <div className="mt-4 grid grid-cols-2 gap-3 @md:grid-cols-3">
+        <div className="mt-5 grid grid-cols-2 gap-3 @lg:grid-cols-3">
           {THEME_PALETTE_NAMES.map((name) => (
             <PaletteCard
               key={name}

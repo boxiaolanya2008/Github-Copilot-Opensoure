@@ -14,6 +14,7 @@ const DEBUG_TOOLS = [
   { id: 'early-access-banner', title: 'Early access banner' },
   { id: 'feature-highlights', title: 'Feature highlights' },
   { id: 'voice-control-intro', title: 'Voice control intro card' },
+  { id: 'azure-devops-extension', title: 'Azure DevOps integration' },
   { id: 'disk-space-banner', title: 'Disk space banner' },
   { id: 'terminal-renderer-status', title: 'Terminal renderer status' },
   { id: 'browser-screenshot-diagnostics', title: 'Browser screenshot diagnostics' },

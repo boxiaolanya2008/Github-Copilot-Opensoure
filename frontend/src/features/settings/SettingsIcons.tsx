@@ -99,6 +99,45 @@ export const DevelopersIcon = createIcon([
   'M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 2.5l-2 11',
 ]);
 
+export const CompanionDevicesIcon = createIcon([
+  'M5.5 2.5h5a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-5A1.5 1.5 0 0 1 4 12V4a1.5 1.5 0 0 1 1.5-1.5Z',
+  'M6.5 5h3M6.5 7.5h3M8 11h.01',
+]);
+
+export const ManagedSettingsIcon = createIcon([
+  'M8 1.5 13 3.5v4.1c0 3-2.1 5.6-5 6.9-2.9-1.3-5-3.9-5-6.9V3.5L8 1.5Z',
+  'M5.8 8 7.4 9.6 10.4 6.4',
+]);
+
+export const ExpFlagsIcon = createIcon([
+  'M3.5 2.5v11',
+  'M4 3.5h8l-1.8 2.6L12 8.7H4',
+]);
+
+export const AgencyIcon = createIcon([
+  'M2.5 13.5V6.5l4-3v10M6.5 13.5V8l5-3v8.5M11.5 13.5V9.5l2-1.5v5.5',
+  'M1.5 13.5h13',
+]);
+
+export const EnvironmentsIcon = createIcon([
+  'M2.5 3.5h11v7h-11v-7Z',
+  'M5.5 13.5h5M8 10.5v3',
+  'M5 6.5h.01M7 6.5h.01',
+]);
+
+export const McpServersIcon = createIcon([
+  'M8 1.8 13.2 4.7v5.6L8 13.2 2.8 10.3V4.7L8 1.8Z',
+  'M5.2 6.2h5.6v3.6H5.2V6.2Z',
+]);
+
+export const PluginsIcon = createIcon([
+  'M6 2.5v2.2H4.2A1.2 1.2 0 0 0 3 5.9v2.3h2.2a1.4 1.4 0 1 1 0 2.8H3v2.3A1.2 1.2 0 0 0 4.2 14h2.3v-2.2a1.4 1.4 0 1 1 2.8 0V14h2.3A1.2 1.2 0 0 0 13 12.8V10.5h-2.2a1.4 1.4 0 1 1 0-2.8H13V5.9a1.2 1.2 0 0 0-1.2-1.2H9.5V2.5H6Z',
+]);
+
+export const SkillsIcon = createIcon([
+  'M8 1.8 9.8 5.4l4 .6-2.9 2.8.7 4L8 11l-3.6 1.8.7-4-2.9-2.8 4-.6L8 1.8Z',
+]);
+
 export const SearchIcon = createIcon([
   'M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9Z',
   'M10.3 10.3 14 14',
@@ -129,4 +168,12 @@ export const SettingsTabIcon = {
   github: GitHubIcon,
   experimental: ExperimentalIcon,
   developers: DevelopersIcon,
+  'companion-devices': CompanionDevicesIcon,
+  'managed-settings': ManagedSettingsIcon,
+  'exp-flags': ExpFlagsIcon,
+  agency: AgencyIcon,
+  environments: EnvironmentsIcon,
+  'mcp-servers': McpServersIcon,
+  plugins: PluginsIcon,
+  skills: SkillsIcon,
 } as const;

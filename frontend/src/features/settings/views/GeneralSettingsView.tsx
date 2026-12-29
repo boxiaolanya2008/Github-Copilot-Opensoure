@@ -376,6 +376,26 @@ export function GeneralSettingsView() {
         </div>
       </SettingsSection>
 
+      <SettingsSection meta={sectionMeta('recent-model-history')}>
+        <div className="mt-5">
+          <SettingsRow
+            title="Recent model history"
+            description="Reset the last-used and recent model history used by the model picker."
+            subSettingId="recent-model-history"
+          >
+            {() => (
+              <SettingsButton
+                disabled
+                aria-label="Reset Recent model history"
+                title="There is no recent model history to reset."
+              >
+                Reset
+              </SettingsButton>
+            )}
+          </SettingsRow>
+        </div>
+      </SettingsSection>
+
       <SettingsSection meta={sectionMeta('general-streamer-mode')}>
         <div className="mt-4">
           <SettingsSwitch

@@ -57,6 +57,19 @@ const ANNOUNCEMENT_LABELS: Record<AnnouncementKey, string> = {
   compaction: 'Compacting the conversation',
 };
 
+const ANNOUNCEMENT_SUB_IDS: Record<AnnouncementKey, string> = {
+  reasoning: 'reasoning',
+  toolCalls: 'tool-calls',
+  codeSearch: 'code-search',
+  fileRead: 'reading-files',
+  fileCreate: 'creating-files',
+  fileEdit: 'editing-files',
+  cliCommand: 'cli-commands',
+  cliExit: 'cli-exit',
+  modelChange: 'model-change',
+  compaction: 'compaction',
+};
+
 export function AccessibilitySettingsView() {
   const zoom = useSetting<number>('appearance.zoom');
   const reduceMotion = useSetting<string>('accessibility.reduceMotion');
@@ -249,7 +262,7 @@ export function AccessibilitySettingsView() {
             )}
           </SettingsRow>
           {ANNOUNCEMENT_KEYS.map((key) => (
-            <SettingsRow key={key} title={ANNOUNCEMENT_LABELS[key]} subSettingId={key}>
+            <SettingsRow key={key} title={ANNOUNCEMENT_LABELS[key]} subSettingId={ANNOUNCEMENT_SUB_IDS[key]}>
               {(descriptionId) => (
                 <SettingsSwitch
                   label={ANNOUNCEMENT_LABELS[key]}

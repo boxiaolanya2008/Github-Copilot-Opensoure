@@ -138,7 +138,7 @@ function ProxySignIn() {
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <div className="min-w-0 flex-1">
           <span className="block break-all text-body-ui font-medium text-default">
-            {saved ? saved.proxy : loaded ? 'No proxy sign-in' : 'Loading proxy sign-in…'}
+            {saved ? saved.proxy : loaded ? 'No proxy sign-in' : 'Loading…'}
           </span>
           {saved && <span className="block break-all text-caption text-muted">Username: {saved.username}</span>}
           {saved?.browser && <span className="block text-caption text-muted">Also used by the built-in browser</span>}
@@ -164,8 +164,8 @@ function ProxySignIn() {
 
 const SOCKET_STATUS_LABEL: Record<SocketStatus, string> = {
   open: 'Runtime connected',
-  connecting: 'Connecting to runtime…',
-  closed: 'Runtime disconnected',
+  connecting: 'Runtime not connected',
+  closed: 'Runtime off',
 };
 
 function NetworkDiagnostics() {
