@@ -234,7 +234,7 @@ export default function NewSessionPage() {
             <div className="pointer-events-auto w-full">
               <section className="relative mx-auto w-full max-w-[766px]">
                 <div
-                  data-invertocat-anchor=""
+                  data-testid="static-invertocat"
                   aria-hidden="true"
                   className="pointer-events-none absolute bottom-full left-1/2 mb-12 flex size-16 -translate-x-1/2 items-center justify-center"
                   style={{ color: 'var(--text-color-muted, #606265)' }}

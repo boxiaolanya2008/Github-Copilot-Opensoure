@@ -1,4 +1,7 @@
-import type { ComposerMode, ComposerSurface } from './types';
+import type { ComposerEnvironmentOption, ComposerMode, ComposerSurface } from './types';
+
+// The original environment picker always lists the local machine, labelled Computer (ol() in composer-DIv7Hazy.js).
+export const DEFAULT_ENVIRONMENT_OPTIONS: ComposerEnvironmentOption[] = [{ id: 'local', label: 'Computer' }];
 
 // Placeholder/copy strings copied verbatim from assets/useWebSocketTransport-B_zITPWP.js (iG, AQt, jQt, MQt, aG).
 

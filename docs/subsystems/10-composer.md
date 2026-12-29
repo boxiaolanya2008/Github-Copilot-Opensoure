@@ -49,15 +49,19 @@ MessageComposer({
 ```
 
 - 发送规则：`Enter` 发送（IME 组合态忽略），`Shift+Enter` 换行；空白文本不发送；发送后清空文本与附件。
-- 弹层：光标前 token 以 `/`、`@`、`#`、`&` 开头时显示；`ArrowUp`/`ArrowDown` 切换、`Enter`/`Tab` 插入、`Esc` 关闭。
+- 弹层：光标前 token 以 `/`、`@`、`#`、`&` 开头时显示；`/` 过滤 `slashCommands.ts`（59 条）；`@`/`#`/`&` 只在传入 `mentionItems` 时列出真实候选，未传时不展示自造条目。`ArrowUp`/`ArrowDown` 切换、`Enter`/`Tab` 插入、`Esc` 关闭。
 - 附件：`+` 菜单（`Files…` / `Folder…`）、拖拽进入高亮（`ring-2`）、粘贴图片；超 50MB 或读取失败跳过。
-- 视觉：外层使用原版 Home 外壳 `relative in-data-[home-background]:home-glass-composer` + `absolute inset-0 rounded-large bg-muted in-data-[home-background]:home-glass-surface` 灰底条（footer 因此呈浅灰圆角条）；box 使用原版 `data-prompt-composer-v2` 与 `composerBoxToneClass()`（模式色 `border-[color:var(--mode-*-muted)]`、聚焦 `outline-1 -outline-offset-1 outline-[var(--mode-*)]`、抬起 `surface-edge shadow-depth-small`、拖入 `ring-2`）。输入行 `px-2 py-1.5`、footer `flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1 pb-1.5 pr-2 pl-2`。
+- 环境：`environments` 未传时默认 `DEFAULT_ENVIRONMENT_OPTIONS = [{ id: 'local', label: 'Computer' }]`（原版 `ol()` 将本地环境显示为 `Computer`）。
+- 视觉：仅 `surface === 'home'` 时输出原版 Home 外壳 `relative in-data-[home-background]:home-glass-composer` + 兄弟节点 `absolute inset-0 rounded-large bg-muted in-data-[home-background]:home-glass-surface` 灰底条（footer 因此呈浅灰圆角条），home box 内首节点为 `span[data-invertocat-anchor].pointer-events-none.absolute.inset-x-0.top-0.h-12`；chat 表面无灰底。
+- box：原版 `data-prompt-composer-v2` + `composerBoxToneClass()`（模式色 `border-[color:var(--mode-*-muted)]`、聚焦 `outline-1 -outline-offset-1 outline-[var(--mode-*)]`、抬起 `surface-edge shadow-depth-small`、拖入 `ring-2`）。输入行 `group/box-row relative grid min-h-0 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-1 px-2 py-1.5` + `[&>[data-box-start]]:col-start-1 [&>[data-prompt-composer-trailing-actions]]:col-start-3` 及 stacked 变体；`data-box-start` 为 `relative mr-0.5 flex h-7 shrink-0 items-center self-end`；输入 wrapper `relative col-start-2 row-start-1 min-w-0 flex-1 cursor-text self-center group-data-stacked/box-row:col-span-full`；占位符 `pointer-events-none absolute top-1 right-2 left-1 truncate text-body-medium text-control-placeholder select-none group-data-stacked/box-row:left-2`。
+- footer：折叠 grid 容器 `relative grid overflow-hidden transition-[grid-template-rows,opacity] duration-200 ease-out`（`style={{ gridTemplateRows: '1fr', opacity: 1 }}`）→ `min-h-0 min-w-0` → `flex items-center justify-between gap-2 pt-1 pb-[5px] pr-2 pl-2`；start `flex min-w-0 items-center gap-1`，end `ml-auto flex max-w-full items-center justify-end gap-1`。默认 footer 展示工作区下拉、环境下拉（`Computer`）与 `Chat` 仓库按钮；传入 `footerStart` 时替换 start 区域（`NewSessionPage` 传 `WorkspacePicker`）。
 
 ### 3.2 `NewSessionPage`
 
 - 路由：`/new`（`frontend/src/router/routes.tsx` 已接入默认导出）。
-- 布局：与原版 HomeView 一致的 `data-home-view` / `data-home-scroll-container` / `data-home-prompt-container` /
-  `data-invertocat-anchor` 结构，容器 `max-w-4xl pt-[calc(50vh-4.75rem)]`，composer `max-w-[766px]`，底部声明
+- 布局：与原版 HomeView 一致的 `data-home-view` / `data-home-scroll-container` / `data-home-prompt-container` 结构，
+  静态 logo 为 `data-testid="static-invertocat"`（滚动锚点 `data-invertocat-anchor` 由 composer box 内 span 提供），
+  容器 `max-w-4xl pt-[calc(50vh-4.75rem)]`，composer `max-w-[766px]`，底部声明
   `GitHub Copilot uses AI. Check for mistakes.`。默认无壁纸，根节点不设置 `data-home-background`（原版仅在有壁纸时设置）。
 - 占位符：`Ask anything or paste a URL. Use / for commands, & sessions, # issues…`（末尾单字符 U+2026），来自
   `SURFACE_PLACEHOLDERS.home.interactive`。
@@ -82,7 +86,7 @@ MessageComposer({
 - `frontend/src/protocol/client.ts`（`wsInvoke`）
 - `shared/src/domain/sessions.ts`（`CreateSessionResponse`）
 - 后端 `create_session`（`backend/src/commands/sessions.ts`，redo-08）与 `list_models`（`backend/src/commands/core.ts`，redo-30）
-- 原版 CSS：`App-qt0aIhk0.css`、`main-DsiH8pLb.css`、`composer-CoBxeWEg.css`、`composer-extras-C8inzfFZ.css`
+- 原版 CSS：`App-qt0aIhk0.css`、`main-DsiH8pLb.css`、`composer.css`（原 `composer-CoBxeWEg.css`）、`composer-extras.css`（原 `composer-extras-C8inzfFZ.css`）
 
 ## 6. v3 功能补全（feat-09）
 
@@ -90,5 +94,12 @@ MessageComposer({
 - 工作区选择：新增 props `workspaceId`、`onWorkspaceChange`、`workspacePicker?: ReactNode`。优先渲染传入的 `workspacePicker`；否则用 `import.meta.glob('/src/features/workspacePicker/index.{tsx,ts}')` 动态加载 `WorkspacePicker({ value, onChange, className? })`（feat-11）；模块不存在时回退到内置下拉（`composer-workspace-button`、`data-testid="composer-workspace-button"`），通过 `useWorkspaceOptions` 调 `list_workspaces`（兼容 `workspaces.list`）列出真实工作区，含 `No workspace`、加载/错误/空态提示。
 - 错误与停止：新增 `error` prop（`composer-error`，`role="alert"`）；`busy && onStop` 时发送按钮切换为 Stop（原有行为保留）。
 - `MessageComposer` 新增 `sessionId`、`selectedModelId`、`onModelChange`、`onOpenSettings` props；`ComposerModelOption` 增加 `providerName?`，新增 `ComposerWorkspaceOption`、`WorkspacePickerProps` 类型；`index.tsx` 再导出 `useComposerModels`、`fetchComposerModels`、`normalizeModelOption`、`extractActiveModelId`、`useWorkspaceOptions`、`fetchWorkspaceOptions`、`normalizeWorkspaceOptions`。
-- 已删除 `FALLBACK_ENVIRONMENTS` 假 `Computer` 环境项：未传 `environments` 时环境选择器不渲染；传入时按真实选项显示。
 - 测试：`npx tsc --noEmit -p frontend` 本 feature 0 错误；Vite transform 通过（缺失的 workspacePicker 目录不阻塞 glob）。
+
+## 7. T14 对照 bundle 补齐
+
+- 环境选择器默认值：原版本地环境固定为 `Computer`（`ol()`），故未传 `environments` 时渲染 `[{ id: 'local', label: 'Computer' }]`，不再隐藏（feat-09 曾误删）。
+- `@`/`#`/`&` 提及：删除 `defaultMentionItems` 自造候选；`mentionItems` 未传时列表为空，仅保留原版 section 标题（`Repository file or folder…` / `Issue or pull request…` / `Session…`）。
+- 外壳与 DOM：见 §3.1 视觉条目；`NewSessionPage` 静态 logo 改为 `data-testid="static-invertocat"`。
+- 未实现的原版能力（无对应后端）：添加菜单 `Create` / `Connect apps` / `@` `&` 引用 / `Agent` / OneDrive、Google Drive 分组；模型菜单 `Default model` runtime default 勾选项；agent 选择器。
+- 详细对照记录见 [docs/research/10-composer.md](../research/10-composer.md) §6。

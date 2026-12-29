@@ -33,7 +33,7 @@ wired to real backend commands for models and workspaces.
 | `workspacePicker` | Optional custom picker node; otherwise `@/features/workspacePicker` is loaded dynamically when present, else a built-in picker lists real workspaces via `list_workspaces` |
 | `error` | Send/session error text rendered below the composer (`role="alert"`) |
 | `mentionItems` | `@` / `#` / `&` mention candidates |
-| `environments` / `selectedEnvironmentId` / `onEnvironmentChange` / `repositoryLabel` | Footer start controls; the environment selector renders only when real `environments` are supplied (no built-in fake environment) |
+| `environments` / `selectedEnvironmentId` / `onEnvironmentChange` / `repositoryLabel` | Footer start controls; when `environments` is omitted the original local environment `Computer` (`DEFAULT_ENVIRONMENT_OPTIONS`) is offered |
 | `footerStart` | Replaces the default footer start content |
 | `showFooter`, `minRows`, `autoFocus`, `className`, `hintText` | Layout and behavior switches |
 
@@ -50,11 +50,14 @@ wired to real backend commands for models and workspaces.
 ## Behavior
 
 - Auto-growing textarea; `Enter` sends, `Shift+Enter` inserts a newline; IME composition is ignored.
-- `/` opens the slash command listbox filtered from the original 59 commands (`slashCommands.ts`),
-  `@` files/skills, `#` issues/PRs, `&` sessions; `ArrowUp`/`ArrowDown` navigate, `Enter`/`Tab` insert, `Esc` closes.
+- `/` opens the slash command listbox filtered from the original 59 commands (`slashCommands.ts`).
+  `@`, `#` and `&` list `mentionItems` when the caller supplies real candidates (no fabricated defaults);
+  `ArrowUp`/`ArrowDown` navigate, `Enter`/`Tab` insert, `Esc` closes.
 - `+` opens the original add menu (`Files…`, `Folder…`) wired to hidden file/folder inputs.
 - Drag/drop and paste attach files; images become data URLs; files over 50 MB are ignored.
-- Box border/outline colors follow the mode tokens (`interactive`, `plan`, `autopilot`) like `FQt`.
+- Box border/outline colors follow the mode tokens (`interactive`, `plan`, `autopilot`).
+- The home glass shell (`home-glass-composer` + grey `bg-muted` layer) is rendered only for `surface === 'home'`;
+  the home box also carries the `data-invertocat-anchor` span used by the home invertocat.
 
 ## Files
 

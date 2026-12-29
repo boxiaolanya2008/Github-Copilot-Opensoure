@@ -15,23 +15,6 @@ export function findComposerTrigger(text: string, caret: number): ComposerTrigge
   return { kind, trigger, query, start, end: caret };
 }
 
-export function defaultMentionItems(trigger: ComposerTriggerState['trigger']): ComposerMentionItem[] {
-  if (trigger === '@') {
-    return [
-      { id: '@:files', kind: 'file', label: 'files', description: 'Repository file or folder…' },
-      { id: '@:folder', kind: 'folder', label: 'folder', description: 'Repository file or folder…' },
-      { id: '@:skills', kind: 'skill', label: 'skills', description: 'Manage skills for enhanced capabilities.' },
-    ];
-  }
-  if (trigger === '&') {
-    return [{ id: '&:sessions', kind: 'session', label: 'sessions', description: 'Session…' }];
-  }
-  if (trigger === '#') {
-    return [{ id: '#:issues', kind: 'issue', label: 'issues', description: 'Issue or pull request…' }];
-  }
-  return [];
-}
-
 export function filterMentionItems(items: ComposerMentionItem[], query: string): ComposerMentionItem[] {
   const needle = query.trim().toLowerCase();
   if (!needle) return items;
