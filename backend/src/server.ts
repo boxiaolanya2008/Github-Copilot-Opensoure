@@ -1,7 +1,13 @@
 import { WebSocketServer, type WebSocket } from 'ws';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import { WS_CLOSE_CODE_UNAUTHORIZED, WS_ERROR_CODES, type CommandFailure } from '@copilot-rebuild/shared';
+import {
+  RESPONSE_FRAME_TYPE,
+  SERVER_HELLO_EVENT,
+  WS_CLOSE_CODE_UNAUTHORIZED,
+  WS_ERROR_CODES,
+  type CommandFailure,
+} from '@copilot-rebuild/shared';
 import type { CommandRegistry } from './registry';
 
 export interface ServerOptions {
@@ -35,6 +41,7 @@ function buildFailure(requestId: string, err: unknown): CommandFailure {
         ? record.error_code
         : WS_ERROR_CODES.internalError;
   const failure: CommandFailure = {
+    type: RESPONSE_FRAME_TYPE,
     request_id: requestId,
     error: message,
     error_code: code,
@@ -48,6 +55,7 @@ function buildFailure(requestId: string, err: unknown): CommandFailure {
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
   const wss = new WebSocketServer({ port: options.port, host: options.host ?? '127.0.0.1' });
   const sockets = new Map<string, WebSocket>();
+  const instanceId = randomUUID();
 
   const broadcast = (payload: unknown) => {
     const text = JSON.stringify(payload);
@@ -63,7 +71,13 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 
     if (!token || token !== options.token) {
       socket.send(
-        JSON.stringify({ request_id: 'auth', error: 'Invalid or missing token', error_code: WS_ERROR_CODES.unauthorized, data: null }),
+        JSON.stringify({
+          type: RESPONSE_FRAME_TYPE,
+          request_id: 'auth',
+          error: 'Invalid or missing token',
+          error_code: WS_ERROR_CODES.unauthorized,
+          data: null,
+        }),
       );
       socket.close(WS_CLOSE_CODE_UNAUTHORIZED, 'unauthorized');
       return;
@@ -73,24 +87,50 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     const send = (payload: unknown) => {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(payload));
     };
+    send({
+      type: SERVER_HELLO_EVENT,
+      connection_id: clientId,
+      instance_id: instanceId,
+      resource_subscription_batch: false,
+      frontend_log_level: null,
+      local_history_request_fencing: false,
+    });
 
     socket.on('message', async (raw) => {
       let parsed: unknown;
       try {
         parsed = JSON.parse(String(raw));
       } catch {
-        send({ request_id: '', error: 'Malformed JSON frame', error_code: WS_ERROR_CODES.badRequest, data: null });
+        send({
+          type: RESPONSE_FRAME_TYPE,
+          request_id: '',
+          error: 'Malformed JSON frame',
+          error_code: WS_ERROR_CODES.badRequest,
+          data: null,
+        });
         return;
       }
       if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-        send({ request_id: '', error: 'Invalid request frame', error_code: WS_ERROR_CODES.badRequest, data: null });
+        send({
+          type: RESPONSE_FRAME_TYPE,
+          request_id: '',
+          error: 'Invalid request frame',
+          error_code: WS_ERROR_CODES.badRequest,
+          data: null,
+        });
         return;
       }
       const frame = parsed as Record<string, unknown>;
       const requestId = typeof frame.request_id === 'string' ? frame.request_id : undefined;
       if (typeof frame.type !== 'string' || frame.type.length === 0) {
         if (requestId) {
-          send({ request_id: requestId, error: 'Invalid request frame: missing command type', error_code: WS_ERROR_CODES.badRequest, data: null });
+          send({
+            type: RESPONSE_FRAME_TYPE,
+            request_id: requestId,
+            error: 'Invalid request frame: missing command type',
+            error_code: WS_ERROR_CODES.badRequest,
+            data: null,
+          });
         }
         return;
       }
@@ -98,7 +138,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
       const ctx = { clientId, send, broadcast };
       try {
         const data = await options.registry.dispatch(type, params, ctx);
-        if (requestId) send({ request_id: requestId, data: data ?? null });
+        if (requestId) send({ type: RESPONSE_FRAME_TYPE, request_id: requestId, data: data ?? null });
       } catch (err) {
         if (requestId) send(buildFailure(requestId, err));
       }

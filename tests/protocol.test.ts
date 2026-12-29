@@ -3,7 +3,11 @@ import {
   DEFAULT_WS_PORT,
   DEFAULT_WS_TOKEN,
   MISSING_WS_PARAMS_MESSAGE,
+  RECONNECT_BASE_DELAY_MS,
+  RECONNECT_MAX_DELAY_MS,
+  RESPONSE_FRAME_TYPE,
   RPC_TIMEOUT_MS,
+  SERVER_HELLO_EVENT,
   WS_CLOSE_CODE_UNAUTHORIZED,
   WS_ERROR_CODES,
   WS_QUERY_PARAMS,
@@ -32,16 +36,34 @@ describe('protocol constants', () => {
   });
 
   it('keeps browser-mode query and storage keys compatible', () => {
-    expect(WS_QUERY_PARAMS).toEqual({ port: 'ws_port', token: 'ws_token', url: 'ws_url' });
+    expect(WS_QUERY_PARAMS).toEqual({
+      port: 'ws_port',
+      token: 'ws_token',
+      url: 'ws_url',
+      requesterId: 'requester_id',
+      sessionChannels: 'session_channels',
+    });
     expect(WS_STORAGE_KEYS.port).toBe('copilot:browser-websocket-port');
     expect(WS_STORAGE_KEYS.token).toBe('copilot:browser-websocket-token');
     expect(MISSING_WS_PARAMS_MESSAGE).toContain('?ws_port=PORT&ws_token=TOKEN');
+  });
+
+  it('matches the original backoff and frame-type constants', () => {
+    expect(RECONNECT_BASE_DELAY_MS).toBe(3000);
+    expect(RECONNECT_MAX_DELAY_MS).toBe(15000);
+    expect(RESPONSE_FRAME_TYPE).toBe('command_result');
+    expect(SERVER_HELLO_EVENT).toBe('server_hello');
+    expect(WS_QUERY_PARAMS.requesterId).toBe('requester_id');
+    expect(WS_QUERY_PARAMS.sessionChannels).toBe('session_channels');
+    expect(WS_STORAGE_KEYS.requesterId).toBe('copilot:websocket-requester-id');
   });
 });
 
 describe('isFailure', () => {
   it('recognises failure envelopes', () => {
-    expect(isFailure({ request_id: '1', error: 'boom', error_code: 'unknown_command', data: null })).toBe(true);
+    expect(
+      isFailure({ type: RESPONSE_FRAME_TYPE, request_id: '1', error: 'boom', error_code: 'unknown_command', data: null }),
+    ).toBe(true);
   });
 
   it('rejects success envelopes and empty errors', () => {

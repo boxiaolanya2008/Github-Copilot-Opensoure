@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { WS_ERROR_CODES, WsCommandError, WsTimeoutError, isFailure } from '@copilot-rebuild/shared';
+import { RESPONSE_FRAME_TYPE, SERVER_HELLO_EVENT, WS_ERROR_CODES, WsCommandError, WsTimeoutError, isFailure } from '@copilot-rebuild/shared';
 import { CommandError, CommandRegistry } from '../src/registry';
 import { startServer, type RunningServer } from '../src/server';
 
@@ -14,6 +14,8 @@ interface CloseInfo {
 class TestClient {
   readonly ws: WebSocket;
   readonly closed: Promise<CloseInfo>;
+  hello: Record<string, unknown> | null = null;
+  private helloWaiters: Array<(frame: Record<string, unknown>) => void> = [];
   private readonly frames: unknown[] = [];
   private readonly waiters: Array<(frame: unknown) => void> = [];
 
@@ -21,6 +23,12 @@ class TestClient {
     this.ws = new WebSocket(url);
     this.ws.on('message', (raw) => {
       const frame = JSON.parse(String(raw)) as unknown;
+      if (typeof frame === 'object' && frame !== null && (frame as Record<string, unknown>).type === SERVER_HELLO_EVENT && this.hello === null) {
+        const hello = frame as Record<string, unknown>;
+        this.hello = hello;
+        for (const resolve of this.helloWaiters.splice(0)) resolve(hello);
+        return;
+      }
       const waiter = this.waiters.shift();
       if (waiter) waiter(frame);
       else this.frames.push(frame);
@@ -35,6 +43,17 @@ class TestClient {
     return new Promise((resolve, reject) => {
       this.ws.once('open', () => resolve());
       this.ws.once('error', reject);
+    });
+  }
+
+  helloFrame(timeoutMs = 2000): Promise<Record<string, unknown>> {
+    if (this.hello) return Promise.resolve(this.hello);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Timed out waiting for server_hello')), timeoutMs);
+      this.helloWaiters.push((frame) => {
+        clearTimeout(timer);
+        resolve(frame);
+      });
     });
   }
 
@@ -96,8 +115,27 @@ describe('transport handshake', () => {
       clients.push(client);
       await client.opened();
       client.send({ type: 'ping', request_id: 'r1' });
-      expect(await client.next()).toEqual({ request_id: 'r1', data: { pong: true } });
+      expect(await client.next()).toEqual({ type: RESPONSE_FRAME_TYPE, request_id: 'r1', data: { pong: true } });
     }
+  });
+
+  it('sends server_hello with connection and instance ids before command responses', async () => {
+    const server = await boot();
+    const first = connect(server);
+    const second = connect(server);
+    await Promise.all([first.opened(), second.opened()]);
+
+    const hello = await first.helloFrame();
+    expect(hello).toMatchObject({
+      type: SERVER_HELLO_EVENT,
+      resource_subscription_batch: false,
+      frontend_log_level: null,
+      local_history_request_fencing: false,
+    });
+    expect(typeof hello.connection_id).toBe('string');
+    expect(typeof hello.instance_id).toBe('string');
+    expect(hello.connection_id).not.toBe((await second.helloFrame()).connection_id);
+    expect(hello.instance_id).toBe((await second.helloFrame()).instance_id);
   });
 
   it('rejects a missing token with unauthorized and close code 4401', async () => {
@@ -127,6 +165,7 @@ describe('command dispatch', () => {
 
     client.send({ type: 'save_note', request_id: 'req-1', note_id: 'n1', body: 'hello' });
     expect(await client.next()).toEqual({
+      type: RESPONSE_FRAME_TYPE,
       request_id: 'req-1',
       data: { saved: { note_id: 'n1', body: 'hello' } },
     });
@@ -139,7 +178,7 @@ describe('command dispatch', () => {
     await client.opened();
 
     client.send({ type: 'noop', request_id: 'req-null' });
-    expect(await client.next()).toEqual({ request_id: 'req-null', data: null });
+    expect(await client.next()).toEqual({ type: RESPONSE_FRAME_TYPE, request_id: 'req-null', data: null });
   });
 
   it('matches concurrent responses to their request ids even when responses arrive out of order', async () => {
@@ -154,8 +193,8 @@ describe('command dispatch', () => {
 
     client.send({ type: 'delayed', request_id: 'slow', id: 'a', delay: 60 });
     client.send({ type: 'delayed', request_id: 'fast', id: 'b', delay: 5 });
-    expect(await client.next()).toEqual({ request_id: 'fast', data: { id: 'b' } });
-    expect(await client.next()).toEqual({ request_id: 'slow', data: { id: 'a' } });
+    expect(await client.next()).toEqual({ type: RESPONSE_FRAME_TYPE, request_id: 'fast', data: { id: 'b' } });
+    expect(await client.next()).toEqual({ type: RESPONSE_FRAME_TYPE, request_id: 'slow', data: { id: 'a' } });
   });
 
   it('executes frames without request_id but sends no response', async () => {
@@ -189,6 +228,7 @@ describe('error mapping', () => {
 
     client.send({ type: 'failing', request_id: 'req-err' });
     expect(await client.next()).toEqual({
+      type: RESPONSE_FRAME_TYPE,
       request_id: 'req-err',
       error: 'Quota exceeded',
       error_code: 'quota_exceeded',
@@ -207,6 +247,7 @@ describe('error mapping', () => {
 
     client.send({ type: 'boom', request_id: 'req-boom' });
     expect(await client.next()).toEqual({
+      type: RESPONSE_FRAME_TYPE,
       request_id: 'req-boom',
       error: 'Something broke',
       error_code: WS_ERROR_CODES.internalError,
@@ -222,6 +263,7 @@ describe('error mapping', () => {
     client.send({ type: 'does_not_exist', request_id: 'req-unknown' });
     const frame = await client.next();
     expect(frame).toMatchObject({
+      type: RESPONSE_FRAME_TYPE,
       request_id: 'req-unknown',
       error_code: WS_ERROR_CODES.unknownCommand,
       data: null,
@@ -239,6 +281,7 @@ describe('error mapping', () => {
 
     client.send({ request_id: 'req-invalid' });
     expect(await client.next()).toMatchObject({
+      type: RESPONSE_FRAME_TYPE,
       request_id: 'req-invalid',
       error_code: WS_ERROR_CODES.badRequest,
     });
@@ -272,7 +315,7 @@ describe('server events', () => {
         event: { type: 'assistant.message' },
       });
     }
-    expect(await first.next()).toEqual({ request_id: 'emit-1', data: { emitted: true } });
+    expect(await first.next()).toEqual({ type: RESPONSE_FRAME_TYPE, request_id: 'emit-1', data: { emitted: true } });
 
     server.broadcast({ type: 'session_resumed', session_id: 's2' });
     expect(await first.next()).toEqual({ type: 'session_resumed', session_id: 's2' });
