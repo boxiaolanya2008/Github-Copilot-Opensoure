@@ -41,7 +41,8 @@ const NAV_ICONS: Record<SidebarNavItemId, NavIcon> = {
 };
 
 const GET_STARTED_PATH = PATHS.getStarted;
-const ONBOARDING_PATH = PATHS.onboarding;
+const ONBOARDING_PATH = PATHS.onboardingReset;
+const ONBOARDING_ROUTE_PATH = PATHS.onboarding;
 
 const NAV_ITEMS: SidebarNavItem[] = SIDEBAR_NAV_ITEMS.map((item) => ({
   id: item.id,
@@ -173,8 +174,8 @@ export function SidebarNav({ onEditSidebar }: SidebarNavProps) {
             type="button"
             data-testid="sidebar-onboarding"
             data-command="navigation.onboarding"
-            aria-current={pathname === ONBOARDING_PATH ? 'page' : undefined}
-            data-selected={pathname === ONBOARDING_PATH}
+            aria-current={pathname === ONBOARDING_ROUTE_PATH ? 'page' : undefined}
+            data-selected={pathname === ONBOARDING_ROUTE_PATH}
             className={SIDEBAR_NAV_ITEM_CLASS}
             onClick={() => navigate(ONBOARDING_PATH)}
           >
@@ -182,7 +183,7 @@ export function SidebarNav({ onEditSidebar }: SidebarNavProps) {
               data-leading-visual="true"
               className={cx(
                 'flex size-5 shrink-0 items-center justify-center text-muted',
-                pathname === ONBOARDING_PATH ? 'text-default' : 'text-muted',
+                pathname === ONBOARDING_ROUTE_PATH ? 'text-default' : 'text-muted',
               )}
             >
               <UserRoundIcon size={16} />

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
+import { OnboardingEntryRedirect } from '@/features/onboarding';
 import { cx } from '@/lib/utils';
 import { Sidebar } from './Sidebar';
 import { sidebarActions, useSidebarStore } from './sidebarStore';
@@ -103,6 +104,7 @@ export function AppShell({ children }: AppShellProps) {
   if (onboarding) {
     return (
       <div className="h-screen min-h-0">
+        <OnboardingEntryRedirect />
         <div className="h-full min-h-0" data-window-chrome-content="true">
           {children}
         </div>
@@ -117,6 +119,7 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <div className="h-screen min-h-0">
+      <OnboardingEntryRedirect />
       <div className="h-full min-h-0" data-window-chrome-content="true">
         <div className="contents">
           <div className="h-full">

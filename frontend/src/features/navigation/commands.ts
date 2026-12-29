@@ -47,7 +47,7 @@ export const NAVIGATION_COMMANDS: readonly NavigationCommandDefinition[] = [
     label: 'Onboarding',
     description: 'Open the onboarding setup flow.',
     keywords: ['onboarding', 'setup', 'welcome', 'get started'],
-    route: PATHS.onboarding,
+    route: PATHS.onboardingReset,
   },
   {
     id: 'navigation.get-started',

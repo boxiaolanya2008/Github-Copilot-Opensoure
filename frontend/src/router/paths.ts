@@ -2,6 +2,7 @@ export const PATHS = {
   home: '/',
   signIn: '/sign-in',
   onboarding: '/onboarding',
+  onboardingReset: '/onboarding?reset=1',
   getStarted: '/get-started',
   newSession: '/new',
   chats: '/chats',
