@@ -6,7 +6,7 @@
 
 | 文件 | 说明 |
 |---|---|
-| `shared/src/domain/settings.ts` | 设置键默认值 `SETTING_DEFAULTS`、类型 `SettingValue`/`SettingsMap`/`SettingsSnapshot`、值校验/类型转换 `coerceSettingValue`、敏感键判定 `isSensitiveSettingKey`、主题解析 `resolveTheme` + `THEME_PALETTES`、通知理由 `NOTIFICATION_REASONS`、时长选项 `TOAST_DURATION_OPTIONS`、标签元数据 `SETTINGS_TABS`、分区元数据 `SETTINGS_SECTION_META`、RPC 常量 `SETTINGS_RPC`/`PROXY_RPC` |
+| `shared/src/domain/settings.ts` | 设置键默认值 `SETTING_DEFAULTS`、类型 `SettingValue`/`SettingsMap`/`SettingsSnapshot`、值校验/类型转换 `coerceSettingValue`（`appearance.zoom` 范围 0.75–2）、敏感键判定 `isSensitiveSettingKey`、主题解析 `resolveTheme` + `THEME_PALETTES`、通知理由 `NOTIFICATION_REASONS`、时长选项 `TOAST_DURATION_OPTIONS`、标签元数据 `SETTINGS_TABS`（`group`: main / advanced / customize，顺序对齐原版 `W$`/`U$`，含项目自有 `github` 标签）、分区元数据 `SETTINGS_SECTION_META`（逐字对齐 `settingsSections`，含 `managed-policies-*`、`experimental-stream-deck-pairing`、`environments-*`、`exp-flags-inspector`、`agency-settings`、`developers` 子项等）、RPC 常量 `SETTINGS_RPC`/`PROXY_RPC` |
 | `backend/src/commands/settings.ts` | `registerCommands(registry, { db, broadcast })`：`get_settings` / `update_setting` / `reset_setting` / `get_proxy_credential` / `save_proxy_credential` / `delete_proxy_credential`，SQLite `kv` 持久化，写入前校验/转换并按需拒绝敏感键，读取时过滤敏感/无效键 |
 | `frontend/src/stores/settingsStore.ts` | 设置状态 store：`loadSettings`、`getSettingValue`/`getSetting`、`updateSetting`（先经 `coerceSettingValue` 校验）、`resetSetting`、`startSettingsEventSync`、`applyThemeToDocument`、`useSetting`、`useSettingsState` |
 | `frontend/src/features/settings/SettingsRow.tsx` | 原版 `SettingsHeader` 与 `SettingsRow`（`data-settings-header` / `data-settings-row` / `data-subsetting-id`） |
@@ -23,8 +23,9 @@
 | `frontend/src/features/settings/views/SessionsSettingsView.tsx` | Sessions：默认模型、Manage sessions、Verbosity、CLI 会话、Default agent、Instructions、水印、Tool permissions、Agent assessment、Agent merge byline、Commit attribution、Memory、Remote access、Branch prefix、Worktree location、确认弹窗跳过、Session cleanup |
 | `frontend/src/features/settings/views/NetworkSettingsView.tsx` | Network：Proxy sign-in（加载时 `get_proxy_credential` 读取摘要；保存/删除/编辑）、Network diagnostics（`getSocketStatus`/`onSocketStatus` 真实 WebSocket 状态） |
 | `frontend/src/features/settings/views/ExperimentalSettingsView.tsx` | Experimental：直接渲染 feat-28 的 `ExperimentsSettings`（读取后端真实本地 flags：`flags_evaluate`/`flags_set`，FEATURE_FLAGS 分组/搜索/开关/重置默认/加载/错误/空态，section id `experimental-experiments`） |
-| `frontend/src/features/settings/views/DevelopersSettingsView.tsx` | Debug tools：13 个调试开关（`developers.debug.*` 持久化）+ 遥测开关（`telemetry.enabled`，默认 false，控制后端 `telemetry_track` 是否写入本地 records events）+ Copilot quota / Previews 标题 |
+| `frontend/src/features/settings/views/DevelopersSettingsView.tsx` | Debug tools：14 个调试开关（`developers.debug.*` 持久化，含 `azure-devops-extension`）+ 遥测开关（`telemetry.enabled`，默认 false，控制后端 `telemetry_track` 是否写入本地 records events）+ Copilot quota / Previews 标题 |
 | `frontend/src/features/settings/views/OtherSettingsViews.tsx` | Computer Use；Model providers（直接渲染 feat-07 的 `ModelProvidersSettings`，其自带 Providers/Models 两个分区）；Cloud Projects；Voice dictation；Accounts（嵌入 `features/auth` 的 `AccountSettingsSection`，未加载时调用 `list_accounts`） |
+| `frontend/src/features/settings/views/AdditionalSettingsViews.tsx` | Companion devices（Stream Deck pairing：`stream_deck_pairing` status/reveal/reset，失败如实显示不可用）；Managed settings（`managed-settings-account` + `managed-policies-*` 只读分区）；ExP & settings（`exp-flags-inspector`，基于 `featureFlagStore` 的 flags 与覆盖开关）；Environments（`environments-*` 分区）；Agency（`agency-settings`）；MCP servers / Plugins / Skills（渲染 `features/extensions` 的 `ExtensionsView`） |
 | `frontend/src/pages/SettingsPage.tsx` | 设置弹窗：通过 `createPortal` 挂到 `document.body` 的 `data-settings-layer` + `data-settings-backdrop` + `data-settings-dialog-root` 壳层（`data-settings-content-root` / `data-settings-topbar` / `data-settings-scroll`）、标签内容路由、错误提示、关闭按钮、滚轮转发与键盘滚动、body 滚动锁、tab 记忆 |
 | `frontend/src/features/settings/README.md` | 设置前端功能模块说明 |
 | `docs/research/06-settings.md` | 原版 chunk 调研记录 |
@@ -63,7 +64,8 @@
 - `loadSettings()`：调用 `get_settings`，合并默认值、写入缓存并应用主题；失败时记录 `error`（不覆盖本地缓存）。
 - `updateSetting(key, value)`：先乐观更新本地状态/缓存/主题，调用 `update_setting`；失败回滚到原值并返回 `false`，成功返回 `true`。
 - `resetSetting(key)`：乐观恢复默认值，调用 `reset_setting`，以服务端返回值为准。
-- `applyThemeToDocument(values)`：设置 `<html>` 的 `data-visual-refresh`、`data-theme-source=github`、`data-color-mode`、`data-theme-tone`、`data-light-theme`、`data-dark-theme`、`data-theme`、`data-high-contrast`、`data-color-vision-profile`、`data-differentiate-without-color`、`data-reduced-motion`、`--app-zoom`、`--terminal-font-family`，并同步 `localStorage["copilot.first-paint-theme.v2"]` 供 `public/first-paint-theme.js` 首屏使用。
+- `applyThemeToDocument(values)`：设置 `<html>` 的 `data-visual-refresh`、`data-theme-source=github`、`data-color-mode`、`data-theme-tone`、当前 tone 的 `data-light-theme`/`data-dark-theme`（移除另一侧，对齐原版 `firstPaintTheme.a`）、`data-high-contrast`、`data-color-vision-profile`、`data-differentiate-without-color`（仅 `on` 时）、`data-show-underlines`、`data-motion-preference`（`system`/`always`/`never`，对齐原版 `motionPreference`）、`--zoom-level`（对齐原版 `useZoom`，供窗口与缩放使用）、`--terminal-font-family`，并同步 `localStorage["copilot.first-paint-theme.v2"]`。
+- `first-paint-theme.v2` 写入原版 schema：`{ themeName, mode, backgrounds: { light, dark }, appearance: { source: 'github', variants: { light, dark }, colorVisionProfile } }`，`variants` 符合原版校验正则，`appStore.readFirstPaintTheme()` 可重新读取。
 - 监听系统深色模式变化，当 `appearance.theme.mode === 'system'` 时重新解析主题。
 - `useSetting<T>(key)`：基于 `useStore` 的订阅 hook，返回当前值或默认值。
 
@@ -112,8 +114,12 @@
 - 无头 Edge（CDP，1600×1000）自动化 20/20 通过：直接访问 `/settings` 弹出 920×760 居中弹窗（portal 到 body、`z-dialog`=50、固定层）、遮罩半透明、滚动容器 `overflow-y: auto`（scrollHeight 1845 / clientHeight 718）、html/body 滚动锁定、底层页面仍渲染、左列账户头显示 `The Octocat`；滚轮位于左列/右列/遮罩均可滚动内容（scrollTop 分别为 320/300/260）；`PageDown` 610px、`ArrowDown` 40px、`ArrowUp` 归零；切到 Themes 后滚动归零并写入 `copilot:settings:active-tab=themes`；`copilot:open-settings-tab` 可切回 General；`Escape` 从直接访问 `/settings` 关闭到 `/` 并恢复 body overflow；`/chats` 点击 `data-command="app.settings.open"` 齿轮打开弹窗且底层 chats 内容保留，点击遮罩与 X 按钮均关闭并回到 `/chats`。
 - 本地临时验证截图（未入库）：`over-chats.png`（弹窗叠在 `/chats` 之上）与 `scrolled.png`（滚轮滚动后）。
 - 初验时 `App-qt0aIhk0.part1.css`/`part8.css` 拆分边界花括号不平衡导致 Vite `Unclosed block`，采用仓外拼接 CSS 的临时 harness 跑通；待 css 成员修复后已在真实前端 dev server（`node scripts/dev.mjs` + 后端 7801，Vite 5174）上复跑同一套 CDP 检查，20/20 通过。
+- T10（2026-12-29）：补齐缺失标签/分区/视图与主题属性修正后，`npx tsc --noEmit -p shared/tsconfig.json`、`backend/tsconfig.json`、`frontend/tsconfig.json` 均 0 错误；未重跑无头浏览器自动化。
 
 ## 当前限制
 
 - 实验列表为空（构建未注册实验项）；云项目（connection/autonomy/inbox/environments/connectors）分区仅展示原版标题，无实际云项目后端；存储位置使用 `prompt` 输入而非原生目录对话框；代理凭据以明文存于本地 SQLite（密码不回传，仅 `get_proxy_credential` 返回摘要）；搜索仅过滤侧栏标签，未实现设置项结果列表。
 - 桌面系统能力（开机启动、系统托盘、更新检查）在 Web 运行方式下仅作为持久化偏好保存，不操作系统级设置；About 卡片对更新检查如实提示不可用。
+- Companion devices 的后端 `stream_deck_pairing` 命令未注册，界面如实显示 `Pairing status unavailable.` 与操作失败；Managed settings 仅展示只读分区标题与连接账户提示，未接入组织策略数据；Environments 仅展示 `environments-*` 分区标题，无远程主机后端；Agency 仅展示 `agency-settings` 分区标题；MCP servers / Plugins / Skills 三个 Customize 标签复用 `ExtensionsView`（未按类型过滤）。
+- Recent model history 的 Reset 在无历史存储时保持禁用并显示 `There is no recent model history to reset.`；未接入原版模型选择器历史。
+- 原版按 feature flag / 平台门控的标签（如 `managed-settings`、`exp-flags`、`agency`、`environments`、`companion-devices`）在重建项目中默认全部可见，未实现门控隐藏；`github` 标签为项目自有的 PAT/设备流登录入口（原版无此标签）。

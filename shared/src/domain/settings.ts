@@ -355,8 +355,8 @@ export function coerceSettingValue(key: string, raw: unknown): SettingValidation
   if (typeof defaultValue === 'number') {
     const numeric = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
     if (!Number.isFinite(numeric)) return reject('invalid_setting_value', `Setting ${key} expects a number.`);
-    if (key === 'appearance.zoom' && (numeric < 0.5 || numeric > 4)) {
-      return reject('invalid_setting_value', 'Zoom must be between 0.5 and 4.');
+    if (key === 'appearance.zoom' && (numeric < 0.75 || numeric > 2)) {
+      return reject('invalid_setting_value', 'Zoom must be between 0.75 and 2.');
     }
     if (key === 'notifications.sound.volume' && (numeric < 0 || numeric > 1)) {
       return reject('invalid_setting_value', 'Volume must be between 0 and 1.');
@@ -405,29 +405,40 @@ function structuredCloneSafe<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+export type SettingsTabGroup = 'main' | 'advanced' | 'customize';
+
 export interface SettingsTabMeta {
   tab: string;
   label: string;
   keywords: string;
   badge?: string;
+  group: SettingsTabGroup;
   sectionIds: string[];
 }
 
 export const SETTINGS_TABS: SettingsTabMeta[] = [
-  { tab: 'general', label: 'General', keywords: 'general preferences', sectionIds: ['general-about', 'general-auto-update', 'general-workspace-location', 'general-theme', 'general-launch-at-login', 'general-tray-menu', 'general-delete-chat-confirmation', 'general-delete-view-confirmation', 'general-delete-markdown-comment-confirmation', 'general-find-in-workspace-position', 'general-notification-sound', 'general-streamer-mode', 'general-onboarding-checklist', 'general-home-background'] },
-  { tab: 'notifications', label: 'Notifications', keywords: 'notifications github desktop alerts automatic cleanup mark done grace period', sectionIds: ['notifications-desktop'] },
-  { tab: 'sessions', label: 'Sessions', keywords: 'sessions defaults instructions auto approve agent merge remote keep awake delete', sectionIds: ['sessions-default-model', 'sessions-manage-sessions', 'sessions-verbosity', 'sessions-cli-sessions', 'sessions-default-agent', 'sessions-instructions', 'sessions-image-generation-watermark', 'sessions-auto-approve', 'sessions-assisted-approval-instructions', 'sessions-extension-consents', 'sessions-pr-assessment', 'sessions-agent-merge-instructions', 'sessions-agent-merge-byline', 'sessions-commit-attribution', 'sessions-memory', 'sessions-remote-default', 'sessions-remote-discovery', 'sessions-branch-prefix', 'sessions-worktree-location', 'sessions-cloud-sandbox-image', 'sessions-keep-awake', 'sessions-delete-confirmation', 'sessions-archive-confirmation', 'sessions-close-terminal-confirmation', 'sessions-edit-message-confirmation', 'sessions-retry-response-confirmation', 'sessions-session-lifecycle'] },
-  { tab: 'computer-use', label: 'Computer Use', keywords: 'computer use screen display mouse keyboard control mcp permissions accessibility recording', badge: 'Preview', sectionIds: ['computer-use-prerequisites', 'computer-use-general', 'computer-use-app-permissions', 'computer-use-browser-use'] },
-  { tab: 'network', label: 'Network', keywords: 'network proxy sign in username password basic authentication 407 corporate', sectionIds: ['network-proxy-sign-in', 'network-diagnostics'] },
-  { tab: 'themes', label: 'Themes', keywords: 'themes graphics color palette mode dark light system linux compatibility rendering terminal webgl gpu', sectionIds: ['themes-palette', 'themes-mode', 'themes-terminal', 'themes-graphics-compatibility'] },
-  { tab: 'model-providers', label: 'Model providers', keywords: 'model providers bring your own model providers openai azure anthropic ollama foundry local provider api endpoint custom model key token bearer', sectionIds: ['model-providers-providers', 'model-providers-models'] },
-  { tab: 'accessibility', label: 'Accessibility', keywords: 'accessibility display font size scale pointer cursor motion animation keyboard shortcuts hotkeys remap bindings', sectionIds: ['accessibility-display', 'accessibility-notifications', 'accessibility-announcements', 'accessibility-keyboard-shortcuts-toggle', 'accessibility-keyboard', 'accessibility-conversation-transcript'] },
-  { tab: 'cloud-projects', label: 'Cloud Projects', keywords: 'cloud projects takeoff agents hosted inbox needs you cap', badge: 'Preview', sectionIds: ['cloud-projects-connection', 'cloud-projects-autonomy', 'cloud-projects-inbox', 'cloud-projects-environments', 'cloud-projects-connectors', 'cloud-projects-notifications'] },
-  { tab: 'voice', label: 'Voice dictation', keywords: 'voice dictation transcription microphone mic whisper shortcut audio record', sectionIds: ['voice-mode-input-device', 'voice-mode-shortcut', 'voice-mode-recording-behavior', 'voice-mode-pause-media', 'voice-mode-models', 'voice-mode-language'] },
-  { tab: 'account', label: 'Accounts', keywords: 'account login', sectionIds: ['account-github-com', 'account-github-enterprise', 'account-github-enterprise-server'] },
-  { tab: 'github', label: 'GitHub', keywords: 'github oauth client id personal access token pat sign in device flow', sectionIds: ['github-oauth-client', 'github-pat-signin'] },
-  { tab: 'experimental', label: 'Experimental', keywords: 'experimental labs experiments features beta preview early access', sectionIds: ['experimental-experiments'] },
-  { tab: 'developers', label: 'Debug tools', keywords: 'developer debug tools telemetry usage events', badge: 'Dev', sectionIds: ['developers-debug-tools', 'developers-telemetry', 'developers-copilot-quota', 'developers-previews'] },
+  { tab: 'general', label: 'General', keywords: 'general preferences', group: 'main', sectionIds: ['general-about', 'general-auto-update', 'general-workspace-location', 'general-theme', 'general-launch-at-login', 'general-tray-menu', 'general-delete-chat-confirmation', 'general-delete-view-confirmation', 'general-delete-markdown-comment-confirmation', 'general-find-in-workspace-position', 'general-notification-sound', 'recent-model-history', 'general-streamer-mode', 'general-onboarding-checklist', 'general-home-background'] },
+  { tab: 'notifications', label: 'Notifications', keywords: 'notifications github desktop alerts automatic cleanup mark done grace period', group: 'main', sectionIds: ['notifications-desktop'] },
+  { tab: 'account', label: 'Accounts', keywords: 'account login', group: 'main', sectionIds: ['account-github-com', 'account-github-enterprise', 'account-github-enterprise-server'] },
+  { tab: 'github', label: 'GitHub', keywords: 'github oauth client id personal access token pat sign in device flow', group: 'main', sectionIds: ['github-oauth-client', 'github-pat-signin'] },
+  { tab: 'managed-settings', label: 'Managed settings', keywords: 'managed settings organization enterprise policy diagnostics', group: 'main', sectionIds: ['managed-settings-account', 'managed-policies-access', 'managed-policies-permissions', 'managed-policies-models', 'managed-policies-features', 'managed-policies-plugins', 'managed-policies-mcp', 'managed-policies-sandbox', 'managed-policies-telemetry', 'managed-policies-other'] },
+  { tab: 'sessions', label: 'Sessions', keywords: 'sessions defaults instructions auto approve agent merge remote keep awake delete', group: 'main', sectionIds: ['sessions-default-model', 'sessions-manage-sessions', 'sessions-verbosity', 'sessions-cli-sessions', 'sessions-default-agent', 'sessions-instructions', 'sessions-image-generation-watermark', 'sessions-auto-approve', 'sessions-assisted-approval-instructions', 'sessions-extension-consents', 'sessions-pr-assessment', 'sessions-agent-merge-instructions', 'sessions-agent-merge-byline', 'sessions-commit-attribution', 'sessions-memory', 'sessions-remote-default', 'sessions-remote-discovery', 'sessions-branch-prefix', 'sessions-worktree-location', 'sessions-cloud-sandbox-image', 'sessions-keep-awake', 'sessions-delete-confirmation', 'sessions-archive-confirmation', 'sessions-close-terminal-confirmation', 'sessions-edit-message-confirmation', 'sessions-retry-response-confirmation', 'sessions-session-lifecycle'] },
+  { tab: 'themes', label: 'Themes', keywords: 'themes graphics color palette mode dark light system linux compatibility rendering terminal webgl gpu', group: 'main', sectionIds: ['themes-palette', 'themes-mode', 'themes-terminal', 'themes-graphics-compatibility'] },
+  { tab: 'accessibility', label: 'Accessibility', keywords: 'accessibility display font size scale pointer cursor motion animation keyboard shortcuts hotkeys remap bindings', group: 'main', sectionIds: ['accessibility-display', 'accessibility-notifications', 'accessibility-announcements', 'accessibility-keyboard-shortcuts-toggle', 'accessibility-keyboard', 'accessibility-conversation-transcript'] },
+  { tab: 'voice', label: 'Voice dictation', keywords: 'voice dictation transcription microphone mic whisper shortcut audio record', group: 'main', sectionIds: ['voice-mode-input-device', 'voice-mode-shortcut', 'voice-mode-recording-behavior', 'voice-mode-pause-media', 'voice-mode-models', 'voice-mode-language'] },
+  { tab: 'computer-use', label: 'Computer Use', keywords: 'computer use screen display mouse keyboard control mcp permissions accessibility recording', badge: 'Preview', group: 'main', sectionIds: ['computer-use-prerequisites', 'computer-use-general', 'computer-use-app-permissions', 'computer-use-browser-use'] },
+  { tab: 'network', label: 'Network', keywords: 'network proxy sign in username password basic authentication 407 corporate', group: 'main', sectionIds: ['network-proxy-sign-in', 'network-diagnostics'] },
+  { tab: 'companion-devices', label: 'Companion devices', keywords: 'companion devices hardware integrations', group: 'main', sectionIds: ['experimental-stream-deck-pairing'] },
+  { tab: 'model-providers', label: 'Model providers', keywords: 'model providers bring your own model providers openai azure anthropic ollama foundry local provider api endpoint custom model key token bearer', group: 'main', sectionIds: ['model-providers-providers', 'model-providers-models'] },
+  { tab: 'cloud-projects', label: 'Cloud Projects', keywords: 'cloud projects takeoff agents hosted inbox needs you cap', badge: 'Preview', group: 'main', sectionIds: ['cloud-projects-connection', 'cloud-projects-autonomy', 'cloud-projects-inbox', 'cloud-projects-environments', 'cloud-projects-connectors', 'cloud-projects-notifications'] },
+  { tab: 'experimental', label: 'Experimental', keywords: 'experimental labs experiments features beta preview early access', group: 'advanced', sectionIds: ['experimental-experiments'] },
+  { tab: 'exp-flags', label: 'ExP & settings', keywords: 'exp flags experiments assignments treatment temporary override force on off baseline hidden enterprise managed settings policies policy organization copilot access plan mdm', badge: 'Dev', group: 'advanced', sectionIds: ['exp-flags-inspector'] },
+  { tab: 'environments', label: 'Environments', keywords: 'environments remote agent host ahp protocol websocket connect reconnect connected available unavailable sandbox mission control probe', group: 'advanced', sectionIds: ['environments-list', 'environments-add', 'environments-ssh'] },
+  { tab: 'agency', label: 'Agency', keywords: 'agency mode ado azure devops', badge: 'Staff', group: 'advanced', sectionIds: ['agency-settings'] },
+  { tab: 'developers', label: 'Debug tools', keywords: 'developer debug tools telemetry usage events', badge: 'Dev', group: 'advanced', sectionIds: ['developers-debug-tools', 'developers-telemetry', 'developers-copilot-quota', 'developers-previews'] },
+  { tab: 'mcp-servers', label: 'MCP servers', keywords: 'customize extensions integrations mcp model context protocol servers connectors tools data sources external local http sse', group: 'customize', sectionIds: [] },
+  { tab: 'plugins', label: 'Plugins', keywords: 'customize extensions integrations installed plugins enable disable update uninstall marketplaces catalogs browse add remove', group: 'customize', sectionIds: [] },
+  { tab: 'skills', label: 'Skills', keywords: 'customize extensions integrations personal local copilot claude agents builtin default bundled slash commands enable disable', group: 'customize', sectionIds: [] },
 ];
 
 export const SETTINGS_SECTION_META: Record<string, { title: string; description?: string }> = {
@@ -536,4 +547,68 @@ export const SETTINGS_SECTION_META: Record<string, { title: string; description?
   'developers-telemetry': { title: 'Share anonymous usage telemetry', description: 'Record anonymous usage events in the local app database so recent activity can be inspected. Events are never sent to an external server.' },
   'developers-copilot-quota': { title: 'Copilot quota', description: 'Override the Copilot plan, entitlement, and upgrade eligibility to preview quota banner states.' },
   'developers-previews': { title: 'Previews and tuning', description: 'Preview app surfaces and tune developer-only overrides.' },
+  channel: { title: 'Update channel', description: 'Choose stable releases or opt into prerelease builds.' },
+  'close-to-tray': { title: 'Keep running when window is closed', description: 'When you close the window, keep GitHub Copilot running in the system tray instead of quitting. Sessions keep running in the background.' },
+  mode: { title: 'Terminal appearance', description: 'Choose terminal appearance: System, Light, or Dark.' },
+  font: { title: 'Terminal font', description: 'Set the font used for embedded terminals.' },
+  'interaction-hints': { title: 'Interaction hints', description: 'Announce keys to press for atypical interactions.' },
+  reasoning: { title: 'Reasoning' },
+  'tool-calls': { title: 'Tool calls' },
+  'code-search': { title: 'Code search' },
+  'reading-files': { title: 'Reading files' },
+  'creating-files': { title: 'Creating files' },
+  'editing-files': { title: 'Editing files' },
+  'cli-commands': { title: 'Running CLI commands' },
+  'cli-exit': { title: 'CLI commands finish running' },
+  'model-change': { title: 'Changing models and agents' },
+  compaction: { title: 'Compacting the conversation' },
+  'screen-reader-transcript-mode': { title: 'Stabilize transcript for screen readers', description: 'Turn this on if your screen reader jumps to new content while a response streams. It keeps earlier messages stable and can use more memory in long conversations.' },
+  common: { title: 'Common Agent Merge instructions' },
+  reviews: { title: 'Review feedback instructions' },
+  ci: { title: 'CI failure instructions' },
+  conflicts: { title: 'Conflict resolution instructions' },
+  'managed-settings-account': { title: 'Account', description: 'Settings from your organization and this device. Read-only here.' },
+  'managed-policies-permissions': { title: 'Permissions', description: 'When sessions must ask before they run commands, use files or access the network.' },
+  'managed-policies-models': { title: 'Models', description: 'The model and effort that new conversations start with.' },
+  'managed-policies-features': { title: 'Features', description: 'Settings for features that your organizations manage.' },
+  'managed-policies-plugins': { title: 'Plugins', description: 'Plugins and marketplaces that you can use.' },
+  'managed-policies-mcp': { title: 'MCP servers', description: 'MCP servers that sessions can start.' },
+  'managed-policies-sandbox': { title: 'Sandbox', description: 'Restrictions for commands that run in the sandbox.' },
+  'managed-policies-telemetry': { title: 'Usage data', description: 'Usage data that the app sends to your organization.' },
+  'managed-policies-other': { title: 'Other settings', description: "Settings that your organizations manage but this version of the app can't describe." },
+  'experimental-stream-deck-pairing': { title: 'Stream Deck', description: 'Pair the Stream Deck plugin to control Copilot.' },
+  'agency-settings': { title: 'Agency settings' },
+  'voice-mode-unsupported': { title: 'Voice dictation' },
+  'microphone-permissions': { title: 'Microphone permissions', description: 'Allow desktop apps to access your microphone in Settings. ' },
+  'environments-list': { title: 'Environments', description: 'Connect and manage environments where Copilot can run agent sessions.' },
+  'environments-add': { title: 'Add Agent Host Protocol host', description: 'Connect to an existing Agent Host Protocol WebSocket endpoint.' },
+  'environments-ssh': { title: 'Add SSH host', description: 'Connect a Linux, macOS, or Windows machine through your OpenSSH configuration.' },
+  'exp-flags-inspector': { title: 'ExP flags', description: 'Inspect App ExP assignments and temporarily override their boolean input.' },
+  'react-scan': { title: 'React Scan' },
+  'instance-banner': { title: 'Instance banner' },
+  'session-warmup-status': { title: 'Session warmup status' },
+  'leva-panel': { title: 'Leva panel' },
+  'mona-panel': { title: 'Mona panel' },
+  'system-prompt': { title: 'System prompt' },
+  'early-access-banner': { title: 'Early access banner' },
+  'feature-highlights': { title: 'Feature highlights' },
+  'voice-control-intro': { title: 'Voice control intro card' },
+  'azure-devops-extension': { title: 'Azure DevOps integration', description: 'Inspect the app-owned descriptor and activate live provider metadata.' },
+  'disk-space-banner': { title: 'Disk space banner' },
+  'terminal-renderer-status': { title: 'Terminal renderer status', description: 'Show whether each terminal is using WebGL or the DOM renderer.' },
+  'browser-screenshot-diagnostics': { title: 'Browser screenshot diagnostics' },
+  'discovery-banners': { title: 'Discovery banners' },
+  'quota-entitlement': { title: 'Quota entitlement' },
+  'quota-usage-level': { title: 'Quota usage level' },
+  'can-upgrade-plan': { title: 'Can upgrade plan' },
+  'premium-has-quota': { title: 'Premium has_quota' },
+  'access-type-sku': { title: 'Access type SKU' },
+  'additional-budget-cap': { title: 'Additional budget cap (AIC)' },
+  'alert-reference': { title: 'Alert reference' },
+  'line-range-tip': { title: 'Line range tip' },
+  'diff-row-cache-budget': { title: 'Diff row cache budget' },
+  'loading-screen': { title: 'Loading screen' },
+  'onboarding-preview': { title: 'Onboarding preview' },
+  'auto-delete-toast': { title: 'Auto-delete toast' },
+  'needs-you': { title: 'Needs you' },
 };

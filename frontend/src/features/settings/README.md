@@ -6,21 +6,22 @@
 
 | 文件 | 说明 |
 |---|---|
-| `SettingsSidebar.tsx` | 左列导航：账户头像/名称按钮（切到 `account`）、`Search settings…` 搜索框、`Skip to settings content`、标签列表与过滤 |
+| `SettingsSidebar.tsx` | 左列导航：账户头像/名称按钮（切到 `account`）、`Search settings…` 搜索框、`Skip to settings content`、按 `group`（main / advanced / customize）分组的标签列表与过滤 |
 | `SettingsControls.tsx` | 原版风格控件：开关、分段控制、下拉、按钮、文本输入/文本域、滑块、行内提示条 |
 | `SettingsRow.tsx` | `SettingsHeader` 与 `SettingsRow`（`data-settings-header` / `data-settings-row` / `data-subsetting-id`） |
 | `SettingsSection.tsx` | `SettingsSection`（`<section data-section-id>`） |
 | `SettingsIcons.tsx` | 标签与控件内联 SVG 图标（`SettingsTabIcon` 映射） |
 | `meta.ts` | `sectionMeta(id)`：读取 `SETTINGS_SECTION_META` |
-| `views/GeneralSettingsView.tsx` | General：About（`version` 命令显示真实版本；Check for updates 如实提示本构建无自动更新）、更新渠道、存储位置、主题、托盘/启动、确认弹窗跳过、声音、Streamer Mode、Getting started、Wallpaper（`appearance.theme.image`） |
+| `views/GeneralSettingsView.tsx` | General：About（`version` 命令显示真实版本；Check for updates 如实提示本构建无自动更新）、更新渠道、存储位置、主题、托盘/启动、确认弹窗跳过、声音、Recent model history（无历史时 Reset 禁用）、Streamer Mode、Getting started、Wallpaper（`appearance.theme.image`） |
 | `views/NotificationsSettingsView.tsx` | Notifications：9 个桌面通知 reason（`notifications.github.reasons`） |
 | `views/SessionsSettingsView.tsx` | Sessions：默认模型、Verbosity、CLI 会话、工具权限、Agent merge、Memory、生命周期等，全部写入设置 |
 | `views/ThemesSettingsView.tsx` | Themes：Mode、Palettes、High contrast、Terminal appearance |
 | `views/AccessibilitySettingsView.tsx` | Accessibility：Display / Notifications / Announcements / Keyboard / Transcript |
 | `views/NetworkSettingsView.tsx` | Network：Proxy sign-in（`get_proxy_credential` 读取已存摘要，保存/删除不回传密码）与 Network diagnostics（WebSocket 真实连接状态） |
 | `views/ExperimentalSettingsView.tsx` | Experimental：渲染 `features/experiments` 的 `ExperimentsSettings`（真实本地 feature flags：搜索/分组/开关/重置） |
-| `views/DevelopersSettingsView.tsx` | Debug tools：调试开关（`developers.debug.*` 持久化）、`telemetry.enabled` 遥测开关（默认关闭）、Copilot quota / Previews 标题 |
+| `views/DevelopersSettingsView.tsx` | Debug tools：14 个调试开关（`developers.debug.*` 持久化，含 Azure DevOps integration）、`telemetry.enabled` 遥测开关（默认关闭）、Copilot quota / Previews 标题 |
 | `views/OtherSettingsViews.tsx` | Computer Use；Model providers（直接渲染 `features/modelProviders` 导出的 `ModelProvidersSettings`，含 Providers/Models 两个分区）；Cloud Projects；Voice dictation；Accounts（嵌入 `features/auth` 的 `AccountSettingsSection`，未加载时调用 `list_accounts`） |
+| `views/AdditionalSettingsViews.tsx` | Companion devices（Stream Deck pairing，调用 `stream_deck_pairing` 的 status/reveal/reset，不可用时如实显示 `Pairing status unavailable.`）；Managed settings（`managed-settings-account` + `managed-policies-*` 只读分区）；ExP & settings（`exp-flags-inspector`，基于 `featureFlagStore` 的真实 flags 与临时覆盖）；Environments（`environments-*` 分区）；Agency（`agency-settings`）；MCP servers / Plugins / Skills（直接渲染 `features/extensions` 的 `ExtensionsView`） |
 | `views/GitHubSettingsView.tsx` | GitHub：OAuth client ID（`github.oauthClientId`）与 PAT 登录（`account_sign_in({ host, token })`，成功后刷新账户列表；token 只提交给后端不写入设置） |
 
 ## 约定

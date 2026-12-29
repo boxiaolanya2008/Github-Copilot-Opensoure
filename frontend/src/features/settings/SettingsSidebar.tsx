@@ -34,6 +34,14 @@ function matchesQuery(tab: SettingsTabMeta, query: string): boolean {
 export function SettingsSidebar({ activeTab, onSelectTab, onSkipToContent, user }: SettingsSidebarProps) {
   const [query, setQuery] = useState('');
   const visibleTabs = useMemo(() => SETTINGS_TABS.filter((tab) => matchesQuery(tab, query)), [query]);
+  const visibleItems = useMemo(
+    () =>
+      visibleTabs.map((tab, index) => ({
+        tab,
+        startsGroup: index > 0 && visibleTabs[index - 1].group !== tab.group,
+      })),
+    [visibleTabs],
+  );
   const accountLabel = user?.name ?? '';
   const hasAccount = Boolean(accountLabel || user?.avatarUrl);
 
@@ -104,11 +112,11 @@ export function SettingsSidebar({ activeTab, onSelectTab, onSkipToContent, user 
         aria-label="Settings"
         className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4"
       >
-        {visibleTabs.map((tab) => {
+        {visibleItems.map(({ tab, startsGroup }) => {
           const active = tab.tab === activeTab;
           const Icon = SettingsTabIcon[tab.tab as keyof typeof SettingsTabIcon];
           return (
-            <li key={tab.tab} role="presentation">
+            <li key={tab.tab} role="presentation" className={startsGroup ? 'mt-2' : undefined}>
               <button
                 type="button"
                 role="option"
