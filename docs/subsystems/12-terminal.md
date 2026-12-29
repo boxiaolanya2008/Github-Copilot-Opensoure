@@ -70,7 +70,7 @@ import TerminalPane from '@/features/terminal';
 
 Props（除 `workspaceId` / `cwd` 外均为可选，沿用原版 `TerminalPane` 命名）：
 
-`terminalId`、`workspaceId`、`cwd`、`sessionId`、`isActive`、`shouldAutoFocus`、`focusRequestKey`、`readOnly`、`command`、`env`、`onSessionStart`、`onSessionExit`、`onShellExit`。
+`terminalId`、`workspaceId`、`cwd`、`sessionId`、`isActive`、`shouldAutoFocus`、`focusRequestKey`、`readOnly`、`command`、`env`、`isWorkspaceProvisioning`、`onSessionStart`、`onSessionExit`、`onShellExit`。
 
 行为：
 
@@ -80,15 +80,19 @@ Props（除 `workspaceId` / `cwd` 外均为可选，沿用原版 `TerminalPane` 
 - 键盘输入逐字符发送（Enter→`\r`、Backspace→`\x7f`、Tab→`\t`、Esc→`\x1b`、Ctrl-C→`\x03`、Ctrl-L→`\x0c`）；粘贴换行归一为 `\r`。
 - 收到 `terminal_exit` 时追加 `Shell session ended.`（dim）并隐藏光标。
 - socket 重新 `open` 时调用 `pty_subscribe` 重建屏幕（重连回放）；`terminal_list` 可列出现存会话与回放缓冲。
+- `cwd` 为空且无 `workspaceId` 时按原版显示占位：`isWorkspaceProvisioning` 且 `isActive` 时显示 `Setting up session…`（small spinner 前缀 `mb-2 flex justify-center text-muted/70`），否则显示标题 `Terminal unavailable` + 描述 `Repository path unavailable.`（`data-selectable="true"`）。
 - 启动失败显示失败面板（标题 `Terminal failed to start` + 后端错误消息）；输入写入失败在终端顶部显示 `role="alert"` 错误条。
+- `shouldAutoFocus` 缺省跟随 `isActive`；`data-link-open-modifier` 在平台链接修饰键（mac Meta / 其他 Ctrl）按下且激活时为 `pressed`，否则 `released`。
+- 终端字体：`resolveTerminalFontFamily(fontFamily, { availableFonts, requireInstalledMatch })` 在已加载字体中不存在时回退 `TERMINAL_FONT_STACK`；`setTerminalFontFamily` 在 `fontLoadComplete` 时丢弃未安装字体。
+- 连接/spawn 期间不显示 `Setting up session…` 遮罩，xterm 宿主立即挂载（与原版一致）。
 - 不产生任何模拟输出。
 
 DOM（与原版一致）：
 
-- 根节点：`<div className="relative h-full w-full p-3" data-terminal-id data-link-open-modifier style={{ backgroundColor, color, fontFamily }}>`
-- 终端：`.xterm.allow-transparency` → `.xterm-viewport` → `.xterm-screen` → `.xterm-rows`（复用 `vendor-terminal-DkTCHfhq.css`）
-- 失败面板：`<div className="flex h-full items-center justify-center">` 内标题 + `data-selectable="true"` 描述；失败时终端根节点 `hidden`。
-- 启动占位：`Setting up session…`（居中）。
+- 根节点：`<div className="relative h-full w-full p-3" data-terminal-id data-link-open-modifier style={{ backgroundColor, fontFamily }}>`（前景色在 `.xterm` 上设置）
+- 终端：`.xterm.allow-transparency` → `.xterm-viewport` → `.xterm-screen` → `.xterm-rows`（复用 `vendor-terminal.css`）
+- 占位/失败面板：`<div className="flex h-full items-center justify-center">` 内 `flex min-h-40 flex-col items-center justify-center px-4 py-6 text-center text-muted`，
+  标题 `text-body-medium font-semibold text-default` + `data-selectable="true"` 描述；失败时终端根节点 `hidden`。
 
 样式变量：背景 `var(--terminal-background, var(--background-color-surface, #ffffff))`，前景 `var(--terminal-foreground, var(--text-color-default, #1f2328))`，ANSI 色 `var(--terminal-ansi-<name>, 回退色)`，光标 `var(--terminal-cursor, currentColor)`。默认字体栈与原版一致（`TERMINAL_FONT_STACK`）。
 

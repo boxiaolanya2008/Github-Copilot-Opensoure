@@ -34,9 +34,34 @@ export function quoteFontFamily(family: string): string {
   return `"${family.replace(/[\n\r\f]/g, ' ').replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
 }
 
-export function resolveTerminalFontFamily(fontFamily: string | null): string {
+function isVisibleFont(option: TerminalFontOption): boolean {
+  return !option.family.trim().startsWith('.') && !option.displayName.trim().startsWith('.');
+}
+
+function matchesFontFamily(left: string, right: string): boolean {
+  return left.trim().toLowerCase() === right.trim().toLowerCase();
+}
+
+export function isTerminalFontAvailable(family: string, availableFonts: readonly TerminalFontOption[]): boolean {
+  return availableFonts.some((option) => isVisibleFont(option) && matchesFontFamily(option.family, family));
+}
+
+export interface ResolveTerminalFontOptions {
+  availableFonts?: readonly TerminalFontOption[];
+  requireInstalledMatch?: boolean;
+}
+
+export function resolveTerminalFontFamily(fontFamily: string | null, options?: ResolveTerminalFontOptions): string {
   const normalized = normalizeFontFamily(fontFamily);
-  return normalized ? `${quoteFontFamily(normalized)}, ${TERMINAL_FONT_STACK}` : TERMINAL_FONT_STACK;
+  if (!normalized) return TERMINAL_FONT_STACK;
+  if (
+    options?.requireInstalledMatch &&
+    options.availableFonts &&
+    !isTerminalFontAvailable(normalized, options.availableFonts)
+  ) {
+    return TERMINAL_FONT_STACK;
+  }
+  return `${quoteFontFamily(normalized)}, ${TERMINAL_FONT_STACK}`;
 }
 
 export interface TerminalSettingsState {
@@ -55,8 +80,19 @@ export const terminalSettingsStore = createStore<TerminalSettingsState>({
   fontLoadComplete: true,
 });
 
+function sanitizeFontFamily(
+  value: string | null | undefined,
+  availableFonts: readonly TerminalFontOption[],
+  requireInstalledMatch: boolean,
+): string | null {
+  const normalized = normalizeFontFamily(value);
+  if (normalized && requireInstalledMatch && !isTerminalFontAvailable(normalized, availableFonts)) return null;
+  return normalized;
+}
+
 export function setTerminalFontFamily(fontFamily: string | null): void {
-  const normalized = normalizeFontFamily(fontFamily);
+  const state = terminalSettingsStore.getState();
+  const normalized = sanitizeFontFamily(fontFamily, state.installedFonts, state.fontLoadComplete);
   writeSetting(FONT_FAMILY_KEY, normalized);
   terminalSettingsStore.setState({ fontFamily: normalized });
 }
