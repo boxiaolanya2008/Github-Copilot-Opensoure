@@ -55,6 +55,7 @@ const { registerCommands: registerCloudProjectCommands } = await import('../src/
 const { readCloudSession, saveCloudSession } = await import('../src/cloud');
 const { CLOUD_COMMANDS, CLOUD_EVENTS } = await import('../../shared/src/domain/cloud');
 import type { CommandContext } from '../src/registry';
+import type { SingleInstanceDeepLinkHandler } from '../src/cloud';
 
 const NOW = Date.parse('2026-12-29T10:00:00.000Z');
 
@@ -98,17 +99,29 @@ function fakeFetch(handler: (call: RecordedCall) => Response | Promise<Response>
 function createBackend(options: {
   fetchImpl?: FakeFetch;
   openBrowser?: (url: string) => Promise<{ opened: boolean; url: string; error?: string }>;
+  argv?: string[];
 } = {}) {
   const db = createFakeDatabase() as unknown as Parameters<typeof registerCloudCommands>[1]['db'];
   const registry = new CommandRegistry();
   const broadcasts: Array<Record<string, unknown>> = [];
   const broadcast = (payload: unknown) => broadcasts.push(payload as Record<string, unknown>);
   const openBrowser = options.openBrowser ?? (async (url: string) => ({ opened: true, url }));
-  registerCloudCommands(registry, { db, broadcast, fetchImpl: options.fetchImpl, openBrowser, now: () => NOW });
+  let deepLinkHandler: SingleInstanceDeepLinkHandler | null = null;
+  registerCloudCommands(registry, {
+    db,
+    broadcast,
+    fetchImpl: options.fetchImpl,
+    openBrowser,
+    now: () => NOW,
+    argv: options.argv ?? [],
+    onDeepLinkHandler: (handler) => {
+      deepLinkHandler = handler;
+    },
+  });
   registerCloudProjectCommands(registry, { db, broadcast, fetchImpl: options.fetchImpl, now: () => NOW, timeoutMs: 500 });
   const ctx: CommandContext = { clientId: 'test', send: () => undefined, broadcast };
   const invoke = (type: string, params: Record<string, unknown> = {}) => registry.dispatch(type, params, ctx);
-  return { db, registry, broadcasts, invoke };
+  return { db, registry, broadcasts, invoke, deepLinkHandler: () => deepLinkHandler };
 }
 
 const AUTH_ME = {
@@ -122,8 +135,16 @@ const AUTH_ME = {
 
 function authFetch() {
   return fakeFetch((call) => {
-    if (call.url.includes('/api/token.php')) return jsonResponse({ token: 'session_tok_1' });
-    if (call.url.includes('/api/me.php')) {
+    if (call.url === 'https://kcool.work/api/token.php') {
+      if (call.method !== 'POST') return jsonResponse({ error: 'method not allowed' }, 405);
+      if (!call.headers['content-type']?.includes('application/x-www-form-urlencoded')) {
+        return jsonResponse({ error: 'invalid content type' }, 415);
+      }
+      const ticket = new URLSearchParams(call.body).get('ticket');
+      if (!ticket) return jsonResponse({ error: 'ticket required', code: 'ticket_invalid' }, 400);
+      return jsonResponse({ token: 'session_tok_1' });
+    }
+    if (call.url === 'https://kcool.work/api/me.php') {
       if (call.headers.authorization !== 'Bearer session_tok_1') return jsonResponse({ error: 'unauthorized' }, 401);
       return jsonResponse({ data: AUTH_ME });
     }
@@ -155,9 +176,10 @@ describe('cloud auth commands', () => {
     expect(typeof result.state).toBe('string');
     expect(result.state.length).toBeGreaterThan(0);
     const parsed = new URL(result.authUrl);
-    expect(parsed.origin).toBe('http://kcool.work');
+    expect(parsed.origin).toBe('https://kcool.work');
     expect(parsed.pathname).toBe('/index.php');
-    expect(parsed.searchParams.get('return')).toBe('myapp://auth');
+    expect(parsed.searchParams.get('return')).toBe('myapp://auth/callback');
+    expect(parsed.searchParams.get('state')).toBe(result.state);
     expect(opened).toEqual([result.authUrl]);
 
     const failing = createBackend({
@@ -165,15 +187,17 @@ describe('cloud auth commands', () => {
         throw new Error(`no browser for ${url}`);
       },
     });
-    const failedOpen = (await failing.invoke(CLOUD_COMMANDS.authStart)) as { authUrl: string; opened: boolean };
+    const failedOpen = (await failing.invoke(CLOUD_COMMANDS.authStart)) as { authUrl: string; state: string; opened: boolean };
     expect(failedOpen.opened).toBe(false);
     expect(failedOpen.authUrl).toContain('/index.php?return=');
+    expect(new URL(failedOpen.authUrl).searchParams.get('state')).toBe(failedOpen.state);
   });
 
-  it('cloud_auth_complete exchanges the ticket, stores the session, and broadcasts success', async () => {
+  it('cloud_auth_complete exchanges the ticket with form encoding, checks state, and broadcasts success', async () => {
     const { fetchImpl, calls } = authFetch();
     const backend = createBackend({ fetchImpl });
-    const result = (await backend.invoke(CLOUD_COMMANDS.authComplete, { ticket: 'ticket_abc' })) as {
+    const started = (await backend.invoke(CLOUD_COMMANDS.authStart)) as { authUrl: string; state: string };
+    const result = (await backend.invoke(CLOUD_COMMANDS.authComplete, { ticket: 'ticket_abc', state: started.state })) as {
       authenticated: boolean;
       user: { id: number; login: string; name?: string };
       account: { login: string };
@@ -183,22 +207,77 @@ describe('cloud auth commands', () => {
     expect(result.user.name).toBe('The Octocat');
     expect(result.account.login).toBe('octocat');
     expect(calls).toHaveLength(2);
-    expect(calls[0].url).toBe('http://kcool.work/api/token.php');
+    expect(calls[0].url).toBe('https://kcool.work/api/token.php');
     expect(calls[0].method).toBe('POST');
-    expect(JSON.parse(calls[0].body)).toEqual({ ticket: 'ticket_abc' });
-    expect(calls[1].url).toBe('http://kcool.work/api/me.php');
+    expect(calls[0].headers['content-type']).toBe('application/x-www-form-urlencoded');
+    expect(calls[0].body).toBe('ticket=ticket_abc');
+    expect(calls[1].url).toBe('https://kcool.work/api/me.php');
     expect(calls[1].headers.authorization).toBe('Bearer session_tok_1');
 
     const session = readCloudSession(backend.db, { now: NOW });
     expect(session?.token).toBe('session_tok_1');
     expect(session?.account.login).toBe('octocat');
+    expect(session?.baseUrl).toBe('https://kcool.work');
 
     const status = (await backend.invoke(CLOUD_COMMANDS.status)) as { authenticated: boolean; user: { login: string }; baseUrl: string };
     expect(status.authenticated).toBe(true);
     expect(status.user.login).toBe('octocat');
-    expect(status.baseUrl).toBe('http://kcool.work');
+    expect(status.baseUrl).toBe('https://kcool.work');
 
     expect(backend.broadcasts.some((event) => event.type === CLOUD_EVENTS.authSucceeded && (event.user as { login?: string })?.login === 'octocat')).toBe(true);
+  });
+
+  it('cloud_auth_complete rejects a state mismatch and keeps the pending sign-in', async () => {
+    const { fetchImpl, calls } = authFetch();
+    const backend = createBackend({ fetchImpl });
+    const started = (await backend.invoke(CLOUD_COMMANDS.authStart)) as { state: string };
+
+    await expect(backend.invoke(CLOUD_COMMANDS.authComplete, { ticket: 'ticket_abc', state: 'wrong_state' })).rejects.toMatchObject({
+      code: 'state_mismatch',
+    });
+    await expect(backend.invoke(CLOUD_COMMANDS.authComplete, { ticket: 'ticket_abc' })).rejects.toMatchObject({ code: 'state_mismatch' });
+    expect(calls).toHaveLength(0);
+    expect(readCloudSession(backend.db, { now: NOW })).toBeNull();
+    expect(backend.broadcasts.some((event) => event.type === CLOUD_EVENTS.authFailed && event.error_code === 'state_mismatch')).toBe(true);
+
+    const completed = (await backend.invoke(CLOUD_COMMANDS.authComplete, { ticket: 'ticket_abc', state: started.state })) as { authenticated: boolean };
+    expect(completed.authenticated).toBe(true);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('cloud_auth_complete accepts a token response that already carries the user', async () => {
+    const { fetchImpl } = fakeFetch((call) => {
+      if (call.url === 'https://kcool.work/api/token.php') return jsonResponse({ token: 'tok_inline', user: { id: 7, login: 'inline-user' } });
+      return jsonResponse({ error: 'unavailable' }, 503);
+    });
+    const backend = createBackend({ fetchImpl });
+    const result = (await backend.invoke(CLOUD_COMMANDS.authComplete, { ticket: 'ticket_inline' })) as {
+      authenticated: boolean;
+      user: { login: string };
+    };
+    expect(result.authenticated).toBe(true);
+    expect(result.user.login).toBe('inline-user');
+    expect(readCloudSession(backend.db, { now: NOW })?.account.login).toBe('inline-user');
+  });
+
+  it('completes sign-in automatically from a myapp://auth/callback deep link', async () => {
+    const { fetchImpl, calls } = authFetch();
+    const backend = createBackend({ fetchImpl });
+    const started = (await backend.invoke(CLOUD_COMMANDS.authStart)) as { state: string };
+    const handler = backend.deepLinkHandler();
+    expect(handler).not.toBeNull();
+
+    expect(handler!.handleUrl(`myapp://auth/callback?ticket=ticket_deep&state=wrong_state`)).toBe(false);
+    expect(calls).toHaveLength(0);
+    expect(backend.broadcasts.some((event) => event.type === CLOUD_EVENTS.authFailed && event.error_code === 'state_mismatch')).toBe(true);
+
+    expect(handler!.handleUrl(`myapp://auth/callback?ticket=ticket_deep&state=${started.state}`)).toBe(true);
+    await vi.waitFor(() => {
+      expect(readCloudSession(backend.db, { now: NOW })?.token).toBe('session_tok_1');
+    });
+    expect(calls[0].body).toBe('ticket=ticket_deep');
+    expect(backend.broadcasts.some((event) => event.type === CLOUD_EVENTS.authSucceeded)).toBe(true);
+    expect(handler!.handleUrl(`myapp://auth/callback?ticket=ticket_again&state=${started.state}`)).toBe(false);
   });
 
   it('cloud_auth_complete rejects a missing ticket and maps exchange failures to coded errors', async () => {
@@ -232,7 +311,7 @@ describe('cloud auth commands', () => {
       return jsonResponse({}, 404);
     }).fetchImpl;
     const backend = createBackend({ fetchImpl: updated });
-    saveCloudSession(backend.db, { token: 'tok_me', account: { id: 42, login: 'octocat' }, expiresAt: null, baseUrl: 'http://kcool.work' });
+    saveCloudSession(backend.db, { token: 'tok_me', account: { id: 42, login: 'octocat' }, expiresAt: null, baseUrl: 'https://kcool.work' });
 
     const me = (await backend.invoke(CLOUD_COMMANDS.me)) as { authenticated: boolean; user: { login: string; name?: string } };
     expect(me.authenticated).toBe(true);
@@ -241,7 +320,7 @@ describe('cloud auth commands', () => {
 
     const unauthorized = fakeFetch(() => jsonResponse({ error: 'unauthorized' }, 401)).fetchImpl;
     const expired = createBackend({ fetchImpl: unauthorized });
-    saveCloudSession(expired.db, { token: 'tok_old', account: { id: 42, login: 'octocat' }, expiresAt: null, baseUrl: 'http://kcool.work' });
+    saveCloudSession(expired.db, { token: 'tok_old', account: { id: 42, login: 'octocat' }, expiresAt: null, baseUrl: 'https://kcool.work' });
     await expect(expired.invoke(CLOUD_COMMANDS.me)).rejects.toMatchObject({ code: 'unauthorized' });
     expect(readCloudSession(expired.db, { now: NOW })).toBeNull();
     expect(expired.broadcasts.some((event) => event.type === CLOUD_EVENTS.sessionExpired)).toBe(true);
