@@ -1,7 +1,8 @@
 # frontend/src/styles
 
 Global styles for the reconstructed app. The visual system is the original bundle's CSS (reformatted for readability, semantics
-unchanged), not a new design system.
+unchanged), not a new design system. All 30 stylesheet files carry readable domain names; the Vite-hashed source names are kept
+only in the mapping table below and in `docs/CSS-REWRITE.md`.
 
 ## Directory layout
 
@@ -10,9 +11,9 @@ frontend/src/styles/
   README.md                          this file
   original/
     index.css                        the only stylesheet entry; imported from frontend/src/main.tsx
-    App-qt0aIhk0.part1..8.css        Tailwind utility sheet, split into 8 ordered parts (was App-qt0aIhk0.css)
-    main-DsiH8pLb.part1..2.css       semantic token mapping sheet, split into 2 ordered parts (was main-DsiH8pLb.css)
-    *.css                            the other 20 original module stylesheets (unchanged names and counts)
+    app-base.part1..8.css            Tailwind utility sheet, split into 8 ordered parts (was App-qt0aIhk0.css)
+    github-theme.part1..2.css        semantic token mapping sheet, split into 2 ordered parts (was main-DsiH8pLb.css)
+    *.css                            the other 20 original module stylesheets, renamed to readable domain names
     README.md                        per-file inventory, sizes, load order, origin
 ```
 
@@ -25,20 +26,59 @@ each one complete `@layer utilities { ... }`; `part8` is one complete `@layer ut
 `@font-face`, `@layer primer-css { ... }`, `:root`, `@property` and `@keyframes` blocks. Per the CSS cascade, same-name
 `@layer` blocks append to the same layer in source order, so import order preserves the original cascade exactly. The original
 unsplit copies (`App-qt0aIhk0.css`, `main-DsiH8pLb.css`, ...) are also kept verbatim in `frontend/public/assets/*.css` as static
-files; they are not loaded by the app.
+files under their original hashed names; they are not loaded by the app.
+
+## CSS rename map (hashed bundle name → readable domain name)
+
+The 22 original sheets were renamed in place (T02) without touching content; split parts keep the same rename:
+
+| Original bundle file | Current file in `original/` |
+|---|---|
+| `App-qt0aIhk0.css` | `app-base.part1.css` … `app-base.part8.css` |
+| `main-DsiH8pLb.css` | `github-theme.part1.css`, `github-theme.part2.css` |
+| `button-group-DiUIKMiU.css` | `button-group.css` |
+| `katex-B-Q3nfDX.css` | `katex.css` |
+| `run-CoxA8VCs.css` | `run.css` |
+| `useWorkspaceRemoteHostPresentation-BkcnZlNn.css` | `workspace-remote-host.css` |
+| `composer-extras-C8inzfFZ.css` | `composer-extras.css` |
+| `composer-CoBxeWEg.css` | `composer.css` |
+| `voiceIntroScript-QKHT4vGL.css` | `voice-intro.css` |
+| `YearInReviewSnow-Cp-6J0zf.css` | `year-in-review-snow.css` |
+| `comments-plugin-yirAY_9P.css` | `comments-plugin.css` |
+| `App-DVxaXLQC.css` | `app-sidebar.css` |
+| `DiffViewer-B4azO_hV.css` | `diff-viewer.css` |
+| `StartupPermissionPrompt-t9wv_ozH.css` | `startup-permission-prompt.css` |
+| `ActivityTicker-DW8PNh-p.css` | `activity-ticker.css` |
+| `sidebar-section-C-jXQqG8.css` | `sidebar-section.css` |
+| `MarkdownFileEditor-BzVRpXFy.css` | `markdown-file-editor.css` |
+| `DiffSurfaceV4-BGsAOV3i.css` | `diff-surface.css` |
+| `useConversationTaskOpener-Fs_o9AXK.css` | `conversation-task-opener.css` |
+| `vendor-terminal-DkTCHfhq.css` | `vendor-terminal.css` |
+| `UniverWorkbookCanvas-CloOBRRW.css` | `univer-workbook-canvas.css` |
+| `launch-DhkZbs-q.css` | `launch.css` |
+
+Only the file names changed; selectors, CSS Module hash class names (`_track_corq5_*`), custom properties, `url(...)` targets and
+`@font-face`/`@layer` names are untouched. TypeScript/TSX imports reference `@/styles/original/index.css` only, so the rename is
+contained in `original/index.css`.
 
 ## Import order
 
 `original/index.css` is the single entry imported from `frontend/src/main.tsx`. It `@import`s, in order:
 
-1. `App-qt0aIhk0.part1.css` ... `App-qt0aIhk0.part8.css` (in numeric order — together they reproduce the original file, with
-   the `@layer utilities` block split into 8 consecutive same-name layer blocks)
-2. `main-DsiH8pLb.part1.css`, `main-DsiH8pLb.part2.css` (split at top-level rule boundaries; both independently balanced)
+1. `app-base.part1.css` ... `app-base.part8.css` (in numeric order — together they reproduce the original `App-qt0aIhk0.css`,
+   with the `@layer utilities` block split into 8 consecutive same-name layer blocks)
+2. `github-theme.part1.css`, `github-theme.part2.css` (split at top-level rule boundaries; both independently balanced)
 3. the remaining 20 sheets in the original bundle's runtime `<link rel="stylesheet">` order:
-   `button-group`, `katex`, `run`, `useWorkspaceRemoteHostPresentation`, `composer-extras`, `composer`, `voiceIntroScript`,
-   `YearInReviewSnow`, `comments-plugin`, `App-DVxaXLQC`, `DiffViewer`, `StartupPermissionPrompt`, `ActivityTicker`,
-   `sidebar-section`, `MarkdownFileEditor`, `DiffSurfaceV4`, `useConversationTaskOpener`, `vendor-terminal`,
-   `UniverWorkbookCanvas`, `launch`.
+   `button-group`, `katex`, `run`, `workspace-remote-host`, `composer-extras`, `composer`, `voice-intro`,
+   `year-in-review-snow`, `comments-plugin`, `app-sidebar`, `diff-viewer`, `startup-permission-prompt`, `activity-ticker`,
+   `sidebar-section`, `markdown-file-editor`, `diff-surface`, `conversation-task-opener`, `vendor-terminal`,
+   `univer-workbook-canvas`, `launch`
+   (original names in the same order: `button-group-DiUIKMiU`, `katex-B-Q3nfDX`, `run-CoxA8VCs`,
+   `useWorkspaceRemoteHostPresentation-BkcnZlNn`, `composer-extras-C8inzfFZ`, `composer-CoBxeWEg`, `voiceIntroScript-QKHT4vGL`,
+   `YearInReviewSnow-Cp-6J0zf`, `comments-plugin-yirAY_9P`, `App-DVxaXLQC`, `DiffViewer-B4azO_hV`,
+   `StartupPermissionPrompt-t9wv_ozH`, `ActivityTicker-DW8PNh-p`, `sidebar-section-C-jXQqG8`, `MarkdownFileEditor-BzVRpXFy`,
+   `DiffSurfaceV4-BGsAOV3i`, `useConversationTaskOpener-Fs_o9AXK`, `vendor-terminal-DkTCHfhq`, `UniverWorkbookCanvas-CloOBRRW`,
+   `launch-DhkZbs-q`).
 
 Rules:
 - Keep the order equal to the original bundle (`__vite__mapDeps` + runtime link order). Do not reorder without evidence from the
@@ -67,30 +107,32 @@ tokens resolve to empty values.
 
 Reconstruction status: `frontend/src/stores/appStore.ts` (`applyThemeToDocument`) and `frontend/src/stores/settingsStore.ts`
 (`applyThemeToDocument`) set these attributes; `frontend/index.html` loads `/first-paint-theme.js` (sets `data-theme-tone` and
-`--first-paint-background` before first paint) and `/first-paint-theme.css`.
+`--first-paint-background` before first paint) and `/first-paint-theme.css`. Both first-paint files match the bundle's copies
+byte-for-byte apart from line endings (LF in `frontend/public/`).
 
-### `data-theme-source=github` and `main-DsiH8pLb` mapping
+### `data-theme-source=github` and `github-theme` mapping
 
 Token resolution chain:
 
-1. `@layer primer-css` blocks in `App-qt0aIhk0` define Primer values for each `[data-color-mode][data-light|dark-theme]`
-   variant (`--base-color-*`, `--bgColor-*`, `--fgColor-*`, `--borderColor-*`, `--shadow-*`, ...).
-2. Unlayered `[data-visual-refresh][data-color-mode=...][data-light|dark-theme=...]` blocks in `main-DsiH8pLb` override the base
-   grays and shadows for the visual-refresh palette.
-3. Unlayered `[data-theme-source=github]` in `main-DsiH8pLb` maps 463 app semantic tokens onto Primer tokens
+1. `@layer primer-css` blocks in `app-base` (original `App-qt0aIhk0`) define Primer values for each
+   `[data-color-mode][data-light|dark-theme]` variant (`--base-color-*`, `--bgColor-*`, `--fgColor-*`, `--borderColor-*`,
+   `--shadow-*`, ...).
+2. Unlayered `[data-visual-refresh][data-color-mode=...][data-light|dark-theme=...]` blocks in `github-theme` (original
+   `main-DsiH8pLb`) override the base grays and shadows for the visual-refresh palette.
+3. Unlayered `[data-theme-source=github]` in `github-theme` maps 463 app semantic tokens onto Primer tokens
    (`--text-color-default: var(--fgColor-default)`, `--background-color-default: var(--bgColor-default)`, ...). Because this
-   block is unlayered and the defaults in `App-qt0aIhk0` live inside `@layer theme`, the mapping wins regardless of import order
+   block is unlayered and the defaults in `app-base` live inside `@layer theme`, the mapping wins regardless of import order
    — but `data-theme-source=github` must be present on `<html>` or none of the 463 mappings apply and the page loses its colors.
-4. Component utility classes in `App-qt0aIhk0` consume the semantic tokens (`bg-default`, `text-muted`, `border-default`, ...).
+4. Component utility classes in `app-base` consume the semantic tokens (`bg-default`, `text-muted`, `border-default`, ...).
 
-The `:root,:host` block in `App-qt0aIhk0` (`--background-color-default: var(--n-0)` etc.) belongs to the external-theme path;
+The `:root,:host` block in `app-base` (`--background-color-default: var(--n-0)` etc.) belongs to the external-theme path;
 `--n-*`/`--b-*`/`--true-*` primitives are not defined anywhere in the extracted bundle. The app always runs on
 `data-theme-source=github`.
 
 ## Adding styles
 
-- Do not edit the values in `original/*.css`. Those files are the original bundle's CSS, reformatted only (whitespace/line
-  breaks); any change to a selector, value, token or rule count is a fidelity bug.
+- Do not edit the values in `original/*.css`. Those files are the original bundle's CSS, renamed and reformatted only
+  (whitespace/line breaks); any change to a selector, value, token or rule count is a fidelity bug.
 - Do not add new colors, spacing, radii, shadows or fonts. New styles must consume existing semantic tokens
   (`var(--background-color-*)`, `var(--text-color-*)`, `var(--border-color-*)`, `var(--radius-*)`, `var(--shadow-*)`,
   `var(--spacing)`, ...). Defining new token names is forbidden.
@@ -135,7 +177,7 @@ All static assets are copied from the extracted bundle at their original paths; 
 
 | Path | Contents |
 |---|---|
-| `frontend/public/assets/` | fonts referenced by CSS (Monaspace Neon latin/full 400-700 woff2+woff, Mona Sans 500 woff2+woff, KaTeX_* woff2/woff/ttf; KaTeX_Size3 is an inline data URI), 19 images/SVG (agent-*, cloud*, codespaces-*, corner-down-left-*, mona-cooking, invitation-*, overview-artwork-*, custom-sidebar-sections, 128x128) and the verbatim original CSS copies |
+| `frontend/public/assets/` | fonts referenced by CSS (Monaspace Neon latin/full 400-700 woff2+woff, Mona Sans 500 woff2+woff, KaTeX_* woff2/woff/ttf; KaTeX_Size3 is an inline data URI), 19 images/SVG (agent-*, cloud*, codespaces-*, corner-down-left-*, mona-cooking, invitation-*, overview-artwork-*, custom-sidebar-sections, 128x128), `invertocat-wave-DMKmGklN.glb` (onboarding wave canvas) and the verbatim original CSS copies under their original hashed names |
 | `frontend/public/app-icons/` | 34 app icons (`cursor.png`, `vscode.svg`, `zed.png`, ...) |
 | `frontend/public/canvas-icons/` | 7 canvas icons (`browser.png`, `editor.png`, `excel.svg`, `gists.png`, `powerpoint.svg`, `terminal.png`, `word.svg`) |
 | `frontend/public/connector-icons/` | 8 connector SVGs (`atlassian`, `google-docs`, `linear`, `vercel`, ...) |
@@ -147,14 +189,18 @@ All static assets are copied from the extracted bundle at their original paths; 
 | `frontend/public/icons/` | tray icons (`tray-icon.png`, `tray-icon-light.png`) |
 | `frontend/public/favicon.png`, `first-paint-theme.js`, `first-paint-theme.css` | favicon and first-paint theme bootstrap |
 
-The `@font-face` rules themselves are in `original/App-qt0aIhk0.*.css` (Monaspace Neon, Mona Sans) and `original/katex-B-Q3nfDX.css`
+The `@font-face` rules themselves are in `original/app-base.part*.css` (Monaspace Neon, Mona Sans) and `original/katex.css`
 (KaTeX). Typed access helpers (icon components, URL builders, font stacks) are in `frontend/src/assets/` (`@/assets`), documented
 in `frontend/src/assets/README.md`.
+
+Audit (T07, 2026-12-29): all 80 distinct non-`data:` `url(...)` targets across `original/*.css` exist under `frontend/public/`,
+all 162 URLs produced by `frontend/src/assets/publicAssets.ts` resolve, and `frontend/index.html` references only local files
+that exist (`/favicon.png`, `/first-paint-theme.js`, `/first-paint-theme.css`, `/src/main.tsx`).
 
 ## References
 
 - `frontend/src/styles/original/README.md` — per-file inventory and load order
 - `docs/subsystems/03-css-formatting.md` — subsystem registry for the CSS readable rewrite
-- `docs/research/03-design-system.md` — token summary, theme attributes, class naming conventions
+- `docs/research/03-design-system.md` — token summary, theme attributes, class naming conventions, asset audit
 - `docs/CSS-REWRITE.md` — rewrite rules and verification workflow
 - `tools/css-verify.mjs` — semantic equivalence checker
