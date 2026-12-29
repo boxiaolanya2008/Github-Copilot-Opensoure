@@ -25,12 +25,14 @@ export function shallowEqual<T>(a: T, b: T): boolean {
   return leftKeys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && Object.is(left[key], right[key]));
 }
 
+let anonymousStoreCount = 0;
+
 export function createStore<T extends object>(initial: T, name?: string): Store<T> {
   let state = initial;
   const listeners = new Set<(state: T, previous: T) => void>();
 
   return {
-    name,
+    name: name ?? `AnonymousStore${(anonymousStoreCount += 1)}`,
     getState: () => state,
     setState(patch) {
       const previous = state;
@@ -104,8 +106,12 @@ export interface PersistOptions<T extends object> {
 
 export interface PersistedStore<T extends object> extends Store<T> {
   readonly key: string;
+  getInitialState: () => T;
   rehydrate: () => void;
   clearStorage: () => void;
+  hasHydrated: () => boolean;
+  onHydrate: (listener: () => void) => () => void;
+  onFinishHydration: (listener: (state: T) => void) => () => void;
   destroy: () => void;
 }
 
@@ -176,10 +182,20 @@ export function createPersistedStore<T extends object>(initial: T, options: Pers
     }
   };
 
+  let hydrated = false;
+  const hydrateListeners = new Set<() => void>();
+  const finishHydrationListeners = new Set<(state: T) => void>();
+  const initialState = mergePersisted(initial, loadFromStorage());
+
   const persistedStore: PersistedStore<T> = Object.assign(store, {
     key: options.key,
+    getInitialState: () => initialState,
     rehydrate() {
       baseSetState(mergePersisted(initial, loadFromStorage()));
+      hydrated = true;
+      for (const listener of Array.from(hydrateListeners)) listener();
+      for (const listener of Array.from(finishHydrationListeners)) listener(store.getState());
+      writePersisted();
     },
     clearStorage() {
       if (!storage) return;
@@ -189,10 +205,20 @@ export function createPersistedStore<T extends object>(initial: T, options: Pers
         return;
       }
     },
+    hasHydrated: () => hydrated,
+    onHydrate(listener: () => void) {
+      hydrateListeners.add(listener);
+      return () => { hydrateListeners.delete(listener); };
+    },
+    onFinishHydration(listener: (state: T) => void) {
+      finishHydrationListeners.add(listener);
+      return () => { finishHydrationListeners.delete(listener); };
+    },
     destroy() {
       if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
     },
   });
+  hydrated = true;
 
   Object.defineProperty(persistedStore, 'setState', {
     configurable: true,

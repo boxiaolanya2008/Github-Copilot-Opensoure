@@ -97,3 +97,36 @@ function Counter() {
 
 - `npx tsc --noEmit -p frontend` 通过（本子系统四个源码文件无类型错误）。
 - 已运行独立脚本验证 `createStore` 变更检测/订阅、`createPersistedStore` 写入/恢复、`cx`/`uid`/`formatDate`/`timeAgo`/`formatBytes`/`truncate`/`debounce`/`shallowEqual` 输出与原版一致。
+
+## 7. T09 复核修订（2026-12-29）
+
+对照 `firstPaintTheme-DCN5lDeJ.js`、`firstPaintThemeSync-B4gq1ivk.js`、`scheduleIdlePrefetch-B4N-lVJ5.js` 与 `ShellUiStore` 后的变更：
+
+- `@/lib/store`
+  - `createStore` 未命名时使用 `AnonymousStore1..N`。
+  - `PersistedStore` 新增 `getInitialState()`、`hasHydrated()`、`onHydrate(listener)`、`onFinishHydration(listener)`；
+    `rehydrate()` 完成后回写存储并通知两类监听器。
+- `@/stores/appStore`
+  - `ThemeState` 字段：`themeName, mode, tone, source, lightTheme, darkTheme, visualMode, colorVisionProfile, backgrounds, imageThemeBackground?`。
+  - `applyThemeToDocument(theme)`：
+    - github 源：`data-theme-source=github`、`data-color-mode=tone`、`data-<tone>-theme=variant`（移除另一侧）、
+      移除 `data-visual-mode`、`data-high-contrast` 取 variant 是否以 `_high_contrast` 结尾。
+    - external 源：`data-theme-source=external`、移除 `data-color-mode`/`data-dark-theme`/`data-light-theme`、
+      `data-visual-mode` 为非 `default` 值或移除、`data-high-contrast` 取 `visualMode === high-contrast`。
+    - 公共：`data-theme-tone`、`style.colorScheme`、`data-color-vision-profile`（`none`/`legacy`/非法值视为空并移除）、
+      `data-wallpaper-theme`（存在合法六位 hex `imageThemeBackground`）、`--first-paint-background`（取 `backgrounds[tone]` 的合法 hex）。
+  - 首屏快照读取严格对齐原版校验：themeName/mode/backgrounds/appearance 结构、`imageThemeBackground` hex、
+    github variants 正则（light：`light(?:_high_contrast)?`；dark：`dark(?:_dimmed)?(?:_high_contrast)?`）、
+    external `visualMode` 为 null 或 token、`colorVisionProfile` 为 null 或 token（缺省即非法）。
+  - 首屏快照写入始终包含 `colorVisionProfile`（null 或 token）；external 源 `visualMode` 为 null 表示 default；
+    保留合法 `backgrounds` 与可选 `imageThemeBackground`。
+- `@/stores/uiStore`
+  - `setShowSessionUsage(show)` 只更新开关，不再清空 `sessionUsageSessionId`。
+  - 新增 `revealSidebar()/takeSidebarReveal()` 成对语义（reveal 设置内部标记，take 读取并清除）。
+  - 新增 `openQuickOpenBulkActions(page)`（面板已开则仅更新 page；否则写 bulkActions + intent=bulk-actions + 打开）、
+    `openQuickOpenCommandChoice(choice)`、`useFeedbackRequest(cb)`。
+  - `isFullscreen` 的 `data-fullscreen` 改为订阅比较同步（覆盖直接 `setState`）。
+  - 新增 `initializeAppWindowActivity(onChange?)`：监听 focus/blur/visibilitychange；桌面运行时额外调用
+    `get_app_window_activity` 校准 `isAppWindowActive`，返回清理函数。
+- `@/lib/utils` 核对无差异，未改。
+- 验证：`npx tsc --noEmit -p frontend/tsconfig.json` 通过。
