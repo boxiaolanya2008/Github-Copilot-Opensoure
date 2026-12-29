@@ -2,9 +2,9 @@
 
 Repository Pulse dashboard backed by real GitHub data.
 
-- `PulseDashboard.tsx` — repository header + `Repository dashboards` tab row, `New view`, `Add widget`, view options,
-  reorder dialog, delete dialog, loading / error (`Retry`) / signed-out prompt / `Select a repository` / `No widgets yet` states,
-  and dashboard widget grid.
+- `PulseDashboard.tsx` — repository header + `Repository dashboards` tab row, `New view`, `Add widget`, view options
+  (`Rename`, `Duplicate` → `${name} copy` with inline rename, `Reorder views`, `Delete`), reorder dialog, delete dialog,
+  loading / error (`Retry`) / signed-out prompt / `Select a repository` / `No widgets yet` states, and dashboard widget grid.
 - `PulseRepositoryHeader.tsx` — repository title and `Code` / `Issues` / `Pull requests` / `Pulse` navigation.
 - `PulseWidgets.tsx` — `Issues`, `Pull requests` and `Repository activity` widget cards with empty states.
 - `pulseData.ts` — view/widget persistence and `repo_pulse` (period `30d`) loader; maps issues, pull requests,

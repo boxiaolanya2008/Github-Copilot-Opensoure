@@ -81,7 +81,10 @@
 - 仓库作用域：路由 `/:owner/:repo/security` 锁定 scope；否则显示 `RepoTargetPicker`（`All repositories` 清空筛选，
   此时 `security_alerts` 由后端按当前账户聚合最近仓库）。
 - 视图：默认 `All`、`@me`、`Code scanning`、`Dependabot`、`Secret scanning`；持久化 `localStorage['copilot:security-views']`；
-  `?view=<id>`、`New view` 唯一命名、菜单 `Rename` / `Duplicate` / `Reorder views` / `Delete` 与确认框保持原版行为。
+  `?view=<id>`、`New view` 唯一命名、菜单 `Rename` / `Duplicate` / `Reset to default` / `Reorder views` / `Delete` 与确认框保持原版行为。
+  Duplicate 生成 `${name} (copy)` 并立即进入内联重命名；内置预设被改名/改来源后菜单显示 `Reset to default` 还原预设名称与来源。
+  `ReorderViewsDialog` 在条目少于 2 时显示 `At least two ${itemType} are required to reorder`，移动后通过 `aria-live` 公告
+  `${name} moved to position ${n} of ${total}.`，行内名称带 `data-view-name`。
 - 未选中单仓库时顶部渲染 `SecurityOverviewBar`（`security_overview`）：仓库数、Open/Critical/High/Medium/Low 与三来源计数、
   有告警仓库列表、截断提示；加载/错误 + `Retry`；未登录不渲染（由下方 widget 显示登录引导）。
 - `SecurityAlertsWidget`：调用 `security_alerts({ owner?, repo? })`（取回全部来源，用 `view.source` 作为初始来源过滤）；
@@ -94,7 +97,8 @@
 - `PulsePage` 负责作用域解析与 `RepoTargetPicker`（非路由锁定时）；`PulseDashboard` 只渲染数据。
 - 仓库头 `PulseRepositoryHeader`（`owner / repo` 与 `Code`/`Issues`/`Pull requests`/`Pulse`）；缺 scope 时 `Pulse` 标题头。
 - 仪表盘视图持久化 `localStorage['copilot:pulse-views:<owner>/<repo>']`（无 scope 时 `all/all`），默认视图 `Pulse` 含四类 widget；
-  视图菜单/重排/删除/`Add widget` 保持原版行为。
+  视图菜单/重排/删除/`Add widget` 保持原版行为；Duplicate 生成 `${name} copy` 并立即进入内联重命名，公告
+  `View duplicated. Enter a name for the new view.`，重命名保存后公告 `Dashboard renamed to ${name}.`。
 - 数据加载：`loadPulseData(owner, repo, signal)` → 单次 `repo_pulse({ owner, repo, period: '30d' })`，同时驱动
   `Issues`、`Pull requests`、`Repository activity` 三个 widget；`Code scanning` widget 仍由 `SecurityAlertsWidget` 调 `security_alerts`。
 - 内容状态：未选仓库 → `Select a repository` / `Select a repository to view its Pulse.`；加载 `Loading Dashboards...`；

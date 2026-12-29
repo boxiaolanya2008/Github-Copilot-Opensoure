@@ -8,6 +8,7 @@ import { PlusIcon } from './SecurityIcons';
 import {
   NEW_SECURITY_VIEW_NAME,
   SECURITY_VIEW_LABEL,
+  SECURITY_VIEW_PRESETS,
   SECURITY_VIEW_TITLE,
   SECURITY_WIDGET_NAME,
   createDefaultSecurityViews,
@@ -240,9 +241,30 @@ export function SecurityView() {
       setViews([...views, created]);
       setRequestedViewId(created.id);
       writeViewParam(created.id);
+      setRenamingId(created.id);
+      setRenameDraft(created.name);
     },
     [views],
   );
+
+  const canResetToDefault = useCallback((view: SecurityViewDefinition): boolean => {
+    const preset = SECURITY_VIEW_PRESETS.find((item) => item.id === view.id);
+    if (!preset) return false;
+    return view.name !== preset.name || view.source !== preset.source || view.assignees !== preset.assignees;
+  }, []);
+
+  const resetToDefault = useCallback((view: SecurityViewDefinition) => {
+    setMenu(null);
+    const preset = SECURITY_VIEW_PRESETS.find((item) => item.id === view.id);
+    if (!preset) return;
+    setViews((current) =>
+      current
+        ? current.map((item) =>
+            item.id === view.id ? { ...item, name: preset.name, source: preset.source, assignees: preset.assignees } : item,
+          )
+        : current,
+    );
+  }, []);
 
   const reorderViews = useCallback((fromIndex: number, toIndex: number) => {
     setViews((current) => {
@@ -448,6 +470,16 @@ export function SecurityView() {
               >
                 Duplicate
               </button>
+              {canResetToDefault(menuView) ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => resetToDefault(menuView)}
+                  className="flex w-full items-center gap-2 rounded-small px-2 py-1.5 text-left text-body-ui text-default hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                >
+                  Reset to default
+                </button>
+              ) : null}
               <button
                 type="button"
                 role="menuitem"

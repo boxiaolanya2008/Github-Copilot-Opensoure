@@ -19,7 +19,7 @@
 | `shared/src/domain/spaces.ts` | 类型、命令常量、`BUILTIN_WIDGET_KINDS`（notes/todo/clock/quick-links/activity）、内容校验 `normalizeWidgetContent`、布局与 widget 变更辅助、`widgetCatalog()` |
 | `backend/src/commands/spaces.ts` | 空间 CRUD、真实 dataset 构建（GitHub Search + 活动聚合）、目录与数据源安装 |
 | `frontend/src/stores/spacesStore.ts` | 空间列表/当前空间/数据集/目录状态与全部真实命令 action |
-| `frontend/src/features/widgets/**` | `WidgetBody`（本地编辑器 + activity + records 空/错/未登录态）、`WidgetCard`、`WidgetCatalogList`、`WidgetPalette`、`WidgetSourceInstallDialog`、`WidgetStateMessage` |
+| `frontend/src/features/widgets/**` | `WidgetBody`（本地编辑器 + activity + records 空/错/未登录态）、`WidgetCard`、`WidgetCatalogList`、`WidgetPalette`、`WidgetSourceInstallDialog`（表单 `id="dashboard-mcp-install-${server.name}"`、`name="Add ${server.label}"`）、`WidgetStateMessage` |
 | `frontend/src/pages/SpacesPage.tsx` | `/spaces/:spaceId?` 页面：空态、新建/重命名/复制/排序/删除、网格布局、添加/移动/删除 widget |
 | `frontend/src/features/canvas/**` | 画布宿主与画布类型列表（见 [13-canvas.md](13-canvas.md)） |
 

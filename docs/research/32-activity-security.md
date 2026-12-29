@@ -19,7 +19,7 @@
 ## 关键原文与 class（逐字）
 
 - 视图预设：`All`、`@me`、`Code scanning`、`Dependabot`、`Secret scanning`；首视图源为 `undefined`（聚合全部来源），`@me` 为 `code-scanning` + `assignees: '@me'`。
-- Security 控件：`Loading Security…`、`Security`、`Security views`、`New view`、`View name`、`Options for ${name} view`、`Options for ${name} dashboard`、`Rename`、`Duplicate`、`Reorder views`、`Delete`、`Delete view?`、`Delete "${name}" and all its widgets? This cannot be undone.`、`Cancel`、`Delete view`。
+- Security 控件：`Loading Security…`、`Security`、`Security views`、`New view`、`View name`、`Options for ${name} view`、`Options for ${name} dashboard`、`Rename`、`Duplicate`、`Reset to default`、`Reorder views`、`Delete`、`Delete view?`、`Delete "${name}" and all its widgets? This cannot be undone.`、`Cancel`、`Delete view`。Duplicate 生成 `${name} (copy)` 并立即进入内联重命名；内置视图被修改后菜单出现 `Reset to default`。
 - Security widget：`Security alerts`、`Code scanning`、`Dependabot`、`Secret scanning`、`All sources`、`All severities`（`Critical`/`High`/`Medium`/`Low`/`Error`/`Warning`/`Note`）、`Loading security alerts…` / `Loading code scanning alerts…` / `Loading secret scanning alerts…`、`No security alerts yet.` / `No code scanning alerts yet.` / `No secret scanning alerts yet.` / `No Dependabot alerts yet.`、`No code scanning alerts match these filters.`、`No security alerts match these filters.`、`Some alerts aren't shown because a repository page limit was reached.`、`Some alerts aren't shown because the repository page limit was reached.`、`Detected by ${toolName} in ${path}:${line}`、`Read-only; refreshes every minute.`、`Opened`、`Open`、`Closed`、`Retry`。
 - Pulse：`Pulse`、`Repository dashboards`、`Loading Dashboards...`、`New view`、`Add widget`、`No widgets yet`、`This dashboard is empty. GitHub widgets stay scoped to ${owner}/${repo}.`、`No widgets found`、`Code`、`Issues`、`Pull requests`、`Pulse`、`Repository activity`。
 - Activity：`Activity`、`Recent activity`、`Repository activity`、`Waiting for activity…`、`Commit activity is being calculated.`、`No activity in the past 6 months.`、`${n} commits in the last 6 months`、`Recent activity`。
@@ -39,11 +39,12 @@
 - `get_repository_metadata`：返回 `{ activity: { status: 'ready' | 'processing' | 'error', weeks: [{ week, days, total }], error? } }`，用于 Activity 区和 Pulse 的 `Repository activity` widget。
 - `list_activity`：活动条目列表（解析 `items` / `activity` / `entries` 或数组）。
 - `issues_list`、`list_pull_requests`：Pulse 的 `Issues` / `Pull requests` 列表 widget。
-- 命令均在 `wsInvoke(..., { timeoutMs, queueIfDisconnected: false, signal })` 下调用；超时、断线、错误或空数据回退到原版风格演示数据（安全告警 6 条覆盖三类来源；仓库活动 26 周；Issue/PR 各 3 条）。
+- 命令均在 `wsInvoke(..., { timeoutMs, queueIfDisconnected: false, signal })` 下调用；不保留任何演示回退：超时、断线、错误或空数据直接显示原版风格空态/错误横幅，未登录显示 `GithubSignInPrompt`（真实数据由 `backend/src/commands/insights.ts` 的 GitHub REST 聚合提供）。
+- Reorder 对话框文案：`Reorder ${itemType}`、`Move ${name} up` / `Move ${name} down`、`Already first` / `Already last`、`At least two ${itemType} are required to reorder`、`${name} moved to position ${n} of ${total}.`、`Done`。
 
 ## 原版差异与取舍
 
 - 原版 `/activity` 路由在 `router-CRF5z5Cx.js` 中直接跳转到 `/`；本还原按 PLAN/SPEC 表保留 `/activity` 页面，展示 `RepositoryCodeRoute` 的 `Activity` 区块与 `Recent activity` 列表，并导出独立 `ActivityTicker` 组件。
-- 原版 `/owner/repo/pulse` 在无仓库仪表盘页时重定向到仓库代码页（`pagesByOwner[key]` 为空即 `GuardedNavigate`）；本还原按 SPEC 表把 `/pulse` 与 `/:owner/:repo/pulse` 作为独立页面，默认创建名为 `Pulse` 的视图并挂载原版 `myn` 目录中的四类 widget（`Issues`、`Pull requests`、`Code scanning`、`Repository activity`），失败时回退演示数据；新建视图仍走原版 `No widgets yet` 空态。
+- 原版 `/owner/repo/pulse` 在无仓库仪表盘页时重定向到仓库代码页（`pagesByOwner[key]` 为空即 `GuardedNavigate`）；本还原按 SPEC 表把 `/pulse` 与 `/:owner/:repo/pulse` 作为独立页面，默认创建名为 `Pulse` 的视图并挂载原版 `myn` 目录中的四类 widget（`Issues`、`Pull requests`、`Code scanning`、`Repository activity`），失败或空数据显示空态/错误横幅；新建视图仍走原版 `No widgets yet` 空态；Duplicate 生成 `${name} copy` 并立即进入内联重命名，公告 `View duplicated. Enter a name for the new view.`。
 - 原版 `SpaceView` 是 905KB 的多列拖拽仪表盘引擎；本切片只还原其安全 widget 与空仪表盘的 DOM/class/文案，不重建完整拖拽、最大化、widget 选择器引擎。
 - 原版图标来自 `icons-BkU4bVZY.js` 的 SVG 集合；本切片用内联 SVG 保持尺寸/`aria-hidden`/`size-16` 约定。
