@@ -65,7 +65,7 @@ wired to real backend commands for models and workspaces.
 - [useComposerModels.ts](useComposerModels.ts) — real model catalog loading (`list_session_models`/`list_models`/`get_active_model`)
 - [useWorkspaces.ts](useWorkspaces.ts) — real workspace list loading (`list_workspaces`)
 - [workspacePickerLoader.ts](workspacePickerLoader.ts) — optional dynamic loader for `@/features/workspacePicker`
-- [ComposerMenu.tsx](ComposerMenu.tsx) — floating menu + menu item
+- [ComposerMenu.tsx](ComposerMenu.tsx) — floating menu + menu item; the menu is rendered through a portal on `document.body` and positioned `fixed` from an in-place anchor marker, so it opens above the trigger without being clipped by the composer bar or its overflow/stacking contexts
 - [composerStrings.ts](composerStrings.ts) — verbatim copy, placeholder map, mode tone classes
 - [slashCommands.ts](slashCommands.ts) — command registry extracted from the bundle
 - [mentions.ts](mentions.ts) — trigger token parsing and mention filtering
