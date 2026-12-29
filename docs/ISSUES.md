@@ -44,3 +44,4 @@ stay in `open` status until pushed.
 | #55 | T14: S10 Composer/NewSession 对照 bundle 核对与补齐 | closed | P1 | 2026-12-29 | home-glass 外壳、输入行 grid、footer、环境默认 Computer、文案对齐。PR #56。 |
 | #57 | T27: align i18n, flags/telemetry/experiments and LLM providers with bundle | closed | P1 | 2026-12-29 | i18n catalog 513 条、实验页属性、LLM provider 文案与 docs 41。PR #58。 |
 | #59 | T10: 设置与偏好（S06）对照原版核对与补齐 | closed | P1 | 2026-12-29 | SETTINGS_TABS 补齐排序、主题属性与 first-paint schema、zoom 范围、文案与 id 对齐。PR #60。 |
+| #70 | R2-30: 仓库约定与文档登记收尾（S43–S47 登记、ISSUES/PR、CHANGELOG、README） | closed | P2 | 2026-12-29 | audit-coverage DOMAINS 登记 S43–S47 并重生成 INDEX/COVERAGE（S43–S47 暂 missing，随分支合并转 complete）；CHANGELOG [3.2.0]；README/README-ZH 补 /sign-in /onboarding /get-started、云端页面与 CLOUD_API_BASE；package.json 3.2.0；LICENSE/AGENTS.md/CLAUDE.md 核对。PR #72。 |
