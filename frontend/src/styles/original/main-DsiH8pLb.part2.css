@@ -1,0 +1,761 @@
+[data-theme-source=github][data-color-mode=light][data-light-theme=light] {
+  --text-color-diffBlob-addSign: var(--base-color-green-6);
+  --text-color-diffBlob-delSign: var(--base-color-red-6)
+}
+
+:root {
+  --awaiting-input-indicator: #e16b2f
+}
+
+[data-theme-tone=dark] {
+  --background-color-contribution-0: #151b23;
+  --background-color-contribution-1: #033a16;
+  --background-color-contribution-2: #196c2e;
+  --background-color-contribution-3: #2ea043;
+  --background-color-contribution-4: #56d364;
+  --border-color-contribution: #ffffff0d;
+  --background-color-image-preview-backdrop: color-mix(in srgb, color-mix(in srgb, black 40%, var(--background-color-overlay)) 90%, transparent);
+  --background-color-image-preview-control: var(--background-color-overlay)
+}
+
+[data-theme-source=github][data-theme-tone=dark] {
+  --background-color-universe-artwork: #1e2926;
+  --background-color-universe-pixel-purple: #a080ff;
+  --background-color-universe-pixel-orange: #f1974b;
+  --background-color-universe-pixel-yellow: #e1c50f;
+  --background-color-image-preview-backdrop: color-mix(in srgb, var(--background-color-muted) 90%, transparent);
+  --background-color-image-preview-control: color-mix(in srgb, var(--background-color-muted) 90%, var(--text-color-default));
+  --background-color-checkerboard: var(--base-color-neutral-8);
+  --background-color-checkerboard-alt: color-mix(in srgb, var(--base-color-neutral-8) 70%, var(--base-color-neutral-9))
+}
+
+[data-color-mode=dark][data-dark-theme=dark],[data-color-mode=dark][data-dark-theme=dark] ::backdrop,[data-color-mode=auto][data-light-theme=dark],[data-color-mode=auto][data-light-theme=dark] ::backdrop {
+  --awaiting-input-indicator: #f0883e
+}
+
+[data-theme-source=github][data-color-mode=dark] {
+  --background-color-light: var(--fgColor-default);
+  --shadow-depth-color: color-mix(in srgb, black 95%, var(--bgColor-default));
+  --shadow-border-ring-color: var(--borderColor-default);
+  --shadow-border-depth-small-near: color-mix(in srgb, var(--shadow-depth-color) 40%, transparent);
+  --shadow-border-depth-small-far: color-mix(in srgb, var(--shadow-depth-color) 40%, transparent);
+  --shadow-border-depth-medium: color-mix(in srgb, var(--shadow-depth-color) 40%, transparent)
+}
+
+[data-theme-source=github][data-color-mode=dark],[data-theme-source=github][data-color-mode=auto][data-light-theme^=dark],[data-theme-source=github][data-theme-tone=light][data-high-contrast] {
+  --text-selection-background: var(--bgColor-accent-emphasis);
+  --text-selection-foreground: var(--fgColor-onEmphasis)
+}
+
+[data-theme-source=github][data-theme-tone=dark][data-high-contrast]:where([data-dark-theme=dark_high_contrast]) {
+  --text-color-control-placeholder: var(--fgColor-muted)
+}
+
+[data-theme-source=github][data-theme-tone=light][data-high-contrast] {
+  --text-color-control-placeholder: color-mix(in srgb, var(--text-color-default) 77.26%, var(--background-color-default));
+  --diff-intralineWord-fgColor: var(--diffBlob-additionWord-fgColor)
+}
+
+[data-theme-source=github][data-theme-tone=dark][data-high-contrast]:where([data-dark-theme=dark_high_contrast]) {
+  --diff-intralineWord-fgColor: var(--text-color-default)
+}
+
+[data-theme-source=github][data-theme-tone=light][data-high-contrast] {
+  --background-color-neutral-muted-on-emphasis: var(--bgColor-neutral-emphasis)
+}
+
+[data-theme-source=github][data-dark-theme=dark_dimmed] {
+  --background-color-control-transparent-selected: var(--control-transparent-bgColor-selected)
+}
+
+[data-theme-source=github][data-color-mode=dark],[data-theme-source=github][data-color-mode=auto][data-light-theme^=dark] {
+  --featured-banner-anthropic-surface: color-mix(in oklab, var(--background-color-default) 78%, var(--true-color-orange));
+  --featured-banner-anthropic-border: color-mix(in oklab, var(--border-color-attention-muted) 55%, var(--true-color-orange));
+  --featured-banner-openai-surface: color-mix(in oklab, var(--background-color-default) 88%, var(--true-color-neutral));
+  --featured-banner-openai-border: color-mix(in oklab, var(--border-color-default) 55%, var(--true-color-neutral));
+  --featured-banner-google-surface: color-mix(in oklab, var(--background-color-default) 78%, var(--true-color-blue));
+  --featured-banner-google-border: color-mix(in oklab, var(--border-color-accent-muted) 55%, var(--true-color-blue));
+  --featured-banner-github-surface: color-mix(in oklab, var(--background-color-default) 82%, var(--true-color-lime));
+  --featured-banner-github-border: color-mix(in oklab, var(--border-color-success-muted) 55%, var(--true-color-lime));
+  --featured-banner-microsoft-surface: color-mix(in oklab, var(--background-color-default) 78%, var(--true-color-cyan));
+  --featured-banner-microsoft-border: color-mix(in oklab, var(--border-color-accent-muted) 55%, var(--true-color-cyan));
+  --featured-banner-deepseek-surface: color-mix(in oklab, var(--background-color-default) 78%, var(--true-color-violet));
+  --featured-banner-deepseek-border: color-mix(in oklab, var(--border-color-muted) 55%, var(--true-color-violet));
+  --featured-banner-moonshot-surface: color-mix(in oklab, var(--background-color-default) 88%, var(--true-color-neutral));
+  --featured-banner-moonshot-border: color-mix(in oklab, var(--border-color-default) 55%, var(--true-color-neutral));
+  --featured-banner-xai-surface: color-mix(in oklab, var(--background-color-default) 88%, var(--true-color-neutral));
+  --featured-banner-xai-border: color-mix(in oklab, var(--border-color-default) 55%, var(--true-color-neutral));
+  --featured-banner-tone-neutral-surface: color-mix(in oklab, var(--background-color-default) 88%, var(--text-color-neutral));
+  --featured-banner-tone-neutral-border: color-mix(in oklab, var(--border-color-default) 55%, var(--text-color-neutral));
+  --featured-banner-tone-accent-surface: color-mix(in oklab, var(--background-color-default) 78%, var(--text-color-accent));
+  --featured-banner-tone-accent-border: color-mix(in oklab, var(--border-color-accent-muted) 55%, var(--text-color-accent));
+  --featured-banner-tone-success-surface: color-mix(in oklab, var(--background-color-default) 78%, var(--text-color-success));
+  --featured-banner-tone-success-border: color-mix(in oklab, var(--border-color-success-muted) 55%, var(--text-color-success));
+  --featured-banner-tone-attention-surface: color-mix(in oklab, var(--background-color-default) 76%, var(--text-color-attention));
+  --featured-banner-tone-attention-border: color-mix(in oklab, var(--border-color-attention-muted) 50%, var(--text-color-attention))
+}
+
+[data-color-vision-profile=protanopia][data-theme-tone=light],[data-color-vision-profile=protanopia] [data-theme-preview][data-theme-preview-tone=light] {
+  --cv-accent-base: #2f22df;
+  --cv-positive-base: #002c42;
+  --cv-negative-base: #4f1500;
+  --cv-attention-base: #4c6305;
+  --cv-done-base: #5e5e5e;
+  --cv-category-1-base: #04f;
+  --cv-category-2-base: #065;
+  --cv-category-3-base: #701800;
+  --cv-category-4-base: #560;
+  --cv-category-5-base: #052e2d;
+  --cv-category-6-base: #000399;
+  --cv-category-7-base: #4e5c74;
+  --cv-category-8-base: #06052e;
+  --cv-contrast-anchor: #000;
+  --cv-on-emphasis: var(--background-color-default)
+}
+
+[data-color-vision-profile=protanopia][data-theme-tone=dark],[data-color-vision-profile=protanopia] [data-theme-preview][data-theme-preview-tone=dark] {
+  --cv-accent-base: #d6d9ff;
+  --cv-positive-base: #ebfffe;
+  --cv-negative-base: #fad3bd;
+  --cv-attention-base: #fcff33;
+  --cv-done-base: #edffad;
+  --cv-category-1-base: #d6d9ff;
+  --cv-category-2-base: #e3fbfc;
+  --cv-category-3-base: #ffd8ad;
+  --cv-category-4-base: #fcff33;
+  --cv-category-5-base: #ffd770;
+  --cv-category-6-base: #f4d5cd;
+  --cv-category-7-base: #faffad;
+  --cv-category-8-base: #fdffe0;
+  --cv-contrast-anchor: #fff;
+  --cv-on-emphasis: var(--background-color-default)
+}
+
+[data-color-vision-profile=deuteranopia][data-theme-tone=light],[data-color-vision-profile=deuteranopia] [data-theme-preview][data-theme-preview-tone=light] {
+  --cv-accent-base: #1f1fd6;
+  --cv-positive-base: #021c27;
+  --cv-negative-base: #825500;
+  --cv-attention-base: #1e2702;
+  --cv-done-base: #5e5e5e;
+  --cv-category-1-base: #04f;
+  --cv-category-2-base: #253037;
+  --cv-category-3-base: #ad2b00;
+  --cv-category-4-base: #292900;
+  --cv-category-5-base: #050099;
+  --cv-category-6-base: #525c7a;
+  --cv-category-7-base: #685145;
+  --cv-category-8-base: #040033;
+  --cv-contrast-anchor: #000;
+  --cv-on-emphasis: var(--background-color-default)
+}
+
+[data-color-vision-profile=deuteranopia][data-theme-tone=dark],[data-color-vision-profile=deuteranopia] [data-theme-preview][data-theme-preview-tone=dark] {
+  --cv-accent-base: #70ecff;
+  --cv-positive-base: #ebfdff;
+  --cv-negative-base: #f3ffad;
+  --cv-attention-base: #ff0;
+  --cv-done-base: #ddddc6;
+  --cv-category-1-base: #a3e5ff;
+  --cv-category-2-base: #7ef1e3;
+  --cv-category-3-base: #e6e0b3;
+  --cv-category-4-base: #ff0;
+  --cv-category-5-base: #f7f7f7;
+  --cv-category-6-base: #faff99;
+  --cv-category-7-base: #deddce;
+  --cv-category-8-base: #edde5a;
+  --cv-contrast-anchor: #fff;
+  --cv-on-emphasis: var(--background-color-default)
+}
+
+[data-color-vision-profile=tritanopia][data-theme-tone=light],[data-color-vision-profile=tritanopia] [data-theme-preview][data-theme-preview-tone=light] {
+  --cv-accent-base: #3a2108;
+  --cv-positive-base: #156900;
+  --cv-negative-base: #b80a27;
+  --cv-attention-base: #192900;
+  --cv-done-base: #5e5e5e;
+  --cv-category-1-base: #735726;
+  --cv-category-2-base: #0c6e0c;
+  --cv-category-3-base: #b81800;
+  --cv-category-4-base: #525252;
+  --cv-category-5-base: #65151b;
+  --cv-category-6-base: #050f05;
+  --cv-category-7-base: #1f0005;
+  --cv-category-8-base: #063712;
+  --cv-contrast-anchor: #000;
+  --cv-on-emphasis: var(--background-color-default)
+}
+
+[data-color-vision-profile=tritanopia][data-theme-tone=dark],[data-color-vision-profile=tritanopia] [data-theme-preview][data-theme-preview-tone=dark] {
+  --cv-accent-base: #fff5eb;
+  --cv-positive-base: #1fff35;
+  --cv-negative-base: #fbd0d7;
+  --cv-attention-base: #d0e0cc;
+  --cv-done-base: #c2ffb8;
+  --cv-category-1-base: #ffd68f;
+  --cv-category-2-base: #0f0;
+  --cv-category-3-base: #e8d8cf;
+  --cv-category-4-base: #f7f7f7;
+  --cv-category-5-base: #e5ffe0;
+  --cv-category-6-base: #aaeba2;
+  --cv-category-7-base: #d2dece;
+  --cv-category-8-base: #a3ffdf;
+  --cv-contrast-anchor: #fff;
+  --cv-on-emphasis: var(--background-color-default)
+}
+
+[data-color-vision-profile][data-theme-tone=light],[data-color-vision-profile] [data-theme-preview][data-theme-preview-tone=light] {
+  --cv-dim-anchor: #393f46;
+  --cv-diff-word-fill: 13%
+}
+
+[data-color-vision-profile][data-theme-tone=dark],[data-color-vision-profile] [data-theme-preview][data-theme-preview-tone=dark] {
+  --cv-dim-anchor: #d1d7e0;
+  --cv-diff-word-fill: 13%
+}
+
+[data-color-vision-profile=protanopia][data-theme-tone=light][data-high-contrast],[data-color-vision-profile=protanopia][data-high-contrast] [data-theme-preview][data-theme-preview-tone=light] {
+  --cv-accent-base: #234b8b;
+  --cv-positive-base: #021b27;
+  --cv-negative-base: #331a00;
+  --cv-attention-base: #4a590d;
+  --cv-done-base: #575757
+}
+
+[data-color-vision-profile=deuteranopia][data-theme-tone=light][data-high-contrast],[data-color-vision-profile=deuteranopia][data-high-contrast] [data-theme-preview][data-theme-preview-tone=light] {
+  --cv-accent-base: #1b2bbb;
+  --cv-positive-base: #02141d;
+  --cv-negative-base: #331a00;
+  --cv-attention-base: #5c5c00;
+  --cv-done-base: #4f4f4f
+}
+
+[data-color-vision-profile=tritanopia][data-theme-tone=light][data-high-contrast],[data-color-vision-profile=tritanopia][data-high-contrast] [data-theme-preview][data-theme-preview-tone=light] {
+  --cv-accent-base: #2d1006;
+  --cv-positive-base: #115705;
+  --cv-negative-base: #982716;
+  --cv-attention-base: #0e1400;
+  --cv-done-base: #575757
+}
+
+[data-color-vision-profile=protanopia][data-theme-tone=dark][data-high-contrast],[data-color-vision-profile=protanopia][data-high-contrast] [data-theme-preview][data-theme-preview-tone=dark] {
+  --cv-accent-base: #9498f9;
+  --cv-positive-base: #d8fdf7;
+  --cv-negative-base: #cc8a33;
+  --cv-attention-base: #d2f316;
+  --cv-done-base: #999;
+  --cv-on-emphasis: #010409
+}
+
+[data-color-vision-profile=deuteranopia][data-theme-tone=dark][data-high-contrast],[data-color-vision-profile=deuteranopia][data-high-contrast] [data-theme-preview][data-theme-preview-tone=dark] {
+  --cv-accent-base: #8f8fff;
+  --cv-positive-base: #b8eeff;
+  --cv-negative-base: #f9e6d2;
+  --cv-attention-base: #c4ab1c;
+  --cv-done-base: #9c9c9c;
+  --cv-on-emphasis: #010409
+}
+
+[data-color-vision-profile=tritanopia][data-theme-tone=dark][data-high-contrast],[data-color-vision-profile=tritanopia][data-high-contrast] [data-theme-preview][data-theme-preview-tone=dark] {
+  --cv-accent-base: #ff8d5c;
+  --cv-positive-base: #46b974;
+  --cv-negative-base: #ffe0e2;
+  --cv-attention-base: #cfff70;
+  --cv-done-base: #9c9c9c;
+  --cv-on-emphasis: #010409
+}
+
+[data-color-vision-profile],[data-color-vision-profile] [data-theme-preview] {
+  --cv-diff-line-fill: 13%;
+  --cv-diff-line-hover-fill: 16%;
+  --cv-accent-text: var(--cv-accent-base);
+  --cv-positive-text: var(--cv-positive-base);
+  --cv-negative-text: var(--cv-negative-base);
+  --cv-attention-text: var(--cv-attention-base);
+  --cv-done-text: var(--cv-done-base);
+  --cv-category-1: var(--cv-category-1-base);
+  --cv-category-2: var(--cv-category-2-base);
+  --cv-category-3: var(--cv-category-3-base);
+  --cv-category-4: var(--cv-category-4-base);
+  --cv-category-5: var(--cv-category-5-base);
+  --cv-category-6: var(--cv-category-6-base);
+  --cv-category-7: var(--cv-category-7-base);
+  --cv-category-8: var(--cv-category-8-base);
+  --cv-accent-emphasis: var(--cv-accent-text);
+  --cv-accent-emphasis-hover: color-mix(in oklab, var(--cv-accent-text) 88%, var(--cv-contrast-anchor));
+  --cv-accent-emphasis-active: color-mix(in oklab, var(--cv-accent-text) 76%, var(--cv-contrast-anchor));
+  --cv-positive-emphasis: var(--cv-positive-text);
+  --cv-positive-emphasis-hover: color-mix(in oklab, var(--cv-positive-text) 88%, var(--cv-contrast-anchor));
+  --cv-positive-emphasis-active: color-mix(in oklab, var(--cv-positive-text) 76%, var(--cv-contrast-anchor));
+  --cv-negative-emphasis: var(--cv-negative-text);
+  --cv-negative-emphasis-hover: color-mix(in oklab, var(--cv-negative-text) 88%, var(--cv-contrast-anchor));
+  --cv-negative-emphasis-active: color-mix(in oklab, var(--cv-negative-text) 76%, var(--cv-contrast-anchor));
+  --cv-attention-emphasis: var(--cv-attention-text);
+  --cv-done-emphasis: var(--cv-done-text);
+  --cv-accent-muted: color-mix(in srgb, var(--cv-accent-text) 1%, transparent);
+  --cv-positive-muted: color-mix(in srgb, var(--cv-positive-text) 1%, transparent);
+  --cv-negative-muted: color-mix(in srgb, var(--cv-negative-text) 1%, transparent);
+  --cv-attention-muted: color-mix(in srgb, var(--cv-attention-text) 1%, transparent);
+  --cv-done-muted: color-mix(in srgb, var(--cv-done-text) 1%, transparent);
+  --cv-syntax-keyword: var(--cv-category-1);
+  --cv-syntax-string: var(--cv-category-2);
+  --cv-syntax-constant: var(--cv-category-3);
+  --cv-syntax-entity: var(--cv-category-4);
+  --cv-syntax-variable: var(--cv-category-5);
+  --cv-syntax-tag: var(--cv-category-6);
+  --cv-syntax-regexp: var(--cv-category-7);
+  --cv-terminal-red: var(--cv-category-3);
+  --cv-terminal-green: var(--cv-category-2);
+  --cv-terminal-yellow: var(--cv-category-4);
+  --cv-terminal-blue: var(--cv-category-1);
+  --cv-terminal-magenta: var(--cv-category-5);
+  --cv-terminal-cyan: var(--cv-category-6);
+  --cv-terminal-bright-red: color-mix(in oklab, var(--cv-terminal-red) 98%, var(--cv-contrast-anchor));
+  --cv-terminal-bright-green: color-mix(in oklab, var(--cv-terminal-green) 98%, var(--cv-contrast-anchor));
+  --cv-terminal-bright-yellow: var(--cv-category-8);
+  --cv-terminal-bright-blue: color-mix(in oklab, var(--cv-terminal-blue) 98%, var(--cv-contrast-anchor));
+  --cv-terminal-bright-magenta: var(--cv-category-7);
+  --cv-terminal-bright-cyan: color-mix(in oklab, var(--cv-terminal-cyan) 98%, var(--cv-contrast-anchor));
+  --cv-data-1: var(--cv-category-1);
+  --cv-data-2: var(--cv-category-2);
+  --cv-data-3: var(--cv-category-3);
+  --cv-data-4: var(--cv-category-4);
+  --cv-data-5: var(--cv-category-5);
+  --cv-data-6: var(--cv-category-6);
+  --cv-data-7: var(--cv-category-7);
+  --cv-data-8: var(--cv-category-8);
+  --cv-data-9: color-mix(in oklab, var(--cv-category-1) 76%, var(--cv-contrast-anchor));
+  --cv-data-10: color-mix(in oklab, var(--cv-category-2) 76%, var(--cv-contrast-anchor));
+  --cv-data-11: color-mix(in oklab, var(--cv-category-3) 76%, var(--cv-contrast-anchor));
+  --cv-data-12: color-mix(in oklab, var(--cv-category-4) 76%, var(--cv-contrast-anchor));
+  --cv-data-13: color-mix(in oklab, var(--cv-category-5) 76%, var(--cv-contrast-anchor));
+  --cv-data-14: color-mix(in oklab, var(--cv-category-6) 76%, var(--cv-contrast-anchor));
+  --cv-data-15: color-mix(in oklab, var(--cv-category-7) 76%, var(--cv-contrast-anchor));
+  --cv-data-16: color-mix(in oklab, var(--cv-category-8) 76%, var(--cv-contrast-anchor));
+  --cv-data-17: color-mix(in oklab, var(--cv-category-1) 58%, var(--cv-contrast-anchor));
+  --xychart-series-pattern-0: 12 3;
+  --xychart-series-pattern-1: 8 3;
+  --xychart-series-pattern-2: 4 3;
+  --xychart-series-pattern-3: 2 3;
+  --xychart-series-pattern-4: 12 3 2 3;
+  --xychart-series-pattern-5: 8 3 2 3;
+  --xychart-series-pattern-6: 4 2 1 2;
+  --xychart-series-pattern-7: 2 2 6 2
+}
+
+[data-color-vision-profile][data-dark-theme=dark_dimmed],[data-color-vision-profile]:not([data-high-contrast]) [data-theme-preview-palette=GitHub\ Dimmed][data-theme-preview-tone=dark] {
+  --cv-accent-text: color-mix(in oklab, var(--cv-accent-base) 96%, var(--cv-dim-anchor));
+  --cv-positive-text: color-mix(in oklab, var(--cv-positive-base) 96%, var(--cv-dim-anchor));
+  --cv-negative-text: color-mix(in oklab, var(--cv-negative-base) 96%, var(--cv-dim-anchor));
+  --cv-attention-text: color-mix(in oklab, var(--cv-attention-base) 96%, var(--cv-dim-anchor));
+  --cv-done-text: color-mix(in oklab, var(--cv-done-base) 96%, var(--cv-dim-anchor));
+  --cv-category-1: color-mix(in oklab, var(--cv-category-1-base) 96%, var(--cv-dim-anchor));
+  --cv-category-2: color-mix(in oklab, var(--cv-category-2-base) 96%, var(--cv-dim-anchor));
+  --cv-category-3: color-mix(in oklab, var(--cv-category-3-base) 96%, var(--cv-dim-anchor));
+  --cv-category-4: color-mix(in oklab, var(--cv-category-4-base) 96%, var(--cv-dim-anchor));
+  --cv-category-5: color-mix(in oklab, var(--cv-category-5-base) 96%, var(--cv-dim-anchor));
+  --cv-category-6: color-mix(in oklab, var(--cv-category-6-base) 96%, var(--cv-dim-anchor));
+  --cv-category-7: color-mix(in oklab, var(--cv-category-7-base) 96%, var(--cv-dim-anchor));
+  --cv-category-8: color-mix(in oklab, var(--cv-category-8-base) 96%, var(--cv-dim-anchor))
+}
+
+[data-theme-preview] {
+  --theme-preview-effective-bg: var(--theme-preview-bg);
+  --theme-preview-effective-fg: var(--theme-preview-fg);
+  --theme-preview-effective-accent: var(--theme-preview-blue);
+  --theme-preview-effective-positive: var(--theme-preview-green);
+  --theme-preview-effective-negative: var(--theme-preview-red);
+  --theme-preview-effective-attention: var(--theme-preview-yellow);
+  --theme-preview-effective-done: var(--theme-preview-magenta);
+  --theme-preview-effective-swatch-1: var(--theme-preview-red);
+  --theme-preview-effective-swatch-2: var(--theme-preview-yellow);
+  --theme-preview-effective-swatch-3: var(--theme-preview-green);
+  --theme-preview-effective-swatch-4: var(--theme-preview-cyan);
+  --theme-preview-effective-swatch-5: var(--theme-preview-blue);
+  --theme-preview-effective-swatch-6: var(--theme-preview-magenta)
+}
+
+[data-color-vision-profile] [data-theme-preview] {
+  --theme-preview-effective-accent: var(--cv-accent-text);
+  --theme-preview-effective-positive: var(--cv-positive-text);
+  --theme-preview-effective-negative: var(--cv-negative-text);
+  --theme-preview-effective-attention: var(--cv-attention-text);
+  --theme-preview-effective-done: var(--cv-done-text);
+  --theme-preview-effective-swatch-1: var(--cv-category-1);
+  --theme-preview-effective-swatch-2: var(--cv-category-2);
+  --theme-preview-effective-swatch-3: var(--cv-category-3);
+  --theme-preview-effective-swatch-4: var(--cv-category-4);
+  --theme-preview-effective-swatch-5: var(--cv-category-5);
+  --theme-preview-effective-swatch-6: var(--cv-category-6)
+}
+
+:is([data-light-theme=light_high_contrast],[data-dark-theme=dark_high_contrast],[data-dark-theme=dark_dimmed_high_contrast],[data-visual-mode=high-contrast]) [data-theme-preview] {
+  --theme-preview-effective-fg: var(--theme-preview-contrast-fg)
+}
+
+[data-theme-preview-palette=GitHub][data-theme-preview-tone=dark] {
+  --theme-preview-effective-fg: #f0f6fc
+}
+
+[data-high-contrast] [data-theme-preview-palette=GitHub][data-theme-preview-tone=light],[data-high-contrast] [data-theme-preview-palette=GitHub\ Dimmed][data-theme-preview-tone=light] {
+  --theme-preview-effective-bg: #fff;
+  --theme-preview-effective-fg: #010409
+}
+
+[data-high-contrast] [data-theme-preview-palette=GitHub][data-theme-preview-tone=dark] {
+  --theme-preview-effective-bg: #010409;
+  --theme-preview-effective-fg: #fff
+}
+
+[data-high-contrast] [data-theme-preview-palette=GitHub\ Dimmed][data-theme-preview-tone=dark] {
+  --theme-preview-effective-bg: #212830;
+  --theme-preview-effective-fg: #f0f6fc
+}
+
+[data-color-vision-profile][data-high-contrast] [data-theme-preview-palette=GitHub][data-theme-preview-tone=light],[data-color-vision-profile][data-high-contrast] [data-theme-preview-palette=GitHub\ Dimmed][data-theme-preview-tone=light] {
+  --theme-preview-effective-fg: #1f2328
+}
+
+[data-color-vision-profile][data-high-contrast] [data-theme-preview-palette=GitHub][data-theme-preview-tone=dark] {
+  --theme-preview-effective-fg: #f0f6fc
+}
+
+[data-color-vision-profile][data-theme-tone=light][data-high-contrast]:where([data-light-theme=light_high_contrast]) {
+  --background-color-default: #fff;
+  --background-color-light: #fff;
+  --background-color-muted: #eff2f5;
+  --background-color-overlay: #fff;
+  --background-color-control-rest: #fff;
+  --text-color-default: #1f2328;
+  --text-color-muted: #393f46;
+  --text-color-neutral: #393f46;
+  --text-color-disabled: #59636e;
+  --syntax-color-comment: #393f46;
+  --text-color-diffBlob-lineNum: #393f46;
+  --text-color-button-outline-disabled: #59636e;
+  --background-color-button-outline-disabled: #eff2f5;
+  --text-color-button-invisible-disabled: #59636e;
+  --border-color-subtle: #59636e;
+  --border-color-control-emphasis: #59636e;
+  --diff-intralineWord-fgColor: var(--text-color-default)
+}
+
+[data-color-vision-profile][data-theme-tone=dark][data-high-contrast]:where([data-dark-theme=dark_high_contrast]) {
+  --background-color-default: #010409;
+  --background-color-light: #010409;
+  --background-color-muted: #0d1117;
+  --background-color-overlay: #0d1117;
+  --background-color-control-rest: #0d1117;
+  --text-color-default: #f0f6fc;
+  --text-color-muted: #d1d7e0;
+  --text-color-neutral: #d1d7e0;
+  --text-color-disabled: #9198a1;
+  --syntax-color-comment: #b1bac4;
+  --syntax-color-invalid: color-mix(in srgb, var(--cv-negative-text) 80%, var(--text-color-default));
+  --diff-intralineWord-fgColor: var(--text-color-default);
+  --cv-diff-line-fill: 18%;
+  --cv-diff-line-hover-fill: 21%;
+  --text-color-diffBlob-lineNum: #f0f6fc;
+  --text-color-button-outline-disabled: #9198a1;
+  --background-color-button-outline-disabled: #0d1117;
+  --text-color-button-invisible-disabled: #9198a1;
+  --border-color-subtle: #9198a1;
+  --border-color-control-emphasis: #9198a1
+}
+
+[data-color-vision-profile] {
+  --text-color-on-emphasis: var(--cv-on-emphasis);
+  --text-color-accent: var(--cv-accent-text);
+  --text-color-link: var(--cv-accent-text);
+  --text-color-success: var(--cv-positive-text);
+  --text-color-open: var(--cv-positive-text);
+  --text-color-danger: var(--cv-negative-text);
+  --text-color-closed: var(--cv-negative-text);
+  --text-color-severe: var(--cv-negative-text);
+  --text-color-attention: var(--cv-attention-text);
+  --text-color-done: var(--cv-done-text);
+  --text-color-sponsors: var(--cv-done-text);
+  --text-color-upsell: var(--cv-attention-text);
+  --awaiting-input-indicator: var(--cv-attention-emphasis);
+  --color-awaiting-input: var(--cv-attention-emphasis);
+  --background-color-accent-emphasis: var(--cv-accent-emphasis);
+  --background-color-accent-muted: var(--cv-accent-muted);
+  --background-color-success-emphasis: var(--cv-positive-emphasis);
+  --background-color-success-muted: var(--cv-positive-muted);
+  --background-color-open-emphasis: var(--cv-positive-emphasis);
+  --background-color-open-muted: var(--cv-positive-muted);
+  --background-color-danger-emphasis: var(--cv-negative-emphasis);
+  --background-color-danger-muted: var(--cv-negative-muted);
+  --background-color-closed-emphasis: var(--cv-negative-emphasis);
+  --background-color-closed-muted: var(--cv-negative-muted);
+  --background-color-severe-emphasis: var(--cv-negative-emphasis);
+  --background-color-severe-muted: var(--cv-negative-muted);
+  --background-color-attention-emphasis: var(--cv-attention-emphasis);
+  --background-color-attention-muted: var(--cv-attention-muted);
+  --background-color-done-emphasis: var(--cv-done-emphasis);
+  --background-color-done-muted: var(--cv-done-muted);
+  --background-color-emphasis: var(--cv-done-emphasis);
+  --background-color-neutral-emphasis: var(--cv-done-emphasis);
+  --background-color-neutral-muted: var(--cv-done-muted);
+  --background-color-sponsors-emphasis: var(--cv-done-emphasis);
+  --background-color-upsell-emphasis: var(--cv-attention-emphasis);
+  --border-color-accent-emphasis: var(--cv-accent-emphasis);
+  --border-color-accent-muted: var(--cv-accent-text);
+  --border-color-success-emphasis: var(--cv-positive-emphasis);
+  --border-color-success-muted: var(--cv-positive-text);
+  --border-color-control-success: var(--cv-positive-text);
+  --border-color-danger-emphasis: var(--cv-negative-emphasis);
+  --border-color-danger-muted: var(--cv-negative-text);
+  --border-color-closed-emphasis: var(--cv-negative-emphasis);
+  --border-color-control-danger: var(--cv-negative-text);
+  --border-color-attention-emphasis: var(--cv-attention-emphasis);
+  --border-color-attention-muted: var(--cv-attention-text);
+  --border-color-control-warning: var(--cv-attention-text);
+  --border-color-control-checked-rest: var(--cv-accent-emphasis);
+  --border-color-control-checked-hover: var(--cv-accent-emphasis-hover);
+  --border-color-control-checked-active: var(--cv-accent-emphasis-active);
+  --border-color-control-selected: var(--cv-accent-emphasis);
+  --outline-color-focus-default: var(--cv-accent-text);
+  --outline-color-default: var(--cv-accent-text);
+  --color-focus-outline: var(--cv-accent-text);
+  --background-color-control-checked-rest: var(--cv-accent-emphasis);
+  --background-color-control-checked-hover: var(--cv-accent-emphasis-hover);
+  --background-color-control-checked-active: var(--cv-accent-emphasis-active);
+  --text-color-control-checked-rest: var(--text-color-on-emphasis);
+  --text-color-control-danger-rest: var(--cv-negative-text);
+  --text-color-control-danger-hover: var(--cv-negative-text);
+  --background-color-control-danger-hover: var(--cv-negative-emphasis-hover);
+  --background-color-control-danger-active: var(--cv-negative-emphasis-active);
+  --text-color-button-danger-rest: var(--cv-negative-text);
+  --text-color-button-danger-hover: var(--text-color-on-emphasis);
+  --text-color-button-danger-active: var(--text-color-on-emphasis);
+  --background-color-button-danger-hover: var(--cv-negative-emphasis-hover);
+  --background-color-button-danger-active: var(--cv-negative-emphasis-active);
+  --border-color-button-danger-hover: var(--text-color-on-emphasis);
+  --border-color-button-danger-active: var(--text-color-on-emphasis);
+  --text-color-button-primary-rest: var(--text-color-on-emphasis);
+  --background-color-button-primary-rest: var(--cv-positive-emphasis);
+  --background-color-button-primary-hover: var(--cv-positive-emphasis-hover);
+  --background-color-button-primary-active: var(--cv-positive-emphasis-active);
+  --border-color-button-primary-rest: var(--text-color-on-emphasis);
+  --border-color-button-primary-hover: var(--text-color-on-emphasis);
+  --border-color-button-primary-active: var(--text-color-on-emphasis);
+  --background-color-diffBlob-additionNum: color-mix(in srgb, var(--cv-positive-text) var(--cv-diff-line-fill), transparent);
+  --background-color-diffBlob-addLine: color-mix(in srgb, var(--cv-positive-text) var(--cv-diff-line-fill), transparent);
+  --background-color-diffBlob-addLineHover: color-mix(in srgb, var(--cv-positive-text) var(--cv-diff-line-hover-fill), transparent);
+  --background-color-diffBlob-add: color-mix(in srgb, var(--cv-positive-text) var(--cv-diff-word-fill), transparent);
+  --text-color-diffBlob-addSign: var(--cv-positive-text);
+  --background-color-diffBlob-deletionNum: color-mix(in srgb, var(--cv-negative-text) var(--cv-diff-line-fill), transparent);
+  --background-color-diffBlob-delLine: color-mix(in srgb, var(--cv-negative-text) var(--cv-diff-line-fill), transparent);
+  --background-color-diffBlob-delLineHover: color-mix(in srgb, var(--cv-negative-text) var(--cv-diff-line-hover-fill), transparent);
+  --background-color-diffBlob-del: color-mix(in srgb, var(--cv-negative-text) var(--cv-diff-word-fill), transparent);
+  --text-color-diffBlob-delSign: var(--cv-negative-text);
+  --diffBlob-additionWord-bgColor: var(--background-color-diffBlob-add);
+  --diffBlob-deletionWord-bgColor: var(--background-color-diffBlob-del);
+  --syntax-color-keyword: var(--cv-syntax-keyword);
+  --syntax-color-string: var(--cv-syntax-string);
+  --syntax-color-constant: var(--cv-syntax-constant);
+  --syntax-color-entity: var(--cv-syntax-entity);
+  --syntax-color-variable: var(--cv-syntax-variable);
+  --syntax-color-tag: var(--cv-syntax-tag);
+  --syntax-color-invalid: var(--cv-negative-text);
+  --syntax-color-regexp: var(--cv-syntax-regexp);
+  --terminal-cursor: var(--cv-category-1);
+  --terminal-ansi-red: var(--cv-terminal-red);
+  --terminal-ansi-bright-red: var(--cv-terminal-bright-red);
+  --terminal-ansi-green: var(--cv-terminal-green);
+  --terminal-ansi-bright-green: var(--cv-terminal-bright-green);
+  --terminal-ansi-yellow: var(--cv-terminal-yellow);
+  --terminal-ansi-bright-yellow: var(--cv-terminal-bright-yellow);
+  --terminal-ansi-blue: var(--cv-terminal-blue);
+  --terminal-ansi-bright-blue: var(--cv-terminal-bright-blue);
+  --terminal-ansi-magenta: var(--cv-terminal-magenta);
+  --terminal-ansi-bright-magenta: var(--cv-terminal-bright-magenta);
+  --terminal-ansi-cyan: var(--cv-terminal-cyan);
+  --terminal-ansi-bright-cyan: var(--cv-terminal-bright-cyan);
+  --mode-plan: var(--cv-accent-text);
+  --mode-plan-muted: var(--cv-accent-muted);
+  --mode-autopilot: var(--cv-positive-text);
+  --mode-autopilot-muted: var(--cv-positive-muted);
+  --mode-shell: var(--cv-negative-text);
+  --mode-shell-muted: var(--cv-negative-muted);
+  --text-selection-background: var(--cv-accent-emphasis);
+  --text-selection-foreground: var(--text-color-on-emphasis)
+}
+
+[data-theme-source][data-theme-tone][data-color-vision-profile] {
+  --syntax-color-diff-keyword: var(--cv-syntax-keyword);
+  --syntax-color-diff-string: var(--cv-syntax-string);
+  --syntax-color-diff-constant: var(--cv-syntax-constant);
+  --syntax-color-diff-entity: var(--cv-syntax-entity);
+  --syntax-color-diff-variable: var(--cv-syntax-variable);
+  --syntax-color-diff-tag: var(--cv-syntax-tag);
+  --text-selection-background: var(--cv-accent-emphasis);
+  --text-selection-foreground: var(--text-color-on-emphasis);
+  --text-color-diffBlob-addSign: var(--cv-positive-text);
+  --text-color-diffBlob-delSign: var(--cv-negative-text)
+}
+
+[data-color-vision-profile][data-theme-tone][data-high-contrast] {
+  --background-color-button-danger-rest: var(--cv-negative-emphasis);
+  --text-color-button-danger-rest: var(--text-color-on-emphasis);
+  --border-color-button-danger-rest: var(--text-color-on-emphasis)
+}
+
+[data-theme-source=github][data-theme-tone=dark][data-high-contrast][data-color-vision-profile]:where([data-dark-theme=dark_high_contrast]) {
+  --background-color-neutral-muted-on-emphasis: color-mix(in oklch, var(--background-color-emphasis) 75%, var(--text-color-default))
+}
+
+[data-color-vision-profile] {
+  --text-color-label-auburn-rest: var(--cv-data-1);
+  --background-color-label-auburn-rest: color-mix(in srgb, var(--cv-data-1) 2%, transparent);
+  --text-color-label-blue-rest: var(--cv-data-2);
+  --background-color-label-blue-rest: color-mix(in srgb, var(--cv-data-2) 2%, transparent);
+  --text-color-label-brown-rest: var(--cv-data-3);
+  --background-color-label-brown-rest: color-mix(in srgb, var(--cv-data-3) 2%, transparent);
+  --text-color-label-coral-rest: var(--cv-data-4);
+  --background-color-label-coral-rest: color-mix(in srgb, var(--cv-data-4) 2%, transparent);
+  --text-color-label-cyan-rest: var(--cv-data-5);
+  --background-color-label-cyan-rest: color-mix(in srgb, var(--cv-data-5) 2%, transparent);
+  --text-color-label-gray-rest: var(--cv-data-6);
+  --background-color-label-gray-rest: color-mix(in srgb, var(--cv-data-6) 2%, transparent);
+  --text-color-label-green-rest: var(--cv-data-7);
+  --background-color-label-green-rest: color-mix(in srgb, var(--cv-data-7) 2%, transparent);
+  --text-color-label-indigo-rest: var(--cv-data-8);
+  --background-color-label-indigo-rest: color-mix(in srgb, var(--cv-data-8) 2%, transparent);
+  --text-color-label-lemon-rest: var(--cv-data-9);
+  --background-color-label-lemon-rest: color-mix(in srgb, var(--cv-data-9) 2%, transparent);
+  --text-color-label-lime-rest: var(--cv-data-10);
+  --background-color-label-lime-rest: color-mix(in srgb, var(--cv-data-10) 2%, transparent);
+  --text-color-label-olive-rest: var(--cv-data-11);
+  --background-color-label-olive-rest: color-mix(in srgb, var(--cv-data-11) 2%, transparent);
+  --text-color-label-orange-rest: var(--cv-data-12);
+  --background-color-label-orange-rest: color-mix(in srgb, var(--cv-data-12) 2%, transparent);
+  --text-color-label-pine-rest: var(--cv-data-13);
+  --background-color-label-pine-rest: color-mix(in srgb, var(--cv-data-13) 2%, transparent);
+  --text-color-label-pink-rest: var(--cv-data-14);
+  --background-color-label-pink-rest: color-mix(in srgb, var(--cv-data-14) 2%, transparent);
+  --text-color-label-plum-rest: var(--cv-data-15);
+  --background-color-label-plum-rest: color-mix(in srgb, var(--cv-data-15) 2%, transparent);
+  --text-color-label-purple-rest: var(--cv-data-16);
+  --background-color-label-purple-rest: color-mix(in srgb, var(--cv-data-16) 2%, transparent);
+  --text-color-label-red-rest: var(--cv-data-17);
+  --background-color-label-red-rest: color-mix(in srgb, var(--cv-data-17) 2%, transparent);
+  --text-color-label-teal-rest: var(--cv-data-2);
+  --background-color-label-teal-rest: color-mix(in srgb, var(--cv-data-2) 2%, transparent);
+  --text-color-label-yellow-rest: var(--cv-data-4);
+  --background-color-label-yellow-rest: color-mix(in srgb, var(--cv-data-4) 2%, transparent);
+  --color-data-auburn-emphasis: var(--cv-data-1);
+  --color-data-auburn-muted: color-mix(in srgb, var(--cv-data-1) 8%, transparent);
+  --color-data-blue-emphasis: var(--cv-data-2);
+  --color-data-blue-muted: color-mix(in srgb, var(--cv-data-2) 8%, transparent);
+  --color-data-brown-emphasis: var(--cv-data-3);
+  --color-data-brown-muted: color-mix(in srgb, var(--cv-data-3) 8%, transparent);
+  --color-data-coral-emphasis: var(--cv-data-4);
+  --color-data-coral-muted: color-mix(in srgb, var(--cv-data-4) 8%, transparent);
+  --color-data-gray-emphasis: var(--cv-data-5);
+  --color-data-gray-muted: color-mix(in srgb, var(--cv-data-5) 8%, transparent);
+  --color-data-green-emphasis: var(--cv-data-6);
+  --color-data-green-muted: color-mix(in srgb, var(--cv-data-6) 8%, transparent);
+  --color-data-lemon-emphasis: var(--cv-data-7);
+  --color-data-lemon-muted: color-mix(in srgb, var(--cv-data-7) 8%, transparent);
+  --color-data-lime-emphasis: var(--cv-data-8);
+  --color-data-lime-muted: color-mix(in srgb, var(--cv-data-8) 8%, transparent);
+  --color-data-olive-emphasis: var(--cv-data-9);
+  --color-data-olive-muted: color-mix(in srgb, var(--cv-data-9) 8%, transparent);
+  --color-data-orange-emphasis: var(--cv-data-10);
+  --color-data-orange-muted: color-mix(in srgb, var(--cv-data-10) 8%, transparent);
+  --color-data-pine-emphasis: var(--cv-data-11);
+  --color-data-pine-muted: color-mix(in srgb, var(--cv-data-11) 8%, transparent);
+  --color-data-pink-emphasis: var(--cv-data-12);
+  --color-data-pink-muted: color-mix(in srgb, var(--cv-data-12) 8%, transparent);
+  --color-data-plum-emphasis: var(--cv-data-13);
+  --color-data-plum-muted: color-mix(in srgb, var(--cv-data-13) 8%, transparent);
+  --color-data-purple-emphasis: var(--cv-data-14);
+  --color-data-purple-muted: color-mix(in srgb, var(--cv-data-14) 8%, transparent);
+  --color-data-red-emphasis: var(--cv-data-15);
+  --color-data-red-muted: color-mix(in srgb, var(--cv-data-15) 8%, transparent);
+  --color-data-teal-emphasis: var(--cv-data-16);
+  --color-data-teal-muted: color-mix(in srgb, var(--cv-data-16) 8%, transparent);
+  --color-data-yellow-emphasis: var(--cv-data-17);
+  --color-data-yellow-muted: color-mix(in srgb, var(--cv-data-17) 8%, transparent)
+}
+
+[data-color-vision-profile] [data-timeline-bar] {
+  --cv-timeline-pattern-color: color-mix(in srgb, var(--text-color-on-emphasis) 55%, transparent);
+  background-image: var(--cv-timeline-category-pattern);
+  background-size: var(--cv-timeline-category-size,auto)
+}
+
+[data-color-vision-profile] [data-timeline-category=shell] {
+  --cv-timeline-category-pattern: repeating-linear-gradient(90deg, transparent 0 3px, var(--cv-timeline-pattern-color) 3px 4px)
+}
+
+[data-color-vision-profile] [data-timeline-category=read] {
+  --cv-timeline-category-pattern: repeating-linear-gradient(45deg, transparent 0 3px, var(--cv-timeline-pattern-color) 3px 4px)
+}
+
+[data-color-vision-profile] [data-timeline-category=edit] {
+  --cv-timeline-category-pattern: repeating-linear-gradient(-45deg, transparent 0 3px, var(--cv-timeline-pattern-color) 3px 4px)
+}
+
+[data-color-vision-profile] [data-timeline-category=mcp] {
+  --cv-timeline-category-pattern: repeating-linear-gradient(0deg, transparent 0 3px, var(--cv-timeline-pattern-color) 3px 4px)
+}
+
+[data-color-vision-profile] [data-timeline-category=agent] {
+  --cv-timeline-category-pattern: repeating-linear-gradient(90deg, transparent 0 2px, var(--cv-timeline-pattern-color) 2px 4px)
+}
+
+[data-color-vision-profile] [data-timeline-category=hook] {
+  --cv-timeline-category-pattern: radial-gradient(circle, var(--cv-timeline-pattern-color) 0 1px, transparent 1.5px);
+  --cv-timeline-category-size: 4px 4px
+}
+
+[data-color-vision-profile] [data-timeline-category=compaction] {
+  --cv-timeline-category-pattern: repeating-linear-gradient(45deg, transparent 0 4px, var(--cv-timeline-pattern-color) 4px 5px), repeating-linear-gradient(-45deg, transparent 0 4px, var(--cv-timeline-pattern-color) 4px 5px)
+}
+
+[data-color-vision-profile] [data-timeline-category=thinking] {
+  --cv-timeline-category-pattern: repeating-linear-gradient(0deg, transparent 0 2px, var(--cv-timeline-pattern-color) 2px 4px)
+}
+
+[data-color-vision-profile] [data-timeline-category=other] {
+  --cv-timeline-category-pattern: linear-gradient(45deg, var(--cv-timeline-pattern-color) 25%, transparent 25%), linear-gradient(-45deg, var(--cv-timeline-pattern-color) 25%, transparent 25%);
+  --cv-timeline-category-size: 4px 4px, 4px 4px
+}
+
+[data-color-vision-profile] [data-timeline-status=failed] {
+  background-image: repeating-linear-gradient(135deg, transparent 0 5px, var(--cv-timeline-pattern-color) 5px 7px), var(--cv-timeline-category-pattern);
+  background-size: auto, var(--cv-timeline-category-size,auto)
+}
+
+[data-theme-source][data-theme-tone=light][data-high-contrast] {
+  --high-contrast-control-affordance: #1f2328;
+  --text-color-muted: var(--high-contrast-control-affordance)
+}
+
+[data-theme-source][data-theme-tone=dark][data-high-contrast] {
+  --high-contrast-control-affordance: #f0f6fc;
+  --text-color-muted: var(--high-contrast-control-affordance)
+}
+
+[data-theme-source][data-theme-tone][data-high-contrast] {
+  --text-color-icon-muted: var(--text-color-muted);
+  --text-color-control-placeholder: var(--text-color-muted);
+  --text-color-control-icon: var(--text-color-muted);
+  --border-color-subtle-opaque: var(--text-color-muted);
+  --border-color-control-rest: var(--text-color-muted);
+  --border-color-control-emphasis: var(--text-color-muted);
+  --border-color-control-transparent-rest: var(--text-color-muted);
+  --border-color-control-transparent-hover: var(--text-color-muted);
+  --border-color-control-transparent-active: var(--text-color-muted);
+  --border-color-button-default-rest: var(--text-color-muted);
+  --border-color-button-default-hover: var(--text-color-muted);
+  --border-color-button-default-active: var(--text-color-muted);
+  --border-color-button-invisible-rest: var(--text-color-muted);
+  --border-color-button-invisible-hover: var(--text-color-muted)
+}
+
+:where([data-high-contrast]) :where(button[data-variant=primary],button[data-variant=danger]):not(:disabled):not([aria-disabled=true]):not([data-inactive=true]) {
+  box-shadow: 0 0 0 1px var(--high-contrast-control-affordance), var(--shadow-button-default-rest)
+}

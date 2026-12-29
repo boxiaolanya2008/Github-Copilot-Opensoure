@@ -1,1 +1,150 @@
-[data-sidebar-row]{border-radius:6px}[data-sidebar-bulk-selection-row][data-bulk-selected]:has(+[data-sidebar-bulk-selection-row][data-bulk-selected])>[data-sidebar-row]{border-bottom-right-radius:0!important;border-bottom-left-radius:0!important}[data-sidebar-bulk-selection-row][data-bulk-selected]:has(+[data-sidebar-bulk-selection-row]>[data-sidebar-row]:hover)>[data-sidebar-row]{border-bottom-right-radius:0!important;border-bottom-left-radius:0!important}[data-sidebar-bulk-selection-row]:has(>[data-sidebar-row]:hover):has(+[data-sidebar-bulk-selection-row][data-bulk-selected])>[data-sidebar-row]{border-bottom-right-radius:0!important;border-bottom-left-radius:0!important}[data-sidebar-bulk-selection-row][data-bulk-selected]:has(+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected])>[data-sidebar-row]{border-bottom-right-radius:0!important;border-bottom-left-radius:0!important}[data-sidebar-bulk-selection-row][data-bulk-selected]:has(+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child>[data-sidebar-row]:hover)>[data-sidebar-row]{border-bottom-right-radius:0!important;border-bottom-left-radius:0!important}[data-sidebar-bulk-selection-row]:has(>[data-sidebar-row]:hover):has(+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected])>[data-sidebar-row]{border-bottom-right-radius:0!important;border-bottom-left-radius:0!important}[data-sidebar-bulk-selection-row][data-bulk-selected]+[data-sidebar-bulk-selection-row][data-bulk-selected]>[data-sidebar-row]{border-top-left-radius:0!important;border-top-right-radius:0!important}[data-sidebar-bulk-selection-row]:has(>[data-sidebar-row]:hover)+[data-sidebar-bulk-selection-row][data-bulk-selected]>[data-sidebar-row]{border-top-left-radius:0!important;border-top-right-radius:0!important}[data-sidebar-bulk-selection-row][data-bulk-selected]+[data-sidebar-bulk-selection-row]:has(>[data-sidebar-row]:hover)>[data-sidebar-row]{border-top-left-radius:0!important;border-top-right-radius:0!important}[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected])+[data-sidebar-bulk-selection-row][data-bulk-selected]>[data-sidebar-row]{border-top-left-radius:0!important;border-top-right-radius:0!important}[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child>[data-sidebar-row]:hover)+[data-sidebar-bulk-selection-row][data-bulk-selected]>[data-sidebar-row]{border-top-left-radius:0!important;border-top-right-radius:0!important}[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected])+[data-sidebar-bulk-selection-row]:has(>[data-sidebar-row]:hover)>[data-sidebar-row]{border-top-left-radius:0!important;border-top-right-radius:0!important}[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]):has(+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected]) [data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]>[data-sidebar-row]{border-bottom-right-radius:0!important;border-bottom-left-radius:0!important}[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]):has(+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child>[data-sidebar-row]:hover) [data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]>[data-sidebar-row]{border-bottom-right-radius:0!important;border-bottom-left-radius:0!important}[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child>[data-sidebar-row]:hover):has(+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected]) [data-sidebar-bulk-selection-row]:last-child>[data-sidebar-row]{border-bottom-right-radius:0!important;border-bottom-left-radius:0!important}[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]):has(+[data-sidebar-bulk-selection-row][data-bulk-selected]) [data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]>[data-sidebar-row]{border-bottom-right-radius:0!important;border-bottom-left-radius:0!important}[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]):has(+[data-sidebar-bulk-selection-row]>[data-sidebar-row]:hover) [data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]>[data-sidebar-row]{border-bottom-right-radius:0!important;border-bottom-left-radius:0!important}[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child>[data-sidebar-row]:hover):has(+[data-sidebar-bulk-selection-row][data-bulk-selected]) [data-sidebar-bulk-selection-row]:last-child>[data-sidebar-row]{border-bottom-right-radius:0!important;border-bottom-left-radius:0!important}[data-sidebar-bulk-selection-row][data-bulk-selected]+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected]>[data-sidebar-row]{border-top-left-radius:0!important;border-top-right-radius:0!important}[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected])+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected]>[data-sidebar-row]{border-top-left-radius:0!important;border-top-right-radius:0!important}[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child>[data-sidebar-row]:hover)+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected]>[data-sidebar-row]{border-top-left-radius:0!important;border-top-right-radius:0!important}[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected])+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child:has(>[data-sidebar-row]:hover)>[data-sidebar-row]{border-top-left-radius:0!important;border-top-right-radius:0!important}[data-sidebar-bulk-selection-row]:has(>[data-sidebar-row]:hover)+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected]>[data-sidebar-row]{border-top-left-radius:0!important;border-top-right-radius:0!important}[data-sidebar-bulk-selection-row][data-bulk-selected]+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child:has(>[data-sidebar-row]:hover)>[data-sidebar-row]{border-top-left-radius:0!important;border-top-right-radius:0!important}@property --sidebar-scroll-mask-top{syntax:"<length>";inherits:false;initial-value:0}@property --sidebar-scroll-mask-bottom{syntax:"<length>";inherits:false;initial-value:0}[data-sidebar-scroll-mask]{-webkit-mask-image:linear-gradient(to bottom, transparent, black var(--sidebar-scroll-mask-top), black calc(100% - var(--sidebar-scroll-mask-bottom)), transparent);-webkit-mask-image:linear-gradient(to bottom, transparent, black var(--sidebar-scroll-mask-top), black calc(100% - var(--sidebar-scroll-mask-bottom)), transparent);mask-image:linear-gradient(to bottom, transparent, black var(--sidebar-scroll-mask-top), black calc(100% - var(--sidebar-scroll-mask-bottom)), transparent);transition:--sidebar-scroll-mask-top .15s ease-out,--sidebar-scroll-mask-bottom .15s ease-out}[data-sidebar-scroll-mask][data-fade-top]{--sidebar-scroll-mask-top:var(--sidebar-scroll-fade-size)}[data-sidebar-scroll-mask][data-fade-bottom]{--sidebar-scroll-mask-bottom:var(--sidebar-scroll-fade-size)}
+[data-sidebar-row] {
+  border-radius: 6px
+}
+
+[data-sidebar-bulk-selection-row][data-bulk-selected]:has(+[data-sidebar-bulk-selection-row][data-bulk-selected])>[data-sidebar-row] {
+  border-bottom-right-radius: 0!important;
+  border-bottom-left-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-row][data-bulk-selected]:has(+[data-sidebar-bulk-selection-row]>[data-sidebar-row]:hover)>[data-sidebar-row] {
+  border-bottom-right-radius: 0!important;
+  border-bottom-left-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-row]:has(>[data-sidebar-row]:hover):has(+[data-sidebar-bulk-selection-row][data-bulk-selected])>[data-sidebar-row] {
+  border-bottom-right-radius: 0!important;
+  border-bottom-left-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-row][data-bulk-selected]:has(+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected])>[data-sidebar-row] {
+  border-bottom-right-radius: 0!important;
+  border-bottom-left-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-row][data-bulk-selected]:has(+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child>[data-sidebar-row]:hover)>[data-sidebar-row] {
+  border-bottom-right-radius: 0!important;
+  border-bottom-left-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-row]:has(>[data-sidebar-row]:hover):has(+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected])>[data-sidebar-row] {
+  border-bottom-right-radius: 0!important;
+  border-bottom-left-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-row][data-bulk-selected]+[data-sidebar-bulk-selection-row][data-bulk-selected]>[data-sidebar-row] {
+  border-top-left-radius: 0!important;
+  border-top-right-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-row]:has(>[data-sidebar-row]:hover)+[data-sidebar-bulk-selection-row][data-bulk-selected]>[data-sidebar-row] {
+  border-top-left-radius: 0!important;
+  border-top-right-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-row][data-bulk-selected]+[data-sidebar-bulk-selection-row]:has(>[data-sidebar-row]:hover)>[data-sidebar-row] {
+  border-top-left-radius: 0!important;
+  border-top-right-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected])+[data-sidebar-bulk-selection-row][data-bulk-selected]>[data-sidebar-row] {
+  border-top-left-radius: 0!important;
+  border-top-right-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child>[data-sidebar-row]:hover)+[data-sidebar-bulk-selection-row][data-bulk-selected]>[data-sidebar-row] {
+  border-top-left-radius: 0!important;
+  border-top-right-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected])+[data-sidebar-bulk-selection-row]:has(>[data-sidebar-row]:hover)>[data-sidebar-row] {
+  border-top-left-radius: 0!important;
+  border-top-right-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]):has(+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected]) [data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]>[data-sidebar-row] {
+  border-bottom-right-radius: 0!important;
+  border-bottom-left-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]):has(+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child>[data-sidebar-row]:hover) [data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]>[data-sidebar-row] {
+  border-bottom-right-radius: 0!important;
+  border-bottom-left-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child>[data-sidebar-row]:hover):has(+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected]) [data-sidebar-bulk-selection-row]:last-child>[data-sidebar-row] {
+  border-bottom-right-radius: 0!important;
+  border-bottom-left-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]):has(+[data-sidebar-bulk-selection-row][data-bulk-selected]) [data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]>[data-sidebar-row] {
+  border-bottom-right-radius: 0!important;
+  border-bottom-left-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]):has(+[data-sidebar-bulk-selection-row]>[data-sidebar-row]:hover) [data-sidebar-bulk-selection-row]:last-child[data-bulk-selected]>[data-sidebar-row] {
+  border-bottom-right-radius: 0!important;
+  border-bottom-left-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child>[data-sidebar-row]:hover):has(+[data-sidebar-bulk-selection-row][data-bulk-selected]) [data-sidebar-bulk-selection-row]:last-child>[data-sidebar-row] {
+  border-bottom-right-radius: 0!important;
+  border-bottom-left-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-row][data-bulk-selected]+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected]>[data-sidebar-row] {
+  border-top-left-radius: 0!important;
+  border-top-right-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected])+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected]>[data-sidebar-row] {
+  border-top-left-radius: 0!important;
+  border-top-right-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child>[data-sidebar-row]:hover)+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected]>[data-sidebar-row] {
+  border-top-left-radius: 0!important;
+  border-top-right-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-block]:has([data-sidebar-bulk-selection-row]:last-child[data-bulk-selected])+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child:has(>[data-sidebar-row]:hover)>[data-sidebar-row] {
+  border-top-left-radius: 0!important;
+  border-top-right-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-row]:has(>[data-sidebar-row]:hover)+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child[data-bulk-selected]>[data-sidebar-row] {
+  border-top-left-radius: 0!important;
+  border-top-right-radius: 0!important
+}
+
+[data-sidebar-bulk-selection-row][data-bulk-selected]+[data-sidebar-bulk-selection-block] [data-sidebar-bulk-selection-row]:first-child:has(>[data-sidebar-row]:hover)>[data-sidebar-row] {
+  border-top-left-radius: 0!important;
+  border-top-right-radius: 0!important
+}
+
+@property --sidebar-scroll-mask-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0
+}
+
+@property --sidebar-scroll-mask-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0
+}
+
+[data-sidebar-scroll-mask] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--sidebar-scroll-mask-top), black calc(100% - var(--sidebar-scroll-mask-bottom)), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black var(--sidebar-scroll-mask-top), black calc(100% - var(--sidebar-scroll-mask-bottom)), transparent);
+  mask-image: linear-gradient(to bottom, transparent, black var(--sidebar-scroll-mask-top), black calc(100% - var(--sidebar-scroll-mask-bottom)), transparent);
+  transition: --sidebar-scroll-mask-top .15s ease-out,--sidebar-scroll-mask-bottom .15s ease-out
+}
+
+[data-sidebar-scroll-mask][data-fade-top] {
+  --sidebar-scroll-mask-top: var(--sidebar-scroll-fade-size)
+}
+
+[data-sidebar-scroll-mask][data-fade-bottom] {
+  --sidebar-scroll-mask-bottom: var(--sidebar-scroll-fade-size)
+}

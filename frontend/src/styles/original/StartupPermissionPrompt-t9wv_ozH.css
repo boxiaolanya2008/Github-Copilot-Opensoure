@@ -1,1 +1,11 @@
-.coordinator-event-text{font-size:var(--text-body-medium)}.coordinator-event-text [data-collapsible-panel-clip-state],.coordinator-event-text [data-coordinator-event-typography=default]{font-size:var(--text-body-ui)}.coordinator-event-text :where(.text-body-ui,.\!text-body-ui,.text-body-small,.text-body-medium,.text-caption):not(:where(.font-mono,.font-mono *,pre,pre *,code,code *,kbd,kbd *,[data-coordinator-event-ancillary],[data-coordinator-event-ancillary] *,[data-collapsible-panel-clip-state],[data-collapsible-panel-clip-state] *,[data-coordinator-event-typography=default],[data-coordinator-event-typography=default] *)){font-size:var(--text-body-medium)!important}
+.coordinator-event-text {
+  font-size: var(--text-body-medium)
+}
+
+.coordinator-event-text [data-collapsible-panel-clip-state],.coordinator-event-text [data-coordinator-event-typography=default] {
+  font-size: var(--text-body-ui)
+}
+
+.coordinator-event-text :where(.text-body-ui,.\!text-body-ui,.text-body-small,.text-body-medium,.text-caption):not(:where(.font-mono,.font-mono *,pre,pre *,code,code *,kbd,kbd *,[data-coordinator-event-ancillary],[data-coordinator-event-ancillary] *,[data-collapsible-panel-clip-state],[data-collapsible-panel-clip-state] *,[data-coordinator-event-typography=default],[data-coordinator-event-typography=default] *)) {
+  font-size: var(--text-body-medium)!important
+}

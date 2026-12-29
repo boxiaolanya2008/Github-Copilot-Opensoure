@@ -1,1 +1,38 @@
-._centeredContent_1on8c_7{padding-inline:max(1rem,50% - 28.125rem)}._centeredPlaceholder_1on8c_12{left:max(1rem,50% - 28.125rem)}._writingSpace_1on8c_19 [data-rc-consumer=canvas-markdown-editor] [contenteditable=true]:after,._writingSpace_1on8c_19 [data-canvas-markdown-preview-scroller]:after{content:"";pointer-events:none;height:16rem;display:block}._writingSpace_1on8c_19 .cm-content{padding-bottom:16rem}._sectionRhythm_1on8c_35>[data-canvas-section-id]{margin-top:12px}:is(._sectionRhythm_1on8c_35>[data-canvas-section-has-heading]:has([data-canvas-section-placeholder]),._sectionRhythm_1on8c_35>[data-canvas-section-id]:has(:is(h1,h2,h3,h4,h5,h6))){margin-top:24px}._sectionRhythm_1on8c_35>[data-canvas-section-id]:first-child,._sectionRhythm_1on8c_35>[data-markdown-comment-layer]+[data-canvas-section-id]{margin-top:0}._surface_jqw8x_1[data-markdown-task-dragging],._surface_jqw8x_1[data-markdown-task-dragging] *,._surface_jqw8x_1[data-markdown-task-dragging] li[role=checkbox][aria-checked],._surface_jqw8x_1[data-markdown-task-dragging] li[data-task-interactive]>[role=checkbox],._surface_jqw8x_1[data-markdown-task-dragging] li[role=checkbox][aria-checked]:before,._surface_jqw8x_1[data-markdown-task-dragging] li[role=checkbox][aria-checked]:after{cursor:grabbing}._surface_jqw8x_1 [data-markdown-task-drag-origin]{opacity:.5}
+._centeredContent_1on8c_7 {
+  padding-inline: max(1rem,50% - 28.125rem)
+}
+
+._centeredPlaceholder_1on8c_12 {
+  left: max(1rem,50% - 28.125rem)
+}
+
+._writingSpace_1on8c_19 [data-rc-consumer=canvas-markdown-editor] [contenteditable=true]:after,._writingSpace_1on8c_19 [data-canvas-markdown-preview-scroller]:after {
+  content: "";
+  pointer-events: none;
+  height: 16rem;
+  display: block
+}
+
+._writingSpace_1on8c_19 .cm-content {
+  padding-bottom: 16rem
+}
+
+._sectionRhythm_1on8c_35>[data-canvas-section-id] {
+  margin-top: 12px
+}
+
+:is(._sectionRhythm_1on8c_35>[data-canvas-section-has-heading]:has([data-canvas-section-placeholder]),._sectionRhythm_1on8c_35>[data-canvas-section-id]:has(:is(h1,h2,h3,h4,h5,h6))) {
+  margin-top: 24px
+}
+
+._sectionRhythm_1on8c_35>[data-canvas-section-id]:first-child,._sectionRhythm_1on8c_35>[data-markdown-comment-layer]+[data-canvas-section-id] {
+  margin-top: 0
+}
+
+._surface_jqw8x_1[data-markdown-task-dragging],._surface_jqw8x_1[data-markdown-task-dragging] *,._surface_jqw8x_1[data-markdown-task-dragging] li[role=checkbox][aria-checked],._surface_jqw8x_1[data-markdown-task-dragging] li[data-task-interactive]>[role=checkbox],._surface_jqw8x_1[data-markdown-task-dragging] li[role=checkbox][aria-checked]:before,._surface_jqw8x_1[data-markdown-task-dragging] li[role=checkbox][aria-checked]:after {
+  cursor: grabbing
+}
+
+._surface_jqw8x_1 [data-markdown-task-drag-origin] {
+  opacity: .5
+}

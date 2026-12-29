@@ -1,1 +1,57 @@
-._behind_a4omp_1{-webkit-mask-position:bottom;mask-position:bottom;-webkit-mask-size:cover;mask-size:cover;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}._track_a4omp_8{transform:translateY(var(--flake-rest));opacity:var(--flake-opacity)}._snow_a4omp_13[data-started] ._track_a4omp_8{animation:_fall_a4omp_1 var(--flake-fall) linear var(--flake-fall-offset) infinite;animation-play-state:paused}._snow_a4omp_13[data-started] ._flake_a4omp_18{animation:_sway_a4omp_1 var(--flake-sway) ease-in-out var(--flake-sway-offset) infinite alternate;animation-play-state:paused}._snow_a4omp_13[data-running] :is(._track_a4omp_8,._flake_a4omp_18){animation-play-state:running}@keyframes _fall_a4omp_1{0%{opacity:0;transform:translateY(-8px)}12%{opacity:var(--flake-opacity)}86%{opacity:var(--flake-opacity)}to{opacity:0;transform:translateY(100%)}}@keyframes _sway_a4omp_1{0%{transform:translateX(var(--flake-drift)) rotate(-8deg)}to{transform:translateX(calc(-1 * var(--flake-drift))) rotate(8deg)}}
+._behind_a4omp_1 {
+  -webkit-mask-position: bottom;
+  mask-position: bottom;
+  -webkit-mask-size: cover;
+  mask-size: cover;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat
+}
+
+._track_a4omp_8 {
+  transform: translateY(var(--flake-rest));
+  opacity: var(--flake-opacity)
+}
+
+._snow_a4omp_13[data-started] ._track_a4omp_8 {
+  animation: _fall_a4omp_1 var(--flake-fall) linear var(--flake-fall-offset) infinite;
+  animation-play-state: paused
+}
+
+._snow_a4omp_13[data-started] ._flake_a4omp_18 {
+  animation: _sway_a4omp_1 var(--flake-sway) ease-in-out var(--flake-sway-offset) infinite alternate;
+  animation-play-state: paused
+}
+
+._snow_a4omp_13[data-running] :is(._track_a4omp_8,._flake_a4omp_18) {
+  animation-play-state: running
+}
+
+@keyframes _fall_a4omp_1 {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px)
+  }
+
+  12% {
+    opacity: var(--flake-opacity)
+  }
+
+  86% {
+    opacity: var(--flake-opacity)
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(100%)
+  }
+}
+
+@keyframes _sway_a4omp_1 {
+  0% {
+    transform: translateX(var(--flake-drift)) rotate(-8deg)
+  }
+
+  to {
+    transform: translateX(calc(-1 * var(--flake-drift))) rotate(8deg)
+  }
+}

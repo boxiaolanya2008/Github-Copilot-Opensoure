@@ -2,10 +2,16 @@ import { useMemo, useState } from 'react';
 import { SETTINGS_TABS, SETTINGS_SECTION_META, type SettingsTabMeta } from '@shared/domain/settings';
 import { CloseIcon, SearchIcon, SettingsTabIcon } from './SettingsIcons';
 
+export interface SettingsAccountSummary {
+  name: string;
+  avatarUrl: string;
+}
+
 export interface SettingsSidebarProps {
   activeTab: string;
   onSelectTab: (tab: string) => void;
   onSkipToContent: () => void;
+  user?: SettingsAccountSummary;
 }
 
 function matchesQuery(tab: SettingsTabMeta, query: string): boolean {
@@ -25,12 +31,33 @@ function matchesQuery(tab: SettingsTabMeta, query: string): boolean {
   return tokens.every((token) => haystack.includes(token));
 }
 
-export function SettingsSidebar({ activeTab, onSelectTab, onSkipToContent }: SettingsSidebarProps) {
+export function SettingsSidebar({ activeTab, onSelectTab, onSkipToContent, user }: SettingsSidebarProps) {
   const [query, setQuery] = useState('');
   const visibleTabs = useMemo(() => SETTINGS_TABS.filter((tab) => matchesQuery(tab, query)), [query]);
+  const accountLabel = user?.name ?? '';
+  const hasAccount = Boolean(accountLabel || user?.avatarUrl);
 
   return (
     <nav aria-label="Settings" className="flex w-[240px] shrink-0 flex-col border-r border-muted pt-3 select-none">
+      {hasAccount && user && (
+        <button
+          type="button"
+          onClick={() => onSelectTab('account')}
+          aria-label={`${accountLabel || 'Account'}, open account settings`}
+          className="mx-3 mb-2 flex h-11 cursor-pointer items-center gap-2.5 rounded-medium px-2 py-2 text-left hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+        >
+          <span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-body-small font-semibold text-default">
+            {user.avatarUrl ? (
+              <img className="size-full object-cover" alt="" width={28} height={28} src={user.avatarUrl} />
+            ) : (
+              <span aria-hidden="true">{(accountLabel || 'G').slice(0, 1).toUpperCase()}</span>
+            )}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-body-small font-medium text-default">
+            {accountLabel || 'Account'}
+          </span>
+        </button>
+      )}
       <div className="px-3 pb-3">
         <div className="relative">
           <span

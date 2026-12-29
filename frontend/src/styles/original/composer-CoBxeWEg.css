@@ -1,1 +1,53 @@
-._box_15krb_17,._row_15krb_18{--inset:calc(var(--spacing) * 2);--control:calc(var(--spacing) * 7);--icon:calc(var(--spacing) * 4);--trigger-padding:calc(var(--spacing) * 2)}._box_15krb_17{padding:calc(var(--inset) - 1px)}._row_15krb_18{border-inline:var(--edge-width,1px) solid transparent;padding-inline:calc(var(--inset) - var(--trigger-padding) + (var(--control) - var(--icon)) / 2 - 1px) calc(var(--inset) - 1px)}@media (forced-colors:active){._row_15krb_18{border-inline-color:canvas}}._fits_1v2cx_6{flex-wrap:nowrap}._fits_1v2cx_6[data-fit-wraps],._fits_1v2cx_6[data-fit-wraps] *{flex-wrap:wrap}._fits_1v2cx_6:not([data-fit-wraps]) *{flex-wrap:nowrap}._fits_1v2cx_6[data-fit-hide~=hint] [data-fit~=hint],._fits_1v2cx_6[data-fit-hide~=qualifier] [data-fit~=qualifier],._fits_1v2cx_6[data-fit-hide~=label] [data-fit~=label],._fits_1v2cx_6:not([data-fit-hide~=label]) [data-fit~=icon]{display:none}._fits_1v2cx_6 [data-fit~=name]{max-width:var(--fit-name-cap)}._fits_1v2cx_6 [data-fit~=hint]{white-space:nowrap}._fits_1v2cx_6[data-fit-measuring]{width:max-content}._fits_1v2cx_6[data-fit-measuring] [data-fit~=name]{max-width:none}
+._box_15krb_17,._row_15krb_18 {
+  --inset: calc(var(--spacing) * 2);
+  --control: calc(var(--spacing) * 7);
+  --icon: calc(var(--spacing) * 4);
+  --trigger-padding: calc(var(--spacing) * 2)
+}
+
+._box_15krb_17 {
+  padding: calc(var(--inset) - 1px)
+}
+
+._row_15krb_18 {
+  border-inline: var(--edge-width,1px) solid transparent;
+  padding-inline: calc(var(--inset) - var(--trigger-padding) + (var(--control) - var(--icon)) / 2 - 1px) calc(var(--inset) - 1px)
+}
+
+@media (forced-colors:active) {
+  ._row_15krb_18 {
+    border-inline-color: canvas
+  }
+}
+
+._fits_1v2cx_6 {
+  flex-wrap: nowrap
+}
+
+._fits_1v2cx_6[data-fit-wraps],._fits_1v2cx_6[data-fit-wraps] * {
+  flex-wrap: wrap
+}
+
+._fits_1v2cx_6:not([data-fit-wraps]) * {
+  flex-wrap: nowrap
+}
+
+._fits_1v2cx_6[data-fit-hide~=hint] [data-fit~=hint],._fits_1v2cx_6[data-fit-hide~=qualifier] [data-fit~=qualifier],._fits_1v2cx_6[data-fit-hide~=label] [data-fit~=label],._fits_1v2cx_6:not([data-fit-hide~=label]) [data-fit~=icon] {
+  display: none
+}
+
+._fits_1v2cx_6 [data-fit~=name] {
+  max-width: var(--fit-name-cap)
+}
+
+._fits_1v2cx_6 [data-fit~=hint] {
+  white-space: nowrap
+}
+
+._fits_1v2cx_6[data-fit-measuring] {
+  width: max-content
+}
+
+._fits_1v2cx_6[data-fit-measuring] [data-fit~=name] {
+  max-width: none
+}

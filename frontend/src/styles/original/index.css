@@ -1,8 +1,17 @@
 /* Import order mirrors the original bundle's stylesheet order (index-B8EZvXZE.js deps and runtime <link> order in the desktop app).
    App-qt0aIhk0.css keeps its Tailwind theme tokens in @layer theme; main-DsiH8pLb.css maps the app semantic tokens to Primer
-   --bgColor-* / --fgColor-* on the unlayered [data-theme-source=github] selector, so unlayered rules win over the layered defaults. */
-@import './App-qt0aIhk0.css';
-@import './main-DsiH8pLb.css';
+   --bgColor-* / --fgColor-* on the unlayered [data-theme-source=github] selector, so unlayered rules win over the layered defaults.
+   The two largest stylesheets are split into ordered parts so each part can be read and reformatted independently. */
+@import './App-qt0aIhk0.part1.css';
+@import './App-qt0aIhk0.part2.css';
+@import './App-qt0aIhk0.part3.css';
+@import './App-qt0aIhk0.part4.css';
+@import './App-qt0aIhk0.part5.css';
+@import './App-qt0aIhk0.part6.css';
+@import './App-qt0aIhk0.part7.css';
+@import './App-qt0aIhk0.part8.css';
+@import './main-DsiH8pLb.part1.css';
+@import './main-DsiH8pLb.part2.css';
 @import './button-group-DiUIKMiU.css';
 @import './katex-B-Q3nfDX.css';
 @import './run-CoxA8VCs.css';

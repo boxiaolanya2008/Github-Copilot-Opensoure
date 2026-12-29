@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { createPortal } from 'react-dom';
+import { useNavigate, type Location } from 'react-router-dom';
 import { SETTINGS_TABS } from '@shared/domain/settings';
 import {
   loadSettings,
   startSettingsEventSync,
   useSettingsState,
 } from '@/stores/settingsStore';
+import { useSidebarData } from '@/shell/useSidebarData';
 import { SettingsSidebar } from '@/features/settings/SettingsSidebar';
 import { CloseIcon } from '@/features/settings/SettingsIcons';
 import { InlineBanner } from '@/features/settings/SettingsControls';
@@ -26,6 +28,34 @@ import {
 } from '@/features/settings/views/OtherSettingsViews';
 
 const TAB_LABELS: Record<string, string> = Object.fromEntries(SETTINGS_TABS.map((tab) => [tab.tab, tab.label]));
+const ACTIVE_TAB_STORAGE_KEY = 'copilot:settings:active-tab';
+const KEYBOARD_SCROLL_STEP = 40;
+const KEYBOARD_SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End']);
+
+function readStoredTab(): string {
+  try {
+    const stored = window.localStorage.getItem(ACTIVE_TAB_STORAGE_KEY);
+    if (stored && TAB_LABELS[stored]) return stored;
+  } catch {
+    // Storage can be unavailable in restricted webviews; fall back to General.
+  }
+  return 'general';
+}
+
+function storeTab(tab: string): void {
+  try {
+    window.localStorage.setItem(ACTIVE_TAB_STORAGE_KEY, tab);
+  } catch {
+    // Ignore persistence failures; the selected tab still works for this session.
+  }
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
 
 function renderTabView(tab: string) {
   switch (tab) {
@@ -60,35 +90,132 @@ function renderTabView(tab: string) {
   }
 }
 
-export default function SettingsPage() {
+export interface SettingsPageProps {
+  backgroundLocation?: Location | null;
+}
+
+export default function SettingsPage({ backgroundLocation = null }: SettingsPageProps) {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('general');
+  const [activeTab, setActiveTab] = useState<string>(readStoredTab);
   const scrollRef = useRef<HTMLElement | null>(null);
+  const layerRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const error = useSettingsState((state) => state.error);
   const loaded = useSettingsState((state) => state.loaded);
+  const { user } = useSidebarData();
 
   useEffect(() => {
     startSettingsEventSync();
     void loadSettings();
   }, []);
 
-  useEffect(() => {
-    const handler = (event: Event) => {
-      const detail = (event as CustomEvent<string>).detail;
-      if (typeof detail === 'string' && TAB_LABELS[detail]) setActiveTab(detail);
-    };
-    window.addEventListener('copilot:open-settings-tab', handler);
-    return () => window.removeEventListener('copilot:open-settings-tab', handler);
+  const selectTab = useCallback((tab: string) => {
+    if (!TAB_LABELS[tab]) return;
+    setActiveTab(tab);
+    storeTab(tab);
   }, []);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 });
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (typeof detail === 'string' && TAB_LABELS[detail]) selectTab(detail);
+    };
+    window.addEventListener('copilot:open-settings-tab', handler);
+    return () => window.removeEventListener('copilot:open-settings-tab', handler);
+  }, [selectTab]);
+
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    scroller.scrollTop = 0;
   }, [activeTab]);
 
   const close = useCallback(() => {
-    if (window.history.length > 1) navigate(-1);
-    else navigate('/');
-  }, [navigate]);
+    const historyState = window.history.state as { idx?: number } | null;
+    const historyIndex = typeof historyState?.idx === 'number' ? historyState.idx : 0;
+    if (historyIndex > 0) {
+      navigate(-1);
+      return;
+    }
+    const fallbackPath = backgroundLocation
+      ? `${backgroundLocation.pathname}${backgroundLocation.search}${backgroundLocation.hash}`
+      : '/';
+    navigate(fallbackPath || '/', { replace: true });
+  }, [navigate, backgroundLocation]);
+
+  useEffect(() => {
+    const previousActive = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const root = document.documentElement;
+    const body = document.body;
+    const previousRootOverflow = root.style.overflow;
+    const previousBodyOverflow = body.style.overflow;
+    root.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    root.setAttribute('data-settings-modal-open', '');
+    dialogRef.current?.focus({ preventScroll: true });
+    return () => {
+      root.style.overflow = previousRootOverflow;
+      body.style.overflow = previousBodyOverflow;
+      root.removeAttribute('data-settings-modal-open');
+      if (previousActive?.isConnected) previousActive.focus({ preventScroll: true });
+    };
+  }, []);
+
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+    const handleWheel = (event: WheelEvent) => {
+      const scroller = scrollRef.current;
+      if (!scroller) return;
+      const target = event.target;
+      if (target instanceof Node && scroller.contains(target)) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.clientHeight : 1;
+      event.preventDefault();
+      scroller.scrollTop += event.deltaY * unit;
+    };
+    layer.addEventListener('wheel', handleWheel, { passive: false });
+    return () => layer.removeEventListener('wheel', handleWheel);
+  }, []);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+        return;
+      }
+      if (!KEYBOARD_SCROLL_KEYS.has(event.key) || isEditableTarget(event.target)) return;
+      const scroller = scrollRef.current;
+      if (!scroller) return;
+      const pageStep = Math.max(scroller.clientHeight * 0.85, 80);
+      switch (event.key) {
+        case 'ArrowDown':
+          scroller.scrollTop += KEYBOARD_SCROLL_STEP;
+          break;
+        case 'ArrowUp':
+          scroller.scrollTop -= KEYBOARD_SCROLL_STEP;
+          break;
+        case 'PageDown':
+          scroller.scrollTop += pageStep;
+          break;
+        case 'PageUp':
+          scroller.scrollTop -= pageStep;
+          break;
+        case 'Home':
+          scroller.scrollTop = 0;
+          break;
+        case 'End':
+          scroller.scrollTop = scroller.scrollHeight;
+          break;
+        default:
+          return;
+      }
+      event.preventDefault();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [close]);
 
   const skipToContent = useCallback(() => {
     scrollRef.current?.focus();
@@ -96,17 +223,35 @@ export default function SettingsPage() {
 
   const title = useMemo(() => TAB_LABELS[activeTab] ?? 'Settings', [activeTab]);
 
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-overlay-inset p-4">
+  return createPortal(
+    <div
+      ref={layerRef}
+      data-settings-layer=""
+      className="fixed inset-0 z-dialog flex items-center justify-center p-4"
+    >
       <div
+        data-settings-backdrop=""
+        aria-hidden="true"
+        className="absolute inset-0 bg-[var(--background-color-overlay-backdrop)]"
+        onClick={close}
+      />
+      <div
+        ref={dialogRef}
         data-settings-dialog-root=""
         aria-label="Settings"
         role="dialog"
-        aria-modal="false"
-        className="flex h-[min(760px,calc(100vh-4rem))] !w-[min(920px,calc(100vw-4rem))] flex-col overflow-hidden rounded-large border border-overlay bg-overlay shadow-medium"
+        aria-modal="true"
+        tabIndex={-1}
+        style={{ height: 'min(760px, calc(100vh - 4rem))' }}
+        className="relative flex !w-[min(920px,calc(100vw-4rem))] flex-col overflow-hidden rounded-large border border-overlay surface-overlay shadow-floating-medium outline-none"
       >
         <div data-settings-content-root="" className="relative flex h-full min-h-0">
-          <SettingsSidebar activeTab={activeTab} onSelectTab={setActiveTab} onSkipToContent={skipToContent} />
+          <SettingsSidebar
+            activeTab={activeTab}
+            onSelectTab={selectTab}
+            onSkipToContent={skipToContent}
+            user={user}
+          />
           <div className="relative flex flex-1 flex-col overflow-hidden">
             <div
               data-settings-topbar=""
@@ -149,6 +294,7 @@ export default function SettingsPage() {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

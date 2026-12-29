@@ -1,1 +1,74 @@
-._listRow_cnftv_1,._tableRow_cnftv_2>:first-child,._boardTimestamp_cnftv_3{position:relative}._listRow_cnftv_1:before,._tableRow_cnftv_2>:first-child:before,._boardTimestamp_cnftv_3:before{content:"";pointer-events:none;background:var(--background-color-accent-emphasis);opacity:0;z-index:1;border-radius:50%;width:6px;height:6px;position:absolute;left:8px;translate:-50%}._listRow_cnftv_1:before{top:calc(var(--list-row-padding-y,calc(var(--spacing) * 3)) + var(--spacing) + 5px)}._tableRow_cnftv_2>:first-child:before,._boardTimestamp_cnftv_3:before{top:50%;translate:-50% -50%}._boardTimestamp_cnftv_3{pointer-events:none}._listRow_cnftv_1:has([data-github-read-tracking]){padding-left:16px}._boardCard_cnftv_43:has([data-github-read-tracking]) ._boardTimestamp_cnftv_3{padding-left:16px}._listRow_cnftv_1:has([data-github-read-tracking]) h3{font-weight:400}._tableRow_cnftv_2:has([data-github-read-tracking]) [data-github-item-title]{font-weight:400}._boardCard_cnftv_43:has([data-github-read-tracking]) ._boardTitle_cnftv_49{font-weight:400}._listRow_cnftv_1:has([data-github-unread]) h3{font-weight:500}._tableRow_cnftv_2:has([data-github-unread]) [data-github-item-title]{font-weight:500}._boardCard_cnftv_43:has([data-github-unread]) ._boardTitle_cnftv_49{font-weight:500}._listRow_cnftv_1:has([data-github-unread]):before{opacity:1}._tableRow_cnftv_2:has([data-github-unread])>:first-child:before{opacity:1}._boardCard_cnftv_43:has([data-github-unread]) ._boardTimestamp_cnftv_3:before{opacity:1}
+._listRow_cnftv_1,._tableRow_cnftv_2>:first-child,._boardTimestamp_cnftv_3 {
+  position: relative
+}
+
+._listRow_cnftv_1:before,._tableRow_cnftv_2>:first-child:before,._boardTimestamp_cnftv_3:before {
+  content: "";
+  pointer-events: none;
+  background: var(--background-color-accent-emphasis);
+  opacity: 0;
+  z-index: 1;
+  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  position: absolute;
+  left: 8px;
+  translate: -50%
+}
+
+._listRow_cnftv_1:before {
+  top: calc(var(--list-row-padding-y,calc(var(--spacing) * 3)) + var(--spacing) + 5px)
+}
+
+._tableRow_cnftv_2>:first-child:before,._boardTimestamp_cnftv_3:before {
+  top: 50%;
+  translate: -50% -50%
+}
+
+._boardTimestamp_cnftv_3 {
+  pointer-events: none
+}
+
+._listRow_cnftv_1:has([data-github-read-tracking]) {
+  padding-left: 16px
+}
+
+._boardCard_cnftv_43:has([data-github-read-tracking]) ._boardTimestamp_cnftv_3 {
+  padding-left: 16px
+}
+
+._listRow_cnftv_1:has([data-github-read-tracking]) h3 {
+  font-weight: 400
+}
+
+._tableRow_cnftv_2:has([data-github-read-tracking]) [data-github-item-title] {
+  font-weight: 400
+}
+
+._boardCard_cnftv_43:has([data-github-read-tracking]) ._boardTitle_cnftv_49 {
+  font-weight: 400
+}
+
+._listRow_cnftv_1:has([data-github-unread]) h3 {
+  font-weight: 500
+}
+
+._tableRow_cnftv_2:has([data-github-unread]) [data-github-item-title] {
+  font-weight: 500
+}
+
+._boardCard_cnftv_43:has([data-github-unread]) ._boardTitle_cnftv_49 {
+  font-weight: 500
+}
+
+._listRow_cnftv_1:has([data-github-unread]):before {
+  opacity: 1
+}
+
+._tableRow_cnftv_2:has([data-github-unread])>:first-child:before {
+  opacity: 1
+}
+
+._boardCard_cnftv_43:has([data-github-unread]) ._boardTimestamp_cnftv_3:before {
+  opacity: 1
+}

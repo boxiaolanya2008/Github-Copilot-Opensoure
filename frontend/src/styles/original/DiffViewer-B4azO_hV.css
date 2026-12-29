@@ -1,1 +1,24 @@
-.agent-transcript-text{font-size:var(--text-body-medium);line-height:1.5}.agent-transcript-text :where(.text-body-ui,.\!text-body-ui,.text-body-small,.text-body-medium,.text-caption):not(:where(kbd,kbd *,[data-agent-transcript-ancillary],[data-agent-transcript-ancillary] *,[data-agent-transcript-typography=default],[data-agent-transcript-typography=default] *,[data-agent-transcript-typography=session],[data-agent-transcript-typography=session] *)){font-size:var(--text-body-medium)!important;line-height:1.5!important}.agent-transcript-text :where(.text-code-block,pre):not(:where([data-agent-transcript-ancillary],[data-agent-transcript-ancillary] *,[data-agent-transcript-typography=default],[data-agent-transcript-typography=default] *,[data-agent-transcript-typography=session],[data-agent-transcript-typography=session] *)){font-size:var(--text-body-ui)!important;line-height:1.5!important}.agent-transcript-text [data-agent-transcript-typography=session]{font-size:1rem;line-height:1.5}.agent-transcript-text [data-agent-transcript-code] *{font-size:inherit!important;line-height:inherit!important}
+.agent-transcript-text {
+  font-size: var(--text-body-medium);
+  line-height: 1.5
+}
+
+.agent-transcript-text :where(.text-body-ui,.\!text-body-ui,.text-body-small,.text-body-medium,.text-caption):not(:where(kbd,kbd *,[data-agent-transcript-ancillary],[data-agent-transcript-ancillary] *,[data-agent-transcript-typography=default],[data-agent-transcript-typography=default] *,[data-agent-transcript-typography=session],[data-agent-transcript-typography=session] *)) {
+  font-size: var(--text-body-medium)!important;
+  line-height: 1.5!important
+}
+
+.agent-transcript-text :where(.text-code-block,pre):not(:where([data-agent-transcript-ancillary],[data-agent-transcript-ancillary] *,[data-agent-transcript-typography=default],[data-agent-transcript-typography=default] *,[data-agent-transcript-typography=session],[data-agent-transcript-typography=session] *)) {
+  font-size: var(--text-body-ui)!important;
+  line-height: 1.5!important
+}
+
+.agent-transcript-text [data-agent-transcript-typography=session] {
+  font-size: 1rem;
+  line-height: 1.5
+}
+
+.agent-transcript-text [data-agent-transcript-code] * {
+  font-size: inherit!important;
+  line-height: inherit!important
+}
