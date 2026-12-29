@@ -38,7 +38,8 @@ Types: `SessionStatus`, `SessionExecutionLocation`, `SessionType`, `SessionUnrea
 `SessionListResponse`, `CreateSessionParams/Response`, `UpdateSessionParams/Response`, `SendMessageParams/Response`,
 `SessionMessageRecord`, `SessionMessagesResponse`, `SessionModelInfo`, `SessionsModelsResponse`,
 `RenameSessionResponse`, `ArchiveSessionResponse`,
-`ForkSessionResponse`, `AbortSessionResponse`, `DeleteSessionResponse`, `SetSessionReadStateResponse`,
+`ForkSessionResponse`, `AbortSessionResponse`, `DeleteSessionResponse`, `ResumeSessionParams/Response`,
+`SetSessionModeParams/Response`, `SetSessionReadStateResponse`,
 `SetSessionReadStatesResponse`, `GetSessionResponse`, `SessionStateResponse`, `ChatEventType`.
 `NO_MODEL_PROVIDER_MESSAGE = 'No model provider configured. Add an API key in Settings → Model providers.'`.
 
@@ -66,12 +67,14 @@ another module (`registry.has(type)` guard).
 | `send_message` / `sessions.send_message` | `session_id`, `text`/`content`, `model`/`model_id?`, `workspaceId?`, `attachments?`, `mode?` | `{ session_id, run_id, user_message_id, assistant_message_id, model_id, model, status: 'running' }`; resolves requested/session/active/first model; throws `no_model_provider` with `NO_MODEL_PROVIDER_MESSAGE` or `invalid_model` when unusable; clears trailing error messages before a retry; starts a real LLM run via the engine | `session_updated` (`working`), `session_event` frames, `session_updated` on completion/failure/abort |
 | `sessions.models` / `sessions.active_model` | — | `{ models: [{ id, name, provider, description }], active_model }` / `{ model_id }` from enabled providers with API keys | — |
 | `sessions.list` / `sessions.get` / `sessions.delete` / `sessions.abort` / `sessions.list_messages` | aliases of their snake_case counterparts (`list_messages`, `get_session_history` also registered for history) | same | same |
-| `delete_session` / `sessions.delete` | `session_id` | `{ session_id, deleted }` (cancels an active run, removes record + read state + visibility, clears fork parent) | `session_deleted`, `session_deletion_succeeded` |
+| `delete_session` / `remove_session` / `sessions.delete` | `session_id` | `{ session_id, deleted }` (cancels an active run, removes record + read state + visibility, clears fork parent) | `session_deleted`, `session_deletion_succeeded`, `general_chat_sessions_changed` |
 | `rename_session` | `session_id`, `title` (trimmed, empty → error `Rename needs a name`) | `{ session_id, title, session }` | `session_renamed`, `session_event` `session.title_changed` |
 | `archive_session` | `session_id`, `archive?` / `restore?` | `{ session_id, archived, session }` | `session_archived` / `session_restored`, `session_event` |
 | `restore_session` | `session_id` | `{ session_id, archived: false, session }` | `session_restored`, `session_event` |
 | `fork_session` | `session_id`, `title?` | `{ session_id, forked_from_session_id, session }` (new id, `forkedFromSessionId`, `parentSessionId`, idle/unpinned/not archived; copies messages) | `session_created` (+ `session_event`) |
 | `abort_session` / `sessions.abort` | `session_id` | `{ session_id, aborted: true }`; cancels the active engine run (AbortController aborts the upstream LLM request; partial assistant message persisted `interrupted`, running tool messages `cancelled`) and sets `isRunning:false`, `status:'interrupted'` | `session_updated`, `session_event` status `aborted` + `idle { interrupted: true }`, `session.aborted` |
+| `resume_session` | `session_id`, `include_history?`, `request_id?` | `{ session_id, session, request_id? }`; clears `isLoading`/`isRunning`, and resets an interrupted session back to `idle` (`wasInterrupted:false`) | `session_resumed` (`{ session_id, session, request_id? }`), `session_updated` |
+| `set_session_mode` | `session_id`, `mode` (empty → error `mode is required`) | `{ session_id, mode, session }` (`currentMode` patched) | `session_mode_changed` (`{ session_id, mode, session }`) |
 | `get_session_read_states` | — | `{ states: SessionReadState[] }` (default `is_read = !hasUnread` for sessions without a stored state) | — |
 | `set_session_read_state` | `session_id`, `is_read`, `host_id?` | `{ session_id, is_read }` | `session_read_state_set` |
 | `set_session_read_states` | `states: [{ session_id, is_read, host_id? }]` | `{ states }` | `session_read_state_set` per state |
@@ -123,8 +126,10 @@ Frontend also consumes (`frontend/src/stores/sessionStore.ts` `onServerEvent`):
 `general_chat_sessions_list` (`{ sessions, states? }`), `general_chat_sessions_changed` (refresh),
 `session_created`, `session_updated`, `session_renamed`, `session_archived`, `session_restored`,
 `session_deleted`, `session_deletion_succeeded`, `session_read_states`, `session_read_state_set`,
-`session_event` (`session.title_changed`, `session.archived`, `session.restored`, `session.aborted`).
-Socket `open` triggers a forced refresh.
+`session_resumed`, `session_mode_changed`, `session_event` (`session.title_changed`, `session.archived`,
+`session.restored`, `session.aborted`). Socket `open` triggers a forced refresh.
+List-affecting backend mutations (`create_session`, `delete_session`, `rename_session`, `archive_session`,
+`restore_session`, `fork_session`) broadcast `general_chat_sessions_changed` so all clients refresh.
 
 ## Frontend store (`frontend/src/stores/sessionStore.ts`)
 
@@ -181,9 +186,12 @@ Hooks/selectors: `useSessionStore(selector)`, `selectVisibleSessions(state)`, `g
   section markup (`data-sidebar-session-list`, sr-only `Sessions` heading, config trigger
   `data-testid="sidebar-session-configuration"`, optional `data-testid="sidebar-new-session"` button), load error
   banner, Pinned section, view-mode sections or flat rows, empty message. It calls `loadSessions()` on mount and
-  reads all session UI state from `sessionStore`. The config menu item `Open in grid` calls `openSessionsInGrid(ids)`
-  and then `onOpenInGrid` (or a history push to `/grid` when omitted). `redo-01` can mount it directly in the sidebar; pass
-  `onSelectSession` that calls `sessionActions.openSession(id)` and navigates to `/chats/:id`.
+  reads all session UI state from `sessionStore`. The config menu mirrors the bundle: when more than one session is
+  visible it offers `Open in grid` (or `Open the first 6 sessions in grid` when more than 6), which calls
+  `openSessionsInGrid(ids)` and then `onOpenInGrid` (or a history push to `/grid` when omitted); when sections exist
+  it offers `Collapse all` / `Expand all` (toggles every visible section id); then `Mark all as read`. `redo-01` can
+  mount it directly in the sidebar; pass `onSelectSession` that calls `sessionActions.openSession(id)` and navigates
+  to `/chats/:id`.
 - `SessionList` — alias of `SessionsSection`.
 - `SessionRow` — `li.group/ws[data-testid="quick-chat-session-row"]` + `button[data-sidebar-row]`; double-click or
   F2 renames inline (`renameSession`, empty title blocked); right-click / ContextMenu / Shift+F10 opens
@@ -192,7 +200,8 @@ Hooks/selectors: `useSessionStore(selector)`, `selectVisibleSessions(state)`, `g
   `data-session-status-mark=<status>` / `data-indicator-kind=<kind>` and aria-label from `getStatusAnnouncementLabel`.
 - `SessionGrid({ sessionIds, onCloseCell, className? })` — grid of session cells, 60-track columns with spans
   from `computeGridColumnSpans`, column count from `computeGridColumnCount(width, count)` (360 px threshold, max 6),
-  titlebar (`data-testid="session-grid-cell-titlebar"`), remove button (`id=getGridRemoveButtonId(id)`,
+  titlebar (`data-testid="session-grid-cell-titlebar"`), cell attributes `data-workspace-id`, `data-session-id`,
+  `data-session-grid-id`, remove button (`id=getGridRemoveButtonId(id)`,
   `aria-label="Remove <name> from grid. Session <position> of <count>."`). Cell body defaults to a compact preview;
   redo-09 can plug the real conversation with
   `registerSessionGridCellBody((session, { isFocused }) => <Conversation ... />)`.
@@ -224,8 +233,9 @@ Hooks/selectors: `useSessionStore(selector)`, `selectVisibleSessions(state)`, `g
   (owned by feat-12, subsystem `docs/subsystems/12-right-panel.md`).
 - `/grid` → `GridPage` (default export): reads `gridSelectedIds` + `sessions`; waits for `loaded`; when fewer than
   2 valid sessions exist, `<Navigate replace>` to `pendingNavigationPath ?? (/chats/:id | '/')`; otherwise renders
-  `SessionGrid`. Removing a cell with ≥ 2 remaining keeps grid selection and focuses the next remove button;
-  otherwise `setGridSelection(remaining)` triggers the redirect. All grid sessions are marked read when focused.
+  `SessionGrid`. Removing a cell with ≥ 2 remaining keeps grid selection; like the bundle, focus moves to the
+  neighbour (previous, else next) remove button only when the removed cell's remove button held focus; otherwise
+  `setGridSelection(remaining)` triggers the redirect. All grid sessions are marked read when focused.
 
 ## Verification
 
@@ -260,3 +270,7 @@ Hooks/selectors: `useSessionStore(selector)`, `selectVisibleSessions(state)`, `g
 - `session_created` etc. are broadcast to all sockets; `wsInvoke` responses use the standard flat envelope; the
   read-state command returns its result both as command data and through `session_read_state_set` broadcasts.
 - `GridPage` only lays out standalone sessions; workspace grid cells depend on redo-11 (`workspaces` state).
+- The bundle grid entry ids are `command-<sessionId>` for standalone sessions and raw workspace ids; the rebuild
+  stores plain session ids in `gridSelectedIds`.
+- Grid cell titlebar in the bundle also hosts execution-location badge, Run/Stop (workflow triggers) and open-in
+  menu actions; those depend on workflow/workspace state outside this slice and are not rendered.

@@ -1019,7 +1019,8 @@ export function initSessionStore(): void {
       case SESSION_EVENTS.updated:
       case SESSION_EVENTS.renamed:
       case SESSION_EVENTS.archived:
-      case SESSION_EVENTS.restored: {
+      case SESSION_EVENTS.restored:
+      case SESSION_EVENTS.resumed: {
         if (isRecord(event.session)) {
           const stored = upsertSession(event.session);
           if (stored) {
@@ -1038,6 +1039,12 @@ export function initSessionStore(): void {
       case SESSION_EVENTS.deleted:
       case SESSION_EVENTS.deletionSucceeded:
         if (typeof event.session_id === 'string') removeSessionLocal(event.session_id);
+        break;
+      case SESSION_EVENTS.modeChanged:
+        if (isRecord(event.session)) upsertSession(event.session);
+        else if (typeof event.session_id === 'string' && typeof event.mode === 'string') {
+          updateSessionLocal(event.session_id, { currentMode: event.mode });
+        }
         break;
       case SESSION_EVENTS.readStates:
         applyReadStates(event.states);

@@ -153,6 +153,7 @@ function SessionGridCell({
     <div
       className="flex min-h-0 min-w-0 flex-col overflow-hidden border-l border-t border-muted bg-default"
       data-testid="session-grid-cell"
+      data-workspace-id={sessionId}
       data-session-id={sessionId}
       data-session-grid-id={sessionId}
       style={{ gridColumn: `span ${columnSpan}` }}

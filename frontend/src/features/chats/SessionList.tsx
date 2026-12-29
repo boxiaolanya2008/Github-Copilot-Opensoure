@@ -115,11 +115,15 @@ function MenuGroupTitle({ children, detail }: { children: string; detail?: strin
 interface SessionsConfigMenuProps {
   state: SessionStoreState;
   visibleCount: number;
+  sectionIds: string[];
   onClose: () => void;
   onOpenInGrid: () => void;
 }
 
-function SessionsConfigMenu({ state, visibleCount, onClose, onOpenInGrid }: SessionsConfigMenuProps) {
+function SessionsConfigMenu({ state, visibleCount, sectionIds, onClose, onOpenInGrid }: SessionsConfigMenuProps) {
+  const collapsedCount = sectionIds.filter((id) => state.collapsedSectionIds.includes(id)).length;
+  const hasSections = sectionIds.length > 0;
+  const allExpanded = collapsedCount === 0;
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -284,19 +288,31 @@ function SessionsConfigMenu({ state, visibleCount, onClose, onOpenInGrid }: Sess
       >
         Reset filters
       </button>
-      <button
-        type="button"
-        role="menuitem"
-        className={HEADER_ITEM_CLASS}
-        onClick={() => {
-          onOpenInGrid();
-          onClose();
-        }}
-        disabled={visibleCount < 2}
-        aria-disabled={visibleCount < 2}
-      >
-        Open in grid
-      </button>
+      {visibleCount > 1 ? (
+        <button
+          type="button"
+          role="menuitem"
+          className={HEADER_ITEM_CLASS}
+          onClick={() => {
+            onOpenInGrid();
+            onClose();
+          }}
+        >
+          {visibleCount > 6 ? 'Open the first 6 sessions in grid' : 'Open in grid'}
+        </button>
+      ) : null}
+      {hasSections ? (
+        <button
+          type="button"
+          role="menuitem"
+          className={HEADER_ITEM_CLASS}
+          onClick={() => {
+            sessionActions.setSectionsCollapsed(sectionIds, allExpanded);
+          }}
+        >
+          {allExpanded ? 'Collapse all' : 'Expand all'}
+        </button>
+      ) : null}
       <button
         type="button"
         role="menuitem"
@@ -576,6 +592,10 @@ export function SessionsSection({
             <SessionsConfigMenu
               state={sessionStore.getState()}
               visibleCount={visibleCount}
+              sectionIds={[
+                ...(projection.pinned.length > 0 ? ['pinned'] : []),
+                ...projection.sections.map((section) => section.id),
+              ]}
               onClose={closeConfig}
               onOpenInGrid={openInGrid}
             />
@@ -641,7 +661,7 @@ export function SessionsSection({
             )}
 
         {loaded && isEmpty ? (
-          <li role="presentation" className="px-2 py-2 text-body-ui text-muted">
+          <li role="presentation" className="pl-4 pr-3 pt-2 pb-4 text-body-ui text-muted">
             {emptyText}
           </li>
         ) : null}
