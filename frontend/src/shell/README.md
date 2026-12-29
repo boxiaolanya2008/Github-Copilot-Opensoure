@@ -3,13 +3,18 @@
 原版 Copilot 桌面端壳层的忠实还原（侧栏 + 主内容容器 + 工作区会话顶栏），DOM 结构、`data-*` 属性与 Tailwind 类名
 逐字取自 `github-app-no-soure/files/github-exe-extracted/assets/App-CadoFbyw.js` 与原版 CSS 产物。
 
-- [AppShell.tsx](./AppShell.tsx)：`app-layout-shell` 网格、侧栏列、`[data-app-shell-main]`、`#startup-loader` 移除、`/workspaces/:id` 顶栏（标题取真实 `list_workspaces` 记录）、`Ctrl/Cmd+B` 折叠侧栏。
+- [AppShell.tsx](./AppShell.tsx)：`app-layout-shell` 网格、侧栏列、`[data-app-shell-main]`、`#startup-loader` 移除、`/workspaces/:id` 顶栏（标题取真实 `list_workspaces` 记录）、`Ctrl/Cmd+B` 折叠侧栏。登录态门禁：
+  `/sign-in` 与 `/onboarding` 走裸壳（无侧栏）；其余路由挂载时绑定账户事件并在 `accountsLoaded` 为 false 时请求 `list_accounts`；
+  `isLoadingAuth` 期间渲染 `data-testid="auth-gate-loading"` 占位（不拉起侧栏数据）；未登录时不调用 `useSidebarData`（不请求 `list_workspaces`/`list_repositories`），
+  以未登录侧栏 + 独立登录门禁 `data-testid="auth-gate"`（仅 `Sign in to GitHub` 按钮 → `/sign-in`，`data-testid="auth-gate-sign-in"`）替换页面内容，不展示任何会话/对话数据；
+  已登录才挂载 `AuthenticatedShell`（`useSidebarData`、会话列表、页面内容与工作区顶栏）。
 - [Sidebar.tsx](./Sidebar.tsx)：侧栏表面、折叠滑出、宽度拖拽（分隔条 `role=separator`，持久化到 `localStorage['sidebarWidth']`）、滚动渐隐（`--sidebar-scroll-fade-bg: var(--background-color-default)`，滚动 mask `data-sidebar-scroll-mask` 与 `data-fade-top`/`data-fade-bottom`）、页脚挂载。
 - [SidebarHeaderBar.tsx](./SidebarHeaderBar.tsx)：折叠/搜索/后退/前进（历史栈基于真实路由）。
-- [SidebarNav.tsx](./SidebarNav.tsx)：快捷导航项来自 `router/navConfig.ts` 的 `SIDEBAR_NAV_ITEMS`，`data-command` 与命令面板一致（含 `navigation.dashboards`），选中态按真实 `pathname` 判定；`More` 菜单含隐藏项与 `Edit sidebar...` 显隐开关；末尾固定 `Get started` 入口进入 `/get-started`（`data-testid="sidebar-get-started"`）与 `Onboarding` 入口进入 `/onboarding`（`data-testid="sidebar-onboarding"`）。
+- [Sidebar.tsx](./Sidebar.tsx) 的 `signedIn` 开关：未登录时不挂载 `SidebarProjects`/`SidebarSessions`（不发起会话请求、不显示 Projects/Sessions 列表），`SidebarNav` 只保留 `Sign in`，`SidebarFooter` 只保留 `Sign in` 行；已登录恢复完整导航与账户菜单。
+- [SidebarNav.tsx](./SidebarNav.tsx)：`signedIn=false` 时仅渲染单个 `Sign in` 导航项（`data-testid="sidebar-nav-sign-in"` → `/sign-in`），不渲染快捷导航、`Get started`、`Onboarding` 与 `More` 菜单；已登录时快捷导航项来自 `router/navConfig.ts` 的 `SIDEBAR_NAV_ITEMS`，`data-command` 与命令面板一致（含 `navigation.dashboards`），选中态按真实 `pathname` 判定；`More` 菜单含隐藏项与 `Edit sidebar...` 显隐开关；末尾固定 `Get started` 入口进入 `/get-started`（`data-testid="sidebar-get-started"`）与 `Onboarding` 入口进入 `/onboarding`（`data-testid="sidebar-onboarding"`）。
 - [SidebarProjects.tsx](./SidebarProjects.tsx)：`Projects` 区，行来自真实 `list_workspaces`（按仓库/目录去重，点击进入 `/workspaces/:id`），`+` 打开 `/workspaces`；空态 `No projects yet`。
 - [SidebarSessions.tsx](./SidebarSessions.tsx)：`Sessions` 区，数据来自真实 `sessionStore`，`Configure sessions`（Group by / Sort by）与 `Pinned`/仓库分组，`SessionRow` 行点击打开 `/chats/:id`，`No sessions yet` / `No sessions match these filters` 空态；区标题展开状态持久化。
-- [SidebarFooter.tsx](./SidebarFooter.tsx)：真实账户行（`list_accounts` 的默认/首个 GitHub 账户：头像、显示名或登录名）；未登录显示 `Sign in`（`data-testid="sidebar-sign-in"`），点击进入独立登录页 `/sign-in`；已登录点击打开 `/settings` 账户区；齿轮按钮 `data-command="app.settings.open"` 打开设置弹窗。
+- [SidebarFooter.tsx](./SidebarFooter.tsx)：已登录显示 `features/accountMenu` 的 `AccountMenu`（GitHub 账户菜单、云端状态、`Manage accounts`、`Sign out of GitHub`）与反馈/齿轮（`data-command="app.settings.open"`）按钮；未登录仅显示 `Sign in` 行（`data-testid="sidebar-sign-in"`，`data-signed-in="false"`，不放伪用户数据），点击进入独立登录页 `/sign-in`，不显示反馈/设置按钮。侧栏 footer 带 `data-signed-in` 标记当前登录态。
 - [WorkspaceHeader.tsx](./WorkspaceHeader.tsx)：会话顶栏（标题 + Run）。
 - [sidebarStore.ts](./sidebarStore.ts)：壳层状态（折叠、宽度、分组展开、Projects/Sessions 区展开、隐藏导航项），全部写入 `localStorage` 并启动时恢复。
 - [useSidebarData.ts](./useSidebarData.ts)：真实 `list_workspaces` / `list_accounts` / `list_repositories` 聚合为 `projects`、`groups`、`user`、`repositoryNames`、`workspaceTitles`，并在工作区/账户服务端事件后自动刷新。

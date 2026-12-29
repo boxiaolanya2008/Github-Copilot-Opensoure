@@ -88,10 +88,11 @@ function SidebarNavButton({ item, selected, onSelect, extraContentProps }: Sideb
 }
 
 export interface SidebarNavProps {
+  signedIn?: boolean;
   onEditSidebar: (trigger: HTMLElement | null) => void;
 }
 
-export function SidebarNav({ onEditSidebar }: SidebarNavProps) {
+export function SidebarNav({ signedIn = true, onEditSidebar }: SidebarNavProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const hiddenNavItems = useSidebarStore((state) => state.hiddenNavItems);
@@ -132,6 +133,34 @@ export function SidebarNav({ onEditSidebar }: SidebarNavProps) {
     setMoreOpen(false);
     navigate(item.path);
   };
+
+  if (!signedIn) {
+    return (
+      <nav aria-labelledby="quick-links-heading" className="select-none">
+        <h3 id="quick-links-heading" className="sr-only">
+          Quick links
+        </h3>
+        <ul className="px-2">
+          <li className="flex min-w-0 items-center">
+            <button
+              type="button"
+              data-testid="sidebar-nav-sign-in"
+              className={SIDEBAR_NAV_ITEM_CLASS}
+              onClick={() => navigate(PATHS.signIn)}
+            >
+              <div
+                data-leading-visual="true"
+                className="flex size-5 shrink-0 items-center justify-center text-muted"
+              >
+                <UserRoundIcon size={16} />
+              </div>
+              <span>Sign in</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+    );
+  }
 
   return (
     <nav aria-labelledby="quick-links-heading" className="select-none">
