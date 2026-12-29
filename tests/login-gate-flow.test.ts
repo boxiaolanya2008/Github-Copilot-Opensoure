@@ -73,8 +73,8 @@ describe('login gate: route protection', () => {
 
   it.skipIf(!requireAuthPath)('routes.tsx protects non-/sign-in routes with RequireAuth', () => {
     expect(routesSource).toMatch(/import\s+.*RequireAuth.*from\s+['"][^'"]+['"]/);
-    expect(routesSource).toMatch(/<RequireAuth[\s>]/);
-    expect(routesSource).toMatch(/<\/RequireAuth>/);
+    expect(routesSource).toMatch(/<RequireAuth[\s/>]/);
+    expect(routesSource).toMatch(/<Route\s+element=\{<RequireAuth\s*\/>\}>/);
     const signInRouteLine = routesSource.split('\n').find((line) => line.includes('PATHS.signIn'));
     expect(signInRouteLine).toBeDefined();
     expect(signInRouteLine).not.toContain('RequireAuth');
@@ -85,7 +85,7 @@ describe('login gate: route protection', () => {
   });
 
   it('registers /sign-in in routes.tsx', () => {
-    expect(routesSource).toMatch(/path=\{routePath\(PATHS\.signIn\)\}\s+element=\{<SignInPage\s*\/>\}/);
+    expect(routesSource).toMatch(/path=\{routePath\(PATHS\.signIn\)\}\s+element=\{<(?:SignInGate>)?<SignInPage\s*\/>/);
   });
 
   it('gate wiring is present once RequireAuth is merged (routes and RequireAuth agree on auth state)', () => {

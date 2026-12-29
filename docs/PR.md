@@ -71,4 +71,25 @@
 | #116 | feat: R2-16 complete cloud workflow run UI | feat/r2-16-cloud-workflow | merged | 2026-12-29 | — | Closes #115。 |
 | #118 | docs: R2-27 round-2 visual QA checklist and screenshots | feat/r2-27-visual-qa | merged | 2026-12-29 | — | Closes #117。 |
 | #120 | feat: R2-25 add sign-in, onboarding and cloud UI i18n strings | feat/r2-25-auth-i18n | merged | 2026-12-29 | — | Closes #119；catalog 690。 |
-| #138 | chore: R3-19 register S49-S52 and document OAuth configuration | feat/r3-19-conventions | open | 2026-12-30 | — | Closes #135；audit S01–S52（S48 partial，S49–S52 missing 待各分支合并）；CHANGELOG 3.3.0；README OAuth 配置；`node tools/audit-coverage.mjs --write --write-index` 成功。 |
+| #138 | chore: R3-19 register S49-S52 and document OAuth configuration | feat/r3-19-conventions | merged | 2026-12-30 | — | Closes #135；audit S01–S53 全部 complete。 |
+| #123 | feat: R3-08 add native folder picker backend command | feat/r3-08-folder-picker-backend | merged | 2026-12-30 | — | Closes #122；backend/test/folder-picker 16 passed。 |
+| #125 | feat: R3-01 centralize GitHub OAuth config and status command | feat/r3-01-oauth-backend | merged | 2026-12-30 | — | Closes #121；17 tests。 |
+| #126 | feat: R3-03 add login route guard requiring sign-in before chat | feat/r3-03-auth-gate | merged | 2026-12-30 | — | Closes #124；10 tests。 |
+| #129 | fix: R3-02 remove hardcoded OAuth client display from GitHub settings | feat/r3-02-settings-oauth | merged | 2026-12-30 | — | Closes #127。 |
+| #130 | feat: R3-06 add auth state helpers to account store | feat/r3-06-account-store | merged | 2026-12-30 | — | Closes #128；12 tests。 |
+| #133 | feat: R3-09 use native folder picker for Open folder | feat/r3-09-folder-picker-frontend | merged | 2026-12-30 | — | Closes #131。 |
+| #136 | test: R3-14 add login gate and OAuth config tests | feat/r3-14-auth-tests | merged | 2026-12-30 | — | Closes #134；smoke 8/8。 |
+| #137 | feat: R3-05 make browser GitHub OAuth the primary sign-in flow | feat/r3-05-signin-page | merged | 2026-12-30 | — | Closes #132。 |
+| #141 | feat: R3-07 connect sign-in, onboarding and app entry flow | feat/r3-07-onboarding-flow | merged | 2026-12-30 | — | Closes #139。 |
+| #142 | feat: R3-04 gate shell UI behind GitHub sign-in state | feat/r3-04-auth-gate-ui | merged | 2026-12-30 | — | Closes #140；后续修复 PR #163。 |
+| #144 | fix: R3-12 fix pull requests heading overlapping icon | feat/r3-12-pr-overlap | merged | 2026-12-30 | — | Closes #143。 |
+| #146 | test: R3-20 add fake GitHub OAuth server and flow tests | feat/r3-20-oauth-flow-fake | merged | 2026-12-30 | — | Closes #145；smoke 8 checks。 |
+| #149 | docs: R3-17 document OAuth login design, gate and folder picker | feat/r3-17-docs-oauth | merged | 2026-12-30 | — | Closes #147。 |
+| #150 | feat: R3-13 add round-3 auth gate, OAuth and folder picker i18n strings | feat/r3-13-i18n | merged | 2026-12-30 | — | Closes #148。 |
+| #153 | feat: R3-16 unify cloud auth entry with GitHub OAuth sign-in | feat/r3-16-cloud-auth-unify | merged | 2026-12-30 | — | Closes #151。 |
+| #154 | feat: R3-10 build workspace picker dialog for new sessions | feat/r3-10-workspace-picker-ui | merged | 2026-12-30 | — | Closes #152；后续 #156。 |
+| #156 | feat: R3-10 integrate native folder picker into WorkspacePickerPanel | feat/r3-10-workspace-picker-ui | merged | 2026-12-30 | — | Closes #155。 |
+| #159 | fix: R3-11 make composer menus visible and wire New session picker | feat/r3-11-newsession-menu | merged | 2026-12-30 | — | Closes #157。 |
+| #160 | test: R3-15 add round-3 UI regression tests | feat/r3-15-ui-tests | merged | 2026-12-30 | — | Closes #158；23 tests。 |
+| #161 | docs: R3-09 document WorkspacePickerDialog and WorkspacePickerPanel | feat/r3-09-folder-picker-frontend | merged | 2026-12-30 | — | README 补充。 |
+| #163 | fix: R3-04 let RequireAuth redirect unauthenticated shell routes to /sign-in | fix/r3-04-auth-gate-redirect | merged | 2026-12-30 | — | AppShell 未登录时渲染 children，由 RequireAuth 地址栏重定向。 |

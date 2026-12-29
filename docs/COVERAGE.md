@@ -84,9 +84,9 @@
 | R46 | redo-46 | UI 交互修复（composer 弹层 / 设置滚动 / 下拉组件） | `docs/research/46-ui-fixes.md` | `docs/subsystems/46-ui-fixes.md` | complete | 0 | — |
 | R47 | redo-47 | 第二轮视觉 QA | `docs/research/47-visual-qa-round2.md` | `docs/subsystems/47-visual-qa-round2.md` | complete | 0 | — |
 | R48 | redo-48 | 账户菜单与云端账户分区 | — | `docs/subsystems/48-account-menu.md` | partial | 0 | — |
-| R49 | redo-49 | GitHub OAuth 浏览器登录（统一配置） | — | — | missing | 0 | — |
-| R50 | redo-50 | 登录门禁（RequireAuth） | — | — | missing | 0 | — |
-| R51 | redo-51 | 原生文件夹选择器 | — | — | missing | 0 | — |
+| R49 | redo-49 | GitHub OAuth 浏览器登录（统一配置） | `docs/research/49-oauth-login.md` | `docs/subsystems/49-oauth-login.md` | complete | 0 | — |
+| R50 | redo-50 | 登录门禁（RequireAuth） | `docs/research/50-auth-gate.md`<br>`docs/research/50-login-design.md` | `docs/subsystems/50-login-design.md` | complete | 0 | — |
+| R51 | redo-51 | 原生文件夹选择器 | `docs/research/51-folder-picker.md` | `docs/subsystems/50-folder-picker.md` | complete | 0 | — |
 | R52 | redo-52 | 第三轮视觉 QA | — | — | missing | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
@@ -163,8 +163,8 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 47 / partial 1 / missing 4（共 52）
-- docs/research 编号文件数：47；docs/subsystems 编号文件数：48
+- 领域文档：complete 50 / partial 1 / missing 1（共 52）
+- docs/research 编号文件数：50；docs/subsystems 编号文件数：51
 
 ## 归类规则摘要
 

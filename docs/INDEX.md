@@ -67,9 +67,9 @@
 | S46 | redo-46 | UI 交互修复（composer 弹层 / 设置滚动 / 下拉组件） | complete | [research/46-ui-fixes.md](research/46-ui-fixes.md) | [subsystems/46-ui-fixes.md](subsystems/46-ui-fixes.md) |
 | S47 | redo-47 | 第二轮视觉 QA | complete | [research/47-visual-qa-round2.md](research/47-visual-qa-round2.md) | [subsystems/47-visual-qa-round2.md](subsystems/47-visual-qa-round2.md) |
 | S48 | redo-48 | 账户菜单与云端账户分区 | partial | — | [subsystems/48-account-menu.md](subsystems/48-account-menu.md) |
-| S49 | redo-49 | GitHub OAuth 浏览器登录（统一配置） | missing | — | — |
-| S50 | redo-50 | 登录门禁（RequireAuth） | missing | — | — |
-| S51 | redo-51 | 原生文件夹选择器 | missing | — | — |
+| S49 | redo-49 | GitHub OAuth 浏览器登录（统一配置） | complete | [research/49-oauth-login.md](research/49-oauth-login.md) | [subsystems/49-oauth-login.md](subsystems/49-oauth-login.md) |
+| S50 | redo-50 | 登录门禁（RequireAuth） | complete | [research/50-auth-gate.md](research/50-auth-gate.md)<br>[research/50-login-design.md](research/50-login-design.md) | [subsystems/50-login-design.md](subsystems/50-login-design.md) |
+| S51 | redo-51 | 原生文件夹选择器 | complete | [research/51-folder-picker.md](research/51-folder-picker.md) | [subsystems/50-folder-picker.md](subsystems/50-folder-picker.md) |
 | S52 | redo-52 | 第三轮视觉 QA | missing | — | — |
 
-汇总（生成日期 2026-12-29）：complete 47 / partial 1 / missing 4。
+汇总（生成日期 2026-12-29）：complete 50 / partial 1 / missing 1。

@@ -74,4 +74,22 @@ stay in `open` status until pushed.
 | #115 | R2-16 complete cloud workflow run UI | closed | P1 | 2026-12-29 | CloudWorkflowView 运行历史/时间线/日志。PR #116。 |
 | #117 | R2-27 round-2 visual QA checklist and screenshots | closed | P2 | 2026-12-29 | 18 张截图与 QA 清单。PR #118。 |
 | #119 | R2-25 add sign-in, onboarding and cloud UI i18n strings | closed | P2 | 2026-12-29 | catalog 690 条，删除旧 SignIn 键。PR #120。 |
-| #135 | R3-19: 仓库约定与文档登记收尾（S48–S52、CHANGELOG 3.3.0、README OAuth 配置） | closed | P2 | 2026-12-30 | audit-coverage DOMAINS 登记 S48–S52 并按 slug 归属文档（50-folder-picker→S51、50-auth-gate→S50），重生成 COVERAGE/INDEX；CHANGELOG [3.3.0]；README/README-ZH 补 OAuth 配置（.env，无硬编码凭据）；package.json 3.3.0；LICENSE/AGENTS.md/CLAUDE.md 核对。PR #138。 |
+| #135 | R3-19: 仓库约定与文档登记收尾（S48–S52、CHANGELOG 3.3.0、README OAuth 配置） | closed | P2 | 2026-12-30 | audit-coverage DOMAINS 登记 S48–S53，重生成 COVERAGE/INDEX；CHANGELOG [3.3.0]；README/README-ZH 补 OAuth 配置（.env，无硬编码凭据）；package.json 3.3.0；LICENSE/AGENTS.md/CLAUDE.md 核对。PR #138。 |
+| #121 | R3-01 centralize GitHub OAuth config and status command | closed | P0 | 2026-12-30 | oauthConfig（env > settings，不暴露 secret）、github_oauth_config、logout 清理 oauthFlow；17 tests。PR #125。 |
+| #122 | R3-08 add native folder picker backend command | closed | P0 | 2026-12-30 | pick_local_folder：Windows PowerShell FolderBrowserDialog、macOS osascript、Linux zenity/kdialog；16 tests。PR #123。 |
+| #124 | R3-03 add login route guard requiring sign-in before chat | closed | P0 | 2026-12-30 | RequireAuth + SignInGate，非 /sign-in、/onboarding 路由受保护重定向 /sign-in；10 tests。PR #126。 |
+| #127 | R3-02 remove hardcoded OAuth client display from GitHub settings | closed | P0 | 2026-12-30 | 设置页显示 github_oauth_config 只读状态，自定义覆盖默认折叠。PR #129。 |
+| #128 | R3-06 add auth state helpers to account store | closed | P1 | 2026-12-30 | activeAccount/authRequired/selectAuthState/signOutAll/OAuth 封装；12 tests。PR #130。 |
+| #131 | R3-09 use native folder picker for Open folder | closed | P1 | 2026-12-30 | pickLocalFolder + useFolderPicker 回退目录浏览。PR #133；后续文档 PR #161。 |
+| #132 | R3-05 make browser GitHub OAuth the primary sign-in flow | closed | P0 | 2026-12-30 | 独立登录页以 GitHubBrowserLogin 为主，设备码/企业/云登录折叠。PR #137。 |
+| #134 | R3-14 add login gate and OAuth config tests | closed | P2 | 2026-12-30 | login-gate-flow 测试与 smoke-login-gate.mjs。PR #136。 |
+| #139 | R3-07 connect sign-in, onboarding and app entry flow | closed | P0 | 2026-12-30 | 登录→引导→对话衔接，移除误导守卫。PR #141。 |
+| #140 | R3-04 gate shell UI behind GitHub sign-in state | closed | P0 | 2026-12-30 | AppShell 未登录短路修复为交由 RequireAuth 重定向（PR #163）。PR #142。 |
+| #143 | R3-12 fix pull requests heading overlapping icon | closed | P1 | 2026-12-30 | 预留 --content-leading-inset，标题/flex 可换行。PR #144。 |
+| #145 | R3-20 fake GitHub OAuth server and end-to-end flow tests | closed | P2 | 2026-12-30 | dev-github-fake + smoke-github-oauth（8 checks）+ flow 11 tests。PR #146。 |
+| #147 | R3-17 document OAuth login design, gate and folder picker | closed | P2 | 2026-12-30 | 50-login-design/51-folder-picker 文档。PR #149。 |
+| #151 | R3-16 unify cloud auth entry with GitHub OAuth sign-in | closed | P1 | 2026-12-30 | CloudBrowserLogin 降级为 Cloud sync 次要能力。PR #153。 |
+| #152 | R3-10 build workspace picker dialog for new sessions | closed | P1 | 2026-12-30 | WorkspacePickerDialog/Panel 接入原生 pick_local_folder。PR #154、#156。 |
+| #157 | R3-11 make composer menus visible and wire New session picker | closed | P0 | 2026-12-30 | 修复 footer overflow-hidden 裁剪导致菜单只剩阴影；New session 菜单 + Open folder + WorkspacePickerDialog。PR #159。 |
+| #158 | R3-15 add round-3 UI regression tests | closed | P2 | 2026-12-30 | composer-menu-v3/workspace-picker 23 tests。PR #160。 |
+| #148 | R3-13 add round-3 auth gate, OAuth and folder picker i18n strings | closed | P2 | 2026-12-30 | 第三轮英文文案键。PR #150。 |
