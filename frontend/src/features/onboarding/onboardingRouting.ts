@@ -30,7 +30,6 @@ export function resolveOnboardingRedirect(input: OnboardingRedirectInput): strin
   const {
     isLoadingAuth,
     isAuthenticated,
-    hasAuthIssue,
     hasCompletedOnboarding,
     isCopilotAppAccessBlocked,
     pathname,
@@ -41,7 +40,6 @@ export function resolveOnboardingRedirect(input: OnboardingRedirectInput): strin
   if (!onOnboarding) {
     if (isAuthenticated && isCopilotAppAccessBlocked) return ONBOARDING_ROUTE_PATH;
     if (!hasCompletedOnboarding) return ONBOARDING_ROUTE_PATH;
-    if (!isAuthenticated && !hasAuthIssue && hasCompletedOnboarding) return ONBOARDING_ROUTE_PATH;
     return null;
   }
   if (isOnboardingEntryRequested(search)) return null;

@@ -19,7 +19,7 @@
 
 | 步骤 | 展示与交互 |
 |---|---|
-| `welcome` | 标题 `GitHub, the fastest way from idea to done...`；未登录：`Sign in to GitHub`（设备码，立即发起 `account_start_login` 并进入 `authorize`）、`Sign in to GitHub Enterprise Cloud (*.ghe.com)`（`Mod+E`）；已登录：`Continue as @login`、`Use a different account`、`sign in with GitHub Enterprise Cloud (*.ghe.com)`；下方固定渲染 `CloudBrowserLogin` 浏览器云端登录入口（标题 `Sign in with GitHub in browser`），成功后进入 `repositories` |
+| `welcome` | 标题 `GitHub, the fastest way from idea to done...`；未登录：主入口为 `GitHubBrowserLogin`（浏览器 GitHub OAuth，`github_oauth_start`/`github_oauth_status`），其次设备码 `Sign in to GitHub`（立即发起 `account_start_login` 并进入 `authorize`）、`Sign in to GitHub Enterprise Cloud (*.ghe.com)`（`Mod+E`），以及 `CloudBrowserLogin` 浏览器云端登录入口（标题 `Sign in with GitHub in browser`）；浏览器 OAuth / 云端登录成功后进入 `repositories`；已登录：直接显示 `Continue as @login`（跳过登录进入 `repositories`，随后 `Continue`/`Skip` 完成引导）、`Use a different account`、`sign in with GitHub Enterprise Cloud (*.ghe.com)`，下方保留 `GitHubBrowserLogin` 与 `CloudBrowserLogin` |
 | `enterprise` | 输入 `https://example.ghe.com`，1800ms 去抖/失焦校验，`Continue` / `Cancel`；`github.com` 地址引导回普通登录；提交后以 host 进入 `authorize` 并发起设备码 |
 | `authorize` | 原版设备码视图：复制/自动复制、打开浏览器、等待授权、120s 后 `Issues with authorization? Try again`、`Authorization complete`；已授权后 1200ms 自动推进：`copilotAccess === false` → `missing-subscription`，`copilotCapable === false` → `missing-features`，否则 `repositories`；`Cancel` 取消登录回到 `welcome` |
 | `repositories` | 标题 `Connect your work. Start with a local folder or a repository.`；`Clone location` 来自 `get_storage_location`；`Browse GitHub...` 弹层读取真实 `list_repositories`；`Use a different account`、`Continue` / `Skip` 均触发完成 |
@@ -28,11 +28,19 @@
 | `missing-subscription` | `You need an active GitHub Copilot subscription to use the app.` + `See subscriptions` / `Sign out` |
 | `complete` | 完成态：当前/最后一步播放 `animate-onboarding-completion-out` 或 520ms 定时后写回完成标记并 `navigate('/', { replace: true })` |
 
-完成/跳过统一走 `finalizeOnboarding()`：写入 `onboardingStore.completeOnboarding()`（同时同步 `appStore`、`localStorage` 与 `update_setting('onboarding.completed', true)`）后回到 `/`。`Escape` 直接完成并回 `/`。
+完成/跳过统一走 `finalizeOnboarding()`：写入 `onboardingStore.completeOnboarding()`（同时同步 `appStore`、`localStorage` 与 `update_setting('onboarding.completed', true)`）后回到 `/`。`Escape` 直接完成并回 `/`；`?step=complete` 在 520ms 后走同一路径。未登录完成引导同样回到 `/`（由 `RequireAuth` 决定后续进入 `/sign-in` 或主界面）。
+
+## 登录 → 引导 → 主界面衔接（R3-07）
+
+- 登录成功（独立登录页 `/sign-in` 或引导页内置的 `GitHubBrowserLogin` / `CloudBrowserLogin` / 设备码）：若 `onboardingStore.hasCompletedOnboarding === false`，进入 `/onboarding`；已完成引导时进入 `/`。
+- 已登录访问 `/onboarding`：`welcome` 步骤显示 `Continue as @<login>`，点击后跳过登录直接进入 `repositories`，`Continue`/`Skip` 完成引导并回 `/`。
+- 未登录访问 `/onboarding`：页面正常渲染，可通过 `GitHubBrowserLogin`（首选）、`CloudBrowserLogin` 或设备码完成登录后再完成引导；`Escape` 也可直接完成引导并回 `/`。
+- 页面卸载时若仍处于设备码登录中，取消登录并清理 `accountStore` 登录流。
+- `?reset=1` / `?force=1` 在组件挂载或 query 变化时调用 `resetOnboarding()` 并回到 `welcome`；`?step=<name>` 随 query 变化同步到对应步骤。
 
 ## 入口与路由语义
 
-原版 `App-CadoFbyw.js` 的守卫逻辑（`isLoadingAuth` 时跳过；未完成引导、已登录但 Copilot app 被禁用、或已完成引导但未登录且无 auth issue 时强制 `/onboarding`；在 `/onboarding` 且已登录且已完成且未被禁用时回 `/`）已提取为可测试纯函数：
+原版 `App-CadoFbyw.js` 的守卫逻辑已提取为可测试纯函数。R3-07 起登录门禁由 `RequireAuth`（w3-auth-gate）接管，`OnboardingEntryRedirect` 仅负责引导入口：`isLoadingAuth` 时跳过；未完成引导或已登录但 Copilot app 被禁用时强制 `/onboarding`；在 `/onboarding` 且已登录、已完成且未被禁用时回 `/`；不再把"已完成但未登录"的用户弹回 `/onboarding`（未登录访问受保护路由由 `RequireAuth` 送往 `/sign-in`）。函数签名：
 
 - `resolveOnboardingRedirect({ isLoadingAuth, isAuthenticated, hasAuthIssue, hasCompletedOnboarding, isCopilotAppAccessBlocked, pathname, search })`
 - `isOnboardingResetRequested(search)`：`?reset=1`、`?force=1`（或 `true`）
@@ -44,7 +52,7 @@
 
 - `/onboarding?reset=1` 或 `/onboarding?force=1`：进入时调用 `onboardingStore.resetOnboarding()`，清空完成标记并回到 `welcome`，且守卫不会把用户弹回 `/`。
 - `/onboarding?step=<welcome|enterprise|authorize|repositories|health-check|missing-features|missing-subscription|complete>`：直达指定步骤；同时绕过"已完成 → `/`"的重定向。
-- 无 query 访问 `/onboarding`：按守卫语义，已登录且已完成引导时回到 `/`（与引导页外入口语义一致）；侧栏/首页/命令面板入口应使用 `/onboarding?reset=1` 或先调用 `resetOnboarding()`。
+- 无 query 访问 `/onboarding`：按守卫语义，已登录且已完成引导时回到 `/`（与引导页外入口语义一致）；未登录或未完成引导时停留在引导页。侧栏/首页/命令面板入口应使用 `/onboarding?reset=1` 或先调用 `resetOnboarding()`。
 
 ## 持久化键
 
