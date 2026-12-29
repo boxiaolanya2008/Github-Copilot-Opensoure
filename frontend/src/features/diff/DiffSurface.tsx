@@ -41,6 +41,7 @@ export interface DiffSurfaceProps {
   onlyPath?: string | null;
   scrollToPath?: string | null;
   wrapLines?: boolean;
+  spacedFileBlocks?: boolean;
   reviewedPaths?: Set<string>;
   onToggleReviewed?: (path: string, reviewed: boolean) => void;
   onCommentReply?: (comment: InlineReviewComment, body: string) => void;
@@ -55,6 +56,7 @@ export function DiffSurface({
   onlyPath,
   scrollToPath,
   wrapLines = false,
+  spacedFileBlocks = false,
   reviewedPaths,
   onToggleReviewed,
   onCommentReply,
@@ -175,7 +177,7 @@ export function DiffSurface({
 
   return (
     <div
-      className="relative flex h-full min-w-0 flex-col overflow-hidden text-body-small bg-default"
+      className={`relative flex h-full min-w-0 flex-col overflow-hidden text-body-small ${spacedFileBlocks ? 'bg-default' : 'bg-muted'}`}
       data-testid="diff-surface-v4"
       data-selection-boundary="diff-content"
       data-selectable="true"
@@ -191,8 +193,8 @@ export function DiffSurface({
       >
         <div className="diff-viewport-content-layer" data-testid="diff-viewport-content-layer" style={contentStyle}>
           {sections.length === 0 && (
-            <div className="px-3 py-4 text-body-ui text-muted" data-testid="diff-no-file-changes">
-              No changes for this file.
+            <div className="px-3 py-4 text-muted" data-testid="diff-no-file-changes">
+              No files changed
             </div>
           )}
           {sections.map(({ file, fileRows, blocks }) => {
@@ -218,7 +220,7 @@ export function DiffSurface({
                     className={
                       fileCollapsed
                         ? 'relative flex items-center border border-muted border-t-transparent bg-muted overflow-hidden'
-                        : 'border-b border-muted bg-default'
+                        : 'border-b border-b-[color:var(--border-color-muted)] bg-default'
                     }
                   >
                     <DiffFileHeader
@@ -235,7 +237,7 @@ export function DiffSurface({
                     {blocks.length === 0 ? (
                       <div className="px-3 py-2 text-body-ui leading-body-ui text-muted">No diff content.</div>
                     ) : (
-                      blocks.map((block) => {
+                      blocks.map((block, blockIndex) => {
                         const hunkKey = `${file.path}:${block.header.row_index}`;
                         const hunkCollapsed = collapsedHunks.has(hunkKey);
                         const blockStart = displayIndex;
@@ -268,6 +270,7 @@ export function DiffSurface({
                             collapsed={hunkCollapsed}
                             onToggleCollapse={() => toggleHunk(hunkKey)}
                             displayIndexStart={blockStart}
+                            isLastDisplayItem={blockIndex === blocks.length - 1}
                             renderAfterRow={renderAfterRow}
                           />
                         );
