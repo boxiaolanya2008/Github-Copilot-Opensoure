@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { Route, Routes, useLocation, type Location } from 'react-router-dom';
 import HomePage from '../pages/HomePage';
 import OnboardingPage from '../pages/OnboardingPage';
+import GetStartedPage from '../pages/GetStartedPage';
 import NewSessionPage from '../pages/NewSessionPage';
 import ChatsPage from '../pages/ChatsPage';
 import ChatDetailPage from '../pages/ChatDetailPage';
@@ -64,6 +65,7 @@ export function AppRoutes() {
       <Routes location={isSettingsOpen ? backgroundLocation ?? DEFAULT_BACKGROUND_LOCATION : location}>
         <Route index element={<HomePage />} />
         <Route path="onboarding" element={<OnboardingPage />} />
+        <Route path="get-started" element={<GetStartedPage />} />
         <Route path="new" element={<NewSessionPage />} />
         <Route path="chats" element={<ChatsPage />} />
         <Route path="chats/:chatId" element={<ChatDetailPage />} />
