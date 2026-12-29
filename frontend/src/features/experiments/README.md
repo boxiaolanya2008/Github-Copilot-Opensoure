@@ -4,12 +4,14 @@ Settings UI for the local feature flags that control app features on this device
 
 ## Files
 
-- `ExperimentsSettings.tsx` — `ExperimentsSettings` settings view (section `experimental-experiments`): search by name,
-  description, id or group, grouped flag rows with switches, restart notice for flags that need a restart, reset to
-  defaults when an override exists, loading/error/empty states.
+- `ExperimentsSettings.tsx` — `ExperimentsSettings` settings view (section `experimental-experiments`): bundle
+  description copy, search by name, description, id or group, grouped flag rows with switches, row attributes
+  (`data-experiment-id`, `data-experiment-visibility`, `data-platform-supported`), restart notice for flags that need a
+  restart, reset to defaults when an override exists, loading/error/empty states (`Clear filters` always offered).
 - `FeatureHighlights.tsx` — feature highlight campaigns and local dismissal storage (`feature-highlights`,
   `feature-highlight-shown-today`). Campaigns read the real `voice_control` and `year_in_review` flags.
-- `experimentRestartPrompt.ts` — "Restart to apply" toast with a real page reload action.
+- `experimentRestartPrompt.ts` — bundle "Restart to apply" toast with a real page reload action and the bundle
+  "Restart failed" / "Please restart the app manually." error toast fallback.
 - `primitives.tsx`, `icons.tsx` — local Tailwind class recipes and icons used by the components above.
 
 ## Data flow

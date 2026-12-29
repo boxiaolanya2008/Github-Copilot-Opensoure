@@ -183,20 +183,24 @@ declare global {
 
 function installFeatureFlagDebugApi(): void {
   if (typeof window === 'undefined') return;
+  const logState = (id: string) => {
+    const enabled = featureFlagStore.getState().isEnabled(id);
+    console.log(`${enabled ? '✅' : '❌'} Feature "${id}" ${enabled ? 'enabled' : 'disabled'}`);
+  };
   window.featureFlags = {
     enable(id) {
-      void featureFlagStore.getState().setFlag(id, true).catch(() => {});
+      void featureFlagStore.getState().setFlag(id, true).catch(() => {}).finally(() => logState(id));
     },
     disable(id) {
-      void featureFlagStore.getState().setFlag(id, false).catch(() => {});
+      void featureFlagStore.getState().setFlag(id, false).catch(() => {}).finally(() => logState(id));
     },
     toggle(id) {
-      void featureFlagStore.getState().toggle(id).catch(() => {});
+      void featureFlagStore.getState().toggle(id).catch(() => {}).finally(() => logState(id));
     },
     list() {
       const rows: Record<string, boolean> = {};
       for (const flag of featureFlagStore.getState().flags) rows[flag.id] = flag.value;
-      console.table(rows);
+      console.table(Object.keys(rows).length > 0 ? rows : { '(no flags set)': "Use enable('bundled_git') to enable a flag" });
     },
   };
 }

@@ -1,12 +1,12 @@
 # Subsystem 41 — LLM Providers & API Keys (feat-07)
 
-Real OpenAI-compatible and Anthropic clients, provider storage in SQLite, provider RPC commands and the Model providers settings UI. No built-in API keys and no mock/seed providers.
+Real OpenAI-compatible and Anthropic clients, provider storage in SQLite, provider RPC commands and the Model providers settings UI. No built-in API keys and no mock/seed providers. Bundle comparison and remaining gaps: [../research/41-llm-providers.md](../research/41-llm-providers.md).
 
 ## Files
 
 | Path | Role |
 |---|---|
-| `shared/src/domain/llm.ts` | Types, `MODEL_PROVIDER_COMMANDS`, `MODEL_PROVIDER_EVENTS`, `MODEL_ID_SEPARATOR` (`::`), `encodeModelId` / `parseModelId`, `DEFAULT_PROVIDER_BASE_URLS`, `NO_MODEL_PROVIDER_MESSAGE`, `LlmRequestError`, chat/tool/stream message types, `maskApiKey`, `parseModelListInput` |
+| `shared/src/domain/llm.ts` | Types, `MODEL_PROVIDER_COMMANDS`, `MODEL_PROVIDER_EVENTS`, `MODEL_ID_SEPARATOR` (`::`), `encodeModelId` / `parseModelId`, `DEFAULT_PROVIDER_BASE_URLS`, `LLM_PROVIDER_LABELS` (`OpenAI` / `Anthropic`), `LLM_PROVIDER_DESCRIPTIONS`, `NO_MODEL_PROVIDER_MESSAGE`, `LlmRequestError`, chat/tool/stream message types, `maskApiKey`, `parseModelListInput` |
 | `backend/src/llm/client.ts` | `streamChat`, `fetchProviderModels`, `testProviderConnection`, `readSseStream` (OpenAI-compatible + Anthropic, SSE and JSON fallback) |
 | `backend/src/llm/storage.ts` | Provider records (`records` collection `model_providers`), summaries with masked key, `resolveProviderForModel` (empty/omitted id resolves the active/Auto target), `resolveActiveModelTarget`, active model in `kv['active_model']` |
 | `backend/src/llm/index.ts` | Barrel for the two modules above |
@@ -59,7 +59,9 @@ streamChat({ provider, model, messages, tools?, signal?, maxTokens?, temperature
 
 ## Frontend
 
-`frontend/src/features/modelProviders/index.tsx` exports `ModelProvidersSettings` (wrapped in `SettingsSection`s `model-providers-providers` / `model-providers-models`) and `ModelProvidersSettingsPanel` (unwrapped). It lists providers, edits/creates them with password API key input, fetches models, tests connections, deletes providers, toggles enabled, and selects the active model (Auto or specific model). Errors and successes render via `InlineBanner`.
+`frontend/src/features/modelProviders/index.tsx` exports `ModelProvidersSettings` (wrapped in `SettingsSection`s `model-providers-providers` / `model-providers-models`) and `ModelProvidersSettingsPanel` (unwrapped). It lists providers, edits/creates them with display name, kind (`OpenAI` / `Anthropic`), base URL, password API key input, models textarea, Refresh catalog (`list_provider_models`), Add provider / Save changes, Test connection (`Connected` / `Failed`), enable/disable, Delete with an inline Cancel / Remove confirmation, and selects the active model (Auto or specific model). Errors and successes render via `InlineBanner`.
+
+Copy aligned with bundle `ModelProvidersSettingsView-DLdCJG2h.js`: `Loading model providers`, `Access models from other providers with your own API keys. Keys stay private and go straight to the provider.`, `Display name`, `Base URL` hints (`Include the OpenAI-compatible root, e.g. "https://api.openai.com/v1" or "https://api.together.xyz/v1".` / `Anthropic API root, e.g. "https://api.anthropic.com".`), `Refresh catalog` / `Refreshing…`, `Sync from the endpoint or add one by ID.`, `Saving provider. Please wait.`, `Save changes`, `Add provider`, `Model provider added.`, `Testing…`, `Connected`, `Failed`, `No models configured`, `None`, `Enter a display name.`, `Enter a base URL.`, `Enter a valid URL starting with http:// or https://.`. API key storage hints explicitly say local SQLite (the bundle claims OS keychain; our storage is `records`).
 
 ## Integration note
 
@@ -71,3 +73,4 @@ streamChat({ provider, model, messages, tools?, signal?, maxTokens?, temperature
 - `npx vitest run backend/test/llm-client.test.ts`: 9 tests pass (OpenAI SSE deltas/tool_calls/usage, JSON fallback, HTTP error message, abort, Anthropic SSE text/tool_use/usage, `/v1` base URL handling, stream error event, model listing for both kinds).
 - `npx tsx backend/test/providers-smoke.ts`: 5/5 groups pass (core loaded first then providers, upsert/list/masking/edit key preservation, active model/resolution/delete cleanup, remote list/fallback/connection test, Anthropic defaults).
 - Real backend WS smoke (`PORT=7891`, temp DB): `ping`, `list_model_providers` (empty), `upsert_model_provider` (masked key), `list_models` (real `providerId::model` ids), `set_active_model`/`get_active_model`, `test_model_provider` (real connection failure to `127.0.0.1:1` → `ok:false` with readable error), `delete_model_provider` all returned the expected payloads.
+- T27 re-check: `npx vitest run backend/test/llm-client.test.ts tests/llm-stream.test.ts` and `npx tsc --noEmit` for shared/backend/frontend pass; see `docs/research/41-llm-providers.md` for the bundle comparison table and unimplemented original features (9 provider kinds, per-model metadata commands, OS keychain, Azure/Ollama/Foundry Local/Windows ML/GitHub Copilot/Custom endpoints, provider model upsert/delete commands).

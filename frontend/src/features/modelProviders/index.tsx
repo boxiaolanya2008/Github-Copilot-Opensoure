@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { onServerEvent, wsInvoke } from '@/protocol/client';
 import {
   DEFAULT_PROVIDER_BASE_URLS,
+  LLM_PROVIDER_DESCRIPTIONS,
   LLM_PROVIDER_KINDS,
   LLM_PROVIDER_LABELS,
   MODEL_PROVIDER_COMMANDS,
@@ -118,6 +119,7 @@ function ProvidersPane({ controller }: { controller: Controller }) {
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerInfo, setBannerInfo] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, ProviderTestState>>({});
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   const editingProvider = useMemo(
     () => (form?.id ? providers.find((provider) => provider.id === form.id) ?? null : null),
@@ -164,7 +166,7 @@ function ProvidersPane({ controller }: { controller: Controller }) {
     if (!form) return;
     const baseUrl = form.baseUrl.trim();
     if (!baseUrl) {
-      setFormError('Base URL is required before fetching models.');
+      setFormError('Enter a base URL.');
       return;
     }
     setFetching(true);
@@ -177,9 +179,9 @@ function ProvidersPane({ controller }: { controller: Controller }) {
       const result = await wsInvoke<ProviderModelsResult>(MODEL_PROVIDER_COMMANDS.listProviderModels, params, { timeoutMs: 30_000 });
       updateForm({ modelsText: (result.models ?? []).join('\n') });
       if (result.error) {
-        setFormError(`Could not fetch models: ${result.error}`);
+        setFormError(result.error);
       } else {
-        setFormInfo(`Fetched ${result.models.length} model${result.models.length === 1 ? '' : 's'}. Review the list and save to keep it.`);
+        setFormInfo(`Fetched ${result.models.length} model${result.models.length === 1 ? '' : 's'}.`);
       }
     } catch (err) {
       setFormError(errorText(err));
@@ -193,11 +195,18 @@ function ProvidersPane({ controller }: { controller: Controller }) {
     const name = form.name.trim();
     const baseUrl = form.baseUrl.trim();
     if (!name) {
-      setFormError('Name is required.');
+      setFormError('Enter a display name.');
       return;
     }
     if (!baseUrl) {
-      setFormError('Base URL is required.');
+      setFormError('Enter a base URL.');
+      return;
+    }
+    try {
+      const parsed = new URL(baseUrl);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('unsupported protocol');
+    } catch {
+      setFormError('Enter a valid URL starting with http:// or https://.');
       return;
     }
     setSaving(true);
@@ -212,10 +221,10 @@ function ProvidersPane({ controller }: { controller: Controller }) {
       };
       if (form.id) payload.id = form.id;
       if (form.apiKey.trim()) payload.apiKey = form.apiKey.trim();
-      const response = await wsInvoke<{ provider: ModelProviderSummary }>(MODEL_PROVIDER_COMMANDS.upsertProvider, payload);
+      await wsInvoke<{ provider: ModelProviderSummary }>(MODEL_PROVIDER_COMMANDS.upsertProvider, payload);
       setForm(null);
       setBannerError(null);
-      setBannerInfo(`Saved provider "${response.provider.name}".`);
+      setBannerInfo('Model provider added.');
       await refresh();
     } catch (err) {
       setFormError(errorText(err));
@@ -245,14 +254,12 @@ function ProvidersPane({ controller }: { controller: Controller }) {
   };
 
   const handleDelete = async (provider: ModelProviderSummary) => {
-    const confirmed = typeof window !== 'undefined' && window.confirm(`Delete model provider "${provider.name}"?`);
-    if (!confirmed) return;
+    setPendingDeleteId(null);
     setBannerError(null);
     setBannerInfo(null);
     try {
       await wsInvoke(MODEL_PROVIDER_COMMANDS.deleteProvider, { id: provider.id });
       if (form?.id === provider.id) setForm(null);
-      setBannerInfo(`Deleted provider "${provider.name}".`);
       await refresh();
     } catch (err) {
       setBannerError(errorText(err));
@@ -271,14 +278,19 @@ function ProvidersPane({ controller }: { controller: Controller }) {
   };
 
   if (loading) {
-    return <p className="mt-4 text-body-ui text-muted">Loading model providers…</p>;
+    return (
+      <div className="flex items-center justify-center py-8" role="status" aria-label="Loading model providers">
+        <span className="inline-block size-5 shrink-0 animate-spin rounded-full border-2 border-muted border-t-default text-muted" aria-hidden="true" />
+        <span className="sr-only">Loading model providers</span>
+      </div>
+    );
   }
 
   return (
     <div className="mt-4 space-y-4">
       {loadError && (
         <InlineBanner tone="error">
-          Could not load model providers: {loadError}{' '}
+          {loadError}{' '}
           <SettingsButton variant="invisible" onClick={() => void refresh()}>
             Retry
           </SettingsButton>
@@ -289,7 +301,7 @@ function ProvidersPane({ controller }: { controller: Controller }) {
 
       {providers.length === 0 && !form && !loadError && (
         <InlineBanner tone="info">
-          No model providers configured. Add a provider with its API key to start using models.
+          Access models from other providers with your own API keys. Keys stay private and go straight to the provider.
         </InlineBanner>
       )}
 
@@ -316,16 +328,18 @@ function ProvidersPane({ controller }: { controller: Controller }) {
                     </div>
                     <p className="mt-0.5 break-all text-body-small text-muted">{provider.baseUrl}</p>
                     <p className="mt-0.5 text-body-small text-muted">
-                      {provider.models.length} model{provider.models.length === 1 ? '' : 's'}
+                      {provider.models.length === 0
+                        ? 'No models configured'
+                        : `${provider.models.length} model${provider.models.length === 1 ? '' : 's'}`}
                       {' · '}
-                      {provider.hasApiKey ? `API key ${provider.apiKeyMasked}` : 'No API key'}
+                      {provider.hasApiKey ? `API key ${provider.apiKeyMasked}` : 'None'}
                     </p>
                     {test && (
                       <p
-                        className={`mt-1 text-body-small ${test.pending ? 'text-muted' : test.ok ? 'text-default' : 'text-default'}`}
+                        className={`mt-1 text-body-small ${test.pending ? 'text-muted' : test.ok ? 'text-default' : 'text-danger'}`}
                         role="status"
                       >
-                        {test.pending ? 'Testing connection…' : test.ok ? `✓ ${test.message}` : `✗ ${test.message}`}
+                        {test.pending ? 'Testing…' : `${test.ok ? 'Connected' : 'Failed'} · ${test.message}`}
                       </p>
                     )}
                   </div>
@@ -338,8 +352,21 @@ function ProvidersPane({ controller }: { controller: Controller }) {
                     <SettingsButton onClick={() => void handleTest(provider)} disabled={test?.pending === true}>
                       Test connection
                     </SettingsButton>
-                    <SettingsButton onClick={() => openEdit(provider)}>Edit</SettingsButton>
-                    <SettingsButton onClick={() => void handleDelete(provider)}>Delete</SettingsButton>
+                    {pendingDeleteId === provider.id ? (
+                      <>
+                        <SettingsButton variant="invisible" onClick={() => setPendingDeleteId(null)}>
+                          Cancel
+                        </SettingsButton>
+                        <SettingsButton className="text-danger" onClick={() => void handleDelete(provider)}>
+                          Remove
+                        </SettingsButton>
+                      </>
+                    ) : (
+                      <>
+                        <SettingsButton onClick={() => openEdit(provider)}>Edit</SettingsButton>
+                        <SettingsButton onClick={() => setPendingDeleteId(provider.id)}>Delete</SettingsButton>
+                      </>
+                    )}
                   </div>
                 </div>
               </li>
@@ -363,20 +390,18 @@ function ProvidersPane({ controller }: { controller: Controller }) {
           {formError && <InlineBanner tone="error">{formError}</InlineBanner>}
           {formInfo && <InlineBanner tone="info">{formInfo}</InlineBanner>}
           <div className="grid gap-3 @md:grid-cols-2">
-            <SettingsTextInput label="Name" value={form.name} onValueChange={(value) => updateForm({ name: value })} placeholder="OpenAI" />
+            <SettingsTextInput label="Display name" value={form.name} onValueChange={(value) => updateForm({ name: value })} placeholder="OpenAI" />
             <div className="flex flex-col gap-1">
-              <label htmlFor="model-provider-kind" className="text-body-small font-medium text-default">
-                Provider type
-              </label>
               <SettingsSelect
                 id="model-provider-kind"
-                label="Provider type"
+                label="Add model provider"
                 value={form.kind}
                 options={LLM_PROVIDER_KINDS.map((kind) => ({ value: kind, label: LLM_PROVIDER_LABELS[kind] }))}
                 onChange={(value) => {
                   if (value === 'openai' || value === 'anthropic') changeKind(value);
                 }}
               />
+              <span className="text-body-small text-muted">{LLM_PROVIDER_DESCRIPTIONS[form.kind]}</span>
             </div>
           </div>
           <SettingsTextInput
@@ -386,8 +411,8 @@ function ProvidersPane({ controller }: { controller: Controller }) {
             placeholder={DEFAULT_PROVIDER_BASE_URLS[form.kind]}
             hint={
               form.kind === 'openai'
-                ? 'OpenAI-compatible endpoint, e.g. https://api.openai.com/v1 or a local server ending in /v1.'
-                : 'Anthropic API base URL. /v1/messages and /v1/models are appended automatically.'
+                ? 'Include the OpenAI-compatible root, e.g. "https://api.openai.com/v1" or "https://api.together.xyz/v1".'
+                : 'Anthropic API root, e.g. "https://api.anthropic.com".'
             }
           />
           <SettingsTextInput
@@ -399,12 +424,16 @@ function ProvidersPane({ controller }: { controller: Controller }) {
             onValueChange={(value) => updateForm({ apiKey: value })}
             placeholder={
               editingProvider?.hasApiKey
-                ? `Saved key ${editingProvider.apiKeyMasked} — leave blank to keep`
+                ? `Replace key (${editingProvider.apiKeyMasked})`
                 : form.kind === 'anthropic'
                   ? 'sk-ant-…'
                   : 'sk-…'
             }
-            hint="Stored locally in SQLite and never shown again in full."
+            hint={
+              editingProvider?.hasApiKey
+                ? 'Leave blank to keep the existing key. Stored locally in SQLite and never shown again in full.'
+                : 'Stored locally in SQLite and never shown again in full.'
+            }
           />
           <div className="space-y-1">
             <SettingsTextArea
@@ -412,12 +441,14 @@ function ProvidersPane({ controller }: { controller: Controller }) {
               rows={4}
               value={form.modelsText}
               onValueChange={(value) => updateForm({ modelsText: value })}
-              placeholder={'One model per line, e.g.\ngpt-4o-mini\nclaude-sonnet-4-5'}
+              placeholder={
+                form.kind === 'anthropic' ? 'e.g. claude-sonnet-4-6' : 'e.g. gpt-4o-mini'
+              }
             />
             <div className="flex items-center justify-between gap-2">
-              <span className="text-body-small text-muted">One model id per line, or comma separated.</span>
+              <span className="text-body-small text-muted">Sync from the endpoint or add one by ID.</span>
               <SettingsButton onClick={() => void handleFetchModels()} disabled={fetching}>
-                {fetching ? 'Fetching…' : 'Fetch models'}
+                {fetching ? 'Refreshing…' : 'Refresh catalog'}
               </SettingsButton>
             </div>
           </div>
@@ -427,7 +458,7 @@ function ProvidersPane({ controller }: { controller: Controller }) {
           </div>
           <div className="flex items-center gap-2">
             <SettingsButton type="submit" variant="primary" disabled={saving}>
-              {saving ? 'Saving…' : 'Save provider'}
+              {saving ? 'Saving provider. Please wait.' : form.id ? 'Save changes' : 'Add provider'}
             </SettingsButton>
             <SettingsButton
               variant="invisible"
@@ -443,9 +474,7 @@ function ProvidersPane({ controller }: { controller: Controller }) {
         </form>
       ) : (
         <div>
-          <SettingsButton variant="primary" onClick={openCreate}>
-            Add provider
-          </SettingsButton>
+          <SettingsButton onClick={openCreate}>Add provider</SettingsButton>
         </div>
       )}
     </div>
@@ -459,10 +488,10 @@ function ModelsPane({ controller }: { controller: Controller }) {
   const [saving, setSaving] = useState(false);
 
   const options = useMemo(() => {
-    const list: Array<{ value: string; label: string }> = [{ value: '', label: 'Auto (first available model)' }];
+    const list: Array<{ value: string; label: string }> = [{ value: '', label: 'Auto' }];
     for (const model of models) list.push({ value: model.id, label: `${model.providerName} / ${model.model}` });
     if (activeModelId && !models.some((model) => model.id === activeModelId)) {
-      list.push({ value: activeModelId, label: `${activeModelId} (unavailable)` });
+      list.push({ value: activeModelId, label: activeModelId });
     }
     return list;
   }, [models, activeModelId]);
@@ -473,7 +502,7 @@ function ModelsPane({ controller }: { controller: Controller }) {
     setInfo(null);
     try {
       const result = await setActiveModel(value === '' ? null : value);
-      setInfo(result.modelId ? `Active model set to ${result.modelId}.` : 'Active model set to Auto.');
+      setInfo(result.modelId ? result.modelId : 'Auto');
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -486,25 +515,20 @@ function ModelsPane({ controller }: { controller: Controller }) {
   }
 
   if (loadError && providers.length === 0 && models.length === 0) {
-    return <p className="mt-4 text-body-ui text-muted">Models are unavailable until the backend connection is restored.</p>;
+    return (
+      <p className="mt-4 text-body-ui text-muted" role="alert">
+        Couldn&apos;t load models.
+      </p>
+    );
   }
 
   const hasEnabledModels = models.length > 0;
-  const enabledProviders = providers.filter((provider) => provider.enabled).length;
 
   return (
     <div className="mt-4 space-y-3">
       {error && <InlineBanner tone="error">{error}</InlineBanner>}
       {info && <InlineBanner tone="info">{info}</InlineBanner>}
-      {!hasEnabledModels && (
-        <InlineBanner tone="info">
-          {providers.length === 0
-            ? 'No models available. Add a model provider in the Providers section first.'
-            : enabledProviders === 0
-              ? 'No models available. Enable at least one provider.'
-              : 'No models available. Add model ids to an enabled provider or use Fetch models.'}
-        </InlineBanner>
-      )}
+      {!hasEnabledModels && <InlineBanner tone="info">No models configured</InlineBanner>}
       <div className="flex flex-col gap-1">
         <label htmlFor="active-model-select" className="text-body-small font-medium text-default">
           Active model
@@ -518,7 +542,7 @@ function ModelsPane({ controller }: { controller: Controller }) {
           disabled={saving}
         />
         <p className="text-body-small text-muted">
-          Used for new chats and agent sessions. Auto picks the first model of the first enabled provider.
+          The model new chats start with. Auto picks the first model of the first enabled provider.
         </p>
       </div>
       {hasEnabledModels && (

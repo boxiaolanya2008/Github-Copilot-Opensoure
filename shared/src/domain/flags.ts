@@ -212,20 +212,27 @@ function joinRoutePattern(parentPath: string, childPath: string | undefined): st
   return parentPath === '/' ? `/${childPath}` : `${parentPath}/${childPath}`;
 }
 
-export function decorateRoutesWithPageViewTelemetry<T extends RouteLike>(routes: readonly T[], parentPath = '/'): T[] {
+export function decorateRoutesWithPageViewTelemetry<T extends RouteLike>(
+  routes: readonly T[],
+  parentPath = '/',
+  defaultDeferUntilReady = false,
+): T[] {
   return routes.map((route) => {
     const pattern = joinRoutePattern(parentPath, route.path);
     const handle = isRecord(route.handle) ? route.handle : {};
     const raw = handle[PAGE_VIEW_TELEMETRY_HANDLE_KEY];
     const rawMeta = isRecord(raw) ? raw : {};
-    const deferUntilReady = typeof rawMeta.deferUntilReady === 'boolean' ? rawMeta.deferUntilReady : false;
+    const deferUntilReady =
+      typeof rawMeta.deferUntilReady === 'boolean' ? rawMeta.deferUntilReady : defaultDeferUntilReady;
     const telemetry = raw !== false ? { deferUntilReady, routePattern: pattern } : false;
     const nextHandle = { ...handle, [PAGE_VIEW_TELEMETRY_HANDLE_KEY]: telemetry };
     if (route.index) return { ...route, handle: nextHandle };
     return {
       ...route,
       handle: nextHandle,
-      ...(route.children ? { children: decorateRoutesWithPageViewTelemetry(route.children, pattern) } : {}),
+      ...(route.children
+        ? { children: decorateRoutesWithPageViewTelemetry(route.children, pattern, deferUntilReady) }
+        : {}),
     } as T;
   });
 }

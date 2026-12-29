@@ -159,3 +159,41 @@
 4. `useAppFeatureHighlightCampaigns` 中语音快捷键 glyph 动态拼接简化为固定英文描述；其余文案逐字来自 bundle。
 5. 预览视频 `custom-sidebar-sections-BWkTNg2i.mp4` 仅存在于提取目录，`frontend/public/assets/` 只有对应 poster；
    `<video preload="none" poster=...>` 展示 poster，不影响布局。
+
+## 8. T27 收敛核对（以当前真实数据实现为准）
+
+T27 重新对照 `ExperimentalSettingsView-CxmQoCzG.js`、`ExperimentalSettingsLoadingIndicator-n3rCBoay.js`、
+`experimentRestartPrompt-C5MFCg0e.js`、`featureFlagStore-Bfx7NE1N.js`、`pageViewTelemetry-BWGkDEnf.js`、
+`enabledExperimentsRegistry-Cl2juhGs.js`、`ExperimentAudienceLabel-B-7rogtA.js`、`staffAudience-C6CDtzGu.js`
+及 `ModelProvidersSettingsView-DLdCJG2h.js` 核对现实现，下列不一致已修正：
+
+1. 实验设置页说明文案：原实现为自创 `Choose which app features are enabled on this device.`，已改为 bundle 原文
+   `Early-access features that may change or be removed. Help shape the product by trying them out and sharing feedback.`
+   （`ExperimentsSettings.tsx` + `i18n/catalog.ts`，`tests` 无硬依赖）。
+2. 空态 `Clear filters` 按钮：原版在空态始终渲染（`Clear filters` 会重置全部筛选），原实现仅在有搜索词时渲染；已改为始终渲染。
+3. 实验行 DOM 属性：原版行节点带 `data-experiment-id`、`data-experiment-visibility`、`data-experiment-parent-id`、
+   `data-platform-supported`。本地 flag 均面向所有用户/当前平台、无父实验，已补 `data-experiment-visibility="all_users"`、
+   `data-platform-supported="true"`（保留已有 `data-experiment-group`）。
+4. 重启提示：`experimentRestartPrompt` 原版在重启失败时弹 error toast `Restart failed` / `Please restart the app manually.`；
+   在当前浏览器网页实现（无 Tauri relaunch）中为 `window.location.reload()` 增加 try/catch 并弹出同文案错误 toast。
+5. `window.featureFlags` 调试 API：原版 `enable/disable/toggle` 打印
+   `` `${ok ? '✅' : '❌'} Feature "${id}" ${ok ? 'enabled' : 'disabled'}` ``，`list()` 空表时打印
+   `{'(no flags set)': "Use enable('bundled_git') to enable a flag"}`；已按原样对齐实现（异步 setFlag 完成后打印）。
+6. 页浏览遥测 `decorateRoutesWithPageViewTelemetry`：原版第 3 个参数 `a=false` 是默认 `deferUntilReady` 并向下继承
+   （`d = typeof deferUntilReady === 'boolean' ? deferUntilReady : a`，子路由递归传 `d`）；原实现固定默认 `false` 且不继承。
+   已在 `shared/src/domain/flags.ts` 增加 `defaultDeferUntilReady` 参数并向子路由传播，与 `pageViewTelemetry-BWGkDEnf.js` 一致。
+7. 模型提供商设置页不属于本切片（见 `docs/research/41-llm-providers.md`），但同批对齐了文案与交互。
+
+仍未对齐（保留 feat-28 真实数据决策，不伪造 ExP 目录/快照）：
+- 原版 ExP 标志检查器（`ExpFlagsSettings`：`get_exp_inspector` / `set_exp_dev_override` / `clear_exp_dev_overrides`）、
+  受众/平台/角色预览（`preview_experiments`）、筛选菜单（`Experiment filters`、`Staff only`、`All platforms`、
+  `View as role`、`View as platform`、`Show metadata`）、元数据块（`Added` / `Added by` / `Review date` / `Eligible audience` /
+  `Default on` / `ExP key` / `Behavior` 等）、右键 `Copy flag name`、预览视频/预览加载态、
+  `ExperimentAudienceLabel` / `staffAudience` 受众标签、`reset_experiments` 的 dev access 限制均未重建：
+  原因是没有原版后端的 `resolve_experiments_snapshot` 快照与账号/组织身份数据源；这些内容在 feat-28 的“真实数据”改写中被移除，
+  当前入口 `flags_evaluate` / `flags_set` / `flags_list` 只承载本地真实 flag（4 条）。
+- 原版命令 `resolve_experiments_snapshot` / `set_experiment_override` 未注册别名（响应形状是 experiments map + presentation，
+  与当前 `FeatureFlagSnapshot` 不兼容），仅在 `featureFlagStore` 中通过 `flags_*` 提供等价持久化；新增实验需在
+  `shared/src/domain/flags.ts` 的 `FEATURE_FLAGS` 中声明。
+- 本子系统遥测事件 `app.page_viewed` / `settings.changed` / `session.preferred_model_resolved` 属性名按 bundle 逐字保留，
+  但只写入本地 `records(collection='events')`（需 `telemetry.enabled`），不是原版远端 telemetry。
