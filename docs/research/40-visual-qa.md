@@ -11,7 +11,7 @@
 
 依据文件：
 
-- 原版 CSS：`frontend/src/styles/original/App-qt0aIhk0.css`（Tailwind v4 产物，828 KB）、`main-DsiH8pLb.css`（GitHub 主题 token 与 `--surface-*` / `--shadow-*`）、`App-DVxaXLQC.css`（侧栏行圆角/批量选择）、`button-group-DiUIKMiU.css` 等 22 个文件。
+- 原版 CSS（重命名后）：`frontend/src/styles/original/app-base.part1..8.css`（Tailwind v4 产物，828 KB）、`github-theme.part1..2.css`（GitHub 主题 token 与 `--surface-*` / `--shadow-*`）、`app-sidebar.css`（侧栏行圆角/批量选择）、`button-group.css` 等，共 22 个样式表（30 个文件）。
 - 原版 JS chunk（`github-app-no-soure/files/github-exe-extracted/assets/`）：
   `button-KaFvIeLA.js`、`icon-button-CHW5tZGH.js`、`tooltip-C0RqIly-.js`、`input-QySnxoao.js`、`field-CMWXmDG.js`、`field-requirement-BZJSaYP5.js`、
   `dialog-CP2EMjCe.js`、`dialog-backdrop-bKv1Sglq.js`、`accordion-BKLkmnUX.js`、`avatar-DOiFi7SU.js`、`select-Djt5DwYM.js`、`button-group-C7CH_e9N.js`、
@@ -23,12 +23,12 @@
 | 事实 | 说明 |
 |---|---|
 | 样式来源 | 全部是 Tailwind v4 utility + 原版自定义语义 utility（`text-body-ui`、`leading-body-ui`、`text-body-small`、`text-caption`、`text-body-medium`、`rounded-medium`、`rounded-large`、`rounded-small`、`edge-full`、`surface-floating`、`surface-overlay`、`decision`…）。**禁止自创 token**，class 必须逐字来自原版 chunk。 |
-| 主题属性 | `main-DsiH8pLb.css` 的 token 只在 `html[data-visual-refresh][data-theme-source=github][data-color-mode=light|dark][data-light-theme=light|dark]` 命中。`frontend/src/stores/appStore.ts` / `settingsStore.ts` 的 `applyThemeToDocument` 负责写入，`/first-paint-theme.js` 负责首帧 `data-theme-tone`。 |
+| 主题属性 | `github-theme.part1..2.css` 的 token 只在 `html[data-visual-refresh][data-theme-source=github][data-color-mode=light|dark][data-light-theme=light|dark]` 命中。`frontend/src/stores/appStore.ts` / `settingsStore.ts` 的 `applyThemeToDocument` 负责写入，`/first-paint-theme.js` 负责首帧 `data-theme-tone`。 |
 | 尺寸层级 | `text-body-medium`(14px)/`text-body-ui`(13px)/`text-body-small`(12px)/`text-caption`；控件高度 `h-7`(small)/`h-8`(medium)/`h-10`(large)；图标按钮 `size-5`(xsmall)/`size-7`(small)/`size-8`(medium)/`size-10`(large)。 |
 | 圆角 | `rounded-small`(4px)/`rounded-medium`(6px)/`rounded-large`(10px 级浮层)。 |
 | z-index | App CSS 定义：`z-base:0`、`z-raised:20`、`z-popup:40`、`z-dialog:50`、`z-overlay:60`、`z-context-menu:80`、`z-toast-stack:1000`、`z-landmark-ring:1100`。不要自造 z 值。 |
 | 浮层表面 | Popover/Menu/Select 用 `surface-floating shadow-[var(--shadow-floating-border-medium)]`；Dialog 用 `surface-overlay shadow-[var(--shadow-floating-border-medium)]`；Tooltip emphasis 用 `bg-emphasis text-on-emphasis`。 |
-| 按钮状态 | 原版用自定义 variant：`button-enabled:`、`button-muted-rest:`、`data-[disabled]`、`aria-disabled:`，全部在 `App-qt0aIhk0.css` 有对应规则，不要改写成 `hover:` 自创组合。 |
+| 按钮状态 | 原版用自定义 variant：`button-enabled:`、`button-muted-rest:`、`data-[disabled]`、`aria-disabled:`，全部在 `app-base.part1..8.css` 有对应规则，不要改写成 `hover:` 自创组合。 |
 | spinner | `svg.app-spinner-rotate.app-spinner-rotate-box` + `g.app-spinner-rotate`，keyframes 在 App CSS。 |
 | 窗口/启动 | `index.html` 的 `<output id="startup-loader" class="startup-loader">` 是全屏固定层（z-100），必须由壳层挂载时移除（`AppShell.tsx` 已做 `document.getElementById('startup-loader')?.remove()`）。 |
 | 布局壳 | 原版根布局 class `app-layout-shell`（grid: `--sidebar-track-width minmax(0,1fr)`，`[data-sidebar-collapsed]` 折叠）；侧栏行 `data-sidebar-row`；内容前缩 `data-content-leading-inset`；拆分视图 `workspace-split-grid`。 |
@@ -158,7 +158,7 @@
 
 ### 7.1 原版基线
 - 原版静态 bundle 通过 `node scripts/serve-original.mjs / 8766` 可运行，`/` 首次渲染为登录引导页（`GitHub, the fastest way from idea to done.` / `Sign in to GitHub` / `Sign in to GitHub Enterprise Cloud (*.ghe.com)` / `Sign-in opens your default browser. Authorize the app there, then return here to continue.`），说明重建端的 `/` 在未登录态应与原版登录引导一致；已登录演示数据下的壳层布局参照 `ui-ws-chat.png`。
-- 原版静态页面仅设置 `data-theme-source=github`、`data-color-mode=light`、`data-light-theme=light`、`data-theme-tone=light` 即能正确着色（依赖 `main-DsiH8pLb.css` 的 `[data-visual-refresh]...` 选择器与 App CSS 的 `:root,:host` 覆盖顺序：index.css 中 main 在 App 之前，main 选择器优先级更高）。
+- 原版静态页面仅设置 `data-theme-source=github`、`data-color-mode=light`、`data-light-theme=light`、`data-theme-tone=light` 即能正确着色（依赖 `github-theme.part1..2.css` 的 unlayered `[data-visual-refresh]...` 选择器与 `app-base.part*.css` 的 `:root,:host` 覆盖顺序：index.css 中 github-theme 分片在 app-base 分片之后，unlayered 规则优先于 layered 默认值）。
 
 ### 7.2 重建端 QA 观察（随成员落地持续更新）
 
