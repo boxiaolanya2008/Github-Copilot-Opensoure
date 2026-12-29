@@ -9,6 +9,58 @@ import { sectionMeta } from '../meta';
 const GITHUB_SIGN_IN_COMMAND = 'account_sign_in';
 const DEFAULT_GITHUB_HOST = 'github.com';
 
+function OAuthClientSecretForm() {
+  const savedSecret = useSetting<string>('github.oauthClientSecret');
+  const [draft, setDraft] = useState(savedSecret ?? '');
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setDraft(savedSecret ?? '');
+  }, [savedSecret]);
+
+  const trimmed = draft.trim();
+  const dirty = trimmed !== (savedSecret ?? '');
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    setStatus(null);
+    const ok = await updateSetting('github.oauthClientSecret', trimmed);
+    setSaving(false);
+    if (ok) setStatus(trimmed ? 'OAuth client secret saved.' : 'OAuth client secret cleared.');
+    else setError('Could not save the OAuth client secret. Check the connection to the backend and try again.');
+  };
+
+  return (
+    <div className="mt-3 flex max-w-[420px] flex-col gap-3" data-subsetting-id="oauth-client-secret">
+      <SettingsTextInput
+        label="GitHub OAuth client secret"
+        value={draft}
+        placeholder="••••••••••••••••"
+        type="password"
+        autoComplete="off"
+        spellCheck={false}
+        hint="Only used by the local backend to exchange GitHub OAuth codes for tokens during browser sign-in. Prefer the GITHUB_OAUTH_CLIENT_SECRET environment variable; when empty, the environment variable is used."
+        onValueChange={setDraft}
+      />
+      <div className="flex items-center gap-1">
+        <SettingsButton variant="primary" disabled={!dirty || saving} onClick={() => void save()}>
+          {saving ? 'Saving…' : 'Save'}
+        </SettingsButton>
+        {dirty && (
+          <SettingsButton variant="invisible" disabled={saving} onClick={() => setDraft(savedSecret ?? '')}>
+            Cancel
+          </SettingsButton>
+        )}
+      </div>
+      {status && <InlineBanner tone="info">{status}</InlineBanner>}
+      {error && <InlineBanner tone="error">{error}</InlineBanner>}
+    </div>
+  );
+}
+
 function extractSignedInLogin(result: unknown): string | null {
   if (!result || typeof result !== 'object') return null;
   const record = result as Record<string, unknown>;
@@ -170,6 +222,7 @@ export function GitHubSettingsView() {
     <div className="space-y-9">
       <SettingsSection meta={sectionMeta('github-oauth-client')}>
         <OAuthClientIdForm />
+        <OAuthClientSecretForm />
       </SettingsSection>
       <SettingsSection meta={sectionMeta('github-pat-signin')}>
         <PatSignInForm />

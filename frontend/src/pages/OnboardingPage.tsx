@@ -22,6 +22,7 @@ import { WordReveal } from '@/features/onboarding/WordReveal';
 import { onboardingStore } from '@/features/onboarding/onboardingStore';
 import { isOnboardingResetRequested } from '@/features/onboarding/onboardingRouting';
 import { CloudBrowserLogin } from '@/features/cloudAuth/CloudBrowserLogin';
+import { GitHubBrowserLogin } from '@/features/auth/GitHubBrowserLogin';
 import { ACCOUNT_COMMANDS, pickDefaultGitHubAccount, type Account } from '@shared/domain/accounts';
 
 type OnboardingStep =
@@ -463,6 +464,7 @@ function WelcomeStep({
           {note} Authorize the app there, then return here to continue.
         </p>
         <div className="border-t border-muted pt-4">
+          <GitHubBrowserLogin onSignedIn={onCloudSignedIn} />
           <CloudBrowserLogin onSignedIn={onCloudSignedIn} />
         </div>
       </div>

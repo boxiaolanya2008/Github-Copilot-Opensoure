@@ -10,6 +10,7 @@ import {
 } from '@/stores/accountStore';
 import { pickDefaultGitHubAccount } from '@shared/domain/accounts';
 import { CloudBrowserLogin } from '@/features/cloudAuth/CloudBrowserLogin';
+import { GitHubBrowserLogin } from '@/features/auth/GitHubBrowserLogin';
 import { AccountDeviceCodeView } from '@/features/auth/AccountDeviceCodeView';
 import { Button } from '@/features/auth/Button';
 import { EnterpriseAccountForm } from '@/features/auth/EnterpriseAccountForm';
@@ -225,6 +226,9 @@ export default function SignInPage() {
             )}
           </div>
         </div>
+        <section className="border-t border-muted pt-4">
+          <GitHubBrowserLogin onSignedIn={() => setPhase('success')} />
+        </section>
         <section className="border-t border-muted pt-4">
           <CloudBrowserLogin />
         </section>

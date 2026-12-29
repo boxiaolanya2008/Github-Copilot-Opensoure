@@ -96,6 +96,86 @@ export function getOAuthClientId(db: DatabaseSync): string | null {
   return null;
 }
 
+export function getOAuthClientSecret(db: DatabaseSync): string | null {
+  const fromEnv = process.env.GITHUB_OAUTH_CLIENT_SECRET?.trim();
+  if (fromEnv) return fromEnv;
+  const fromSettings = readSettingsValues(db)['github.oauthClientSecret'];
+  if (typeof fromSettings === 'string' && fromSettings.trim().length > 0) return fromSettings.trim();
+  return null;
+}
+
+export function buildGithubOAuthAuthorizeUrl(
+  db: DatabaseSync,
+  options: { redirectUri: string; state: string; host?: string },
+): string {
+  const clientId = getOAuthClientId(db);
+  if (!clientId) {
+    throw new GithubAuthError(
+      'GitHub OAuth is not configured. Set GITHUB_OAUTH_CLIENT_ID (and GITHUB_OAUTH_CLIENT_SECRET) or the github.oauthClientId setting.',
+      'github_oauth_not_configured',
+    );
+  }
+  const host = normalizeGithubHost(options.host);
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: options.redirectUri,
+    state: options.state,
+    scope: DEVICE_FLOW_SCOPES,
+    allow_signup: 'true',
+  });
+  return `${githubWebBase(host)}/login/oauth/authorize?${params.toString()}`;
+}
+
+export async function exchangeGithubOAuthCode(
+  db: DatabaseSync,
+  options: { code: string; redirectUri: string; host?: string },
+): Promise<string> {
+  const clientId = getOAuthClientId(db);
+  const clientSecret = getOAuthClientSecret(db);
+  if (!clientId || !clientSecret) {
+    throw new GithubAuthError(
+      'GitHub OAuth is not configured. Set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET, or save them in GitHub settings.',
+      'github_oauth_not_configured',
+    );
+  }
+  const host = normalizeGithubHost(options.host);
+  const body = new URLSearchParams({
+    client_id: clientId,
+    client_secret: clientSecret,
+    code: options.code,
+    redirect_uri: options.redirectUri,
+  });
+  let response: Response;
+  try {
+    response = await fetch(`${githubWebBase(host)}/login/oauth/access_token`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': USER_AGENT },
+      body: body.toString(),
+    });
+  } catch (caught) {
+    const message = caught instanceof Error ? caught.message : String(caught);
+    throw new GithubAuthError(`Could not reach GitHub (${host}): ${message}`, 'github_network_error');
+  }
+  const text = await response.text();
+  const parsed = parseJsonBody(text);
+  const payload = typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
+  const accessToken = typeof payload.access_token === 'string' ? payload.access_token : '';
+  if (accessToken) return accessToken;
+  const error = typeof payload.error === 'string' ? payload.error : '';
+  const description = typeof payload.error_description === 'string' ? payload.error_description : '';
+  if (error === 'bad_verification_code') {
+    throw new GithubAuthError('The GitHub authorization code is invalid or has expired. Start sign-in again.', 'github_oauth_bad_code');
+  }
+  if (error === 'incorrect_client_credentials') {
+    throw new GithubAuthError('GitHub OAuth client ID or client secret is incorrect.', 'github_oauth_bad_credentials');
+  }
+  throw new GithubAuthError(
+    description || error || `GitHub token exchange failed (${response.status}).`,
+    'github_oauth_error',
+    response.status,
+  );
+}
+
 function parseJsonBody(text: string): unknown {
   if (!text) return null;
   try {

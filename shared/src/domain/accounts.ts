@@ -143,6 +143,8 @@ export const ACCOUNT_COMMANDS = {
   signIn: 'account_sign_in',
   startLogin: 'account_start_login',
   pollLogin: 'account_poll_login',
+  githubOAuthStart: 'github_oauth_start',
+  githubOAuthStatus: 'github_oauth_status',
   refreshAccountAuth: 'refresh_github_account_auth',
   cancelGithubAuth: 'cancel_github_auth',
   logoutGithub: 'logout_github',

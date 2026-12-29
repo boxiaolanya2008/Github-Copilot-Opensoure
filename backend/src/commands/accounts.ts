@@ -7,6 +7,8 @@ import {
   GithubAuthError,
   clearStoredAccounts,
   findStoredAccount,
+  buildGithubOAuthAuthorizeUrl,
+  exchangeGithubOAuthCode,
   getActiveStoredAccount,
   githubApiRequest,
   loadStoredAccounts,
@@ -22,6 +24,9 @@ import {
   verifyGithubToken,
   type StoredAccount,
 } from '../github/auth';
+import { randomUUID } from 'node:crypto';
+import { openSystemBrowser } from '../cloud/browser';
+import { startOAuthCallbackServer, type OAuthCallbackServer } from '../github/oauthCallbackServer';
 import {
   ACCOUNT_COMMANDS,
   ACCOUNT_EVENTS,
@@ -62,6 +67,18 @@ interface PendingDeviceFlow {
   timer: ReturnType<typeof setTimeout> | null;
 }
 
+interface PendingOAuthFlow {
+  state: string;
+  host: string;
+  redirectUri: string;
+  authorizeUrl: string;
+  server: OAuthCallbackServer;
+  status: 'pending' | 'authorized' | 'error';
+  message?: string;
+  account?: Account;
+  createdAt: number;
+}
+
 function commandError(message: string, code: string): Error & { code: string } {
   const error = new Error(message) as Error & { code: string };
   error.code = code;
@@ -77,6 +94,14 @@ function storageLocation(db: DatabaseSync): StorageLocationPayload {
 export function registerCommands(registry: CommandRegistry, deps: AccountDependencies): void {
   const { db, broadcast } = deps;
   const deviceFlows = new Map<string, PendingDeviceFlow>();
+  let oauthFlow: PendingOAuthFlow | null = null;
+  const cancelOAuthFlow = async (): Promise<boolean> => {
+    if (!oauthFlow) return false;
+    const flow = oauthFlow;
+    oauthFlow = null;
+    await flow.server.close();
+    return true;
+  };
 
   const registerIfAbsent = (type: string, handler: (params: Record<string, unknown>) => unknown | Promise<unknown>) => {
     if (registry.has(type)) return;
@@ -349,10 +374,90 @@ export function registerCommands(registry: CommandRegistry, deps: AccountDepende
 
   registerIfAbsent(ACCOUNT_COMMANDS.refreshAccountAuth, (params) => handleRefreshAuth(params));
 
-  registerIfAbsent(ACCOUNT_COMMANDS.cancelGithubAuth, (params) => {
+  registerIfAbsent(ACCOUNT_COMMANDS.cancelGithubAuth, async (params) => {
     const requestId = typeof params.request_id === 'string' ? params.request_id : typeof params.device_code === 'string' ? params.device_code : undefined;
     const cancelled = cancelFlows(requestId ? (flow) => flow.deviceCode === requestId : undefined);
-    return { cancelled };
+    const oauthCancelled = await cancelOAuthFlow();
+    return { cancelled: cancelled || oauthCancelled };
+  });
+
+  registerIfAbsent(ACCOUNT_COMMANDS.githubOAuthStart, async (params) => {
+    await cancelOAuthFlow();
+    const rawHost = params.host;
+    const host = normalizeGithubHost(rawHost);
+    const state = randomUUID();
+    let callbackServer: OAuthCallbackServer;
+    try {
+      callbackServer = await startOAuthCallbackServer({ port: Number(process.env.GITHUB_OAUTH_CALLBACK_PORT) || 0 });
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : String(caught);
+      throw commandError(`Could not start the local OAuth callback server: ${message}`, 'github_oauth_callback_failed');
+    }
+    let authorizeUrl: string;
+    try {
+      authorizeUrl = buildGithubOAuthAuthorizeUrl(db, { redirectUri: callbackServer.redirectUri, state, host });
+    } catch (caught) {
+      await callbackServer.close();
+      throw caught;
+    }
+    const flow: PendingOAuthFlow = {
+      state,
+      host,
+      redirectUri: callbackServer.redirectUri,
+      authorizeUrl,
+      server: callbackServer,
+      status: 'pending',
+      createdAt: Date.now(),
+    };
+    oauthFlow = flow;
+    const opened = await openSystemBrowser(authorizeUrl).then((result) => result.opened).catch(() => false);
+
+    void (async () => {
+      const callback = await callbackServer.waitForCallback(5 * 60 * 1000);
+      if (oauthFlow !== flow) return;
+      if (callback.error || !callback.code) {
+        flow.status = 'error';
+        flow.message = callback.errorDescription || 'GitHub authorization was cancelled or denied.';
+        broadcastLoginFailed(flow.message);
+        await callbackServer.close();
+        return;
+      }
+      if (callback.state !== flow.state) {
+        flow.status = 'error';
+        flow.message = 'GitHub authorization state did not match. Start sign-in again.';
+        broadcastLoginFailed(flow.message);
+        await callbackServer.close();
+        return;
+      }
+      try {
+        const token = await exchangeGithubOAuthCode(db, { code: callback.code, redirectUri: flow.redirectUri, host: flow.host });
+        const identity = await verifyGithubToken(flow.host, token);
+        const record = upsertAccountFromIdentity(db, flow.host, token, identity);
+        const account = toPublicAccount(record);
+        flow.status = 'authorized';
+        flow.account = account;
+        broadcast({ type: ACCOUNT_EVENTS.loginSucceeded, account_id: account.id, kind: 'github', account });
+        broadcastAccounts();
+      } catch (caught) {
+        flow.status = 'error';
+        flow.message = caught instanceof Error ? caught.message : String(caught);
+        broadcastLoginFailed(flow.message);
+      } finally {
+        await callbackServer.close();
+      }
+    })();
+
+    return { started: true, authorizeUrl, state, redirectUri: callbackServer.redirectUri, opened, host };
+  });
+
+  registerIfAbsent(ACCOUNT_COMMANDS.githubOAuthStatus, () => {
+    if (!oauthFlow) return { status: 'idle' as const };
+    return {
+      status: oauthFlow.status === 'authorized' ? ('authorized' as const) : oauthFlow.status === 'error' ? ('error' as const) : ('pending' as const),
+      account: oauthFlow.account,
+      message: oauthFlow.message,
+      host: oauthFlow.host,
+    };
   });
 
   registerIfAbsent(ACCOUNT_COMMANDS.removeAccount, (params) => handleRemoveAccount(String(params.account_id ?? params.accountId ?? '')));
