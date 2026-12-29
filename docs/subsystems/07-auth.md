@@ -8,9 +8,9 @@
 | `backend/src/github/auth.ts` | GitHub 认证核心：host 归一化、API/Web base URL、PAT 校验（`GET /user` + `GET /user/emails`）、OAuth Device Flow（`/login/device/code`、`/login/oauth/access_token`）、records `accounts` 账户存取与 token 脱敏 |
 | `backend/src/commands/accounts.ts` | 真实账户命令：登录、设备码轮询、刷新授权、登出、删除/切换默认账户、组织列表、Azure CLI 账户、存储位置 |
 | `frontend/src/stores/accountStore.ts` | 账户状态层、命令封装（`requestAccountsList`/`requestAccountLogin`/`requestSignInWithToken`/`requestPollLogin`/`requestRefreshAccountAuth`/`requestLogoutGithub` 等）、服务端事件绑定 |
-| `frontend/src/features/auth/**` | `SignIn`（设备码/PAT 二选一）、`AccountDeviceCodeView`（真实 user_code/verification_uri、复制、倒计时、过期重试、轮询）、`AddAccountDialog`、`AccountSwitcherMenu`、`AccountAuthFlow`、`AccountSettingsSection`、`EnterpriseAccountForm`、`ManageAccountsButton`、`useDeviceLoginPolling` 等 |
+| `frontend/src/features/auth/**` | `AccountAuthFlow`（add/refresh 设备码流）、`AccountDeviceCodeView`（原版抖动/复制/打开浏览器/120s 重试）、`AddAccountDialog`、`AccountSwitcherMenu`、`AccountSettingsSection`、`EnterpriseAccountForm`、`ManageAccountsButton`、`useDeviceLoginPolling` 等（已删除 bundle 中不存在的 `SignIn`） |
 | `frontend/src/features/onboarding/**` | `WordReveal`、`OnboardingWaveCanvas`、`HolographicMona`、`StartupPermissionPrompt`、`onboardingStore` |
-| `frontend/src/pages/OnboardingPage.tsx` | `/onboarding` 页面（默认导出），登录步骤使用真实 `SignIn`，仓库步骤读取真实 `list_repositories` |
+| `frontend/src/pages/OnboardingPage.tsx` | `/onboarding` 页面（默认导出），欢迎/企业/授权/仓库/体检/缺失订阅/缺失特性步骤；授权步骤为原版 `Or` 设备码视图并自动发起 `account_start_login` |
 
 ## 存储契约（records collection `accounts`）
 
@@ -60,24 +60,26 @@
 
 ## 前端组件（`features/auth`）
 
-- `SignIn`：设备码与个人令牌两种方式二选一；设备码方式调用 `account_start_login` 并渲染 `AccountDeviceCodeView`；PAT 方式密码输入调用 `account_sign_in`；真实错误展示；自身绑定账户事件。
-- `AccountDeviceCodeView`：只显示后端返回的真实 `user_code` 与 `verification_uri`（无随机假设备码）；自动复制与打开浏览器、`Copy code` / `Copy link` / `Open browser`、剩余有效期倒计时（来自 `loginExpiresAt`）、过期提示与 `Try again`、120s 等待重试；内部通过 `useDeviceLoginPolling` 轮询 `account_poll_login`。
-- `AccountAuthFlow`：`add` 模式渲染 `SignIn(host)`；`refresh` 模式显示账户摘要、重新校验存储 token（`refresh_github_account_auth`）或重新登录。
-- `AddAccountDialog`：添加模式提供 PAT / 设备码二选一；刷新模式可重新校验已有 token 或重新登录；关闭时取消进行中的流程并清理状态。
-- `AccountSwitcherMenu`：侧边栏/页头账户切换菜单——列出账户切换默认、Add account、Manage accounts、Sign out；未登录显示 `Sign in to GitHub`。
-- `AccountSettingsSection`：真实登录状态（`Signed in as @login` 或 `Not signed in` 空态）、Add account 菜单仅 GitHub.com / Enterprise Cloud / Enterprise Server、账户行显示 `Default`/`Signed in`/token 缺失告警、设为默认、Update authorization、Remove account（最后一个账户走登出）、Sign out。
-- `EnterpriseAccountForm`：只校验并归一化企业地址，随后交由父级以 `host` 进入真实登录流程。
-- `ManageAccountsButton`、`useAzureCliAccountSetup`、`Button`、`enterpriseUrl`、`icons` 保留原契约。
+- `AccountAuthFlow`：对照 `AccountAuthFlow-B_TBG7Vj.js`；`add` 进入即发 `account_start_login`（企业 host 走 `host` 参数）；`refresh` 显示账户摘要与 `Refreshing` 徽标并发 `refresh_github_account_auth`；标题 `Add GitHub account` / `Update authorization` / `Authorization refreshed` / `Authorization failed`，错误内联条 + `Try again`，底部 `Cancel` / `Back to accounts`；卸载或切换请求时 50ms 防抖取消进行中的授权。
+- `AccountDeviceCodeView`：对照 `AccountDeviceCodeView-5zYHDf2x.js`；8 次 50ms 设备码抖动、自动复制、`copying → copied → opening → opened → waiting` 状态机（800/1600/2500/250/400ms）、120s 后 `Issues with authorization? Try again`、仅 waiting 显示 `Open browser` / `Copy link`；通过 `useDeviceLoginPolling` 轮询 `account_poll_login`。
+- `AddAccountDialog`：对照 `AddAccountDialog-DHVHpi3Y.js`；未开始时提示 `Click Authorize to get a device code, then enter it on GitHub.com.`（刷新模式 `Your GitHub authorization has expired, sign in again to continue.`），`Authorize` 发起设备码，`Cancel` 关闭并取消流程；新增账户数增加或刷新完成自动关闭。
+- `AccountSwitcherMenu`：重建侧辅助菜单——列出账户切换默认、Add account、Manage accounts、Sign out；未登录显示 `Sign in to GitHub`。
+- `AccountSettingsSection`：`Connected accounts` + `Repositories use the default account unless changed in repository settings.`；空态 `No connected accounts. Use Add account above to connect an account.`；Add account 菜单 GitHub.com（`Personal and enterprise accounts`）/ Enterprise Cloud / Enterprise Server；账户行 `Default` 徽章、`Set as default`（多账户时）、`Update authorization`、`Remove account`（最后一个 GitHub 账户走登出，确认文案 `Remove account for <name>?` + `You'll be signed out of the app.`）。
+- `EnterpriseAccountForm`：校验并归一化企业地址，错误文案与 `enterprise-validate-url-BXMm3pvi.js` 一致，随后交由父级以 `host` 进入登录流程。
+- `ManageAccountsButton`、`useAzureCliAccountSetup`、`Button`、`enterpriseUrl`、`icons`、`openExternalUrl` 保留原契约。
 
 ## 引导（`features/onboarding` + `pages/OnboardingPage.tsx`）
 
-- 步骤：`welcome`、`enterprise`、`authorize`、`repositories`、`health-check`、`missing-features`、`complete`，支持 `?step=<name>`。
-- `welcome`：已登录显示 `Continue as @login` / `Use a different account`；未登录显示 `Sign in to GitHub` / GitHub Enterprise Cloud；登录进入 `authorize`。
-- `authorize`：渲染真实 `SignIn`（设备码或 PAT），成功后自动进入 `repositories`；取消时调用 `cancel_github_auth` 并清空状态回到 `welcome`。
-- `repositories`：`Clone location` 来自 `get_storage_location`；仓库列表来自真实 `list_repositories`（加载/空态/错误重试，无内置示例仓库）；无示例仓库假数据。
-- `health-check`：真实调用 `requestAccountsList` 展示 GitHub 认证状态与后端连接状态，无伪造运行时/版本状态。
-- `missing-features`：保留订阅缺失文案与 `Open Copilot settings` / `Sign out`（真实调 `logout_github`）。
+- 步骤：`welcome`、`enterprise`、`authorize`、`repositories`、`health-check`、`missing-features`、`missing-subscription`、`complete`，支持 `?step=<name>`。
+- `welcome`：已登录显示 `Continue as @login` / `Use a different account`；未登录显示 `Sign in to GitHub` / GitHub Enterprise Cloud；提示 `Sign-in opens your default browser. Authorize the app there, then return here to continue.`；点击登录立即发起 `account_start_login` 并进入 `authorize`。
+- `enterprise`：`onboarding-enterprise-address` 输入、1800ms 去抖与失焦校验、`Continue` / `Cancel`，提交后以 host 进入 `authorize`。
+- `authorize`：原版 `Or` 设备码视图（标题在 `Opening <host> in your browser to authorize...` 与 `Authorize the app in your browser using this code.` 间切换、`Enter this code in your browser to authorize the app, then return here to continue.`、复制/打开浏览器/等待/120s 重试/`Authorization complete`、`Try again` / `Open browser` / `Copy link` / `Cancel`）；授权完成后 1200ms 自动推进（`copilotAccess === false` 进 `missing-subscription`，否则 `repositories`）；取消调用 `cancel_github_auth` 并清空状态回到 `welcome`。
+- `repositories`：标题 `Connect your work. Start with a local folder or a repository.`；`Clone location` 来自 `get_storage_location`；`Browse GitHub...` 弹层内读取真实 `list_repositories`（加载/空态/错误重试）；`Local folders and repositories` 说明、`Use a different account`、`Continue` / `Skip`。
+- `health-check`：标题 `Running a quick health check.`；行 `Copilot Runtime`、`GitHub auth`、`Git`、`Storage`，其中 `GitHub auth` 来自真实 `list_accounts`、`Storage` 来自 `get_storage_location`，`Copilot Runtime` / `Git` 如实显示 `Not found`；提示 `All health checks passed.` / `Some health checks need attention.` / `Unable to run diagnostics. Check again to retry.`；`Continue` / `Back` / `Check again`。
+- `missing-features`：`Your administrator needs to enable the GitHub Copilot app.` + `Open Copilot settings`（外开 `https://<host>/settings/copilot/features`）/ `Sign out`。
+- `missing-subscription`：`You need an active GitHub Copilot subscription to use the app.` + `See subscriptions`（外开 `https://gh.io/github-app-plans`）/ `Sign out`。
 - 全局快捷键：`Escape` 完成引导返回 `/`；`Mod+d` 进入登录步骤；`Mod+e` 企业云步骤。
+- 错误横幅：非 welcome/enterprise 步骤的 `authError` 在顶部显示并可跳转 `Run health check`。
 - 进入 `complete` 调用 `completeOnboarding()` 后 360ms 导航 `/`。
 
 ## 验证

@@ -9,16 +9,7 @@ import {
   requestSetDefaultAccount,
   useAccountStore,
 } from '@/stores/accountStore';
-import {
-  accountKindLabel,
-  isEnterpriseCloudAccount,
-  isEnterpriseServerAccount,
-  isGitHubAccount,
-  isGoogleAccount,
-  isMicrosoftAccount,
-  pickDefaultGitHubAccount,
-  type Account,
-} from '@shared/domain/accounts';
+import { isEnterpriseCloudAccount, isGitHubAccount, isGoogleAccount, isMicrosoftAccount, type Account } from '@shared/domain/accounts';
 import { AccountAuthFlow, AuthAvatar } from './AccountAuthFlow';
 import { Button } from './Button';
 import { EnterpriseAccountForm } from './EnterpriseAccountForm';
@@ -52,9 +43,7 @@ export function AccountSettingsSection({ onOpenManagedSettings }: AccountSetting
     return unbind;
   }, []);
 
-  const githubAccounts = accounts.filter(isGitHubAccount);
-  const githubCount = githubAccounts.length;
-  const defaultAccount = pickDefaultGitHubAccount(accounts);
+  const githubCount = accounts.filter(isGitHubAccount).length;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -90,15 +79,6 @@ export function AccountSettingsSection({ onOpenManagedSettings }: AccountSetting
     try {
       await requestSetDefaultAccount(account.id);
       setAnnouncement(`@${account.login} is now the default account.`);
-    } catch (error) {
-      setAnnouncement(error instanceof Error ? error.message : String(error));
-    }
-  };
-
-  const signOut = async () => {
-    try {
-      await requestLogoutGithub();
-      setAnnouncement('Signed out of GitHub.');
     } catch (error) {
       setAnnouncement(error instanceof Error ? error.message : String(error));
     }
@@ -151,11 +131,7 @@ export function AccountSettingsSection({ onOpenManagedSettings }: AccountSetting
         <h2 id={headingId} className="text-body-ui leading-body-ui font-semibold text-default">
           Connected accounts
         </h2>
-        <p className="text-body-ui text-muted">
-          {defaultAccount
-            ? `Signed in as @${defaultAccount.login} on ${defaultAccount.host}. Repositories use the default account unless changed in repository settings.`
-            : 'You are not signed in. Connect a GitHub account to load repositories, pull requests, issues, and notifications.'}
-        </p>
+        <p className="text-body-ui text-muted">Repositories use the default account unless changed in repository settings.</p>
         <div className="relative flex items-center gap-2">
           <div ref={menuRef}>
             <Button
@@ -175,8 +151,8 @@ export function AccountSettingsSection({ onOpenManagedSettings }: AccountSetting
               >
                 <AccountMenuOption
                   title="GitHub.com"
-                  description="Sign in with a device code or personal access token"
-                  ariaLabel="GitHub.com, Sign in with a device code or personal access token"
+                  description="Personal and enterprise accounts"
+                  ariaLabel="GitHub.com, Personal and enterprise accounts"
                   onSelect={() => {
                     setMenuOpen(false);
                     setSubView({ type: 'add' });
@@ -207,17 +183,7 @@ export function AccountSettingsSection({ onOpenManagedSettings }: AccountSetting
       </div>
 
       {accountsLoaded && accounts.length === 0 && (
-        <div className="flex flex-col gap-3 rounded-medium border border-muted p-4">
-          <p className="text-body-ui font-medium text-default">Not signed in</p>
-          <p className="text-body-ui text-muted">
-            Connect your GitHub account to use Copilot. You can sign in with a device code in your browser or with a personal access token.
-          </p>
-          <div>
-            <Button variant="primary" size="small" onClick={() => setSubView({ type: 'add' })}>
-              Sign in to GitHub
-            </Button>
-          </div>
-        </div>
+        <p className="text-body-ui text-muted">No connected accounts. Use Add account above to connect an account.</p>
       )}
 
       {accounts.length > 0 && (
@@ -240,13 +206,6 @@ export function AccountSettingsSection({ onOpenManagedSettings }: AccountSetting
         </ul>
       )}
 
-      {accounts.length > 0 && (
-        <div>
-          <Button variant="danger" size="small" onClick={() => void signOut()}>
-            Sign out
-          </Button>
-        </div>
-      )}
     </div>
   );
 }
@@ -304,16 +263,9 @@ function AccountRow({
   const label = `${account.name || account.login} @${account.login} · ${account.host}`;
   const actionsLabel = `Account actions, ${isGitHubAccount(account) ? label : account.secondaryLabel || account.name}`;
   const signsOut = isGitHubAccount(account) && githubCount <= 1;
-  const tokenMissing = account.hasToken === false;
-  const category = isMicrosoftAccount(account)
-    ? 'Microsoft'
-    : isGoogleAccount(account)
-      ? 'Google'
-      : isEnterpriseCloudAccount(account)
-        ? 'GitHub Enterprise Cloud'
-        : isEnterpriseServerAccount(account)
-          ? 'GitHub Enterprise Server'
-          : accountKindLabel(account.kind);
+  const confirmLabel = isGitHubAccount(account) && isEnterpriseCloudAccount(account)
+    ? `${account.name || account.login} (@${account.login})`
+    : account.name || account.login;
 
   return (
     <li
@@ -330,8 +282,7 @@ function AccountRow({
         <div className="flex min-w-0 flex-1 items-center justify-between gap-2 animate-fade-in" data-owns-escape="">
           <div className="min-w-0">
             <p className="text-body-ui text-default">
-              Remove account for <span className="font-medium">{account.name || account.login}</span>
-              {isGitHubAccount(account) && ` (@${account.login})`}?
+              Remove account for <span className="font-medium">{confirmLabel}</span>?
             </p>
             {signsOut && <p className="mt-0.5 text-body-small text-muted">You'll be signed out of the app.</p>}
           </div>
@@ -358,28 +309,14 @@ function AccountRow({
                   Default
                 </span>
               )}
-              {!tokenMissing && (
-                <span
-                  title="A token is stored locally for this account"
-                  className="shrink-0 rounded-medium bg-neutral-muted px-1.5 text-caption text-muted leading-[20px]"
-                >
-                  Signed in
-                </span>
-              )}
-              <span className="shrink-0 text-caption text-muted">{category}</span>
             </div>
             <p className="text-body-ui text-muted [overflow-wrap:anywhere]" data-selectable="true">
               {isMicrosoftAccount(account) || isGoogleAccount(account) ? account.secondaryLabel ?? account.login : `@${account.login}`}
               {isGitHubAccount(account) && ` · ${account.host}`}
             </p>
-            {tokenMissing && (
-              <p className="text-body-small text-danger" role="alert">
-                No token is stored for this account. Update authorization to sign in again.
-              </p>
-            )}
           </div>
           <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
-            {isGitHubAccount(account) && !account.isDefault && (
+            {isGitHubAccount(account) && !account.isDefault && githubCount > 1 && (
               <Button size="small" variant="invisible" onClick={onMakeDefault}>
                 Set as default
               </Button>
