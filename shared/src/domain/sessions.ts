@@ -21,6 +21,9 @@ export const SESSION_COMMANDS = {
   restoreSession: 'restore_session',
   forkSession: 'fork_session',
   abortSession: 'abort_session',
+  resumeSession: 'resume_session',
+  setSessionMode: 'set_session_mode',
+  removeSession: 'remove_session',
   sendMessage: 'send_message',
   getSessionReadStates: 'get_session_read_states',
   setSessionReadState: 'set_session_read_state',
@@ -66,6 +69,8 @@ export const SESSION_EVENTS = {
   restored: 'session_restored',
   readStates: 'session_read_states',
   readStateSet: 'session_read_state_set',
+  resumed: 'session_resumed',
+  modeChanged: 'session_mode_changed',
   event: 'session_event',
 } as const;
 
@@ -298,6 +303,29 @@ export interface AbortSessionResponse {
 export interface DeleteSessionResponse {
   session_id: string;
   deleted: boolean;
+}
+
+export interface ResumeSessionParams {
+  session_id: string;
+  include_history?: boolean;
+  request_id?: string;
+}
+
+export interface ResumeSessionResponse {
+  session_id: string;
+  session: SessionRecord | null;
+  request_id?: string;
+}
+
+export interface SetSessionModeParams {
+  session_id: string;
+  mode: string;
+}
+
+export interface SetSessionModeResponse {
+  session_id: string;
+  mode: string;
+  session: SessionRecord | null;
 }
 
 export interface SendMessageParams {

@@ -183,3 +183,36 @@ Status labels: state pills (`Idle`, `Working`, `Failed`, `Done`, `Agent merge`, 
   this slice implements standalone session rows, the Pinned section, view/sort/filter projection and the grid.
 - `SessionInboxStore` (presentation timing, resolved inbox items) is not used by the session list; no consumer
   in this slice.
+
+## T12 bundle cross-check and gaps closed
+
+Re-grepped `SessionGridView-C6fMpyig.js`, `ChatsView-D3Xu1TvN.js`, `ChatSessionShell-DQaf0MOT.js`,
+`useWorkspaceContextMenuConfig-B5bMS-ns.js`, `App-CadoFbyw.js`, `useWebSocketTransport-B_zITPWP.js`, `run-DkIZtJt9.js`
+and `composer-DIv7Hazy.js`.
+
+- Grid cell (`ye` in `SessionGridView`): root attributes are `data-testid="session-grid-cell"`,
+  `data-workspace-id=<sessionId>` (standalone), `data-session-id`, `data-session-grid-id=<gridId>`,
+  `data-testid="session-grid-cell-titlebar"` titlebar with `leading` slot. Grid entry ids are
+  `command-<sessionId>` for standalone sessions and raw workspace ids (`Fw` parse); `SessionGridStore.selectedWorkspaceIds`
+  holds them (max 6). Removal in the grid component: when ≥ 2 remain, only if the remove button of the removed cell had
+  focus does it queue `selectedWorkspaceIds[t-1] ?? selectedWorkspaceIds[t+1]` and focus that remove button after
+  layout (`document.getElementById("session-grid-remove-<encodeURIComponent(id)>")`).
+- Config menu (`App-CadoFbyw.js`): `Open in grid` is rendered only when more than one session is visible and switches
+  its label to `Open the first 6 sessions in grid` when count > 6; `Collapse all` / `Expand all` is rendered when
+  collapsible sections exist (`allGroupsExpanded` chooses label; clicking collapses/expands every section);
+  `Mark all as read` always present. Empty sessions text in the sidebar list is
+  `div.pl-4.pr-3.pt-2.pb-4.text-body-ui.text-muted` with `No sessions found` (filtered/search) or `No sessions yet`.
+- Extra wire commands found in transport/composer: `resume_session` (`{ session_id, include_history, request_id?,
+  defer_older_history?, explicit_local_retry?, retry_parked_results?, continue_without_agent? }`, answered by
+  `session_resumed` / `session_resume_failed` / `session_resume_cancelled` frames with `request_id` + `session_id`),
+  `set_session_mode` (`{ session_id, mode }`, broadcast/event `session_mode_changed`), `remove_session` (listed in
+  agent tool permission sets beside `delete_session`). `fork_session` accepts `to_event_id?`; `archive_session` and
+  `restore_session` take `{ session_id }`; `delete_session` takes `{ session_id }` and is sent optimistically
+  (`Fht` removes the session locally before the server ack). `general_chat_sessions_changed` is the server-side
+  refresh signal for the list.
+- Rebuild fixes: `SESSION_COMMANDS.resumeSession` / `setSessionMode` / `removeSession` and `SESSION_EVENTS.resumed` /
+  `modeChanged` added; backend handlers + `general_chat_sessions_changed` broadcasts on list-affecting mutations;
+  `SessionGrid` cell attributes and remove-focus-neighbour behaviour; config menu dynamic grid label +
+  `Collapse all` / `Expand all`; empty-state class aligned with `App`.
+- Still adapted (not in this slice): workspace grid cells, grid titlebar execution badge / Run-Stop triggers /
+  open-in menu, `/chats` shell (`ChatsView`/`ChatSessionShell` is redo-09's conversation surface per SPEC routes).

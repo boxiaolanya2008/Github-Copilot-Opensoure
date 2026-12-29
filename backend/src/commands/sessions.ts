@@ -17,7 +17,9 @@ import {
   type ForkSessionResponse,
   type GetSessionResponse,
   type RenameSessionResponse,
+  type ResumeSessionResponse,
   type SendMessageResponse,
+  type SetSessionModeResponse,
   type SessionReadState,
   type SessionReadStatesResponse,
   type SessionMessageRecord,
@@ -258,6 +260,10 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
 
   const engine = createAgentEngine({ db, broadcast, onRunStateChange: handleRunStateChange });
 
+  const notifySessionsChanged = (): void => {
+    broadcast({ type: SESSION_EVENTS.changed });
+  };
+
   const readText = (params: Record<string, unknown>): string => {
     const candidate = params.text ?? params.content ?? params.message ?? params.prompt;
     return typeof candidate === 'string' ? candidate.trim() : '';
@@ -400,6 +406,7 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
       ...(requestId ? { request_id: requestId } : {}),
     });
     broadcastSessionEvent(id, 'session.created');
+    notifySessionsChanged();
 
     if (promptText) {
       engine.startRun(id, promptText, {
@@ -430,11 +437,13 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     }
     broadcast({ type: SESSION_EVENTS.deleted, session_id: sessionId, deletion_pending: false });
     broadcast({ type: SESSION_EVENTS.deletionSucceeded, session_id: sessionId });
+    notifySessionsChanged();
     return { session_id: sessionId, deleted: existing !== null };
   };
 
   register(SESSION_COMMANDS.deleteSession, deleteSessionHandler);
   register(SESSION_COMMANDS.sessionsDelete, deleteSessionHandler);
+  register(SESSION_COMMANDS.removeSession, deleteSessionHandler);
 
   register(SESSION_COMMANDS.renameSession, (params): RenameSessionResponse => {
     const sessionId = readSessionId(params);
@@ -450,6 +459,7 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     });
     broadcast({ type: SESSION_EVENTS.renamed, session_id: sessionId, title, session: updated });
     broadcastSessionEvent(sessionId, 'session.title_changed', { title });
+    notifySessionsChanged();
     return { session_id: sessionId, title, session: updated };
   });
 
@@ -471,6 +481,7 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
       session: updated,
     });
     broadcastSessionEvent(sessionId, archived ? 'session.archived' : 'session.restored');
+    notifySessionsChanged();
     return { session_id: sessionId, archived, session: updated };
   });
 
@@ -481,6 +492,7 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     const updated = patchSession(db, session, { archivedAt: null });
     broadcast({ type: SESSION_EVENTS.restored, session_id: sessionId, archived: false, session: updated });
     broadcastSessionEvent(sessionId, 'session.restored');
+    notifySessionsChanged();
     return { session_id: sessionId, archived: false, session: updated };
   });
 
@@ -524,6 +536,7 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
       ...(requestId ? { request_id: requestId } : {}),
     });
     broadcastSessionEvent(id, 'session.created', { forked_from_session_id: source.id });
+    notifySessionsChanged();
     return { session_id: id, forked_from_session_id: source.id, session: forked };
   });
 
@@ -549,6 +562,38 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
 
   register(SESSION_COMMANDS.abortSession, abortSessionHandler);
   register(SESSION_COMMANDS.sessionsAbort, abortSessionHandler);
+
+  register(SESSION_COMMANDS.resumeSession, (params): ResumeSessionResponse => {
+    const sessionId = readSessionId(params);
+    const requestId = typeof params.request_id === 'string' ? params.request_id : undefined;
+    const session = loadSession(db, sessionId);
+    if (!session) throw sessionError(`Session not found: ${sessionId}`, 'session_not_found');
+    const updated = patchSession(db, session, {
+      isLoading: false,
+      isRunning: false,
+      ...(session.wasInterrupted ? { status: 'idle' as const, wasInterrupted: false, interruptionReason: undefined } : {}),
+    });
+    broadcast({
+      type: SESSION_EVENTS.resumed,
+      session_id: sessionId,
+      session: updated,
+      ...(requestId ? { request_id: requestId } : {}),
+    });
+    broadcast({ type: SESSION_EVENTS.updated, session_id: sessionId, session: updated });
+    return { session_id: sessionId, session: updated, ...(requestId ? { request_id: requestId } : {}) };
+  });
+
+  register(SESSION_COMMANDS.setSessionMode, (params): SetSessionModeResponse => {
+    const sessionId = readSessionId(params);
+    const modeRaw = params.mode ?? params.session_mode;
+    const mode = typeof modeRaw === 'string' ? modeRaw.trim() : '';
+    if (mode.length === 0) throw sessionError('mode is required', 'invalid_params');
+    const session = loadSession(db, sessionId);
+    if (!session) throw sessionError(`Session not found: ${sessionId}`, 'session_not_found');
+    const updated = patchSession(db, session, { currentMode: mode });
+    broadcast({ type: SESSION_EVENTS.modeChanged, session_id: sessionId, mode, session: updated });
+    return { session_id: sessionId, mode, session: updated };
+  });
 
   const listMessagesHandler = (params: Record<string, unknown>): SessionMessagesResponse => {
     const sessionId = readSessionId(params);

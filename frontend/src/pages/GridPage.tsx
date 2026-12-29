@@ -28,8 +28,13 @@ export default function GridPage() {
   const handleCloseCell = (sessionId: string) => {
     const remaining = selectedSessions.filter((session) => session.id !== sessionId);
     if (remaining.length >= 2) {
+      const index = selectedSessions.findIndex((session) => session.id === sessionId);
+      const removeButton = document.getElementById(`session-grid-remove-${encodeURIComponent(sessionId)}`);
+      const restoreFocus = removeButton !== null && document.activeElement === removeButton;
+      const nextFocusId = restoreFocus
+        ? (selectedSessions[index - 1]?.id ?? selectedSessions[index + 1]?.id ?? null)
+        : null;
       sessionActions.removeGridSession(sessionId);
-      const nextFocusId = remaining[0]?.id;
       if (nextFocusId) {
         window.setTimeout(() => {
           document.getElementById(`session-grid-remove-${encodeURIComponent(nextFocusId)}`)?.focus();
