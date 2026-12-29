@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // End-to-end smoke test for the kcool.work cloud auth flow against scripts/dev-cloud-fake.mjs:
-// authUrl -> browser redirects (state) -> myapp://auth?ticket=... -> token.php -> me.php -> data endpoints.
+// authUrl(state) -> browser redirects -> myapp://auth/callback?ticket=...&state=... -> token.php
+// (form-urlencoded) -> me.php -> data endpoints.
 // Usage: node scripts/smoke-cloud.mjs [--quiet]
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createCloudFakeServer } from './dev-cloud-fake.mjs';
 
@@ -19,7 +21,8 @@ export async function runCloudAuthFlow(baseUrl, options = {}) {
     log(`ok - ${name}${detail ? ` (${detail})` : ''}`);
   };
 
-  const authUrl = `${baseUrl}/index.php?return=${encodeURIComponent('myapp://auth')}`;
+  const pendingState = randomUUID();
+  const authUrl = `${baseUrl}/index.php?return=${encodeURIComponent('myapp://auth/callback')}&state=${encodeURIComponent(pendingState)}`;
   record('auth url built', authUrl);
 
   const startRes = await fetchImpl(authUrl, { redirect: 'manual' });
@@ -28,7 +31,7 @@ export async function runCloudAuthFlow(baseUrl, options = {}) {
   assert(authorizeLocation, 'index.php response has no Location header');
   const authorizeUrl = new URL(authorizeLocation);
   const state = authorizeUrl.searchParams.get('state');
-  assert(state && state.length >= 8, 'authorize redirect is missing state');
+  assert(state === pendingState, 'authorize redirect state does not match the pending state');
   record('index.php redirects to GitHub authorize', `${authorizeUrl.origin}${authorizeUrl.pathname} state=${state.slice(0, 10)}...`);
 
   const authorizeRes = await fetchImpl(authorizeLocation, { redirect: 'manual' });
@@ -43,26 +46,30 @@ export async function runCloudAuthFlow(baseUrl, options = {}) {
   const callbackRes = await fetchImpl(callbackLocation, { redirect: 'manual' });
   assert(callbackRes.status === 302, `index.php callback expected 302, got ${callbackRes.status}`);
   const appLocation = callbackRes.headers.get('location') ?? '';
-  assert(appLocation.startsWith('myapp://auth?'), `callback expected myapp://auth redirect, got ${appLocation}`);
-  const ticket = new URL(appLocation).searchParams.get('ticket');
-  assert(ticket, 'myapp://auth redirect is missing ticket');
-  record('callback redirects to myapp://auth with ticket', `${ticket.slice(0, 12)}...`);
+  assert(appLocation.startsWith('myapp://auth/callback?'), `callback expected myapp://auth/callback redirect, got ${appLocation}`);
+  const appUrl = new URL(appLocation);
+  const ticket = appUrl.searchParams.get('ticket');
+  assert(ticket, 'myapp://auth/callback redirect is missing ticket');
+  assert(appUrl.searchParams.get('state') === pendingState, 'myapp://auth/callback redirect state does not match the pending state');
+  record('callback redirects to myapp://auth/callback with ticket and state', `${ticket.slice(0, 12)}...`);
 
+  const exchangeBody = () => new URLSearchParams({ ticket }).toString();
   const tokenRes = await fetchImpl(`${baseUrl}/api/token.php`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ticket }),
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: exchangeBody(),
   });
   const tokenBody = await tokenRes.json();
   assert(tokenRes.status === 200, `token.php expected 200, got ${tokenRes.status}`);
   assert(typeof tokenBody.token === 'string' && tokenBody.token.length > 0, 'token.php response is missing token');
+  assert(tokenBody.user && typeof tokenBody.user.login === 'string', 'token.php response is missing user');
   const token = tokenBody.token;
-  record('ticket exchanged for session token', `${token.slice(0, 12)}...`);
+  record('ticket exchanged for session token and user', `${token.slice(0, 12)}... as ${tokenBody.user.login}`);
 
   const reuseRes = await fetchImpl(`${baseUrl}/api/token.php`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ticket }),
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: exchangeBody(),
   });
   assert(reuseRes.status >= 400, `reused ticket must be rejected, got ${reuseRes.status}`);
   record('ticket is single-use', `reuse rejected with ${reuseRes.status}`);

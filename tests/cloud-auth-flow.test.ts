@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,34 +15,41 @@ interface CloudFakeHandle {
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
+const RETURN_URL = 'myapp://auth/callback';
+
+function startUrl(base: string, state: string): string {
+  return `${base}/index.php?return=${encodeURIComponent(RETURN_URL)}&state=${encodeURIComponent(state)}`;
+}
 
 async function walkAuthFlow(base: string): Promise<{ ticket: string; state: string }> {
-  const start = await fetch(`${base}/index.php?return=${encodeURIComponent('myapp://auth')}`, { redirect: 'manual' });
+  const pendingState = randomUUID();
+  const start = await fetch(startUrl(base, pendingState), { redirect: 'manual' });
   expect(start.status).toBe(302);
   const authorizeUrl = new URL(start.headers.get('location') ?? '');
-  const state = authorizeUrl.searchParams.get('state') ?? '';
-  expect(state).not.toBe('');
+  expect(authorizeUrl.searchParams.get('state')).toBe(pendingState);
 
   const authorize = await fetch(authorizeUrl, { redirect: 'manual' });
   expect(authorize.status).toBe(302);
   const callbackUrl = new URL(authorize.headers.get('location') ?? '');
-  expect(callbackUrl.searchParams.get('state')).toBe(state);
+  expect(callbackUrl.searchParams.get('state')).toBe(pendingState);
   expect(callbackUrl.searchParams.get('code')).toBeTruthy();
 
   const callback = await fetch(callbackUrl, { redirect: 'manual' });
   expect(callback.status).toBe(302);
   const appLocation = callback.headers.get('location') ?? '';
-  expect(appLocation.startsWith('myapp://auth?')).toBe(true);
-  const ticket = new URL(appLocation).searchParams.get('ticket') ?? '';
+  expect(appLocation.startsWith(`${RETURN_URL}?`)).toBe(true);
+  const appUrl = new URL(appLocation);
+  const ticket = appUrl.searchParams.get('ticket') ?? '';
   expect(ticket).not.toBe('');
-  return { ticket, state };
+  expect(appUrl.searchParams.get('state')).toBe(pendingState);
+  return { ticket, state: pendingState };
 }
 
 async function exchangeTicket(base: string, ticket: string): Promise<{ status: number; body: Record<string, unknown> }> {
   const res = await fetch(`${base}/api/token.php`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ ticket }),
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ ticket }).toString(),
   });
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 }
@@ -67,6 +75,27 @@ describe('dev-cloud-fake: kcool.work authorization flow', () => {
     expect(result.data.workflows.length).toBeGreaterThan(0);
     expect(result.data.factories.length).toBeGreaterThan(0);
     expect(result.steps.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it('returns { token, user } from token.php for form bodies and stays JSON compatible', async () => {
+    const { ticket } = await walkAuthFlow(fake.baseUrl);
+    const form = await exchangeTicket(fake.baseUrl, ticket);
+    expect(form.status).toBe(200);
+    expect(typeof form.body.token).toBe('string');
+    const user = form.body.user as Record<string, unknown>;
+    expect(user.login).toBe('octocat');
+    expect(user.email).toBe('octocat@kcool.work');
+
+    const { ticket: jsonTicket } = await walkAuthFlow(fake.baseUrl);
+    const jsonRes = await fetch(`${fake.baseUrl}/api/token.php`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ticket: jsonTicket }),
+    });
+    const jsonBody = (await jsonRes.json()) as Record<string, unknown>;
+    expect(jsonRes.status).toBe(200);
+    expect(typeof jsonBody.token).toBe('string');
+    expect((jsonBody.user as Record<string, unknown>).login).toBe('octocat');
   });
 
   it('rejects a reused, unknown or missing ticket', async () => {
@@ -102,7 +131,8 @@ describe('dev-cloud-fake: kcool.work authorization flow', () => {
   });
 
   it('rejects callbacks with a mismatched, unknown or replayed state', async () => {
-    const start = await fetch(`${fake.baseUrl}/index.php?return=myapp://auth`, { redirect: 'manual' });
+    const pendingState = randomUUID();
+    const start = await fetch(startUrl(fake.baseUrl, pendingState), { redirect: 'manual' });
     const authorizeUrl = new URL(start.headers.get('location') ?? '');
     const state = authorizeUrl.searchParams.get('state') ?? '';
     const authorize = await fetch(authorizeUrl, { redirect: 'manual' });
@@ -115,6 +145,7 @@ describe('dev-cloud-fake: kcool.work authorization flow', () => {
 
     const firstCallback = await fetch(callbackUrl, { redirect: 'manual' });
     expect(firstCallback.status).toBe(302);
+    expect(firstCallback.headers.get('location')).toContain(RETURN_URL);
 
     const replay = await fetch(callbackUrl, { redirect: 'manual' });
     expect(replay.status).toBe(400);
@@ -123,12 +154,21 @@ describe('dev-cloud-fake: kcool.work authorization flow', () => {
     const badAuthorize = await fetch(`${fake.baseUrl}/github/authorize?state=state_unknown&redirect_uri=${encodeURIComponent(`${fake.baseUrl}/index.php`)}`, { redirect: 'manual' });
     expect(badAuthorize.status).toBe(400);
 
-    const badReturn = await fetch(`${fake.baseUrl}/index.php?return=not-a-url`, { redirect: 'manual' });
+    const badReturn = await fetch(`${fake.baseUrl}/index.php?return=not-a-url&state=${state}`, { redirect: 'manual' });
     expect(badReturn.status).toBe(400);
   });
 
+  it('rejects a second login reusing a pending state', async () => {
+    const state = randomUUID();
+    const first = await fetch(startUrl(fake.baseUrl, state), { redirect: 'manual' });
+    expect(first.status).toBe(302);
+    const second = await fetch(startUrl(fake.baseUrl, state), { redirect: 'manual' });
+    expect(second.status).toBe(409);
+    expect((await second.json()).error).toBe('state_in_use');
+  });
+
   it('handles a denied authorization without issuing a ticket', async () => {
-    const start = await fetch(`${fake.baseUrl}/index.php?return=myapp://auth`, { redirect: 'manual' });
+    const start = await fetch(startUrl(fake.baseUrl, randomUUID()), { redirect: 'manual' });
     const authorizeUrl = new URL(start.headers.get('location') ?? '');
     const state = authorizeUrl.searchParams.get('state') ?? '';
     authorizeUrl.searchParams.set('error', 'access_denied');

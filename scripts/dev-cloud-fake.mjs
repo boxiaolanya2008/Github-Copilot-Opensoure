@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // In-memory fake of the kcool.work cloud service for offline verification: browser auth redirect
-// chain (index.php -> fake GitHub authorize -> index.php callback -> myapp://auth?ticket=...),
-// one-time ticket exchange (api/token.php), Bearer user lookup (api/me.php) and sample cloud data
+// chain (index.php?return=myapp://auth/callback&state= -> fake GitHub authorize -> index.php
+// callback -> myapp://auth/callback?ticket=...&state=...), one-time ticket exchange
+// (api/token.php, form-urlencoded or JSON), Bearer user lookup (api/me.php) and sample cloud data
 // endpoints. No third-party dependencies; importable from tests, or run directly.
 import http from 'node:http';
 import path from 'node:path';
@@ -11,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 export const DEFAULT_CLOUD_PORT = 4670;
 export const FAKE_CLOUD_ORIGIN = 'http://kcool.work';
 export const FAKE_CLOUD_CLIENT_ID = 'kcool-cloud-desktop';
-export const FAKE_CLOUD_RETURN_URL = 'myapp://auth';
+export const FAKE_CLOUD_RETURN_URL = 'myapp://auth/callback';
 export const FAKE_CLOUD_TICKET_TTL_MS = 5 * 60 * 1000;
 export const FAKE_CLOUD_TOKEN_TTL_SECONDS = 30 * 24 * 60 * 60;
 
@@ -19,10 +20,12 @@ const USAGE = `Usage: node scripts/dev-cloud-fake.mjs [options]
 
 Starts a local HTTP server that emulates the kcool.work cloud backend:
 
-  GET  /index.php?return=myapp://auth      302 -> fake GitHub authorize (state)
+  GET  /index.php?return=myapp://auth/callback&state=<s>
+                                           302 -> fake GitHub authorize (state)
   GET  /github/authorize?state=&redirect_uri=  302 -> /index.php?code=&state=
-  GET  /index.php?code=&state=             302 -> myapp://auth?ticket=<one-time ticket>
-  POST /api/token.php { ticket }           -> { token, token_type, expires_in }
+  GET  /index.php?code=&state=             302 -> myapp://auth/callback?ticket=<one-time>&state=<s>
+  POST /api/token.php ticket=<ticket>      (application/x-www-form-urlencoded or JSON)
+                                           -> { token, user, token_type, expires_in }
   GET  /api/me.php   (Bearer)              -> user profile
   GET  /api/projects.php, /api/workflows.php, /api/workflow_runs.php,
        /api/takeoff_projects.php, /api/dreams.php, /api/factories.php (Bearer)
@@ -403,7 +406,7 @@ function createCloudHandler(state, options = {}) {
           service: 'dev-cloud-fake (kcool.work)',
           baseUrl: state.baseUrl,
           endpoints: [
-            '/index.php?return=myapp://auth',
+            '/index.php?return=myapp://auth/callback&state=<state>',
             '/github/authorize',
             '/api/token.php',
             '/api/me.php',
@@ -452,15 +455,21 @@ function createCloudHandler(state, options = {}) {
           const ticket = `ticket_${randomHex(18)}`;
           const now = Date.now();
           state.tickets.set(ticket, { userId: state.user.id, createdAt: now, expiresAt: now + state.ticketTtlMs, used: false });
-          redirect(res, appendQuery(request.returnUrl, 'ticket', ticket));
+          redirect(res, appendQuery(appendQuery(request.returnUrl, 'ticket', ticket), 'state', stateParam));
           return;
         }
         const returnParam = url.searchParams.get('return') ?? FAKE_CLOUD_RETURN_URL;
         if (!validReturnUrl(returnParam)) {
-          sendJson(res, 400, { error: 'invalid_return', message: 'The return parameter must be an absolute URL such as myapp://auth.' });
+          sendJson(res, 400, { error: 'invalid_return', message: 'The return parameter must be an absolute URL such as myapp://auth/callback.' });
           return;
         }
-        const stateValue = `state_${randomHex(16)}`;
+        const providedState = (url.searchParams.get('state') ?? '').trim();
+        const stateValue = providedState || `state_${randomHex(16)}`;
+        const existing = state.authRequests.get(stateValue);
+        if (existing && !existing.consumed) {
+          sendJson(res, 409, { error: 'state_in_use', message: 'An authorization request with this state is already pending.' });
+          return;
+        }
         state.authRequests.set(stateValue, { returnUrl: returnParam, code: null, consumed: false, createdAt: Date.now() });
         const authorizeUrl = new URL('/github/authorize', state.baseUrl);
         authorizeUrl.searchParams.set('client_id', FAKE_CLOUD_CLIENT_ID);
@@ -499,7 +508,7 @@ function createCloudHandler(state, options = {}) {
 
       if (url.pathname === '/api/token.php') {
         if (req.method !== 'POST') {
-          sendJson(res, 405, { error: 'method_not_allowed', message: 'Use POST with a JSON body containing ticket.' });
+          sendJson(res, 405, { error: 'method_not_allowed', message: 'Use POST with ticket in an application/x-www-form-urlencoded or JSON body.' });
           return;
         }
         const body = await readFormOrJson(req);
@@ -530,7 +539,7 @@ function createCloudHandler(state, options = {}) {
           issuedAt: now,
           expiresAt: now + state.tokenTtlSeconds * 1000,
         });
-        sendJson(res, 200, { token, token_type: 'Bearer', expires_in: state.tokenTtlSeconds });
+        sendJson(res, 200, { token, user: { ...state.user }, token_type: 'Bearer', expires_in: state.tokenTtlSeconds });
         return;
       }
 
