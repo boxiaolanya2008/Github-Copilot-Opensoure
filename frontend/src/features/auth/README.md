@@ -15,4 +15,7 @@ GitHub 登录与账户管理 UI，逐字对照 bundle 的 `AccountAuthFlow-B_TBG
 - `ManageAccountsButton` / `Button` / `icons` / `enterpriseUrl` / `openExternalUrl` / `useDeviceLoginPolling` /
   `useAzureCliAccountSetup`：原契约辅助模块。
 
+独立登录页 `frontend/src/pages/SignInPage.tsx`（`/sign-in`，R2-05）复用 `AccountDeviceCodeView` 与 `EnterpriseAccountForm`，
+并在卡片底部渲染 `@/features/cloudAuth/CloudBrowserLogin`；页面文案与状态映射见 `docs/research/45-auth-pages.md`。
+
 命令契约见 `shared/src/domain/accounts.ts`，后端实现见 `backend/src/github/auth.ts` 与 `backend/src/commands/accounts.ts`。
