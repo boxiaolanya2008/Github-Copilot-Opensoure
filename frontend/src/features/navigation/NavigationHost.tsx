@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ACCOUNT_COMMANDS, isGitHubAccount } from '@shared/domain/accounts';
 import { wsInvoke } from '@/protocol/client';
+import { PATHS } from '@/router/paths';
 import {
   accountStore,
   bindAccountEvents,
@@ -260,7 +261,7 @@ export function NavigationHost() {
         onOpenSession: (sessionId) => navigate(`/chats/${sessionId}`),
         onOpenRepository: (repository) =>
           navigate(`/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.name)}`),
-        onSignIn: () => openSettingsTab('github'),
+        onSignIn: () => navigate(PATHS.signIn),
         onSignOut: handleSignOut,
         onSwitchAccount: handleSwitchAccount,
         onManageAccounts: () => openSettingsTab('account'),

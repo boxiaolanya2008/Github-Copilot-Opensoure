@@ -1,5 +1,6 @@
 export const PATHS = {
   home: '/',
+  signIn: '/sign-in',
   onboarding: '/onboarding',
   getStarted: '/get-started',
   newSession: '/new',
@@ -46,6 +47,12 @@ export const PATHS = {
   templates: '/templates',
   workflows: '/workflows',
   cloudProjects: '/cloud-projects',
+  cloudProject: (repo?: string, agent?: string) =>
+    repo
+      ? agent
+        ? `/cloud-projects/${encodeURIComponent(repo)}/${encodeURIComponent(agent)}`
+        : `/cloud-projects/${encodeURIComponent(repo)}`
+      : '/cloud-projects',
   cloudWorkflow: (workflowId: string, runId?: string) =>
     runId
       ? `/cloud/${encodeURIComponent(workflowId)}/${encodeURIComponent(runId)}`
@@ -71,6 +78,15 @@ export const APP_CANVAS_PATH_PATTERNS = [
 ] as const;
 
 export const OWNER_PATH_PATTERN = 'owners/github/:accountId/:owner';
+
+export const CLOUD_ROUTE_PATTERNS = {
+  cloudProjects: 'cloud-projects/:repo?/:agent?',
+  cloudWorkflow: 'cloud/:workflowId/:runId?',
+  softwareFactories: 'software-factories/*',
+  project: 'projects/:projectId',
+  takeoff: 'takeoff/:projectId?',
+  dreaming: 'dreaming/:accountId/:scope/:runId',
+} as const;
 
 export const REPOSITORY_PATH_PATTERNS = {
   local: 'repositories/:projectId',

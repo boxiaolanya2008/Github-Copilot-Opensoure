@@ -1,3 +1,5 @@
+import { PATHS } from '@/router/paths';
+
 export interface KeybindingDefault {
   keys: string;
   hintKeys: string[];
@@ -31,14 +33,28 @@ export const NAVIGATION_COMMANDS: readonly NavigationCommandDefinition[] = [
     label: 'Go to Home',
     description: 'Show the home page.',
     keywords: ['go-to-home', 'home'],
-    route: '/',
+    route: PATHS.home,
+  },
+  {
+    id: 'navigation.sign-in',
+    label: 'Sign in',
+    description: 'Sign in to GitHub.',
+    keywords: ['sign in', 'signin', 'login', 'log in', 'account', 'github', 'authenticate'],
+    route: PATHS.signIn,
+  },
+  {
+    id: 'navigation.onboarding',
+    label: 'Onboarding',
+    description: 'Open the onboarding setup flow.',
+    keywords: ['onboarding', 'setup', 'welcome', 'get started'],
+    route: PATHS.onboarding,
   },
   {
     id: 'navigation.get-started',
     label: 'Get started',
     description: 'Getting started checklist',
     keywords: ['get started', 'getting started', 'onboarding', 'checklist', 'setup'],
-    route: '/get-started',
+    route: PATHS.getStarted,
   },
   {
     id: 'navigation.my-copilot',
@@ -321,6 +337,8 @@ export const PALETTE_VIEW_COMMAND_IDS = [
 
 export const PALETTE_NAVIGATION_COMMAND_IDS = [
   'navigation.home',
+  'navigation.sign-in',
+  'navigation.onboarding',
   'navigation.get-started',
   'navigation.my-copilot',
   'navigation.manage-sessions',
