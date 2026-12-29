@@ -41,7 +41,7 @@ export function RepoPicker({
   onOpenChange,
   loading = false,
   searching = false,
-  inputPlaceholder = 'Search repositories...',
+  inputPlaceholder = 'Search repositories',
   emptyText = 'No repositories found',
   popupClassName = 'w-fit min-w-72 max-w-[min(480px,calc(100vw-3rem))]',
   onSearchChange,
@@ -74,7 +74,11 @@ export function RepoPicker({
     };
   }, [open]);
 
-  const visible = repos.slice(0, maxRepos);
+  const needle = query.trim().toLowerCase();
+  const matching = needle
+    ? repos.filter((repo) => `${repo.org}/${repo.name}`.toLowerCase().includes(needle))
+    : repos;
+  const visible = matching.slice(0, maxRepos);
 
   return (
     <div ref={containerRef} className="relative inline-flex min-w-0">

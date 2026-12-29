@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type {
   RepositoryCodeResult,
@@ -10,18 +10,20 @@ import type {
 } from '@shared/domain/repositories';
 import { fetchRepositoryCode, fetchRepositoryMetadata } from './api';
 import { BranchPicker } from './BranchPicker';
+import { copyTextToClipboard } from './clipboard';
 import { CommitAuthors } from './CommitAuthors';
 import { CommitMessage } from './CommitMessage';
 import { FilePreview } from './FilePreview';
 import { FileTree } from './FileTree';
 import { MetadataPanel, type MetadataPanelState } from './MetadataPanel';
 import { ReadmePanel } from './ReadmePanel';
-import { codePath, commitsPath, formatRelativeTime, stripPullRequestSuffix } from './format';
+import { codePath, commitsPath, formatRelativeTime, githubBlobUrl, stripPullRequestSuffix } from './format';
 import {
   ChevronRightIcon,
   FileIcon,
   FolderIcon,
   HistoryIcon,
+  KebabIcon,
   RepoIcon,
   SearchIcon,
 } from './icons';
@@ -43,6 +45,75 @@ const BREADCRUMB_LINK =
   'rounded-small text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default';
 const TREE_ROW_LINK =
   "flex min-h-6 min-w-0 cursor-default items-center gap-2 rounded-small text-body-ui after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-1 focus-visible:after:outline-focus-default";
+const OPTIONS_MENU_PANEL =
+  'absolute right-0 top-full z-50 mt-1 min-w-52 rounded-large border border-default bg-default p-1 shadow-lg';
+const OPTIONS_MENU_ITEM =
+  'flex w-full cursor-default items-center gap-2 rounded-medium px-2 py-1.5 text-left text-body-ui text-default outline-none hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default';
+
+function DirectoryOptionsMenu({ path, permalink }: { path: string; permalink: string }) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && containerRef.current?.contains(event.target)) return;
+      setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={containerRef} className="relative ml-auto">
+      <IconButton
+        label="Directory options"
+        icon={<KebabIcon size={16} />}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      />
+      {open ? (
+        <div className={OPTIONS_MENU_PANEL} role="menu" aria-label="Directory options">
+          <button
+            type="button"
+            role="menuitem"
+            className={OPTIONS_MENU_ITEM}
+            onClick={() => {
+              setOpen(false);
+              void copyTextToClipboard(path, {
+                success: 'Copied repository path.',
+                failure: 'Could not copy the repository path.',
+              });
+            }}
+          >
+            Copy path
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={OPTIONS_MENU_ITEM}
+            onClick={() => {
+              setOpen(false);
+              void copyTextToClipboard(permalink, {
+                success: 'Copied repository permalink.',
+                failure: 'Could not copy the repository permalink.',
+              });
+            }}
+          >
+            Copy permalink
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 function entryTypeLabel(kind: RepositoryFileEntry['kind']): string {
   if (kind === 'directory') return 'Folder';
@@ -263,6 +334,8 @@ export function RepositoryCodeView({ repository, path, reference }: RepositoryCo
   const rootCommitSha = rootReady && rootReady.kind !== 'empty' ? rootReady.commitSha : null;
   const rootEntries: RepositoryFileEntry[] =
     rootReady && rootReady.kind === 'directory' ? rootReady.entries : [];
+  const currentDirectory =
+    contentState.status === 'ready' && contentState.data.kind === 'directory' ? contentState.data : null;
 
 
   const refresh = () => setReloadToken((value) => value + 1);
@@ -326,7 +399,9 @@ export function RepositoryCodeView({ repository, path, reference }: RepositoryCo
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {isPathView ? (
           rootState.status === 'loading' ? (
-            <div className="p-3 text-body-small text-muted">Loading…</div>
+            <div role="status" aria-label="Repository files are loading." className="p-3 text-body-small text-muted">
+              Loading…
+            </div>
           ) : rootState.status === 'error' ? (
             <p className="p-3 text-body-small text-muted">
               {rootState.error.includes('This branch does not exist in the repository.')
@@ -461,8 +536,13 @@ export function RepositoryCodeView({ repository, path, reference }: RepositoryCo
   };
 
   const latestCommitDirectory = rootReady && rootReady.kind === 'directory' ? rootReady : null;
-  const contentDirectory = contentState.status === 'ready' && contentState.data.kind === 'directory' ? contentState.data : null;
-  const pathViewSource = contentDirectory ?? latestCommitDirectory;
+  const pathViewSource = currentDirectory ?? latestCommitDirectory;
+  const directoryPermalink = githubBlobUrl(
+    repository.htmlUrl,
+    currentDirectory?.commitSha ?? rootCommitSha ?? currentReference,
+    path,
+    'tree',
+  );
 
   return (
     <div className="@container/repository-code flex min-h-0 min-w-0 flex-1 flex-col">
@@ -547,6 +627,7 @@ export function RepositoryCodeView({ repository, path, reference }: RepositoryCo
                     </span>
                   );
                 })}
+                {currentDirectory ? <DirectoryOptionsMenu path={path} permalink={directoryPermalink} /> : null}
               </nav>
             ) : null}
 

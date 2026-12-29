@@ -58,6 +58,25 @@
 - 提交历史：`Loading commits…`、`Commits couldn't be loaded`、`Retry`、`No commits found. Choose another branch to view its history.`、`Commits on <date>`、`committed`、`Verified`、`Copy commit hash <sha>`、`Copy full commit hash`、`Browse files at <sha>`、`Browse files at this commit`、`Load more`、`Couldn't load more commits: <error>. Try Load more again.`、`History for <path>`
 - 提交详情：`Loading commit…`、`Commit couldn't be loaded`、`This commit has no file changes.`、`Changed files`、`No changed files`、`Commit details and diff`
 
-## 4. 结论
+## 4. T20 逐 chunk 核对与修正记录
+
+核对方式：提取 `Repository*`/`Repo*` chunk 中的模板字符串字面量与 JSX class，与 `frontend/src/features/repositories/**`、`frontend/src/pages/Repo*` 等源码逐条比对。
+
+已修正/补齐的差异：
+
+- `RepositoryHeader-HvdQFXY4.js`：`get_repository_visibility` 失败时原版显示 outline 标签 `Visibility unavailable`（而非沿用摘要的 Public/Private）；Star/Unstar、订阅更新失败时 toast 标题为 `Could not star repository` / `Could not unstar repository` / `Could not update repository notifications`。已补齐。
+- `RepositoryBreadcrumbNavigation-D___0dWj.js`：owner 不是普通链接，而是带 `aria-label="Repository owner"` 的仓库选择触发按钮，面板占位 `Search repositories`、空态 `No repositories found`、`popupClassName="w-80"`，选中后导航到目标仓库代码页。已在 `RepositoryHeader` 中用 `RepoPicker` 实现；`RepoPicker` 默认占位从 `Search repositories...` 改为 bundle 文案 `Search repositories`，并补上输入时的本地过滤。
+- `RepositoryCodeRoute-lOjWPMjw.js`：目录视图（当前内容为 directory）在路径面包屑行右侧有 `Directory options` 菜单，含 `Copy path` / `Copy permalink`，toast 文案 `Copied repository path.` / `Could not copy the repository path.` / `Copied repository permalink.` / `Could not copy the repository permalink.`；文件树加载状态带 `aria-label="Repository files are loading."`。已补齐。
+- `RepositoryReadme-DvlXb3kR.js`：Markdown 文件头提供 `Markdown view` 分段切换 `Preview` / `Source`；`Download file` 下载并 toast `File downloaded` / `Download failed`（失败兜底 `The file could not be downloaded.`）；图片加载失败显示 `This repository image cannot be previewed.`；文件元数据行 `data-testid="repository-file-metadata"` 展示 `Symbolic link · N lines (M loc) · <size>`；复制路径/链接 toast `Copied repository path.` / `Copied file link.` 及对应失败文案。已补齐。
+- `RepositoryCommitsRoute-DEudHoHl.js`：手动 Refresh 成功后 toast `Commit history updated.`。已补齐。
+- `RepoAddFailureDialog-Pqfgsx3h.js`、`RepoInitDialog-DYYSB93J.js`、`CreateRepoDialog-BcPtzoLw.js`、`RepoVisibilityField-DCZseq-b.js`、`RepositoryColorPicker-7CA_Nksp.js`、`RepositoryBranchPicker-B_CKqgBi.js`、`RepositoryCommitAuthors-Dhsoac2U.js`、`RepositoryLoading-D7XHSAIs.js`：文案、`aria-label` 与结构逐字一致，无需修改。
+
+未还原（属于其他 chunk/子系统或交互依赖缺失）：
+
+- `RepositoryHeader-HvdQFXY4.js` 中的仓库页签管理（`New tab`、`Add repository tab`、`Delete repository tab?` 等）与技能/MCP 安装提示属于页签栏/设置子系统，不在本切片。
+- `RepositoryCodeRoute` 的 `Resize repository sidebar` 拖拽调宽、`Install instructions` / `Install plugin` 等属于设置与扩展子系统。
+- `RemoteRepositoryLayout-Ci5a3V8Z.js` 的 accountId 远程布局：当前路由表仅挂载 `/:owner/:repo` 本地布局，未引入远程仓库账号维度。
+
+## 5. 结论
 
 原版仓库域的界面全部由 Tailwind 工具类 + 少量语义类（`diff-row-add`/`diff-row-del`）构成，原版 22 个 CSS 已包含这些工具类，因此还原时直接沿用原版 class 字符串即可命中样式，无需新造设计令牌。
