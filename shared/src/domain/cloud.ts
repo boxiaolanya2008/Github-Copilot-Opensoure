@@ -16,8 +16,9 @@ export type {
 };
 
 export const CLOUD_AUTH_SCHEME = 'myapp';
-export const CLOUD_AUTH_RETURN_URL = 'myapp://auth';
-export const DEFAULT_CLOUD_API_BASE = 'http://kcool.work';
+export const CLOUD_AUTH_DEEP_LINK_ORIGIN = 'myapp://auth/callback';
+export const CLOUD_AUTH_RETURN_URL = CLOUD_AUTH_DEEP_LINK_ORIGIN;
+export const DEFAULT_CLOUD_API_BASE = 'https://kcool.work';
 export const CLOUD_API_BASE_ENV = 'CLOUD_API_BASE';
 export const CLOUD_WEB_AUTH_PATH = '/index.php';
 export const CLOUD_TOKEN_PATH = '/api/token.php';
@@ -204,7 +205,15 @@ export function buildCloudUrl(base: string, path: string): string {
   return `${normalizedBase}${normalizedPath}`;
 }
 
-export function buildCloudAuthUrl(base?: string): string {
+export function generateCloudAuthState(): string {
+  return globalThis.crypto.randomUUID();
+}
+
+export function buildCloudAuthUrl(base?: string, state?: string): string {
   const authUrl = buildCloudUrl(base ?? DEFAULT_CLOUD_API_BASE, CLOUD_WEB_AUTH_PATH);
-  return `${authUrl}?return=${encodeURIComponent(CLOUD_AUTH_RETURN_URL)}`;
+  const params = new URLSearchParams({
+    return: CLOUD_AUTH_RETURN_URL,
+    state: state ?? generateCloudAuthState(),
+  });
+  return `${authUrl}?${params.toString()}`;
 }
