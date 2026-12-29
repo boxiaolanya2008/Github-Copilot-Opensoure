@@ -479,8 +479,9 @@ export const EXTENSION_CANVAS_URL_NOT_ALLOWED_MESSAGE = 'This extension canvas U
 
 export const CANVAS_ERROR_MESSAGES = {
   noLongerAvailable: 'This canvas is no longer available. Try opening it again.',
-  notOpen: 'This canvas is not open. Open a canvas from the canvas list.',
-  offline: "Waiting for connection. We'll load this view once the app reconnects.",
+  notOpen: 'This app canvas is not open. Open a canvas from Debug tools.',
+  pullRequestNotOpen: 'This pull request canvas is not open. Open the pull request again.',
+  offline: 'Waiting for the app to confirm canvas availability.',
   closing: 'This canvas is closing.',
   unavailable: 'This canvas is unavailable. Open it again to recover.',
 } as const;
@@ -488,11 +489,12 @@ export const CANVAS_ERROR_MESSAGES = {
 export const CANVAS_MENU_LABELS = {
   backToMainWindow: 'Back to main window',
   openInNewWindow: 'Open in new window',
-  openCanvasList: 'Open canvas list',
+  openCanvas: 'Open canvas',
   startNewSession: 'Start new session',
   reloadCanvas: 'Reload canvas',
   restart: 'Restart',
   customize: 'Customize…',
   closeCanvas: 'Close canvas',
+  closeWindow: 'Close window',
   tryAgain: 'Try again',
 } as const;

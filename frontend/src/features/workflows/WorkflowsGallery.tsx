@@ -343,7 +343,7 @@ export function WorkflowsGallery() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div data-testid="workflow-gallery" className="flex h-full min-h-0 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-muted px-4 py-3">
         <h1 className="text-title-medium font-semibold text-default">Automations</h1>
         <div className="flex flex-wrap items-center gap-2">
@@ -358,7 +358,7 @@ export function WorkflowsGallery() {
           </Link>
           <button
             type="button"
-            data-testid="automation-new-action"
+            data-new-automation-action=""
             className="rounded-medium bg-button-primary-rest px-3 py-1.5 text-body-ui font-medium text-default"
             onClick={() => setDialog({ open: true })}
           >
@@ -523,7 +523,9 @@ export function WorkflowsGallery() {
             </div>
           ) : null}
           {groups.length === 0 ? (
-            <p className="text-body-small text-muted">No automations found. Set up groups to do this group&apos;s work.</p>
+            <p data-testid="automation-group-empty-state" className="text-body-small text-muted">
+              No automations found. Set up groups to do this group&apos;s work.
+            </p>
           ) : (
             <div className="flex min-w-0 flex-col gap-2">
               {groups.map((group) => (

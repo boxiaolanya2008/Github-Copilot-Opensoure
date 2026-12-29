@@ -149,3 +149,10 @@ DOM（组件 `Zt`）：
 - `canvas-session-handoff` IPC 通道；入参需含 `entry.canvasId`（string）与 `entry.extensionId`（string）。
 - WidgetCanvasSurface 渲染失败：`Failed to render "{title}"`；未知 widget：`Unknown widget "{type}".`；无数据：`No data for this widget yet.`；根 `div.h-full.overflow-auto` + `data-testid="widget-canvas-{type}"`。
 - 画布路由重定向守卫：路由型画布在切换 pathname 时经 blocker 确认（`/canvas-window/` 之间切换除外）。
+
+## 9. T22 核对补记（AppCanvasView / ExtensionCanvas / CanvasArtwork）
+
+- `CanvasArtwork` 导出组件 `j`（图标）：有 icon 时渲染 `<img src alt="" width height draggable={false}>`，`iconTreatment==='contained'` → `shrink-0 object-contain`；否则 `shrink-0 object-cover`（`rounded` 默认 true 时追加 `rounded-small`）；无 icon 时回退 `glyph`。
+- `AppCanvasView` 不可用/未打开文案按状态区分：`This app canvas is not open. Open a canvas from Debug tools.`（route/embedded 的 PR 画布为 `This pull request canvas is not open. Open the pull request again.`）、`This canvas is unavailable. Open it again to recover.`、`This canvas is closing.`、`Closing canvas…`、`Waiting for the app to confirm canvas availability.`；窗口模式未打开态按钮为 `Close window`；`Try again or return to Debug tools.` / `Try again.` 对应错误条。
+- 菜单：窗口模式 `Back to main window` / `Start new session` / `Reload canvas` / `Customize…`（无 `Show in`）；路由模式 `Open in new window` / `Start new session` / `Restart` / `Customize…` / `Close canvas`。`Open canvas` 属于不可用态的恢复按钮文案。
+- `extension canvas` 原生宿主元素带 `tabIndex={0}`、`role="group"`、`data-extension-canvas-native-host`、`data-native-webview-label`、`data-native-canvas-resize`。

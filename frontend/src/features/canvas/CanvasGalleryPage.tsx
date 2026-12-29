@@ -36,8 +36,10 @@ function CanvasRowIcon({ canvas }: { canvas: CanvasInstance }) {
     <img
       src={artwork.icon}
       alt=""
+      width={20}
+      height={20}
       draggable={false}
-      className={`size-5 shrink-0 ${artwork.iconTreatment === 'contained' ? 'rounded-small object-contain' : 'rounded-small object-cover'}`}
+      className={artwork.iconTreatment === 'contained' ? 'shrink-0 object-contain' : 'shrink-0 object-cover rounded-small'}
     />
   );
 }
