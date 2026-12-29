@@ -6,6 +6,8 @@ export const CLOUD_AUTH_BROADCAST_CHANNEL = 'myapp-auth';
 export const CLOUD_AUTH_STORAGE_KEY = 'myapp:auth:callback';
 
 const DEDUPE_WINDOW_MS = 5000;
+const CLOUD_AUTH_CALLBACK_BASE = 'myapp://auth/callback';
+const AUTH_PATH_SEGMENTS = new Set(['auth', 'callback']);
 
 export interface CloudAuthCallback {
   ticket: string | null;
@@ -31,7 +33,7 @@ function parseUrl(input: string): URL | null {
   if (!trimmed) return null;
   if (trimmed.startsWith('?') || trimmed.startsWith('#')) {
     try {
-      return new URL(`myapp://auth${trimmed}`);
+      return new URL(`${CLOUD_AUTH_CALLBACK_BASE}${trimmed}`);
     } catch {
       return null;
     }
@@ -43,10 +45,14 @@ function parseUrl(input: string): URL | null {
   }
 }
 
-function normalizeAuthTarget(parsed: URL): string {
+function isMyAppAuthTarget(parsed: URL): boolean {
   const host = parsed.hostname.toLowerCase();
-  if (host) return host;
-  return parsed.pathname.replace(/^\/+/, '').split('/')[0]?.toLowerCase() ?? '';
+  const segments = parsed.pathname.split('/').map((segment) => segment.toLowerCase()).filter(Boolean);
+  if (host) {
+    if (host !== 'auth') return false;
+    return segments.every((segment) => AUTH_PATH_SEGMENTS.has(segment));
+  }
+  return segments.length > 0 && segments[0] === 'auth' && segments.slice(1).every((segment) => AUTH_PATH_SEGMENTS.has(segment));
 }
 
 export function parseCloudAuthCallback(input: string): CloudAuthCallback | null {
@@ -54,8 +60,7 @@ export function parseCloudAuthCallback(input: string): CloudAuthCallback | null 
   if (!parsed) return null;
   const scheme = parsed.protocol.replace(/:$/, '').toLowerCase();
   if (scheme === CLOUD_AUTH_SCHEME) {
-    const target = normalizeAuthTarget(parsed);
-    if (target && target !== 'auth') return null;
+    if (!isMyAppAuthTarget(parsed)) return null;
   } else if (scheme !== 'http' && scheme !== 'https') {
     return null;
   } else if (!parsed.pathname.includes('/auth') && !parsed.pathname.endsWith('/index.php')) {
@@ -76,7 +81,7 @@ export function extractCloudAuthTicket(input: string): string | null {
   const callback = parseCloudAuthCallback(trimmed);
   if (callback) return callback.ticket;
   if (trimmed.includes('://')) return null;
-  if (trimmed.includes('?ticket=')) return parseCloudAuthCallback(`myapp://auth?${trimmed.split('?ticket=')[1]}`)?.ticket ?? null;
+  if (trimmed.includes('?ticket=')) return parseCloudAuthCallback(`?${trimmed.split('?')[1]}`)?.ticket ?? null;
   return TICKET_PATTERN.test(trimmed) ? trimmed : null;
 }
 
