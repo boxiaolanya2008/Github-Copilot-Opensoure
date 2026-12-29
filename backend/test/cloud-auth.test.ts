@@ -35,6 +35,7 @@ vi.mock('../src/db', () => ({
 
 const store = await import('../src/cloud/store');
 const browser = await import('../src/cloud/browser');
+const deepLink = await import('../src/cloud/deepLink');
 
 const db = {} as DatabaseSync;
 const user: CloudUser = { id: 42, login: 'octocat', name: 'The Octocat', email: 'octo@example.com', avatarUrl: 'http://kcool.work/a.png' };
@@ -47,7 +48,7 @@ describe('cloud session store', () => {
   it('saves and reads a session with its account and resolved base URL', () => {
     const saved = store.saveCloudSession(db, { token: 'tok-1', account: user, expiresAt: '2030-01-01T00:00:00Z' });
     expect(saved.token).toBe('tok-1');
-    expect(saved.baseUrl).toBe('http://kcool.work');
+    expect(saved.baseUrl).toBe('https://kcool.work');
     expect(saved.expiresAt).toBe('2030-01-01T00:00:00Z');
 
     const loaded = store.readCloudSession(db, { now: Date.parse('2029-12-31T00:00:00Z') });
@@ -82,7 +83,7 @@ describe('cloud session store', () => {
 
   it('reports signed-out status with the resolved base URL', () => {
     const status = store.getCloudStatus(db, { env: {} });
-    expect(status).toEqual({ authenticated: false, user: null, account: null, baseUrl: 'http://kcool.work', expiresAt: null });
+    expect(status).toEqual({ authenticated: false, user: null, account: null, baseUrl: 'https://kcool.work', expiresAt: null });
   });
 
   it('clears a stored session', () => {
@@ -169,5 +170,79 @@ describe('system browser launcher', () => {
     const result = await browser.openSystemBrowser('not a url', { platform: 'linux' });
     expect(result.opened).toBe(false);
     expect(result.error).toMatch(/Invalid URL/);
+  });
+});
+
+describe('cloud deep links and single-instance handling', () => {
+  it('parses myapp://auth/callback ticket and state', () => {
+    expect(deepLink.parseCloudDeepLink('myapp://auth/callback?ticket=t-1&state=s-1')).toEqual({
+      ticket: 't-1',
+      state: 's-1',
+      raw: 'myapp://auth/callback?ticket=t-1&state=s-1',
+    });
+    expect(deepLink.parseCloudDeepLink('myapp://auth/callback/?state=s-2&ticket=%20t-2%20')).toMatchObject({ ticket: 't-2', state: 's-2' });
+    expect(deepLink.parseCloudDeepLink('myapp://auth/callback?ticket=only')).toMatchObject({ ticket: 'only', state: null });
+  });
+
+  it('rejects other schemes, paths, and non-string inputs', () => {
+    expect(deepLink.parseCloudDeepLink('https://kcool.work/auth/callback?ticket=t&state=s')).toBeNull();
+    expect(deepLink.parseCloudDeepLink('myapp://other?ticket=t&state=s')).toBeNull();
+    expect(deepLink.parseCloudDeepLink('myapp://auth?ticket=t&state=s')).toBeNull();
+    expect(deepLink.parseCloudDeepLink('')).toBeNull();
+    expect(deepLink.parseCloudDeepLink(undefined as unknown as string)).toBeNull();
+  });
+
+  it('extracts the deep link from an argv list', () => {
+    expect(deepLink.extractDeepLinkFromArgv(['electron', '.', '--flag', '"myapp://auth/callback?ticket=t&state=s"'])).toBe(
+      'myapp://auth/callback?ticket=t&state=s',
+    );
+    expect(deepLink.extractDeepLinkFromArgv(['electron', 'myapp://other?ticket=t'])).toBeNull();
+    expect(deepLink.extractDeepLinkFromArgv([])).toBeNull();
+  });
+
+  it('invokes the callback only when ticket exists and state matches pending state', () => {
+    const accepted: Array<{ ticket: string; state: string | null }> = [];
+    const rejected: Array<{ reason: string; raw: string }> = [];
+    let pending: string | null = 'state-abc';
+    const handler = deepLink.createSingleInstanceDeepLinkHandler({
+      getPendingState: () => pending,
+      callback: (payload) => {
+        accepted.push({ ticket: payload.ticket, state: payload.state });
+        pending = null;
+      },
+      onRejected: (reason, raw) => rejected.push({ reason, raw }),
+    });
+
+    expect(handler.onOpenUrl('myapp://auth/callback?ticket=t-1&state=wrong')).toBe(false);
+    expect(handler.onOpenUrl('myapp://auth/callback?state=state-abc')).toBe(false);
+    expect(handler.onOpenUrl('not-a-deep-link')).toBe(false);
+    expect(accepted).toHaveLength(0);
+    expect(rejected.map((entry) => entry.reason)).toEqual(['state_mismatch', 'missing_ticket', 'invalid_url']);
+
+    expect(handler.onOpenUrl('myapp://auth/callback?ticket=t-1&state=state-abc')).toBe(true);
+    expect(accepted).toEqual([{ ticket: 't-1', state: 'state-abc' }]);
+    expect(handler.handleInitialArgv()).toBe(false);
+  });
+
+  it('handles second-instance argv and initial argv with a static pending state', () => {
+    const received: string[] = [];
+    const handler = deepLink.createSingleInstanceDeepLinkHandler({
+      argv: ['electron', '.', 'myapp://auth/callback?ticket=t-initial&state=s-1'],
+      pendingState: 's-1',
+      callback: (payload) => {
+        received.push(payload.ticket);
+      },
+    });
+    expect(handler.handleInitialArgv()).toBe(true);
+    expect(handler.onSecondInstance(['electron', 'myapp://auth/callback?ticket=t-second&state=s-1'])).toBe(true);
+    expect(handler.onSecondInstance(['electron', '--no-deep-link'])).toBe(false);
+    expect(received).toEqual(['t-initial', 't-second']);
+  });
+
+  it('rejects any deep link when no pending state exists', () => {
+    const callback = vi.fn();
+    const handler = deepLink.createSingleInstanceDeepLinkHandler({ pendingState: null, callback });
+    expect(handler.handleUrl('myapp://auth/callback?ticket=t&state=s')).toBe(false);
+    expect(callback).not.toHaveBeenCalled();
   });
 });

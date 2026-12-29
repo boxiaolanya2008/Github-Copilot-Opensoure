@@ -29,15 +29,28 @@ function recordingFetch(responder: (call: RecordedCall) => Response | Promise<Re
 }
 
 describe('cloud base URL and auth URL', () => {
-  it('uses http://kcool.work by default and builds the encoded return URL', () => {
-    expect(resolveCloudBaseUrl(undefined, {})).toBe('http://kcool.work');
-    expect(buildAuthUrl({ baseUrl: null })).toBe('http://kcool.work/index.php?return=myapp%3A%2F%2Fauth');
+  it('defaults to https://kcool.work and builds the callback return URL with state', () => {
+    expect(resolveCloudBaseUrl(undefined, {})).toBe('https://kcool.work');
+    expect(buildAuthUrl({ baseUrl: null }, 'state-123')).toBe(
+      'https://kcool.work/index.php?return=myapp%3A%2F%2Fauth%2Fcallback&state=state-123',
+    );
+    expect(buildAuthUrl({ baseUrl: null })).toBe('https://kcool.work/index.php?return=myapp%3A%2F%2Fauth%2Fcallback');
+  });
+
+  it('percent-encodes the state parameter', () => {
+    const url = buildAuthUrl({ baseUrl: null }, 'a b&c/d');
+    const parsed = new URL(url);
+    expect(parsed.searchParams.get('return')).toBe('myapp://auth/callback');
+    expect(parsed.searchParams.get('state')).toBe('a b&c/d');
+    expect(url).toContain('state=a+b%26c%2Fd');
   });
 
   it('prefers CLOUD_API_BASE over the stored setting and the default, preserving plain http', () => {
     expect(resolveCloudBaseUrl('http://setting.local:8080/', { CLOUD_API_BASE: 'http://env.local:9000' })).toBe('http://env.local:9000');
     expect(resolveCloudBaseUrl('http://setting.local:8080/', {})).toBe('http://setting.local:8080');
-    expect(buildAuthUrl('http://setting.local:8080')).toBe('http://setting.local:8080/index.php?return=myapp%3A%2F%2Fauth');
+    expect(buildAuthUrl('http://setting.local:8080', 'abc')).toBe(
+      'http://setting.local:8080/index.php?return=myapp%3A%2F%2Fauth%2Fcallback&state=abc',
+    );
   });
 
   it('rejects non-http base URLs and malformed values', () => {
@@ -54,21 +67,41 @@ describe('cloud base URL and auth URL', () => {
 });
 
 describe('exchangeTicket', () => {
-  it('POSTs the ticket as JSON to /api/token.php and returns the top-level token', async () => {
-    const { calls, fetchImpl } = recordingFetch(() => jsonResponse({ token: 'sess-123', expires_at: '2030-01-01T00:00:00Z' }));
-    const result = await exchangeTicket('  ticket-abc  ', { baseUrl: 'http://kcool.work/', fetchImpl });
-    expect(result).toEqual({ token: 'sess-123', expiresAt: '2030-01-01T00:00:00Z', baseUrl: 'http://kcool.work' });
+  it('POSTs the ticket form-urlencoded to /api/token.php and returns token plus user', async () => {
+    const { calls, fetchImpl } = recordingFetch(() =>
+      jsonResponse({ token: 'sess-123', user: { id: 7, login: 'octocat', avatar_url: 'http://kcool.work/a.png' }, expires_at: '2030-01-01T00:00:00Z' }),
+    );
+    const result = await exchangeTicket('  ticket-abc  ', { baseUrl: 'https://kcool.work/', fetchImpl });
+    expect(result).toEqual({
+      token: 'sess-123',
+      user: { id: 7, login: 'octocat', avatarUrl: 'http://kcool.work/a.png' },
+      expiresAt: '2030-01-01T00:00:00Z',
+      baseUrl: 'https://kcool.work',
+    });
     expect(calls).toHaveLength(1);
-    expect(calls[0].url).toBe('http://kcool.work/api/token.php');
+    expect(calls[0].url).toBe('https://kcool.work/api/token.php');
     expect(calls[0].init?.method).toBe('POST');
-    expect((calls[0].init?.headers as Record<string, string>)['Content-Type']).toBe('application/json');
-    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ ticket: 'ticket-abc' });
+    expect((calls[0].init?.headers as Record<string, string>)['Content-Type']).toBe('application/x-www-form-urlencoded');
+    expect(String(calls[0].init?.body)).toBe('ticket=ticket-abc');
+    expect(new URLSearchParams(String(calls[0].init?.body)).get('ticket')).toBe('ticket-abc');
   });
 
-  it('accepts a {data:{token}} wrapper', async () => {
-    const { fetchImpl } = recordingFetch(() => jsonResponse({ ok: true, data: { token: 'wrapped-token', expiresAt: '2031-02-03T04:05:06Z' } }));
+  it('form-encodes special characters in the ticket', async () => {
+    const { calls, fetchImpl } = recordingFetch(() => jsonResponse({ token: 't' }));
+    await exchangeTicket('a+b/c=d&e', { fetchImpl });
+    expect(String(calls[0].init?.body)).toBe('ticket=a%2Bb%2Fc%3Dd%26e');
+  });
+
+  it('accepts a {data:{token,user}} wrapper', async () => {
+    const { fetchImpl } = recordingFetch(() =>
+      jsonResponse({
+        ok: true,
+        data: { token: 'wrapped-token', user: { id: 'u-1', login: 'alice' }, expiresAt: '2031-02-03T04:05:06Z' },
+      }),
+    );
     const result = await exchangeTicket('ticket-wrapped', { fetchImpl, baseUrl: 'http://localhost:4545' });
     expect(result.token).toBe('wrapped-token');
+    expect(result.user).toEqual({ id: 'u-1', login: 'alice' });
     expect(result.expiresAt).toBe('2031-02-03T04:05:06Z');
     expect(result.baseUrl).toBe('http://localhost:4545');
   });
