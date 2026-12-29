@@ -58,6 +58,19 @@ SPEC 第 3 节采用重建后的扁平页面表（`frontend/src/pages/*Page.tsx`
 `app-canvases/:instanceId`、`canvas-window/:instanceId`、`owners/github/:accountId/:owner` 等模式）。
 原版 `/my-copilot` 保留并映射到 `ChatsPage`（与 `MyCopilotRoute` 渲染 `ChatsView` 等价）。
 
+### 1.3 AppOutletContextProvider（`AppOutletContextProvider-kUeLIbZE.js`）
+
+- 导出 `Provider`（`u`）与 dashboard outlet 页计算 hook（`c`）：从 `pagesByOwner[owner]?.[0]?.viewIds` 取当前 owner 的视图 id 列表，再分别从 widget store 取 `widgets[id]`、从 dashboard store 取 `dashboardViewNames[id]`。
+- 对每个 `viewId`：若 `resolveViewId(owner, viewId)` 为空则跳过；视图形状为 `{...widget, view: {...widget.view, name: viewName ?? widget.view.name ?? 'View'}}`；没有 widget 时兜底为
+  `{type:'widget', id:viewId, itemType, repos:[], view:{id:viewId, name:viewName, query:'', collapsed:false, scope:{kind:'global', itemType}}}`。
+- 该 context 属于 Dashboard 出口上下文；重建版由 `frontend/src/pages/DashboardPage.tsx` 直接维护 `pagesByOwner` / `dashboardViewNames` 并按同样字段读取，未单独抽 context 模块（非路由/导航面板职责）。
+
+### 1.4 路由错误边界（`$a` in `router-CRF5z5Cx.js`）
+
+- 读取 `useRouteError()`：`status===404` 时标题 `Page not found`、描述 `The page you're looking for doesn't exist.`；其它 `RouteErrorResponse` 标题 `Something went wrong`、描述 `${status} ${statusText}`；`Error` 用 `message`；否则 `An unexpected error occurred.`。
+- 外层 `flex h-screen flex-col bg-default text-default` + 44px `data-tauri-drag-region` 条；`ErrorState` 动作 `Go home` → `navigate('/')`。
+- 重建版由 `features/navigation/NotFoundPage.tsx` 覆盖 `*` 路由，固定 404 文案（与上表 404 分支逐字一致）。
+
 ## 2. GuardedNavigate
 
 `GuardedNavigate-RGupWIV9.js`：
@@ -119,7 +132,10 @@ SPEC 第 3 节采用重建后的扁平页面表（`frontend/src/pages/*Page.tsx`
   输入框类 `flex-1 min-w-0 py-3 text-body-ui text-default outline-0` + `pl-4|pl-2` + `pr-4|pr-2`，
   `aria-label`/`placeholder` 默认 `Search or jump to...`，`spellCheck=false`。
 - 列表：`flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden border-t border-muted scroll-pt-9 scroll-pb-2 outline-0 px-2 pb-2 pt-3 transition-opacity duration-150 ease-out motion-reduce:transition-none`。
-- 空态：`px-4 text-center text-body-ui text-disabled`，文案 `No results found`。
+- 空态：`flex flex-1 items-center justify-center empty:hidden` 内的 `px-4 text-center text-body-ui text-disabled`，文案 `No results found`；子页 `onSubmit` 且无自定义 body 时显示 `Press Enter to save, Escape to cancel`（`text-body-ui text-disabled`）。
+- 禁用行：`opacity-50`（作用于图标/标签/描述等内部节点），`aria-disabled`、`disabledDescription` 作为描述；`unavailableReason()` 非空时点击不执行并触发 `onUnavailableSelect` 回调。
+- 面板类名含 `data-ending-style:opacity-0`；输入框有右侧内容时 `pr-2` 否则 `pr-4`；`keepOpenOnSelect` 项选中后不关闭；`onSelectAfterClose` 在面板关闭后执行；不可用项/子页回退等均按行处理。
+- 结果播报：`aria-live="polite"` 的 `sr-only` 区域（`data-testid="command-palette-announce"`）播报过滤结果数（`1 result` / `N results`）。
 - 分组标题：`text-caption font-semibold text-muted px-3 py-1.5`。
 - 普通行（`Ne`）：`group relative flex cursor-default items-center rounded-medium py-1.5 text-body-ui text-default font-normal outline-none data-highlighted:bg-control-transparent-active gap-3 pr-3 pl-3`；
   禁用行内容不透明度 `opacity-50`；右侧 `data-command-palette-trailing-content` 容器
@@ -161,6 +177,8 @@ SPEC 第 3 节采用重建后的扁平页面表（`frontend/src/pages/*Page.tsx`
 | `navigation.sidebar.toggle` | Toggle sidebar | Show or hide the main sidebar. | sidebar, toggle | Navigation global, `mod+b`, inFormFields |
 | `app.workspace.jump` | Go to session by number | Jump to a visible session by number. | switch workspace, go to session, jump | General global, `mod+1..mod+9`（hint `mod 1–9`）, keyArg `position`, remappable false, inFormFields |
 | `app.workspace.next-unread` | Next unread session | Jump to the next unread session. | next unread, session | General global, `mod+u`, inFormFields |
+| `navigation.landmark.previous` | Previous region | Move focus to the previous major region of the app. | landmark, region, zone, pane, skip, f6 | Navigation global, `shift+f6`（hint `shift F6`）, capture, remappable false, inFormFields, repeats, ignoreShortcutsToggle |
+| `navigation.landmark.next` | Next region | Move focus to the next major region of the app. | landmark, region, zone, pane, skip, f6 | Navigation global, `f6`（hint `F6`）, capture, remappable false, inFormFields, repeats, ignoreShortcutsToggle |
 
 ### 6.2 Keybinding 存储与格式化
 
@@ -168,18 +186,19 @@ SPEC 第 3 节采用重建后的扁平页面表（`frontend/src/pages/*Page.tsx`
 `resetAll` 写 `{replace:'application'}`；`steal` 抢占其他命令的绑定；hooks：`useCommandKeybinding`、
 `useKeybindingsForCommand`、`useKeybindingOverrides`、`subscribeKeybindings`。
 提示格式化（store 内 `Hf`/`Af`）：`mod` 在 Mac 显示 `⌘`、其他平台 `Ctrl`；Mac 连写（`⌘K`），其他平台 `+` 连接（`Ctrl+K`）；
-修饰键顺序 `ctrl < meta/mod < alt < shift`。
+修饰键顺序 `ctrl < meta/mod < alt < shift`。字形表 `Of` 含：`alt/option`、`control`、`shift`、`meta`（Mac `⌘` / 其他 `Win`）、`cmd/command/mod`（Mac `⌘` / 其他 `Ctrl`）、方向箭头、`space`(␣)、`backspace`(⌫)、`delete`(Del)、`tab`(⇥)、`enter`(⏎)、`escape`(Esc)、`function/fn`(Fn)、`pageup`(PgUp)、`pagedown`(PgDn)、`plus` 及 `? , . ; ' / \ - = [` 等标点；单字母转大写。
+Keybinding 解析（`Kf`/`ep`）：按 `+` 拆修饰键与主键，`useKeyCode` 用 `event.code` 小写比较，否则 `event.key` 小写；非拉丁布局可用 `event.code` 做 layout fallback；`typedCharacter` 绑定忽略修饰键；`AltGraph` 输入过滤。
 
 ### 6.3 useCommandShortcuts
 
 `useCommandShortcuts-CUJl6CaE.js`：
 
-- 监听 `document` capture 与 `window` bubble 两阶段，按命令策略的 `contexts` 过滤（`global`）。
-- 可编辑元素判定：`INPUT`（除 button/checkbox/color/file/hidden/image/radio/range/reset/submit）、`TEXTAREA`、`SELECT`、
-  `isContentEditable`、角色 `searchbox|slider|spinbutton|menuitem|menuitemcheckbox|menuitemradio|option|radio|textbox`。
-- 非 `inFormFields` 的命令在表单内忽略；`repeats=false` 时拦截重复按键；命中则 `preventDefault()`（capture 阶段还 `stopPropagation()`），
-  将 `keyArg` 放入 input，然后调用命令执行器。
-- `AltGraph` 过滤、composedPath 首元素。
+- 监听 `document` capture 与 `window` bubble 两阶段，按命令策略 `phase`（默认 `bubble`）与 `contexts` 过滤（`global`）。
+- 可编辑元素判定（`composedPath()[0]`）：`INPUT`/`TEXTAREA`/`SELECT`（不区分 input type）、`isContentEditable:true`、角色
+  `searchbox|slider|spinbutton|menuitem|menuitemcheckbox|menuitemradio|option|radio|textbox`。
+- 非 `inFormFields` 的命令在表单内忽略；`repeats=true` 时允许按住重复触发，否则重复按键仅 `preventDefault` 拦截；命中则 `preventDefault()`（capture 阶段还 `stopPropagation()`），
+  将 `keyArg` 放入 input（`{position: 主键小写}`），然后调用命令执行器。
+- `AltGraph` 过滤、composedPath 首元素；`takesKeyWhileUnavailable` 时命令不可用仍消费按键但不执行。
 
 ### 6.4 重建实现
 
@@ -203,7 +222,8 @@ SPEC 第 3 节采用重建后的扁平页面表（`frontend/src/pages/*Page.tsx`
   `Preparing session`(session_pending)、`No session for this run`(session_missing)、`Loading session`(workspace_loading)、
   `Workspace used by a newer run`(workspace_reused)、`Session deleted`(session_deleted/workspace_deleted)、
   `Session files missing`(workspace_worktree_missing)、`Session archived`(session_archived/workspace_archived)。
-  重建为 `features/navigation/workflowNavigation.ts`（`describeWorkflowRunUnavailableReason` 等）。
+  另有“失败且 errorMessage 为 `Trust this repository to run this automation with Allow All`”的运行视为占位失败（`Gq`），`resolveRunPanelTarget` 返回 null。
+  重建为 `features/navigation/workflowNavigation.ts`（`describeWorkflowRunUnavailableReason`、`isFailedAutomationTrustRun` 等）。
 - `quickOpenConnectedRepos-JLRgLE9f.js`：把已连接仓库集合归并为
   `{ repos, repoSet, repoToProjectId, installedByRepoKey }`；安装键规则来自 `RepoPicker`：
   `buildRepositoryKey(owner,repo,host) = `${host==='github.com'?'':host+':'}${owner}/${repo}`.toLowerCase()`，
@@ -214,7 +234,7 @@ SPEC 第 3 节采用重建后的扁平页面表（`frontend/src/pages/*Page.tsx`
 
 | id | label | command |
 |---|---|---|
-| home | Home（侧栏显示为 New） | navigation.home |
+| home | Home（`Qie` 原文；渲染时被覆盖为 `New` + `Plus` 图标，见 App-CadoFbyw.js `Qie.flatMap(... e.id==='home' ? {...e,label:'New',icon:Kg} : e)`） | navigation.home |
 | my-copilot | My Copilot | （无命令映射，走独立路由） |
 | pulls | Pull requests | navigation.pulls |
 | issues | Issues | navigation.issues |
@@ -225,7 +245,18 @@ SPEC 第 3 节采用重建后的扁平页面表（`frontend/src/pages/*Page.tsx`
 
 已登记在 `frontend/src/router/navConfig.ts`（供 redo-01 壳层复用）。
 
-## 10. 偏差说明
+## 10. 修复记录（T06，对照 bundle 逐项）
+
+1. `commands.ts`：补回原版 `navigation.landmark.previous` / `navigation.landmark.next`（F6 / Shift+F6，`phase:'capture'`、`ignoreShortcutsToggle`）；`CommandKeyboardPolicy` 增加 `phase` 与 `ignoreShortcutsToggle`。
+2. `commands.ts` / `paletteItems.ts`：新增 `navigation.get-started`（label `Get started` 来自 HomeView；description `Getting started checklist` 来自 settingsSections；route `/get-started`），加入 Navigation 面板分组；路由由 T04 在 `routes.tsx` 注册。
+3. `keybindingsStore.ts`：`ActiveKeybinding` 增加 `phase`（默认 `bubble`）；补齐原版 `Of` 字形表（`plus`/`;`/`'`等标点、`pageup`/`pagedown`、`function/fn`）；覆盖绑定含多键位（逗号分隔）时只格式化首项。
+4. `useCommandShortcuts.ts`：改为 document capture + window bubble 双阶段监听并按 `phase` 过滤；可编辑元素判定对齐原版（`composedPath()[0]`、tagName `INPUT|TEXTAREA|SELECT`、角色集合不含 `combobox|listbox`），命中后 capture 阶段 `stopPropagation` + `preventDefault`。
+5. `CommandPalette.tsx`：禁用行透明度改为原版 `opacity-50`；面板类补 `data-ending-style:opacity-0`；`onSubmit` 子页且非自定义 body 时显示 `Press Enter to save, Escape to cancel`。
+6. `workflowNavigation.ts`：补原版占位失败判定 `isFailedAutomationTrustRun`（`status==='failed'` 且 errorMessage 为 `Trust this repository to run this automation with Allow All`），`resolveRunPanelTarget` 对其返回 null。
+7. `NotFoundPage`、`GuardedNavigate`、`Breadcrumbs`、`ErrorState`、`f6Nav`、`quickOpenConnectedRepos`、`navConfig` 逐字/逐类核对与 bundle 一致（Home 标签渲染时覆盖为 `New` 已确认）；`Breadcrumbs.BreadcrumbItem` 的 `render` + tooltip 变体未迁移（仓库当前无调用方），记为偏差。
+8. `AppOutletContextProvider` 属于 Dashboard 出口上下文，已核对并在 1.3 记录；重建版由 `DashboardPage.tsx` 等价维护，不新增导航模块。
+
+## 11. 偏差说明
 
 1. SPEC 页面表与原版路径不同（如 `/repositories/:projectId`、`/owners/github/...` 改为 `/:owner/:repo` 嵌套与 `/groups/...`），`routes.tsx` 以 SPEC 为准，原版路径模式保留在 `paths.ts` 常量中供后续扩展。
 2. 原版 router 使用 `createBrowserRouter` + route lazy + loader/errorElement；重建基线 `main.tsx` 使用 `BrowserRouter`，`App.tsx` 渲染 `AppRoutes`，故 `routes.tsx` 用 `<Routes>`，暂不迁移 data router（不改他人文件）。

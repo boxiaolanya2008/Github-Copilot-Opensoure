@@ -12,6 +12,8 @@ export interface CommandKeyboardPolicy {
   repeats?: boolean;
   remappable?: boolean;
   keyArg?: string;
+  phase?: 'capture' | 'bubble';
+  ignoreShortcutsToggle?: boolean;
 }
 
 export interface NavigationCommandDefinition {
@@ -30,6 +32,13 @@ export const NAVIGATION_COMMANDS: readonly NavigationCommandDefinition[] = [
     description: 'Show the home page.',
     keywords: ['go-to-home', 'home'],
     route: '/',
+  },
+  {
+    id: 'navigation.get-started',
+    label: 'Get started',
+    description: 'Getting started checklist',
+    keywords: ['get started', 'getting started', 'onboarding', 'checklist', 'setup'],
+    route: '/get-started',
   },
   {
     id: 'navigation.my-copilot',
@@ -176,6 +185,38 @@ export const NAVIGATION_COMMANDS: readonly NavigationCommandDefinition[] = [
     },
   },
   {
+    id: 'navigation.landmark.previous',
+    label: 'Previous region',
+    description: 'Move focus to the previous major region of the app.',
+    keywords: ['landmark', 'region', 'zone', 'pane', 'skip', 'f6'],
+    keyboard: {
+      section: 'Navigation',
+      contexts: ['global'],
+      defaultBindings: [{ keys: 'shift+f6', hintKeys: ['shift', 'F6'] }],
+      remappable: false,
+      inFormFields: true,
+      repeats: true,
+      ignoreShortcutsToggle: true,
+      phase: 'capture',
+    },
+  },
+  {
+    id: 'navigation.landmark.next',
+    label: 'Next region',
+    description: 'Move focus to the next major region of the app.',
+    keywords: ['landmark', 'region', 'zone', 'pane', 'skip', 'f6'],
+    keyboard: {
+      section: 'Navigation',
+      contexts: ['global'],
+      defaultBindings: [{ keys: 'f6', hintKeys: ['F6'] }],
+      remappable: false,
+      inFormFields: true,
+      repeats: true,
+      ignoreShortcutsToggle: true,
+      phase: 'capture',
+    },
+  },
+  {
     id: 'navigation.sidebar.toggle',
     label: 'Toggle sidebar',
     description: 'Show or hide the main sidebar.',
@@ -280,6 +321,7 @@ export const PALETTE_VIEW_COMMAND_IDS = [
 
 export const PALETTE_NAVIGATION_COMMAND_IDS = [
   'navigation.home',
+  'navigation.get-started',
   'navigation.my-copilot',
   'navigation.manage-sessions',
   'navigation.issues',

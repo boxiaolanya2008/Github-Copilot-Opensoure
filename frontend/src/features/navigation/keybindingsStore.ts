@@ -10,6 +10,7 @@ export interface ActiveKeybinding {
   useKeyCode?: boolean;
   inFormFields: boolean;
   repeats: boolean;
+  phase: 'capture' | 'bubble';
   policy: CommandKeyboardPolicy;
 }
 
@@ -143,10 +144,22 @@ const GLYPH_REPLACEMENTS: Record<string, { mac: string; other: string }> = {
   backspace: { mac: '⌫', other: 'Backspace' },
   delete: { mac: 'Del', other: 'Del' },
   tab: { mac: '⇥', other: 'Tab' },
+  function: { mac: 'Fn', other: 'Fn' },
+  fn: { mac: 'Fn', other: 'Fn' },
+  pageup: { mac: 'PgUp', other: 'PgUp' },
+  pagedown: { mac: 'PgDn', other: 'PgDn' },
+  plus: { mac: '+', other: '+' },
   '[': { mac: '[', other: '[' },
   ']': { mac: ']', other: ']' },
   ',': { mac: ',', other: ',' },
   '.': { mac: '.', other: '.' },
+  ';': { mac: ';', other: ';' },
+  "'": { mac: "'", other: "'" },
+  '/': { mac: '/', other: '/' },
+  '\\': { mac: '\\', other: '\\' },
+  '-': { mac: '-', other: '-' },
+  '=': { mac: '=', other: '=' },
+  '`': { mac: '`', other: '`' },
   '?': { mac: '?', other: '?' },
 };
 
@@ -185,7 +198,8 @@ export function formatCommandKeybinding(commandId: string): string {
   const override = getKeybindingOverrides()[commandId];
   const bindingKeys = command.keyboard.remappable === false ? undefined : override;
   if (bindingKeys && bindingKeys.length > 0) {
-    return formatKeybindingGlyph(bindingKeys[0].split('+'));
+    const firstVariant = bindingKeys[0].split(',')[0]?.trim() ?? '';
+    return formatKeybindingGlyph(firstVariant.split('+'));
   }
   if (bindingKeys && bindingKeys.length === 0) return '';
   const first = command.keyboard.defaultBindings[0];
@@ -216,6 +230,7 @@ export function getActiveKeybindings(contexts?: string[]): ActiveKeybinding[] {
           useKeyCode: defaultBinding?.useKeyCode,
           inFormFields: policy.inFormFields === true,
           repeats: policy.repeats === true,
+          phase: policy.phase ?? 'bubble',
           policy,
         });
       }
