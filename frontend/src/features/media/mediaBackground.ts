@@ -30,7 +30,7 @@ export const MEDIA_BACKGROUND_OPTIONS: MediaBackgroundOption[] = [
     value: 'checkerboard',
     label: 'Checkerboard',
     swatchClassName:
-      'bg-default bg-[length:6px_6px] bg-[conic-gradient(var(--background-color-neutral-emphasis)_25%,transparent_0_50%,var(--background-color-neutral-emphasis)_0_75%,transparent_0)]',
+      'bg-default bg-[length:6px_6px] bg-[conic-gradient(var(--background-color-neutral-muted)_25%,transparent_0_50%,var(--background-color-neutral-muted)_0_75%,transparent_0)]',
     className:
       'bg-default bg-[length:16px_16px] bg-[conic-gradient(var(--background-color-neutral-muted)_25%,transparent_0_50%,var(--background-color-neutral-muted)_0_75%,transparent_0)]',
   },

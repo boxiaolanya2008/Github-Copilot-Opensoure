@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BROWSER_ZOOM_MAX, BROWSER_ZOOM_MIN, canGoBack, canGoForward, isPreviewableHttpUrl } from '@shared/domain/browser';
 import { BrowserEmptyState } from './BrowserEmptyState';
-import { BrowserTabIcon } from './BrowserTabIcon';
 import { browserPreviewStore, getActiveBrowserTab, NAVIGATION_RECOVERY, useBrowserPreviewState } from './browserPreviewStore';
 import {
   BackIcon,
@@ -12,7 +11,6 @@ import {
   GlobeIcon,
   MoonIcon,
   OptionsIcon,
-  PlusIcon,
   ReloadIcon,
   SearchIcon,
   ShareAgentIcon,
@@ -22,7 +20,6 @@ import {
 export interface BrowserPanelProps {
   browserId?: string;
   className?: string;
-  showTabs?: boolean;
   onOpenInBrowser?: (url: string) => void;
 }
 
@@ -38,7 +35,7 @@ function openInBrowserWindow(url: string): void {
 
 const FRAME_LOAD_TIMEOUT_MS = 15000;
 
-export function BrowserPanel({ className, showTabs = true, onOpenInBrowser }: BrowserPanelProps) {
+export function BrowserPanel({ className, onOpenInBrowser }: BrowserPanelProps) {
   const state = useBrowserPreviewState((snapshot) => snapshot);
   const activeTab = getActiveBrowserTab(state);
   const [address, setAddress] = useState(activeTab?.url ?? '');
@@ -131,79 +128,48 @@ export function BrowserPanel({ className, showTabs = true, onOpenInBrowser }: Br
 
   return (
     <div className={`flex h-full flex-col ${className ?? ''}`}>
-      {showTabs && state.tabs.length > 0 ? (
-        <div role="tablist" aria-label="Browser tabs" className="flex h-9 shrink-0 items-end gap-1 overflow-x-auto border-b border-muted px-1">
-          {state.tabs.map((tab) => {
-            const selected = tab.id === activeTab?.id;
-            return (
-              <div
-                key={tab.id}
-                role="tab"
-                tabIndex={0}
-                aria-selected={selected}
-                title={tab.title || tab.url || 'New tab'}
-                onClick={() => state.selectTab(tab.id)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') state.selectTab(tab.id);
-                }}
-                className={`group flex h-8 min-w-0 max-w-48 shrink-0 cursor-pointer items-center gap-1.5 rounded-t-medium px-2 text-caption ${selected ? 'bg-muted text-default' : 'text-muted hover:bg-muted'}`}
-              >
-                <BrowserTabIcon
-                  faviconUrl={tab.faviconUrl}
-                  faviconPng={tab.faviconPng}
-                  faviconVersion={tab.faviconVersion}
-                  fallbackIcon={<BrowserDefaultIcon size={14} className="text-muted" />}
-                />
-                <span className="min-w-0 flex-1 truncate">{tab.title || tab.url || 'New tab'}</span>
-                <button
-                  type="button"
-                  aria-label="Close tab"
-                  title="Close tab"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    void state.closeTab(tab.id);
-                  }}
-                  className="inline-flex size-4 shrink-0 items-center justify-center rounded-small text-muted opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                >
-                  <CloseIcon size={12} />
-                </button>
-              </div>
-            );
-          })}
-          <button type="button" aria-label="New tab" title="New tab" onClick={() => void state.openTab()} className={`${TOOLBAR_BUTTON_CLASS} mb-0.5 size-7`}>
-            <PlusIcon size={14} />
-          </button>
-        </div>
-      ) : null}
-
       <div className="@container/browser-toolbar border-overlay border-overlay-b border-overlay-muted grid shrink-0 grid-cols-1">
         {findOpen ? (
-          <div data-browser-find-overlay="" className="col-start-1 row-start-1 flex min-h-11 min-w-0 items-center gap-2 px-2 py-1.5">
-            <input
-              type="text"
-              value={findQuery}
-              onChange={(event) => setFindQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.preventDefault();
-                  runFind(event.shiftKey);
-                }
-                if (event.key === 'Escape') setFindOpen(false);
-              }}
-              placeholder="Find in page"
-              aria-label="Find in page"
-              autoFocus
-              className={ADDRESS_INPUT_CLASS}
-            />
-            <button type="button" aria-label="Previous match" title="Previous match" onClick={() => runFind(true)} className={TOOLBAR_BUTTON_CLASS}>
-              <BackIcon size={14} />
-            </button>
-            <button type="button" aria-label="Next match" title="Next match" onClick={() => runFind(false)} className={TOOLBAR_BUTTON_CLASS}>
-              <ForwardIcon size={14} />
-            </button>
-            <button type="button" aria-label="Close find" title="Close find" onClick={() => setFindOpen(false)} className={TOOLBAR_BUTTON_CLASS}>
-              <CloseIcon size={14} />
-            </button>
+          <div
+            data-browser-find-overlay=""
+            role="dialog"
+            aria-label="Find in page"
+            aria-modal="false"
+            className="pointer-events-none z-10 col-start-1 row-start-1 mx-2 my-1 flex min-w-0 items-start justify-end self-center"
+          >
+            <div className="pointer-events-auto flex min-w-0 flex-1 items-center justify-end gap-1 rounded-medium border border-muted surface-floating p-1 shadow-floating-small">
+              <div className="min-w-0 flex-[1_1_7rem]">
+                <input
+                  type="search"
+                  value={findQuery}
+                  onChange={(event) => setFindQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      runFind(event.shiftKey);
+                    }
+                    if (event.key === 'Escape') setFindOpen(false);
+                  }}
+                  placeholder="Find in page"
+                  aria-label="Find in page"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  autoFocus
+                  className={`${ADDRESS_INPUT_CLASS} [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden`}
+                />
+              </div>
+              <button type="button" aria-label="Previous match" title="Previous match" onClick={() => runFind(true)} className={TOOLBAR_BUTTON_CLASS}>
+                <BackIcon size={14} />
+              </button>
+              <button type="button" aria-label="Next match" title="Next match" onClick={() => runFind(false)} className={TOOLBAR_BUTTON_CLASS}>
+                <ForwardIcon size={14} />
+              </button>
+              <button type="button" aria-label="Close find" title="Close find" onClick={() => setFindOpen(false)} className={TOOLBAR_BUTTON_CLASS}>
+                <CloseIcon size={14} />
+              </button>
+            </div>
           </div>
         ) : null}
 
@@ -238,6 +204,7 @@ export function BrowserPanel({ className, showTabs = true, onOpenInBrowser }: Br
               autoCorrect="off"
               autoCapitalize="off"
               spellCheck={false}
+              hidden={Boolean(activeTab?.loading)}
               className={ADDRESS_INPUT_CLASS}
             />
           </form>

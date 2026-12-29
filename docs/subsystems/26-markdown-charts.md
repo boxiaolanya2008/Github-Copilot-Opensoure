@@ -49,7 +49,7 @@
 - 内联图表：`div.group.mt-2[data-testid="inline-chart"]`，错误态 `[data-testid="inline-chart-error"]`；操作按钮 `aria-label` 为 `Copy chart` / `Download chart PNG` / `Open chart in side panel`。
 - 图表 SVG 颜色：series 调色板 `CHART_COLORS`（`--text-color-accent`、`--text-color-success`、`--text-color-attention`、`--text-color-danger`、`--text-color-muted`）；网格 `--border-color-muted`，轴文字 `--text-color-muted`，节点填充 `--background-color-default`。
 
-所有样式来自 `frontend/src/styles/original/` 已导入的规则（`App-qt0aIhk0.css` 的 `.prose` 与工具类、`katex-B-Q3nfDX.css`），本子系统不新增 CSS 文件、不新增颜色令牌。
+所有样式来自 `frontend/src/styles/original/` 已导入的规则（`app-base.part1..8.css` 的 `.prose` 与工具类、`katex.css`），本子系统不新增 CSS 文件、不新增颜色令牌。
 
 ## 4. 行为与边界
 

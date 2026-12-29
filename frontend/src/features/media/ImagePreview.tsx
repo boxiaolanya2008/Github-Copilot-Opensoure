@@ -108,9 +108,15 @@ export function ImagePreview({
               alt={label}
               draggable={false}
               tabIndex={0}
+              onDoubleClick={resetZoom}
               className="image-preview-image block size-full object-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
               style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}
             />
+            <p className="sr-only">
+              Scroll or drag to pan. Pinch or hold Control or Command while scrolling to zoom. Double-click to zoom in, and again
+              to fit the window. Press + or - to zoom in or out, 0 to fit the window, or 1 for 100%. When zoomed in, use the
+              arrow keys to pan.
+            </p>
             <div
               className="absolute left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-image-preview-control/70 p-1 text-image-preview-control"
               style={{ bottom: 'calc(50% - 50vh + 24px)' }}
@@ -166,8 +172,8 @@ export function ImagePreview({
             {onPrevious ? (
               <button
                 type="button"
-                aria-label="Previous image"
-                title="Previous image"
+                aria-label={`Previous ${label}`}
+                title={`Previous ${label}`}
                 disabled={!hasPrevious}
                 onClick={onPrevious}
                 className="!absolute inline-flex size-10 shrink-0 items-center justify-center rounded-full surface-floating shadow-floating-small disabled:opacity-40"
@@ -179,8 +185,8 @@ export function ImagePreview({
             {onNext ? (
               <button
                 type="button"
-                aria-label="Next image"
-                title="Next image"
+                aria-label={`Next ${label}`}
+                title={`Next ${label}`}
                 disabled={!hasNext}
                 onClick={onNext}
                 className="!absolute inline-flex size-10 shrink-0 items-center justify-center rounded-full surface-floating shadow-floating-small disabled:opacity-40"
