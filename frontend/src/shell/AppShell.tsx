@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { cx } from '@/lib/utils';
 import { PATHS } from '@/router/paths';
 import { accountStore, bindAccountEvents, requestAccountsList, useAccountStore } from '@/stores/accountStore';
@@ -89,34 +89,6 @@ function ShellFrame({ collapsed, resizing, width, sidebar, children }: ShellFram
   );
 }
 
-function AccountGate({ pathname }: { pathname: string }) {
-  return (
-    <div
-      data-testid="auth-gate"
-      className="flex h-full min-h-0 w-full items-center justify-center overflow-y-auto bg-default px-6 py-12 text-default"
-    >
-      <div className="w-full max-w-[420px] rounded-large border border-default surface-overlay p-6 shadow-floating-medium md:p-8">
-        <div className="flex flex-col gap-4">
-          <h1 className="text-title-small font-semibold text-default">Sign in to GitHub</h1>
-          <p className="text-body-ui text-muted">
-            Sign in to GitHub to view your sessions, projects, and conversations.
-          </p>
-          <div className="flex items-center gap-2">
-            <Link
-              to={PATHS.signIn}
-              state={{ from: pathname }}
-              data-testid="auth-gate-sign-in"
-              className="flex h-10 select-none items-center rounded-medium border border-button-primary-rest bg-button-primary-rest px-4 text-body-medium font-semibold text-button-primary-rest shadow-button-default-rest hover:border-button-primary-hover hover:bg-button-primary-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
-            >
-              Sign in to GitHub
-            </Link>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function AuthenticatedShell({ pathname, children }: { pathname: string; children: ReactNode }) {
   const collapsed = useSidebarStore((state) => state.collapsed);
   const width = useSidebarStore((state) => state.width);
@@ -190,7 +162,7 @@ function AuthenticatedShell({ pathname, children }: { pathname: string; children
 }
 
 export function AppShell({ children }: AppShellProps) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const width = useSidebarStore((state) => state.width);
   const isAuthenticated = useAccountStore((state) => state.isAuthenticated);
   const isLoadingAuth = useAccountStore((state) => state.isLoadingAuth);
@@ -257,6 +229,13 @@ export function AppShell({ children }: AppShellProps) {
   }
 
   if (!isAuthenticated) {
+    // /settings 浮层由 AppRoutes 在 Routes 之外渲染，这里直接重定向，避免未登录时挂载 SettingsPage。
+    const content =
+      pathname === PATHS.settings ? (
+        <Navigate to={PATHS.signIn} replace state={{ from: `${pathname}${search}` }} />
+      ) : (
+        children
+      );
     return (
       <ShellFrame
         collapsed={false}
@@ -272,7 +251,7 @@ export function AppShell({ children }: AppShellProps) {
           />
         }
       >
-        <AccountGate pathname={pathname} />
+        {content}
       </ShellFrame>
     );
   }
