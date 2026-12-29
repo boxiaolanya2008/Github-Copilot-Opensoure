@@ -22,6 +22,7 @@ import {
   ADD_CONTEXT_LABEL,
   ADD_MENU_FILES,
   ADD_MENU_FOLDER,
+  DEFAULT_ENVIRONMENT_OPTIONS,
   HINT_TEXT,
   MODE_DESCRIPTIONS,
   MODE_LABELS,
@@ -34,7 +35,7 @@ import {
   resolveComposerPlaceholder,
 } from './composerStrings';
 import { filterSlashCommands } from './slashCommands';
-import { applyTriggerSelection, defaultMentionItems, filterMentionItems, findComposerTrigger } from './mentions';
+import { applyTriggerSelection, filterMentionItems, findComposerTrigger } from './mentions';
 import { attachmentsFromFileList, extractTransferFiles, hasFileTransfer } from './attachments';
 import { ComposerMenu, ComposerMenuItem } from './ComposerMenu';
 import { useAutoGrow } from './useAutoGrow';
@@ -109,7 +110,7 @@ export function MessageComposer({
   const activeMode = mode ?? internalMode;
   const modelCatalog = useComposerModels({ models, sessionId });
   const modelOptions = modelCatalog.models;
-  const environmentOptions = environments ?? [];
+  const environmentOptions = environments ?? DEFAULT_ENVIRONMENT_OPTIONS;
   const [modelId, setModelId] = useState(() => selectedModelId ?? '');
   const [environmentId, setEnvironmentId] = useState(selectedEnvironmentId ?? environmentOptions[0]?.id ?? '');
   const [internalWorkspaceId, setInternalWorkspaceId] = useState<string | null>(workspaceId ?? null);
@@ -180,8 +181,8 @@ export function MessageComposer({
         insertText: `${entry.command} `,
       }));
     }
-    const source = mentionItems ?? defaultMentionItems(trigger.trigger);
-    return filterMentionItems(source, trigger.query).map((item) => ({
+    if (!mentionItems) return [];
+    return filterMentionItems(mentionItems, trigger.query).map((item) => ({
       key: item.id,
       title: `${trigger.trigger}${item.label}`,
       description: item.description ?? mentionSectionTitle(trigger.trigger),
@@ -367,10 +368,19 @@ export function MessageComposer({
   const canSend = !disabled && !busy && value.trim().length > 0;
   const stopping = busy && Boolean(onStop);
   const TriggerIcon = trigger ? TRIGGER_ICON[trigger.trigger] : PlusIcon;
+  const isHomeSurface = surface === 'home';
 
   return (
-    <div className={joinClassNames('relative in-data-[home-background]:home-glass-composer', className)}>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-large bg-muted in-data-[home-background]:home-glass-surface" />
+    <div
+      className={joinClassNames(
+        'relative',
+        isHomeSurface && 'in-data-[home-background]:home-glass-composer',
+        className,
+      )}
+    >
+      {isHomeSurface ? (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-large bg-muted in-data-[home-background]:home-glass-surface" />
+      ) : null}
       <div className="relative z-raised has-[[data-rich-composer-typeahead-menu]]:z-popup">
         <div className="w-full pt-0" data-command-context="prompt-composer">
           <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileInputChange} tabIndex={-1} aria-hidden="true" />
@@ -413,6 +423,9 @@ export function MessageComposer({
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
           >
+            {isHomeSurface ? (
+              <span data-invertocat-anchor="" aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-12" />
+            ) : null}
             {trigger && popupItems.length > 0 ? (
               <ComposerMenu
                 open
@@ -468,8 +481,8 @@ export function MessageComposer({
               </div>
             ) : null}
 
-            <div className="flex min-h-0 min-w-0 items-end gap-1 px-2 py-1.5">
-              <div data-box-start="" className="relative flex h-7 shrink-0 items-center self-end">
+            <div className="group/box-row relative grid min-h-0 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-1 px-2 py-1.5 [&>[data-box-start]]:col-start-1 [&>[data-prompt-composer-trailing-actions]]:col-start-3 [&[data-stacked]>[data-box-start]]:row-start-2 [&[data-stacked]>[data-prompt-composer-trailing-actions]]:row-start-2">
+              <div data-box-start="" className="relative mr-0.5 flex h-7 shrink-0 items-center self-end">
                 <button
                   type="button"
                   aria-label={ADD_CONTEXT_LABEL}
@@ -497,7 +510,7 @@ export function MessageComposer({
                 </ComposerMenu>
               </div>
 
-              <div className="relative min-w-0 flex-1 self-center">
+              <div className="relative col-start-2 row-start-1 min-w-0 flex-1 cursor-text self-center group-data-stacked/box-row:col-span-full">
                 <textarea
                   ref={textareaRef}
                   rows={1}
@@ -515,7 +528,7 @@ export function MessageComposer({
                   className="block w-full resize-none border-0 bg-transparent px-1 py-1 text-body-medium text-default outline-none disabled:cursor-not-allowed disabled:text-control-disabled"
                 />
                 {value.length === 0 ? (
-                  <div className="pointer-events-none absolute top-1 left-1 truncate text-body-medium text-control-placeholder select-none">
+                  <div className="pointer-events-none absolute top-1 right-2 left-1 truncate text-body-medium text-control-placeholder select-none group-data-stacked/box-row:left-2">
                     {placeholderText}
                   </div>
                 ) : null}
@@ -556,7 +569,12 @@ export function MessageComposer({
           </div>
 
         {showFooter ? (
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1 pb-1.5 pr-2 pl-2">
+          <div
+            className="relative grid overflow-hidden transition-[grid-template-rows,opacity] duration-200 ease-out"
+            style={{ gridTemplateRows: '1fr', opacity: 1 }}
+          >
+            <div className="min-h-0 min-w-0">
+          <div className="flex items-center justify-between gap-2 pt-1 pb-[5px] pr-2 pl-2">
             <div className="flex min-w-0 items-center gap-1">
               {footerStart ?? (
                 <>
@@ -735,6 +753,8 @@ export function MessageComposer({
                   ))}
                 </ComposerMenu>
               </div>
+            </div>
+          </div>
             </div>
           </div>
         ) : null}
