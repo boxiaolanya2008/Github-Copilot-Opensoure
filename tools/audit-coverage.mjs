@@ -67,8 +67,8 @@ const DOMAINS = [
   [38, 'mock-data', 'Mock 数据与种子工厂'],
   [39, 'docs-audit', '文档与资产覆盖审计'],
   [40, 'visual-qa', '原版视觉 QA（图标 / 字体 / 主题 / 语法目录）'],
-  [41, 'llm-providers', 'LLM Providers / API Keys'],
-  [42, 'get-started', 'Get Started 页面'],
+  [41, 'llm-providers', '模型提供商 / LLM'],
+  [42, 'get-started', 'Get Started 独立引导页'],
 ].map(([id, slug, title]) => ({
   id,
   code: String(id).padStart(2, '0'),

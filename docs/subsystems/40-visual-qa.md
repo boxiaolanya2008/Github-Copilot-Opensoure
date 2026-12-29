@@ -37,7 +37,7 @@ duplicated here.
 ## Design constraints
 
 - Never introduce new color/spacing/radius/shadow tokens. Every class is copied from the original chunk class
-  composition (Tailwind v4 utility classes compiled into `App-qt0aIhk0.css`).
+  composition (Tailwind v4 utility classes compiled into `app-base.part1..8.css`).
 - Keep original DOM hooks: `data-component` values (`content`, `label`, `leadingVisual`, `trailingVisual`,
   `trailingAction`, `keyShortcut`, `Avatar`), `data-variant`, `data-size`, `data-window-backdrop`,
   `data-window-dialog-position`, `data-disabled`, `data-invalid`, `data-selected`, `data-popup-open`.
@@ -65,7 +65,7 @@ deviations. QA runs with `scripts/serve-original.mjs` + `scripts/screenshot.mjs`
 - `npx tsc --noEmit -p frontend` reports no errors under `frontend/src/components/ui/`.
 - Every class string in `components/ui/*.tsx` exists in the original chunk composition; custom utility classes
   (`text-body-ui`, `surface-floating`, `button-enabled:`, `rounded-large`, `z-context-menu`, `bg-skeleton`,
-  `app-spinner-rotate`, ...) are verified present in `frontend/src/styles/original/App-qt0aIhk0.css`.
+  `app-spinner-rotate`, ...) are verified present in `frontend/src/styles/original/app-base.part1..8.css`.
 
 ## T30 alignment (2026-12-29)
 

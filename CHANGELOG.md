@@ -45,7 +45,7 @@ All notable changes to the reconstruction workspace are recorded here.
 ### Changed
 - 设置改为模态弹窗（fix-settings）：覆盖在当前页面之上的居中 dialog + 半透明遮罩，底层页面保持渲染；左列账户/搜索/分区/仓库，右列标题 + 关闭 X + 滚动内容；齿轮按钮/命令面板/Ctrl+, / 直接访问 `/settings` 均可打开，X/Esc/点击遮罩关闭并回到原页面；滚轮悬停弹窗任意区域（含左列与遮罩）都能滚动内容区，支持 PageUp/PageDown/方向键。
 - 原版 CSS 可读性重写（css-01..css-20）：22 个原版压缩单行 CSS 整理为多行可读格式（2 空格缩进、每条声明一行、`prop: value` 单空格、规则间空行、嵌套 at-rule 递归缩进）；只改排版，选择器/类名/属性/值/颜色/变量/url/注释一律不变。
-- 最大的 `App-qt0aIhk0.css`（828KB）拆为 8 个自平衡的 `@layer utilities { ... }` 分片、`main-DsiH8pLb.css`（95KB）拆为 2 个分片，由 `frontend/src/styles/original/index.css` 按原顺序导入；同名 @layer 块按 CSS 规范追加到同一层，语义等价。
+- 最大的 `app-base.part1..8.css`（828KB）拆为 8 个自平衡的 `@layer utilities { ... }` 分片、`github-theme.part1..2.css`（95KB）拆为 2 个分片，由 `frontend/src/styles/original/index.css` 按原顺序导入；同名 @layer 块按 CSS 规范追加到同一层，语义等价。
 
 ### Added
 - `tools/css-verify.mjs`（CSS 语义校验：与 git HEAD 原版对比 token 流，支持分片 @layer 合并归一化；`--list` / `--json`），当前 23/23 PASS。
