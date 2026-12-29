@@ -13,7 +13,8 @@
 | `shared/src/domain/search.ts` | 最近项类型与操作（`RecentItemEntry`、`recordRecentItem`、`parseRecentItemsState`）、`splitHighlightSegments`（复刻 `filterMatchHighlight`）、`HOME_CHECKLIST_ITEMS` 文案常量；全局搜索契约（`search_all` 参数/响应、`groupSearchResults`）见 [23-search.md](./23-search.md) |
 | `frontend/src/features/home/HomeView.tsx` | 首页根视图；Invertocat 锚点测量、壁纸层、标题栏、composer 提交；onboarding 清单开关读取真实设置 `general.onboardingChecklist`（`settingsStore` `useSetting`，未加载时 `loadSettings()`）；composer 下方挂载真实数据区 `HomeWorkSections` |
 | `frontend/src/features/home/homeData.ts` | 首页真实数据 hook `useHomeData`：会话来自 `sessionStore`（`list_general_chat_sessions` / `list_sessions`）、工作区来自 `workspaceStore`（`list_workspaces_and_chats` + 工作区事件）、仓库来自 `repositoryStore`（`list_repositories`）、GitHub 连接状态来自 `accountStore`（`list_accounts`）；最近项来自 `recent-items` localStorage；提供 `buildRecentItemViews` 与 `openRecent` |
-| `frontend/src/features/home/HomeWorkSections.tsx` | 首页真实数据区：快捷操作（New session → `/new`、Search → `/search`、Open workspace → `/workspaces`、Recent sessions → `/recent`）与 Recent / Sessions / Workspaces / Repositories 四个区块；真实空态（`No recent items yet` / `No sessions yet` / `No workspaces yet` / `No repositories yet`）与未登录 GitHub 引导（`Connect GitHub` → 设置 GitHub 标签页）；点击条目写入最近项 |
+| `frontend/src/features/home/HomeWorkSections.tsx` | 首页真实数据区：入口条 `HomeEntryLinks`、快捷操作（New session → `/new`、Search → `/search`、Open workspace → `/workspaces`、Recent sessions → `/recent`）与 Recent / Sessions / Workspaces / Repositories 四个区块；真实空态（`No recent items yet` / `No sessions yet` / `No workspaces yet` / `No repositories yet`）；未登录 GitHub 时 Repositories 区块只显示单条 `Sign in` 入口卡片链接到 `/sign-in`；点击条目写入最近项 |
+| `frontend/src/features/home/HomeEntryLinks.tsx` | 首页独立入口条（`data-home-entry-links`）：未完成引导时显示 `Get started` 链接 → `/onboarding`；账号已加载且未连接 GitHub 时显示 `Sign in` 链接 → `/sign-in`；不内嵌登录或引导表单 |
 | `frontend/src/features/composer/MessageComposer.tsx`（复用 R10） | 首页输入框：原版 `Li` 外壳（`absolute inset-0 rounded-large bg-muted` 灰条 + `bg-default` 输入盒）与 Computer/Chat/Default/Interactive 底栏、`SURFACE_PLACEHOLDERS.home.interactive`（末尾 U+2026）、中性灰聚焦描边，HomeView 以 `surface="home"` 复用 |
 | `frontend/src/features/home/HomeBanners.tsx` | `FeaturedBanner` 基座、Slack MCP 推荐、模型促销（保持原版样式；无真实数据源时不挂载，Prerelease 假 nudge 已移除） |
 | `frontend/src/features/home/HomeOnboardingChecklist.tsx` | “Get started” 清单、进度、Completed 折叠、Dismiss（`home-onboarding-checklist-dismissed`，关闭时 toast `Checklist hidden` / `You can restore it anytime from settings.` + `Open settings`）；完成项由真实状态推导（`start-session` = 会话数 > 0，`add-project` = 工作区或仓库数 > 0），计数为真实值 |
@@ -37,7 +38,8 @@
 - 最近项持久化键 `recent-items`，存储形态 `{ state: { entries }, version: 1 }`，与 zustand persist `partialize: { entries }` 一致。首页 Recent 区块、首页 Sessions/Workspaces/Repositories 行与最近页行在打开时调用 `recentItemsStore.recordOpen(kind, key)`（`chat` / `workspace` / `repository` / `pull-request` / `issue`），键与 `searchData` 归一化后的 id 对齐。
 - 首页真实数据：`useHomeData` 挂载时调用 `sessionActions.loadSessions()`、`loadWorkspaces()` 并订阅工作区事件、`loadRepositories()`、必要时 `requestAccountsList()`；每个区块最多展示 5 条，标题计数为真实总数；无假计数、无假仓库、无假会话。
 - `useHomeData` 的账号检查在 `list_accounts` 失败（如首屏 WS 未 open）时也会结束等待（本地 `accountsChecked`），并在 `onSocketStatus('open')` 时重试 `list_accounts`、`loadWorkspaces`、`loadRepositories`，避免区块长期停留在 `Checking GitHub connection…`。
-- 未登录 GitHub（`accountStore` 无 GitHub 账户且 `isAuthenticated=false`）时 Repositories 区块显示 `Connect GitHub` 引导按钮，点击写入 `copilot:settings:active-tab=github` 并跳转 `/settings`；登录后才展示真实 `list_repositories` 结果。
+- 未登录 GitHub（`accountStore` 无 GitHub 账户且 `isAuthenticated=false`）时 Repositories 区块显示单条 `Sign in` 入口卡片链接到独立登录页 `/sign-in`（不再跳转设置页，也不内嵌登录流程）；登录后才展示真实 `list_repositories` 结果。
+- 首页职责：只保留原版 HomeView 内容（composer、Get started 清单、横幅、页脚、真实数据区块）；新手引导走独立 `/onboarding`（入口条 `Get started` 链接），登录走独立 `/sign-in`（入口条 `Sign in` 链接与 Repositories 入口卡片）。
 
 ## 边界与容错
 
