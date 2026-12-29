@@ -48,12 +48,11 @@ export function CloudBrowserLogin({ onSignedIn, className }: CloudBrowserLoginPr
   const handleManualSubmit = (event: FormEvent) => {
     event.preventDefault();
     setPasteError(null);
-    const parsed = extractCloudAuthTicket(manualInput);
-    if (!parsed) {
-      setPasteError('Enter the callback URL (myapp://auth?ticket=...) or the ticket from your browser.');
+    if (!extractCloudAuthTicket(manualInput)) {
+      setPasteError('Enter the callback URL (myapp://auth/callback?ticket=...) or the ticket from your browser.');
       return;
     }
-    void complete(parsed).then((result) => {
+    void complete(manualInput).then((result) => {
       if (result) setManualInput('');
     });
   };
