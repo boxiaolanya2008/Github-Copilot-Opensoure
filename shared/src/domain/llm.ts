@@ -12,8 +12,13 @@ export const DEFAULT_PROVIDER_BASE_URLS: Record<LlmProviderKind, string> = {
 };
 
 export const LLM_PROVIDER_LABELS: Record<LlmProviderKind, string> = {
-  openai: 'OpenAI compatible',
+  openai: 'OpenAI',
   anthropic: 'Anthropic',
+};
+
+export const LLM_PROVIDER_DESCRIPTIONS: Record<LlmProviderKind, string> = {
+  openai: 'Hosted models over the Chat Completions API.',
+  anthropic: 'Hosted Claude models over the Messages API.',
 };
 
 export const MODEL_PROVIDERS_COLLECTION = 'model_providers';

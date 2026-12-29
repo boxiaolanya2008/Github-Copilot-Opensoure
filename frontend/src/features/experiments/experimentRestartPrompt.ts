@@ -15,7 +15,15 @@ export function promptExperimentRestart(experimentId: string, experimentName: st
     action: {
       label: 'Restart now',
       onClick: () => {
-        window.location.reload();
+        try {
+          window.location.reload();
+        } catch {
+          showToast({
+            title: 'Restart failed',
+            description: 'Please restart the app manually.',
+            type: 'error',
+          });
+        }
       },
     },
   });

@@ -85,13 +85,29 @@ Response: `{ events: TelemetryEvent[] }`, newest first, read from `records(colle
 
 ## Frontend UI (`frontend/src/features/experiments`)
 
-- `ExperimentsSettings` — section `experimental-experiments`: search by name/description/id/group, grouped flag rows with
-  `Switch` controls, "Takes effect after restarting the app." for flags with `requiresRestart` (restart toast with a real
-  page reload), reset-to-defaults button when any override exists, loading/error/empty states. Setting changes emit
-  `settings.changed` through `@/lib/telemetry`.
+- `ExperimentsSettings` — section `experimental-experiments`: bundle description copy ("Early-access features that may
+  change or be removed…"), search by name/description/id/group, grouped flag rows with `Switch` controls and
+  `data-experiment-id` / `data-experiment-visibility="all_users"` / `data-platform-supported="true"` attributes,
+  "Takes effect after restarting the app." for flags with `requiresRestart` (restart toast with a real page reload),
+  reset-to-defaults button when any override exists, loading/error/empty states (`Clear filters` always offered).
+  Setting changes emit `settings.changed` through `@/lib/telemetry`.
 - `FeatureHighlights` — Home highlight campaigns; `voice_control` and `year_in_review` come from the real flag store.
-- `experimentRestartPrompt` — "Restart to apply" toast whose action reloads the page.
-- `ExpFlagsSettings` (fake ExP inspector), `ExperimentAudienceLabel` (staff/audience badges) were deleted.
+- `experimentRestartPrompt` — bundle "Restart to apply" toast; the action reloads the page and shows the bundle
+  "Restart failed" / "Please restart the app manually." error toast if the reload throws.
+- `window.featureFlags` debug API mirrors the bundle console output (`✅/❌ Feature "<id>" enabled|disabled`,
+  `list()` prints `{'(no flags set)': "Use enable('bundled_git') to enable a flag"}` when empty).
+- `ExpFlagsSettings` (fake ExP inspector), `ExperimentAudienceLabel` (staff/audience badges), filters menu, metadata
+  blocks and preview were deleted in the real-data rewrite and are not rebuilt here; see `docs/research/28-flags-telemetry.md` §8
+  for the full bundle gap list.
+
+## Page-view telemetry
+
+`decorateRoutesWithPageViewTelemetry(routes, parentPath = '/', defaultDeferUntilReady = false)` derives each route's
+`handle.pageViewTelemetry = { deferUntilReady, routePattern }` and propagates the default `deferUntilReady` to child
+routes, matching `pageViewTelemetry-BWGkDEnf.js`. `handle.pageViewTelemetry = false` opt-out and
+`pageViewReplacedPathname` state override are implemented in `shared/src/domain/flags.ts` and consumed by
+`frontend/src/lib/telemetry.ts` (`usePageViewTelemetry`, `trackPageView`). Events only reach the local `events` store
+when `telemetry.enabled` is on.
 
 ## Integration
 

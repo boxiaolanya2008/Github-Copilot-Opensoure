@@ -101,7 +101,12 @@ function FeatureFlagRow({ flag, searchQuery, saving }: FeatureFlagRowProps) {
   );
 
   return (
-    <div data-experiment-id={flag.id} data-experiment-group={flag.group}>
+    <div
+      data-experiment-id={flag.id}
+      data-experiment-group={flag.group}
+      data-experiment-visibility="all_users"
+      data-platform-supported="true"
+    >
       <SettingsRow title={highlightMatch(flag.name, searchQuery)} description={description} onClickTitle={() => void handleToggle()}>
         <Switch
           label={flag.name}
@@ -185,13 +190,11 @@ export function ExperimentsSettings({ className, pendingSectionId }: Experiments
       <EmptyStateIcon icon={NoExperimentsIcon} />
       <EmptyStateTitle>No experiments found</EmptyStateTitle>
       <EmptyStateDescription>No experiments match your current filters.</EmptyStateDescription>
-      {normalizedQuery ? (
-        <EmptyStateActions>
-          <Button size="small" onClick={() => setQuery('')}>
-            Clear filters
-          </Button>
-        </EmptyStateActions>
-      ) : null}
+      <EmptyStateActions>
+        <Button size="small" onClick={() => setQuery('')}>
+          Clear filters
+        </Button>
+      </EmptyStateActions>
     </EmptyState>
   ) : null;
 
@@ -200,7 +203,9 @@ export function ExperimentsSettings({ className, pendingSectionId }: Experiments
       <h2 className="sr-only" data-section-heading tabIndex={-1}>
         {SECTION_META.title}
       </h2>
-      <p className="text-body-ui text-muted">Choose which app features are enabled on this device.</p>
+      <p className="text-body-ui text-muted">
+        Early-access features that may change or be removed. Help shape the product by trying them out and sharing feedback.
+      </p>
       <div data-settings-header className="sticky -top-6 z-20 -ml-5 pl-5 pt-6 pb-3 bg-overlay backdrop-blur-md">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
