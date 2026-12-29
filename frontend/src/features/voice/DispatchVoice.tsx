@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { VOICE_UNSUPPORTED_COPY } from '@shared/domain/voice';
+import { useAnnounce } from '@/features/notifications/ariaLive';
 import {
   claimDispatchVoiceMicrophone,
   createDispatchVoiceSession,
@@ -21,7 +22,7 @@ export interface DispatchVoiceProps {
   onAnnounce?: (message: string) => void;
 }
 
-type DispatchVoiceStatus = 'Connecting' | 'Listening' | null;
+type DispatchVoiceStatus = 'Connecting' | 'Listening' | 'Processing' | 'Speaking' | null;
 
 const MAX_MODEL_ID_BYTES = 128;
 
@@ -30,8 +31,9 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
   const [modelId, setModelId] = useState('');
   const [status, setStatus] = useState<DispatchVoiceStatus>(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [input, setInput] = useState('');
+  const [output] = useState('');
+  const [blocked, setBlocked] = useState(false);
 
   const descriptionId = useId();
   const providerLabelId = useId();
@@ -43,23 +45,42 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
   const activeRun = useRef(0);
   const recognizerRef = useRef<VoiceSpeechRecognizer | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const audioRef = useRef<HTMLButtonElement>(null);
   const leaseIdRef = useRef<string | null>(null);
 
   statusRef.current = status;
+  void coordinatorId;
+
+  const provider = providers.find((candidate) => candidate.id === selectedProviderId)?.id ?? null;
+  const trimmedModel = modelId.trim();
+  const modelInvalid =
+    providers.length > 0 && new TextEncoder().encode(trimmedModel).length > MAX_MODEL_ID_BYTES
+      ? `Use a GPT Live model ID of ${MAX_MODEL_ID_BYTES} bytes or fewer.`
+      : null;
+  const canConnect = Boolean(trimmedModel && provider && !modelInvalid);
+  const isActive = status !== null;
+  const disabledReason = !isActive && !canConnect
+    ? modelInvalid ?? 'Choose an OpenAI provider and enter a GPT Live model ID.'
+    : false;
+  const disabled = Boolean(disabledReason);
+  const describedBy = modelInvalid ? modelErrorId : disabledReason ? hintId : descriptionId;
+
+  useAnnounce(
+    status ? (status === 'Connecting' ? 'Connecting to Dispatch voice.' : 'Dispatch voice connected.') : null,
+    {
+      enabled: true,
+      onceKey: status ?? undefined,
+    },
+  );
+  useAnnounce(error || null, { assertive: true });
+  useAnnounce(modelInvalid, { assertive: true });
+  useAnnounce(blocked ? 'Playback is blocked. Use Enable audio to hear Dispatch.' : null);
 
   useEffect(() => {
-    if (selectedProviderId && !providers.some((provider) => provider.id === selectedProviderId)) {
+    if (selectedProviderId && !providers.some((item) => item.id === selectedProviderId)) {
       setSelectedProviderId(providers[0]?.id ?? null);
     }
   }, [providers, selectedProviderId]);
-
-  useEffect(() => {
-    if (status === 'Listening') onAnnounce?.('Dispatch voice is listening.');
-  }, [status, onAnnounce]);
-
-  useEffect(() => {
-    if (error) onAnnounce?.(error);
-  }, [error, onAnnounce]);
 
   const stopVoice = (resumeTrigger = true) => {
     activeRun.current += 1;
@@ -70,6 +91,7 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
     if (leaseId) void releaseDispatchVoiceMicrophone(leaseId).catch(() => undefined);
     const wasActive = statusRef.current !== null;
     setStatus(null);
+    setBlocked(false);
     if (resumeTrigger && wasActive) triggerRef.current?.focus();
   };
 
@@ -79,34 +101,20 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
     };
   }, []);
 
-  const provider = providers.find((candidate) => candidate.id === selectedProviderId) ?? null;
-  const trimmedModel = modelId.trim();
-  const modelInvalid =
-    providers.length > 0 && new TextEncoder().encode(trimmedModel).length > MAX_MODEL_ID_BYTES
-      ? `Use a GPT Live model ID of ${MAX_MODEL_ID_BYTES} bytes or fewer.`
-      : null;
-  const canConnect = Boolean(trimmedModel && provider && !modelInvalid);
-  const isActive = status !== null;
-  const disabled = !isActive && !canConnect;
-  const disabledReason = disabled ? modelInvalid ?? 'Choose an OpenAI provider and enter a GPT Live model ID.' : false;
-  const describedBy = modelInvalid ? modelErrorId : disabledReason ? hintId : undefined;
-
-  const startVoice = async () => {
-    if (!provider || !canConnect) return;
+  const startVoice = async (selectedProvider: string, model: string) => {
     if (!isSpeechRecognitionSupported()) {
       setError(VOICE_UNSUPPORTED_COPY);
       return;
     }
     const run = (activeRun.current += 1);
     setError('');
-    setNotice('');
     setInput('');
     setStatus('Connecting');
     try {
       const lease = await claimDispatchVoiceMicrophone();
       if (run !== activeRun.current) return;
       leaseIdRef.current = lease.leaseId;
-      await createDispatchVoiceSession(provider.id, trimmedModel);
+      await createDispatchVoiceSession(selectedProvider, model);
       if (run !== activeRun.current) return;
       const recognizer = createSpeechRecognizer('auto');
       if (!recognizer) {
@@ -123,7 +131,6 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
         if (run !== activeRun.current) return;
         setInput(text);
         void transcribeVoiceText({ sessionId: null, text, durationMs: Date.now() - startedAt }).catch(() => undefined);
-        setNotice('Voice captured in your browser. No Dispatch voice reply backend is connected, so no reply was generated.');
         stopVoice();
       };
       recognizer.onError = (message) => {
@@ -137,7 +144,6 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
       };
       setStatus('Listening');
       recognizer.start();
-      void coordinatorId;
     } catch (err) {
       if (run !== activeRun.current) return;
       setError(err instanceof Error ? err.message : 'Could not start Dispatch voice.');
@@ -147,17 +153,23 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
 
   const handleToggle = () => {
     if (isActive) {
+      if (blocked) audioRef.current?.focus();
       stopVoice();
       return;
     }
-    if (canConnect) void startVoice();
+    if (provider && canConnect) void startVoice(provider, trimmedModel);
+  };
+
+  const resumePlayback = () => {
+    setBlocked(false);
+    onAnnounce?.('Dispatch voice connected.');
   };
 
   return (
     <div className="flex flex-col gap-2">
       <p id={descriptionId}>
-        Dispatch captures your voice in the browser with the Web Speech API. Voice sessions cannot run commands or
-        respond to permission prompts.
+        Dispatch sends mic audio to OpenAI using your API key. Voice sessions cannot run commands or respond to
+        permission prompts.
       </p>
       {providers.length > 0 ? (
         <>
@@ -205,7 +217,7 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
           </div>
         </>
       ) : (
-        <p>No OpenAI provider is configured. Add an API key in Settings → Model providers to start voice.</p>
+        <p>Add an OpenAI API key in Settings → Model providers to start voice.</p>
       )}
       {disabledReason && !modelInvalid ? (
         <span id={hintId} hidden>
@@ -217,7 +229,7 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
           ref={triggerRef}
           type="button"
           aria-pressed={isActive}
-          aria-describedby={describedBy ?? descriptionId}
+          aria-describedby={describedBy}
           disabled={disabled}
           className="inline-flex items-center rounded-small border border-muted px-2.5 py-1 text-body-small font-medium text-default hover:bg-control-transparent-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
           onClick={handleToggle}
@@ -225,16 +237,30 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
           Dispatch voice
         </button>
         {status ? <span>{status}</span> : null}
+        {blocked ? (
+          <button
+            ref={audioRef}
+            type="button"
+            className="inline-flex items-center rounded-small border border-muted px-2.5 py-1 text-body-small font-medium text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+            onClick={resumePlayback}
+          >
+            Enable audio
+          </button>
+        ) : null}
       </div>
       {error ? (
         <p className="text-danger" data-selectable="true">
           {error}
         </p>
       ) : null}
-      {notice ? <p className="text-muted">{notice}</p> : null}
       {input ? (
         <p className="break-words" data-selectable="true">
           <strong>You:</strong> {input}
+        </p>
+      ) : null}
+      {output ? (
+        <p className="break-words" data-selectable="true">
+          <strong>Dispatch:</strong> {output}
         </p>
       ) : null}
     </div>

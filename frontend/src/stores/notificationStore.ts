@@ -369,8 +369,8 @@ function persistSoundPreferences(next: NotificationSoundPreferences): void {
   if (typeof localStorage === 'undefined') return;
   try {
     localStorage.setItem(SOUND_STORAGE_KEY, JSON.stringify(next));
-  } catch {
-    return;
+  } catch (err) {
+    console.error('Failed to save notification sound preference', err);
   }
 }
 

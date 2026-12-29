@@ -352,13 +352,14 @@ export interface DispatchOptionTarget {
 }
 
 export type DispatchAction =
+  | { tool: 'send_to_coordinator'; text: string }
+  | { tool: 'reply' }
   | { tool: 'navigate'; id: string; path: string; label: string }
   | { tool: 'retarget'; coordinator: string }
   | { tool: 'open'; id: string; label: string }
   | { tool: 'answer_pending'; option: DispatchOptionTarget; sessionId: string }
   | { tool: 'get_digest' }
-  | { tool: 'stop' }
-  | { tool: 'not_matched'; text: string };
+  | { tool: 'stop' };
 
 export interface DispatchNavigationTarget {
   id: string;

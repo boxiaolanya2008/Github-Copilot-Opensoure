@@ -21,9 +21,10 @@
 | `frontend/src/features/voice/VoiceControlPanel.tsx` | 语音控制浮层：全局快捷键（push-to-talk/轻点驻留）、pill 状态文案、真实音量条、DOM 目标点击与危险动作确认、20s 倒计时；识别文本经 `voice_transcribe` 持久化 |
 | `frontend/src/features/voice/VoiceSettingsSection.tsx` | Voice dictation 设置分区：模型空态/错误态、真实输入设备、麦克风权限状态与请求、真实麦克风测试（实时电平 + 录音回放）、Push to talk、Pause media、快捷键 |
 | `frontend/src/features/voice/VoiceShortcutEditor.tsx` | 快捷键录制/重置 |
-| `frontend/src/features/voice/DispatchPanel.tsx` | Dispatch 弹窗：Coordinator、Live digest、回复预览、Newest results、命令解析、导航动作经 react-router 实际跳转、未匹配提示 |
-| `frontend/src/features/voice/DispatchVoice.tsx` | Dispatch voice：麦克风租约 + 浏览器语音采集；无回复后端时明确提示不生成回复 |
-| `frontend/src/features/voice/VoiceInspectorPanel.tsx` | 语音命令调试检查器 |
+| `frontend/src/features/voice/DispatchPanel.tsx` | Dispatch 弹窗（对照 `DispatchPanel-NFHYYaM_.js`）：标题/Close、说明文案、Dispatch voice、Coordinator 选择（占位 `Select a coordinator`，无 coordinator 显示 `Open My Copilot or a Project to view its sessions here.`）、表单（`Dispatch message` / 占位 `What’s running?` / `Ask Dispatch`）、notice/error、确认区（`Yes, confirm` / `Cancel`）、Live digest/Latest coordinator reply preview/Newest results；`reply` → `No action proposed. Try naming the action and its target.`，`get_digest` → `The live digest is shown below.`，`send_to_coordinator` 确认后调 `dispatch_send_to_coordinator` → `Sent to the coordinator.`，失败追加 `Check the conversation before confirming again.` |
+| `frontend/src/features/voice/DispatchVoice.tsx` | Dispatch voice（对照 `DispatchVoice-CNeqr2mJ.js`）：`Dispatch sends mic audio to OpenAI using your API key…`、无 provider 文案 `Add an OpenAI API key in Settings → Model providers to start voice.`、OpenAI provider/GPT Live model ID、状态 `Connecting/Listening/Processing/Speaking`、`Enable audio`、`You:` / `Dispatch:`、`useAnnounce` 播报 |
+| `frontend/src/features/voice/VoiceInspectorPanel.tsx` | 语音命令调试检查器（对照 `VoiceInspectorPanel-B4rqYsoz.js`）：`Voice inspector` 标题、`N of 50`、`Copy all summaries`/`Copy all records`/`Clear`、列表 `Voice commands, newest first`、详情头部时间+id+`Copy summary`/`Copy full record`、`Words/Mode/Ended by/Waited/Spoke for/Started/Trace` 行、`Partial transcripts` 表（空态 `No partial transcripts.`）、复制 toast `Copied`/`Could not copy` |
+| `frontend/src/features/voice/README.md` | 本模块说明 |
 | `frontend/src/features/voice/voiceDecision.ts` | `data-voice-decision` / `data-voice-request` 属性读写 |
 | `frontend/src/features/voice/voiceDock.ts` | 浮层停靠布局计算（`data-voice-dock`） |
 | `frontend/src/features/voice/voiceIntro.ts` | intro/示例文案常量 |
@@ -83,7 +84,7 @@
 - `open <session>`（匹配传入 `context.sessions`）→ `{tool:'open', id, label}`
 - `choose <choice>`（匹配传入 `context.answerable`）→ `{tool:'answer_pending', ...}`
 - 导航命令（`matchDispatchNavigation`，见 3.4）→ `{tool:'navigate', id, path, label}`
-- 其余 → `{tool:'not_matched', text}`（不返回假回答）
+- 其余 → `{tool:'reply'}`（对应原版 `dispatch_decide` 的 `reply` 工具；不返回假回答）
 
 ### 3.4 Dispatch 导航命令
 
@@ -135,11 +136,11 @@
   - 模型区：无配置模型时展示 `VOICE_NO_MODELS_COPY`（使用浏览器内置语音识别，不下载模型）；加载失败显示错误 + Retry；操作失败（下载/删除）显示后端错误。
   - 输入设备：来自 `navigator.mediaDevices.enumerateDevices()`（含 `System default` + 真实 `audioinput` 设备，未授权时用浏览器序号标签）；无设备/失败均有空态或 Retry。
   - 麦克风权限：来自 Permissions API（granted/denied/prompt/unknown/unavailable），`Request access` 调用 `getUserMedia` 并刷新状态；`Open preferences` 明确提示权限由浏览器地址栏站点设置管理。
-  - 麦克风测试：`testVoiceInputDevice` 通过 `getUserMedia` + `AnalyserNode` 采样 ~1.5s 计算真实 rms/peak，`MediaRecorder` 生成真实回放音频（`data:` URL），电平条实时反映真实输入，失败显示 `microphoneErrorMessage` 映射后的错误。
-- `VoiceControlPanel`：浏览器不支持 SpeechRecognition 时立即提示 `VOICE_UNSUPPORTED_COPY`；支持时申请真实麦克风电平监控，识别到的最终文本经 `voice_transcribe` 写入历史；DOM 目标按可访问名称匹配点击，危险动词先确认，无匹配/停止均有提示；20s 倒计时与 trace 保留。
-- `DispatchPanel`：无 coordinator 时显示 “No Dispatch coordinator is connected. Navigation commands still work.” 并仍可输入命令；`navigate` 动作确认后通过 react-router `UNSAFE_NavigationContext.navigator.push`（或 `onNavigatePath` / `window.location.assign`）实际跳转；`not_matched` 显示 “No matching command … Try "open settings", "new session", or "go to pulls".”；`answer_pending`/`open` 无宿主回调时报错而不是假装成功。
-- `DispatchVoice`：需选 provider + GPT Live model ID；不支持 SpeechRecognition 时提示；采集到的文本经 `voice_transcribe` 写入历史并明确提示未生成回复（无回复后端）。
-- `VoiceInspectorPanel`：展示命令条目列表与选中详情（Heard/Mode/Ended by/Waited/Duration/Started/Result/Model/Rule/partials 表格），空态文案为 “No voice commands yet”。
+  - 麦克风测试：`testVoiceInputDevice` 通过 `getUserMedia` + `AnalyserNode` 采样 ~1.5s 计算真实 rms/peak，`MediaRecorder` 生成真实回放音频（`data:` URL），电平条实时反映真实输入，失败显示 `microphoneErrorMessage` 映射后的错误；测试按钮在设备加载中/测试中禁用并带原版提示 `Input devices are still loading.` / `A microphone test is already running.`；回放失败提示 `Recording playback unavailable. The recording could not be played.`。语言选择不再显示原版不存在的静态警告行。
+- `VoiceControlPanel`：浏览器不支持 SpeechRecognition 时立即提示 `VOICE_UNSUPPORTED_COPY`；支持时申请真实麦克风电平监控，识别到的最终文本经 `voice_transcribe` 写入历史；DOM 目标按可访问名称匹配点击，危险动词先确认，无匹配/停止均有提示；20s 倒计时与 trace 保留。`data-dots` 在非 `result` 阶段存在，`thinking` 阶段同样渲染三点；`no-match/dropped/stopped/refused` 使用 `text-muted`。
+- `DispatchPanel`：无 coordinator 时显示原版文案 `Open My Copilot or a Project to view its sessions here.` 且不渲染表单/digest；有 coordinator 时 DOM 顺序为 header → 说明 → DispatchVoice → Coordinator → form → notice → error → 确认区 → Live digest（含错误提示位置与原版一致）；`Ask Dispatch` 禁用原因依次为 `Confirm or cancel the proposed action first.` / `Dispatch is working.` / `Enter a Dispatch message first.`；`reply` → `No action proposed. Try naming the action and its target.`；`get_digest` 直接显示 `The live digest is shown below.`；`send_to_coordinator` 确认文案 `Send to <coordinator>: <text>`，确认后调 `dispatch_send_to_coordinator`，失败提示追加 `Check the conversation before confirming again.`；`navigate` 经 react-router `UNSAFE_NavigationContext.navigator.push`（或 `onNavigatePath`/`window.location.assign`）实际跳转；`answer_pending`/`open` 无宿主回调时报错而不是假装成功。
+- `DispatchVoice`：需选 provider + GPT Live model ID（超过 128 字节提示 `Use a GPT Live model ID of 128 bytes or fewer.`）；禁用原因 `Choose an OpenAI provider and enter a GPT Live model ID.`；状态 `Connecting/Listening/Processing/Speaking` 通过 `useAnnounce` 播报 `Connecting to Dispatch voice.` / `Dispatch voice connected.`；`blocked` 时显示 `Enable audio` 并播报 `Playback is blocked. Use Enable audio to hear Dispatch.`；不支持 SpeechRecognition 时提示；采集到的文本经 `voice_transcribe` 写入历史。
+- `VoiceInspectorPanel`：展示命令条目列表与选中详情（`Words/Mode/Ended by/Waited/Spoke for/Started/Trace`，`Partial transcripts` 表，以及 `Result/Model/Rule`），空态文案为 `No voice commands yet`；复制摘要/完整记录调用系统剪贴板并弹出原版 `Copied` / `Could not copy` toast。
 
 ## 6. 验证
 

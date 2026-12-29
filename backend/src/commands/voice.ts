@@ -329,7 +329,7 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
     const navigation = matchDispatchNavigation(trimmed);
     if (navigation) return { tool: 'navigate', id: navigation.id, path: navigation.path, label: navigation.label };
     void coordinatorId;
-    return { tool: 'not_matched', text: trimmed };
+    return { tool: 'reply' };
   };
 
   const normalizeContext = (value: unknown): DispatchContext => {

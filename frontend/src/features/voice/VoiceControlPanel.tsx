@@ -544,17 +544,20 @@ export function VoiceControlPanel({ className }: VoiceControlPanelProps) {
           className={cx('_glass_17rp4_12', '_pill_17rp4_65')}
         >
           <div
-            data-dots={listening ? '' : undefined}
+            data-dots={phase === 'result' ? undefined : ''}
             className="_pillContent_17rp4_98"
             style={{ maxWidth: 460 }}
           >
-            {listening ? <ControlDots active={listening} level={level} /> : null}
+            {phase === 'listening' || phase === 'thinking' ? <ControlDots active={listening} level={level} /> : null}
             {controlVisible && controlLine.message ? (
               <span
                 data-voice-words=""
                 className={cx(
                   'text-body-ui leading-body-ui font-medium break-words',
-                  controlLine.kind === 'no-match' || controlLine.kind === 'dropped' || controlLine.kind === 'refused'
+                  controlLine.kind === 'no-match' ||
+                  controlLine.kind === 'dropped' ||
+                  controlLine.kind === 'stopped' ||
+                  controlLine.kind === 'refused'
                     ? 'text-muted'
                     : 'text-default',
                   controlLine.kind === 'thinking' && '_shimmer_17rp4_156',

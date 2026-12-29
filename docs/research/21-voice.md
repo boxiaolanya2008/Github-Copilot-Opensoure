@@ -7,7 +7,7 @@
 | 源文件 | 提取内容 |
 |---|---|
 | `VoiceControlRuntime-BzMeiMRA.js` | 语音控制浮层 runtime：状态机 `pressed/released/closing-soon/confirm/stopped`、快捷键 hold/tap 语义、DOM 属性 `data-voice-pill` / `data-voice-pill[data-shown]` / `data-phase` / `data-voice-control-*`、文案 `Listening for commands`、`Stops listening in 20 seconds. Say a command to keep it open.`、`Stopped listening`、`Voice control needs the desktop app window.`、`Another voice recording is already running.` |
-| `voiceIntroScript-qkpO3xVM.js` + `.css` | 浮层 pill/glow/edge 样式（CSS Modules 哈希类名 `_glass_17rp4_12`、`_pill_17rp4_65`、`_pillContent_17rp4_98`、`_dots_17rp4_118`、`_glow_17rp4_169` 等），已由 `frontend/src/styles/original/voiceIntroScript-QKHT4vGL.css` 导入；intro 示例文案 |
+| `voiceIntroScript-qkpO3xVM.js` + `.css` | 浮层 pill/glow/edge 样式（CSS Modules 哈希类名 `_glass_17rp4_12`、`_pill_17rp4_65`、`_pillContent_17rp4_98`、`_dots_17rp4_118`、`_glow_17rp4_169` 等），由 `frontend/src/styles/original/voice-intro.css`（T02 重命名，原 `voiceIntroScript-QKHT4vGL.css`）导入；intro 示例文案与 WebGL glow 着色器 |
 | `VoiceModeSettingsView-BEJDcmUZ.js` | 设置页 Voice dictation 分区：模型列表/下载/删除/切换、Dictation language、Input device、Microphone permissions、Test microphone、Push to talk、Pause media、Shortcut |
 | `voiceShortcutEditor-DTkuPfEk.js` | 快捷键录制：`Press shortcut…`、`Use at least one modifier key with the shortcut.`、`Voice dictation shortcut set to ${n}.`、`Reset to default`、Esc 取消 |
 | `DispatchPanel-NFHYYaM_.js` | Dispatch 弹窗：`Copilot Dispatch`、Coordinator 选择、Live digest、Latest coordinator reply preview、Newest results、Dispatch message/`Ask Dispatch`、确认动作 `Yes, confirm`/`Cancel`、`Dispatch is working…` |
@@ -78,14 +78,15 @@
 
 - 原 `VoiceModeSettingsView` → `frontend/src/features/voice/VoiceSettingsSection.tsx`（保留原 section id：`voice-mode-models/language/input-device/recording-behavior/pause-media/shortcut` 与 `data-settings-row`/`data-subsetting-id`）
 - 原 `VoiceControlRuntime` → `frontend/src/features/voice/VoiceControlPanel.tsx`（复用 `_glass_17rp4_12`/`_pill_17rp4_65`/`_pillContent_17rp4_98`/`_dots_17rp4_118`/`_dot_17rp4_118`/`_shimmer_17rp4_156`/`_glow_17rp4_169` 原版 CSS 类）
-- 原 `DispatchPanel` + `DispatchVoice` → `DispatchPanel.tsx` + `DispatchVoice.tsx`
-- 原 `VoiceInspectorPanel` → `VoiceInspectorPanel.tsx`
+- 原 `DispatchPanel` + `DispatchVoice` → `DispatchPanel.tsx` + `DispatchVoice.tsx`（T24 逐字对齐：说明/空态/占位符/禁用原因/notice/确认区/DOM 顺序；`dispatch_decide` 的 `reply`/`send_to_coordinator` 工具已加入 `DispatchAction` 与前端确认流程；DispatchVoice 增加 `useAnnounce` 播报与 `Enable audio` 按钮）
+- 原 `VoiceInspectorPanel` → `VoiceInspectorPanel.tsx`（T24 对齐标题 class、复制按钮 toast、详情 `Words/Mode/Ended by/Waited/Spoke for/Started/Trace` 与 `Partial transcripts` 区域）
 - 原 `voiceShortcutEditor` → `VoiceShortcutEditor.tsx`
 - 原状态/请求层 → `stores/voiceStore.ts` + `features/voice/voiceService.ts`
 
 ## 5. 已知差距
 
-- `voiceIntroScript` 的 3 步引导动画/Canvas 音频光效未逐帧移植，只保留文案模型（`voiceIntro.ts`），控制浮层使用原版 CSS 类做简化实现。
-- `VoiceInspectorPanel` 的拖拽缩放、目标高亮与完整 trace 可视化未移植；保留原版标题/空态/列名/结构。
-- `DispatchPanel` 的 popper 定位、自定义 Listbox 组件替换为原生 select/固定定位；文案与区块结构保持原版。
-- 浏览器无 `SpeechRecognition` 时退化为 RPC 模拟会话；`voice_transcribe` 回显传入文本，不做真实语音识别。
+- `voiceIntroScript` 的 3 步引导动画/WebGL glow 着色器未移植，只保留文案模型（`voiceIntro.ts`）与浮层原版 CSS 类（`_glass_17rp4_12` 等）；3 步引导 UI 未渲染。
+- `VoiceInspectorPanel` 的拖拽缩放、目标高亮与 Screen/Code match/Model/Rule/Result 分步 trace 渲染未移植（数据模型为简化 entry）；标题/空态/列表/详情文案与复制 toast 已对齐。
+- `DispatchPanel` 的 popper 定位、自定义 Listbox 替换为原生 select/固定定位；`dispatch_decide` 由确定性规则模拟原版 LLM 决策，未实现 `send_to_coordinator` 的后端投递（`dispatch_send_to_coordinator` 明确报 `dispatch_coordinator_unavailable`）、`coordinators` 来自传入 props/store（默认空）。
+- `DispatchVoice` 未接入 GPT Live WebSocket 传输（后端无该服务），浏览器 SpeechRecognition 采集文本后写入 voice 历史；`Processing/Speaking` 状态与 `Dispatch:` 输出无传输来源，当前不会出现。
+- 浏览器无 `SpeechRecognition` 时无法识别，`voice_transcribe` 回显传入文本并写入历史，不做真实语音识别。

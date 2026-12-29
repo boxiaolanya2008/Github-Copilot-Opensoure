@@ -381,6 +381,10 @@ export async function decideDispatch(params: DispatchDecideParams): Promise<Disp
   return wsInvoke<DispatchAction>(VOICE_RPC.dispatchDecide, { ...params }, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }
 
+export async function sendDispatchToCoordinator(coordinatorId: string, text: string): Promise<void> {
+  await wsInvoke(VOICE_RPC.dispatchSendToCoordinator, { coordinatorId, text }, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
+}
+
 export async function fetchDispatchVoiceLease(): Promise<DispatchVoiceLease> {
   return wsInvoke<DispatchVoiceLease>(VOICE_RPC.dispatchVoiceLeaseStatus, {}, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }

@@ -79,3 +79,6 @@ commit, workflow run, or repository). Unread count = records with `!read && !dis
 - `npx tsc --noEmit -p backend/tsconfig.json` — no errors in `commands/notifications.ts`.
 - `npx tsc --noEmit -p frontend/tsconfig.json` — no errors in `stores/notificationStore.ts`, `features/notifications/**`, `components/feedback/**`.
 - CSS utility classes used by the new components were checked against `frontend/src/styles/original/*.css`.
+- T24: bundle copy / class audit found notifications, toast, announcement, dialog and sound modules aligned; sound
+  preference persistence failures now log `Failed to save notification sound preference` (matching
+  `notificationSoundStore-DTV_YM9O.js`) instead of being swallowed.

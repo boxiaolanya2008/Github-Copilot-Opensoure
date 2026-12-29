@@ -279,13 +279,19 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
       return;
     }
     setPlaying(true);
+    const playbackFailed = () => {
+      setPlaying(false);
+      const message = 'Recording playback unavailable. The recording could not be played.';
+      setTestMessage(message);
+      onAnnounce?.(message);
+    };
     try {
       const audio = new Audio(testResult.audioDataUrl);
       audio.onended = () => setPlaying(false);
-      audio.onerror = () => setPlaying(false);
-      void audio.play().catch(() => setPlaying(false));
+      audio.onerror = playbackFailed;
+      void audio.play().catch(playbackFailed);
     } catch {
-      playbackTimer.current = setTimeout(() => setPlaying(false), 1200);
+      playbackFailed();
     }
   };
 
@@ -473,10 +479,7 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
           title="Dictation language"
           description="Choose a language or use Auto to detect it. Applies to your next recording."
         />
-        <div className="mt-3 flex flex-col gap-2 @md:flex-row @md:items-center @md:justify-between">
-          <p className="mt-0.5 text-body-ui text-muted">
-            Keyboard language suggestions are unavailable. You can still choose any language.
-          </p>
+        <div className="mt-3 flex flex-col gap-2 @md:flex-row @md:items-center @md:justify-end">
           <select
             aria-label={`${currentLanguageLabel}, dictation language`}
             value={currentLanguage}
@@ -593,8 +596,15 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
                 <VoiceInputLevelMeter percent={testPercent} />
                 <button
                   type="button"
-                  disabled={testState === 'testing'}
-                  className="inline-flex items-center rounded-small border border-muted px-2.5 py-1 text-body-small font-medium text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                  disabled={testState === 'testing' || devicesStatus === 'loading'}
+                  title={
+                    devicesStatus === 'loading'
+                      ? 'Input devices are still loading.'
+                      : testState === 'testing'
+                        ? 'A microphone test is already running.'
+                        : undefined
+                  }
+                  className="inline-flex items-center rounded-small border border-muted px-2.5 py-1 text-body-small font-medium text-default hover:bg-control-transparent-hover disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
                   onClick={() => void runMicrophoneTest()}
                 >
                   {testState === 'testing'
