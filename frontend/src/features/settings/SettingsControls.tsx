@@ -1,4 +1,5 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Select } from '../../components/ui/Select';
 
 const FOCUS_RING = 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
 
@@ -132,30 +133,38 @@ export function SettingsSegmentedControl<T extends string>({
   );
 }
 
-export interface SettingsSelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'onChange' | 'value'> {
+export interface SettingsSelectProps {
   label: string;
   value: string;
   options: ReadonlyArray<{ value: string; label: string }>;
   onChange: (value: string) => void;
   describedBy?: string;
+  className?: string;
+  disabled?: boolean;
+  id?: string;
 }
 
-export function SettingsSelect({ label, value, options, onChange, describedBy, className, ...rest }: SettingsSelectProps) {
+export function SettingsSelect({
+  label,
+  value,
+  options,
+  onChange,
+  describedBy,
+  className,
+  disabled = false,
+  id,
+}: SettingsSelectProps) {
   return (
-    <select
+    <Select
+      id={id}
       aria-label={label}
       aria-describedby={describedBy}
       value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className={`rounded-medium border border-control-rest bg-default px-2.5 py-1 text-body-ui text-default ${FOCUS_RING} ${className ?? ''}`}
-      {...rest}
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+      options={options}
+      onChange={onChange}
+      disabled={disabled}
+      className={className}
+    />
   );
 }
 
