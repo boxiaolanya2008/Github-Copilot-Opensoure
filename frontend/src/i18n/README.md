@@ -2,7 +2,7 @@
 
 英文界面文案目录与轻量翻译/格式化基础设施。默认语言 `en`；`zh-CN` 仅为可选外层 overlay（空，回退 en，不伪造翻译）。
 
-- `catalog.ts`：513 条当前界面实际使用的英文文案（逐字来自 UI 源码，且 `modelProviders` / `experiments` / `settings` 等本子系统负责分组已逐字对照原版 bundle 校验），按 `shell` / `sidebar` / `session` / `composer` / `settings` / `pullRequest` / `issue` / `auth` / `modelProviders` / `workspace` / `rightPanel` / `experiments` / `emptyStates` 分组；`catalogSources` 标注每组对应的界面源码目录。
+- `catalog.ts`：690 条英文文案（`modelProviders` / `experiments` / `settings` / `auth` / `signIn` / `getStarted` / `cloud` 已逐字对照原版 bundle 校验，`cloudAuth` 为新增云端浏览器登录流程的 GitHub 风格文案），按 `shell`、`sidebar`、`session`、`composer`、`settings`、`pullRequest`、`issue`、`auth`、`signIn`、`cloudAuth`、`getStarted`、`cloud`、`modelProviders`、`workspace`、`rightPanel`、`experiments`、`emptyStates` 分组；`catalogSources` 标注每组对应的界面源码目录。
 - `localeStore.ts`：`createStore` 管理的 locale 状态。
 - `locales/{en,zh-CN}.ts`：语言表（zh-CN 为空 overlay，不自行翻译）。
 - `format.ts`：`formatRelativeTime` / `formatDateTime` / `abbreviateNumber` / `formatNumber` / `formatDuration`。
