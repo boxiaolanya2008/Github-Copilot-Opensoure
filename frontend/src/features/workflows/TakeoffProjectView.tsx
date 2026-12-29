@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CloudConnectionGate } from '@/features/cloud';
 import { Button, EmptyState, ErrorState } from '@/components/feedback';
-import { useCloudStore } from '@/stores/cloudStore';
+import { loadTakeoff, useCloudStore } from '@/stores/cloudStore';
 import { cx, timeAgo } from '@/lib/utils';
 
 interface TakeoffProjectViewProps {
@@ -248,24 +248,16 @@ function TaskList({ tasks, depth = 0 }: { tasks: TakeoffTask[]; depth?: number }
   );
 }
 
-function useTakeoffProjects() {
-  const takeoffProjects = useCloudStore((state) => state.takeoffProjects);
-  const loadTakeoff = useCloudStore((state) => state.loadTakeoff);
-  return useMemo(() => ({ takeoffProjects, loadTakeoff }), [takeoffProjects, loadTakeoff]);
-}
-
 function TakeoffListView() {
-  const { takeoffProjects, loadTakeoff } = useTakeoffProjects();
+  const takeoffProjects = useCloudStore((state) => state.takeoffProjects);
   const loading = useCloudStore((state) => state.loading);
   const error = useCloudStore((state) => state.error);
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = useCallback(() => {
     setRefreshing(true);
-    Promise.resolve(loadTakeoff())
-      .catch(() => undefined)
-      .finally(() => setRefreshing(false));
-  }, [loadTakeoff]);
+    void loadTakeoff().finally(() => setRefreshing(false));
+  }, []);
 
   useEffect(() => {
     refresh();
@@ -337,54 +329,30 @@ function TakeoffListView() {
 
 function TakeoffDetailView({ projectId }: { projectId: string }) {
   const navigate = useNavigate();
-  const { takeoffProjects, loadTakeoff } = useTakeoffProjects();
-  const getTakeoff = useCloudStore((state) => state.getTakeoff);
+  const takeoffProjects = useCloudStore((state) => state.takeoffProjects);
   const error = useCloudStore((state) => state.error);
-  const [detail, setDetail] = useState<TakeoffProject | null>(null);
   const [loading, setLoading] = useState(true);
-  const [fetchError, setFetchError] = useState<string | null>(null);
-  const requestSeq = useRef(0);
+  const [loaded, setLoaded] = useState(false);
 
   const loadDetail = useCallback(() => {
-    const seq = requestSeq.current + 1;
-    requestSeq.current = seq;
     setLoading(true);
-    setFetchError(null);
-    void (async () => {
-      try {
-        const result: unknown = await Promise.resolve(getTakeoff(projectId) as unknown);
-        if (seq !== requestSeq.current) return;
-        const normalized = normalizeProject(result, 0);
-        setDetail(normalized ? { ...normalized, id: projectId } : null);
-      } catch (cause) {
-        if (seq !== requestSeq.current) return;
-        setFetchError(cause instanceof Error ? cause.message : 'Couldn’t load this Takeoff project.');
-      } finally {
-        if (seq === requestSeq.current) setLoading(false);
-      }
-    })();
-  }, [getTakeoff, projectId]);
+    void loadTakeoff().finally(() => {
+      setLoading(false);
+      setLoaded(true);
+    });
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      await Promise.resolve(loadTakeoff()).catch(() => undefined);
-      if (!cancelled) loadDetail();
-    })();
-    return () => {
-      cancelled = true;
-      requestSeq.current += 1;
-    };
-  }, [loadTakeoff, loadDetail]);
+    loadDetail();
+  }, [loadDetail]);
 
   const projects = useMemo(() => normalizeProjects(takeoffProjects), [takeoffProjects]);
-  const fromList = useMemo(() => projects.find((project) => project.id === projectId) ?? null, [projects, projectId]);
-  const project = detail ?? fromList;
+  const project = useMemo(() => projects.find((item) => item.id === projectId) ?? null, [projects, projectId]);
   const progress = project ? deriveProgress(project) : undefined;
   const updated = project ? updateLabel(project.updatedAt) : '';
-  const message = fetchError ?? error;
+  const message = error;
 
-  if (loading && !project) {
+  if ((loading || !loaded) && !project) {
     return (
       <div className="flex h-full w-full items-center justify-center text-body-ui text-muted" data-testid="takeoff-project-loading">
         Loading project…
