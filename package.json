@@ -9,6 +9,7 @@
     "frontend"
   ],
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
     "start": "npm run start -w backend",
