@@ -44,6 +44,25 @@ npm run build      # frontend production build
   redirect, exchanges it at `/api/token.php`, and calls `/api/me.php` with `Authorization: Bearer <token>`.
   Set `CLOUD_API_BASE` to override the default `http://kcool.work` (backend `cloud.*` commands and the
   dev fake `scripts/dev-cloud-fake.mjs`).
+- Login gate: every route except `/sign-in` and `/onboarding` is wrapped by `RequireAuth` and redirects
+  unauthenticated users to `/sign-in`; signed-in users returning to `/sign-in` go back to the page they came from.
+
+## GitHub OAuth login configuration
+
+The browser OAuth login and the device flow use one shared credential lookup (`backend/src/github/oauthConfig.ts`).
+No client id or client secret is hardcoded in the repository.
+
+1. Create a GitHub OAuth App (GitHub Settings → Developer settings → OAuth Apps) whose Authorization callback URL
+   matches the local loopback address `http://127.0.0.1:<port>/oauth/github/callback`. Set
+   `GITHUB_OAUTH_CALLBACK_PORT` to pin the port; otherwise a random port is used.
+2. Copy `.env.example` to `.env` (already gitignored) and fill in `GITHUB_OAUTH_CLIENT_ID` and
+   `GITHUB_OAUTH_CLIENT_SECRET`. Both keys are empty in `.env.example`; never commit real credentials.
+3. Start the backend. Precedence is environment variables (`.env` / `.env.local` / process env) over the
+   settings-page values (`github.oauthClientId` / `github.oauthClientSecret`). `github_oauth_config` reports
+   only whether credentials are configured and their source.
+
+Any machine can sign in as long as it has its own `.env` with credentials for the same OAuth App (or its own
+OAuth App) — there is no shared secret in the repo. See `docs/subsystems/49-oauth-login.md`.
 
 ## Process
 

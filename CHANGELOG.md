@@ -2,6 +2,28 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.3.0] - 2026-12-30 — 第三轮收敛：GitHub OAuth 浏览器登录、登录门禁与原生文件夹选择器
+
+### Added
+- **GitHub OAuth 浏览器登录（S49）**：后端统一 OAuth 配置解析与状态命令（`github_oauth_start` / `github_oauth_status` / `github_oauth_config` / `cancel_github_auth` / `logout_github`）、`127.0.0.1` 本地回调服务器与 `state` 校验、token 表单交换；凭据只来自 `.env`/进程环境或设置项，仓库不硬编码任何 Client ID / Client Secret。前端新增 `GitHubBrowserLogin` 并在登录页与设置页 GitHub 分区接入。
+- **登录门禁（S50）**：`RequireAuth` 包裹除 `/sign-in`、`/onboarding` 外的全部路由，未登录重定向到 `/sign-in` 并保留来源路径，已登录访问 `/sign-in` 返回来源页或首页。
+- **原生文件夹选择器（S51）**：`pick_local_folder` 命令调用系统原生对话框（Windows `FolderBrowserDialog`、macOS `choose folder`、Linux `zenity`/`kdialog`），返回 `{ path, cancelled, error? }`，参数数组启动无 shell 注入面；前端工作区选择器接入。
+- **账户菜单与云端账户分区（S48）**：`features/accountMenu`（`AccountMenu` / `CloudAccountSection`）接入壳层与设置页。
+- **第三轮视觉 QA（S52）**：`docs/qa/round3/` 核对清单与截图（随对应分支合并登记）。
+
+### Changed
+- 首页/设置/登录页/Onboarding 流程与 i18n 文案对齐第三轮需求；`New session` 菜单与工作区选择弹窗修复；定时与测试补充（OAuth 流程、登录门禁、文件夹选择器、UI 测试）。
+- `tools/audit-coverage.mjs`：`DOMAINS` 登记 S48 `account-menu`、S49 `oauth-login`、S50 `auth-gate`、S51 `folder-picker`、S52 `visual-qa-round3`；文档扫描支持按 slug 归属（`50-folder-picker.md` 归 S51，`50-auth-gate.md` 归 S50）；重生成 `docs/COVERAGE.md` 与 `docs/INDEX.md`。
+- `README.md` / `README-ZH.md`：新增 GitHub OAuth 登录配置说明（复制 `.env.example` 为 `.env` 并填写 `GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET`，不写入真实凭据）。
+- `package.json` 版本升至 3.3.0。
+
+### Fixed
+- **Pull requests 标题重叠**：PR 列表/详情标题布局修复，不再与元信息重叠。
+- 工作区选择弹窗与 `New session` 菜单交互修复。
+
+### Notes
+- 本轮各任务的 Issue / PR 编号由协调者合并后统一登记至 `docs/ISSUES.md` 与 `docs/PR.md`；S49–S52 的 research/subsystem 文档随对应分支合并后，重跑 `node tools/audit-coverage.mjs --write --write-index` 即转为 `complete`。
+
 ## [3.2.0] - 2026-12-29 — 第二轮收敛：UI 交互修复、独立登录/引导入口与 kcool.work 云端架构
 
 ### Added
