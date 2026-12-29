@@ -2,13 +2,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Navigate, useLocation } from 'react-router-dom';
 import { cx } from '@/lib/utils';
 import { PATHS } from '@/router/paths';
-import { accountStore, bindAccountEvents, requestAccountsList, useAccountStore } from '@/stores/accountStore';
+import { useAccountStore } from '@/stores/accountStore';
 import { Sidebar } from './Sidebar';
 import { sidebarActions, useSidebarStore } from './sidebarStore';
-import { useSidebarData, type SidebarUser } from './useSidebarData';
+import { useSidebarData } from './useSidebarData';
 import { WorkspaceHeader } from './WorkspaceHeader';
-
-const SIGNED_OUT_USER: SidebarUser = { login: '', name: '', avatarUrl: '', signedIn: false };
 
 function applyDefaultDocumentChrome(): void {
   const html = document.documentElement;
@@ -163,9 +161,7 @@ function AuthenticatedShell({ pathname, children }: { pathname: string; children
 
 export function AppShell({ children }: AppShellProps) {
   const { pathname, search } = useLocation();
-  const width = useSidebarStore((state) => state.width);
   const isAuthenticated = useAccountStore((state) => state.isAuthenticated);
-  const isLoadingAuth = useAccountStore((state) => state.isLoadingAuth);
   const bare = pathname === PATHS.signIn || pathname === PATHS.onboarding;
 
   useLayoutEffect(() => {
@@ -175,14 +171,6 @@ export function AppShell({ children }: AppShellProps) {
 
   useEffect(() => {
     removeStartupLoader();
-  }, []);
-
-  useEffect(() => {
-    const unbind = bindAccountEvents();
-    if (!accountStore.getState().accountsLoaded) {
-      void requestAccountsList().catch(() => accountStore.getState().setAuthLoaded());
-    }
-    return unbind;
   }, []);
 
   useEffect(() => {
@@ -204,55 +192,20 @@ export function AppShell({ children }: AppShellProps) {
     };
   }, []);
 
-  if (bare) {
-    return (
-      <div className="h-screen min-h-0">
-        <div className="h-full min-h-0" data-window-chrome-content="true">
-          {children}
-        </div>
-      </div>
-    );
-  }
-
-  if (isLoadingAuth) {
-    return (
-      <div className="h-screen min-h-0">
-        <div
-          data-testid="auth-gate-loading"
-          role="status"
-          className="flex h-full items-center justify-center bg-default text-body-ui text-muted"
-        >
-          Checking sign-in status…
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    // /settings 浮层由 AppRoutes 在 Routes 之外渲染，这里直接重定向，避免未登录时挂载 SettingsPage。
+  if (bare || !isAuthenticated) {
+    // 未登录时交给 routes.tsx 的 RequireAuth 负责加载态与 Navigate → /sign-in；/settings 浮层在 Routes 之外渲染，这里直接重定向以免挂载 SettingsPage。
     const content =
-      pathname === PATHS.settings ? (
+      !bare && pathname === PATHS.settings ? (
         <Navigate to={PATHS.signIn} replace state={{ from: `${pathname}${search}` }} />
       ) : (
         children
       );
     return (
-      <ShellFrame
-        collapsed={false}
-        resizing={false}
-        width={width}
-        sidebar={
-          <Sidebar
-            signedIn={false}
-            projects={[]}
-            user={SIGNED_OUT_USER}
-            repositoryNames={{}}
-            workspaceNames={{}}
-          />
-        }
-      >
-        {content}
-      </ShellFrame>
+      <div className="h-screen min-h-0">
+        <div className="h-full min-h-0" data-window-chrome-content="true">
+          {content}
+        </div>
+      </div>
     );
   }
 
