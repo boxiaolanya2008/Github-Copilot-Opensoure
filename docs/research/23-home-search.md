@@ -77,6 +77,13 @@
 
 所有新写组件的 className 均用脚本对照 `frontend/src/styles/original/*.css` 核对，除自创 footer 阴影外全部命中；footer 阴影改为原版存在的 `border border-default`。
 
+## R2-08 首页职责收敛
+
+- 首页不承担登录/引导流程，只保留原版 HomeView 内容：`[data-home-view]` 根、Invertocat、标题栏、composer、`HomeOnboardingChecklist`（“Get started” 清单，内容与可访问性不变）、横幅与页脚，以及真实数据区 `HomeWorkSections`。
+- 新增 `HomeEntryLinks` 入口条（`data-home-entry-links`）：未完成引导（`onboardingStore.hasCompletedOnboarding === false`）时显示指向 `/onboarding` 的 `Get started` 链接；账号已加载且未连接 GitHub 时显示指向 `/sign-in` 的 `Sign in` 链接；两者都不需要时不渲染。
+- Repositories 区块未登录态不再嵌入跳转设置的 `Connect your GitHub account` 按钮，改为单条 `Sign in` 入口卡片链接到独立登录页 `/sign-in`（文案逐字：`Sign in`、`Sign in to GitHub to see your repositories.`）。
+- 登录页 `/sign-in`（R2-05）与引导页 `/onboarding`（R2-06）为独立路由页面，首页仅通过链接跳转。
+
 ## T25 对齐记录
 
 - 首页清单 Dismiss 补齐原版 toast：`Checklist hidden` / `You can restore it anytime from settings.` + `Open settings`。

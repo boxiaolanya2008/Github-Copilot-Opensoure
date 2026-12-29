@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { recentItemsStore } from '@/features/search/recentItemsStore';
 import {
   ChatIcon,
@@ -8,10 +8,9 @@ import {
   RepoIcon,
   SearchIcon,
 } from './icons';
+import { HomeEntryLinks } from './HomeEntryLinks';
 import { HomeSectionHeader } from './HomeSectionHeader';
 import { useHomeData, type RecentItemView } from './homeData';
-
-const SETTINGS_ACTIVE_TAB_KEY = 'copilot:settings:active-tab';
 
 const QUICK_ACTION_CLASS =
   'inline-flex items-center gap-1.5 rounded-medium border border-default bg-default px-2 py-1 text-body-small text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
@@ -21,9 +20,6 @@ const SECTION_ACTION_CLASS =
 
 const ROW_CLASS =
   'flex min-h-8 items-center gap-3 rounded-small px-2 py-1.5 text-body-ui text-default hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
-
-const PRIMARY_BUTTON_CLASS =
-  'inline-flex h-7 items-center rounded-medium bg-accent-emphasis px-2.5 text-body-ui font-medium text-on-emphasis';
 
 function formatTimeAgo(timestampMs: number, now: number): string {
   if (!Number.isFinite(timestampMs) || timestampMs <= 0) return '';
@@ -87,7 +83,6 @@ function RecentRow({ entry, onOpen, now }: { entry: RecentItemView; onOpen: (ent
 }
 
 export function HomeWorkSections() {
-  const navigate = useNavigate();
   const data = useHomeData();
   const [now, setNow] = useState(() => Date.now());
 
@@ -95,15 +90,6 @@ export function HomeWorkSections() {
     const timer = window.setInterval(() => setNow(Date.now()), 60000);
     return () => window.clearInterval(timer);
   }, []);
-
-  const openGitHubSettings = () => {
-    try {
-      window.localStorage.setItem(SETTINGS_ACTIVE_TAB_KEY, 'github');
-    } catch {
-      // Storage can be unavailable in restricted webviews; the settings modal still opens.
-    }
-    navigate('/settings');
-  };
 
   const recordOpen = (kind: 'chat' | 'workspace' | 'repository', key: string) => {
     recentItemsStore.getState().recordOpen(kind, key);
@@ -114,6 +100,7 @@ export function HomeWorkSections() {
 
   return (
     <div className="flex flex-col gap-4" data-home-work-sections="">
+      <HomeEntryLinks githubConnected={data.githubConnected} accountsLoaded={data.accountsLoaded} />
       <nav aria-label="Quick actions" className="flex flex-wrap items-center gap-2">
         <Link to="/new" className={QUICK_ACTION_CLASS}>
           <PlusIcon size={14} />
@@ -260,13 +247,13 @@ export function HomeWorkSections() {
               <EmptyState title="Checking GitHub connection…" description="Reading connected GitHub accounts." />
             ) : showReposConnect ? (
               <div className="rounded-medium border border-muted px-3 py-4 text-center">
-                <p className="text-body-ui font-medium text-default">Connect GitHub</p>
+                <p className="text-body-ui font-medium text-default">Sign in</p>
                 <p className="mt-0.5 text-body-small text-muted">
-                  Connect your GitHub account to see your repositories.
+                  Sign in to GitHub to see your repositories.
                 </p>
-                <button type="button" className={`${PRIMARY_BUTTON_CLASS} mt-2`} onClick={openGitHubSettings}>
-                  Connect your GitHub account
-                </button>
+                <Link to="/sign-in" className={`${QUICK_ACTION_CLASS} mt-2`}>
+                  Sign in
+                </Link>
               </div>
             ) : data.repositories.length === 0 ? (
               data.repositoriesLoading && !data.repositoriesLoaded ? (
