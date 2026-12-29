@@ -7,6 +7,12 @@ GitHub repositories into workspaces.
 ## Exports
 
 - `WorkspacePicker({ value, onChange, className?, disabled?, placement?, selectedWorkspace? })` — dropdown control.
+- `WorkspacePickerDialog({ open, onClose, onSelect, value? })` — modal wrapper (from `./WorkspacePickerDialog`, re-exported
+  from `index.tsx`) around `WorkspacePickerPanel`; `onSelect(workspace, workspace.path)` fires when a workspace is
+  picked or opened, then the dialog closes. Requires a React Router context (`useNavigate` for Connect GitHub).
+- `WorkspacePickerPanel({ value, onSelect, onConnectGithub, onWorkspacesLoaded?, maxHeightClassName?, showHeading? })`
+  — the reusable list/folder/github panel inside `WorkspacePicker.tsx`; `WorkspacePicker` triggers it from a popover and
+  `WorkspacePickerDialog` embeds it in a `Dialog`.
 - `WORKSPACE_PICKER_STRINGS` — verbatim UI copy.
 - `prepareSettingsTab(tab)` — stores the settings tab and dispatches `copilot:open-settings-tab` before navigating to `/settings`.
 - API helpers: `listPickerWorkspaces`, `openPickerWorkspaceByPath`, `openPickerWorkspaceByRepository`,
