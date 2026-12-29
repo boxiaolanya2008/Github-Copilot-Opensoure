@@ -129,6 +129,13 @@ div[data-standalone-reasoning][data-entities="reasoning"]
   - 无 bash：`Used ${e} ${e===1?'tool':'tools'}` / `${i.map(lu).join(', ')}${', and N other tools'}`
   - 运行中带 `Session idle`、通知数 `(N notification(s))` 等。
 - `view-group` 容器：`mt-1 w-full overflow-hidden rounded-medium border border-muted bg-default`。
+- 单条工具调用按类型分派（`useConversationTaskOpener`）：
+  - `bash-tool-call`（`data-a11y-chat-announcement="cli-command"`）：标题为 `description` 首字母大写或 `Bash`，折叠时命令预览 `font-mono text-code-inline text-disabled max-w-[250px] truncate`；输出面板 `data-testid="tool-call-output"` 内命令带 `$ ` 前缀，空输出 `No output`，运行中 `Loading…`/`Running...`，失败 `No error details`。
+  - `view-tool-call`（`file-read`）：`View ${filename}`，运行中尾部 `…`；空内容 `No content`。
+  - `edit-tool-call`（`file-create`/`file-edit`）：`Create ${displayPath}`（`create`/`write`/`write_file`）或 `Edit ${displayPath}`。
+  - `search-tool-call`（`code-search`，失败 `tool-call`）：`Searched` + 截断 pattern（缺失时 `pattern missing`）。
+  - `generic-tool-call`：人类可读工具名 + 参数明细 + 输出。
+- 工具调用元信息行（`tool-call-meta`）：`Started` / `Duration` / `Output` 大小 / `Sandbox` / `Stored output`。
 
 ### 2.5 模型变更 / 系统行
 
@@ -140,17 +147,35 @@ div[data-standalone-reasoning][data-entities="reasoning"]
 - `rc`: `From ${previous}`；`sCe`: 组合 `previousModel` 与新模型（含 `reasoningEffort`、`contextTier`、`autoTier`）。
 - `observedUnderAuto` 追加 ` to match task complexity.`。
 - 原版 `Agent changed to Default.` / `Agent changed to ${name}.` 属于代理切换系统消息。
-- 重建中统一渲染为 `ModelChangeRow`：`data-testid="conversation-message-row" data-role="system"`、
-  内层 `data-testid="model-change-row"` 使用 `text-body-ui leading-body-ui text-muted` 与 `Model changed to ...` 文案。
+- 重建中统一渲染为 `ModelChangeRow`（T13 已对齐原版 `l5`）：`data-testid="conversation-message-row" data-role="system"`、
+  内层模型行 `data-testid="model-change-notice"`（`data-a11y-chat-announcement="model-change"`），class `flex items-start gap-2 text-body-ui leading-body-ui text-muted`，图标容器 `relative flex h-(--leading-body-ui) w-3.5 shrink-0 items-center justify-center`，正文 `div.min-w-0[data-selectable="true"]`；错误行 `data-testid="system-error-row"`；其它系统行 `data-testid="system-notice-row"`。
+
+### 2.6 空态与助手不完整响应
+
+- 空态来自 `ChatSessionShell-DQaf0MOT.js` 的 `emptyStateContent`（`oe` 组件）：`CopilotMarkIcon`（48，`text-muted opacity-15`，`animate-onboarding-word-reveal`）+ `absolute mt-16 max-w-xl px-4` 内的 `p[data-testid="session-hint-text"]`，class `prose text-body-ui text-muted text-center opacity-0 animate-onboarding-word-reveal [&_code]:rounded-small [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5`，`animationDelay: 80ms`。轮播文案逐字：
+  1. `This session is your scratch pad. Try things here.`
+  2. `Sessions are a good place to think out loud.`
+  3. `Type ` + `<code>/</code>` + ` to explore session commands.`
+  4. `Pick a repository in the composer to reference its files with ` + `<code>@</code>` + `.`
+  5. `Drop a document into a session to get a summary or analysis.`
+  6. `Need to write something? Describe it and iterate from there.`
+  7. `Paste your bullet points and turn them into something polished.`
+  8. `Paste some code to get help debugging, refactoring, or adding tests.`
+  9. `Paste JSON and get types, a schema, or sample data back.`
+  10. `Feeling stuck? Describe the problem and work through it together.`
+- 助手不完整响应（`Conversation-DTjFx5aJ.js`）：`p.text-body-small.text-muted[data-a11y-chat-announcement="conversation"]`，文案 `Incomplete response`。
+- 操作行（`useConversationTaskOpener` 的 `Hhe` 等）：容器 `mt-1 flex items-center transition-opacity duration-150 pointer-events-none opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100`（用户追加 `justify-end`）；内部 `span.relative.inline-flex.items-center.gap-1`；时间戳/`Pending` 绝对定位在 `right-full mr-2`；复制按钮 aria-label `Copy user message` / `Copy assistant message`，description `Copy` / `Copy response`，复制后 `Copied`。时间戳标签上下文：用户 `Sent`、助手 `Response sent`。
+- 思考行进行中折叠时显示 `·` + 推理首行摘要（`text-disabled`），展开提示快捷键为 `mod+alt+r` / macOS `ctrl+t`（`conversation.reasoning.toggle`）。
 
 ## 3. 原版文案清单（逐字）
 
 - 加载：`Resuming session`、`Resuming project`、`Starting a session`、`Starting session`、`Loading`、`Thinking`、`Working`、`Idle`、`Waiting`
 - 思考：`Thinking`、`Thought for ${n}s`
 - 工具调用：`Show ${n} earlier tool calls`、`Showing ${n} earlier tool calls`、`Ran ${command}`、`Used ${n} tool(s)`、`Session idle`、`(${n} notification(s))`
-- 消息操作：`Copy user message`、`Copy assistant message`、`Copy`、`Copied`、`Sent`、`Retry`、`Pending`
-- 模型变更：`Model changed to ${name}`、`Model changed from ${prev} to ${next}`、`Limit reached. Model changed from ${prev} to ${next}`、`Content policy refusal. Model changed from ${prev} to ${next}`、`Auto switched from ${prev} to ${next}`、`Model will change to ${name}`、`Changing model to ${name}`、`Queued: Model will change to ${name}`
-- 错误/空态/滚动：`Couldn't load earlier messages.`、`Earlier messages could not be loaded. Scroll up to try again.`、`Earlier messages loaded.`、`Scroll to bottom`、`Tool calls and agent activity will appear here once the session starts working.`、`No activity yet`
+- 消息操作：`Copy user message`、`Copy assistant message`、`Copy`、`Copy response`、`Copied`、`Sent`、`Response sent`、`Retry`、`Pending`、`Incomplete response`、`Working`
+- 工具调用：`Bash`、`View ${filename}`、`Create ${displayPath}`、`Edit ${displayPath}`、`Searched`、`pattern missing`、`(no command provided)`、`Failed`、`Running...`、`Loading…`、`No output`、`No content`、`No error details`、`Output`
+- 模型变更：`Model changed to ${name}`、`Model changed from ${prev} to ${next}`、`Limit reached. Model changed from ${prev} to ${next}`、`Content policy refusal. Model changed from ${prev} to ${next}`、`Auto switched from ${prev} to ${next}`、`Model will change to ${name}`、`Changing model to ${name}`、`Queued: Model will change to ${name}`、`${reason} · From ${prev}`
+- 错误/空态/滚动：`Couldn't load earlier messages.`、`Earlier messages could not be loaded. Scroll up to try again.`、`Earlier messages loaded.`、`Scroll to bottom`、`Tool calls and agent activity will appear here once the session starts working.`、`No activity yet`（后两条属于 WorkspaceView 活动面板，不是会话空态；会话空态见 2.6 的池畔提示文案）
 
 ## 4. 状态与数据流观察
 
@@ -166,20 +191,20 @@ div[data-standalone-reasoning][data-entities="reasoning"]
 
 | 原版符号 | 重建文件 | 说明 |
 |---|---|---|
-| `Conversation` 时间线布局、`Bu` 工具列表、`Gl` 思考行 | `frontend/src/features/conversation/ConversationTimeline.tsx`、`ThoughtRow.tsx`、`ToolCallRow.tsx` | 保留 `data-*` 属性、class 与文案；最多 50 条工具调用 + `Show N earlier tool calls` 折叠 |
-| `vO`/`yO`/`bO` 消息气泡、`Hhe` 操作行 | `MessageBubble.tsx` | 用户右对齐 `rounded-large bg-muted px-3 py-2.5` 气泡、助手 `py-2` markdown 行、右对齐小字时间戳与复制按钮 |
-| `tCe`/`sCe` 模型变更文案 | `ModelChangeRow.tsx`、`conversationApi.ts` | 系统行展示 `Model changed ...` |
+| `Conversation` 时间线布局、`Bu` 工具列表、`Gl` 思考行、`ChatSessionShell` 空态 | `frontend/src/features/conversation/ConversationTimeline.tsx`、`ThoughtRow.tsx`、`ToolCallRow.tsx` | 保留 `data-*` 属性、class 与文案；最多 50 条工具调用 + `Show N earlier tool calls` 折叠；空态为 copilot mark + `session-hint-text` 轮播提示 |
+| `vO`/`yO`/`bO` 消息气泡、`Hhe` 操作行 | `MessageBubble.tsx` | 用户右对齐 `rounded-large bg-muted px-3 py-2.5` 气泡、助手 `py-2` markdown 行、悬停淡入的 `Pending`/时间戳与复制按钮、`Incomplete response` |
+| `tCe`/`sCe` 模型变更文案 | `ModelChangeRow.tsx`、`conversationApi.ts` | 系统行 `model-change-notice` 展示 `Model changed ...` 等全部文案分支 |
 | `Conversation` 行归约与 `useWebSocketTransport` 事件 | `conversationApi.ts` | `loadSessionDetail` 容错 RPC + `applySessionEvent` 增量归约 |
 | `ConversationLoadingRow` 的 `Thought for` 格式 | `format.ts` | 逐字规则：缺失或结束 ≤ 开始 → 1s，否则 `max(1, floor((end-start)/1000))` |
 | `composerMarkdownEscapes`、markdown 区域 | `MarkdownLite.tsx` | 安全渲染段落/标题/列表/引用/代码块/行内代码/粗斜体/安全链接 |
-| 会话 composer 区（`$de`：`conversation-composer-area`、`conversation-status-area`、`Steer this session…`、`Background N` 胶囊） | `ChatDetailPage.tsx` + `features/composer/MessageComposer` | 覆盖式底部 composer、运行中 Background 胶囊、状态行 `${sessionId}/${model}` + 模式 + 状态圆点 |
+| 会话 composer 区（`$de`：`conversation-composer-area`、`conversation-status-area`、`Steer this session…`） | `ChatDetailPage.tsx` + `features/composer/MessageComposer` | 覆盖式底部 composer、无模型提示 `chat-no-provider-notice`、发送错误 `chat-send-error`、状态行 `${sessionId}/${model}` + 模式 + 状态圆点（Background 胶囊未还原） |
 | 会话标题栏（标题 + `Run` 播放 / `Toggle panel`） | `ChatDetailPage.tsx` + `shell/classes`、`shell/icons` | 复用原版按钮 class 与图标，面板开关读写 `uiStore.rightPanel` |
 
 ## 6. 已知差异与限制
 
 - 原版使用虚拟化列表（按可见行挂载）与 framer-motion 动画；重建使用普通列表渲染，数据量大时无虚拟化。
 - 原版工具调用分组（`tool-group`、`office-file-group`、`view-group`、`image-group`）与任务卡未完全还原，重建按单条工具消息渲染折叠行。
-- 原版时间戳仅在悬停操作行中淡入；重建按需求常驻右对齐小字显示。
+- 原版时间戳与操作按钮仅在悬停/聚焦消息行时淡入（`group-hover/message` + `group-focus-within/message`，`pointer-events-none opacity-0` 隐藏）；T13 起重建改为同款悬停淡入，用户行显示 `Pending`（等待时）或 `Sent` 上下文时间戳，助手行显示 `Response sent` 上下文时间戳。
 - 原版 `Conversation` 含侧聊天、队列分隔、fork 原历史、任务时间线等复杂特性，重建聚焦会话详情核心时间线。
 
 ## 7. v3 真实流式与工具卡片（feat-09）
@@ -187,3 +212,16 @@ div[data-standalone-reasoning][data-entities="reasoning"]
 - 工具卡片对应原版 `tool-call-list-item` / `data-disclosure-row-button` 交互，新增真实工具名、参数 JSON、运行状态（Running/Completed/Failed/Cancelled）、结果与错误文本展示；`Data` 形状对齐 `backend/src/agent/tools.ts` 的 `executeTool` 返回值（`{ ok, output, error?, metadata? }`）。
 - 事件归约同时兼容原版 `assistant.message_delta` / `tool.execution_start` / `tool.execution_complete` 与 RUNTIME-SPEC 第 4 节的 `message_delta` / `message_completed` / `tool_call` / `tool_result` / `status` / `error`，负载可平铺或放在 `data` 中。
 - 空态与错误态：新会话欢迎 + 建议（可点击回填）、错误横幅/行内重试按钮；所见数据全部来自后端与 `session_event`，无演示消息。
+
+## 8. T13 对齐修正（feat/t13-s09-conversation）
+
+逐条对照 `Conversation-DTjFx5aJ.js`、`ConversationLoadingRow-DKNSjd_p.js`、`ConversationLoadingIndicator-DrloV1An.js`、`ChatSessionSlot-Btw60JUV.js`、`ChatSessionShell-DQaf0MOT.js`、`useConversationTaskOpener-Bff7rtj7.js` 后修正：
+
+1. 空态：移除自造标题 `What would you like to work on?`、说明与 3 个建议按钮，改为 `ChatSessionShell-DQaf0MOT.js` 的 copilot mark（48，`text-muted opacity-15`）+ `data-testid="session-hint-text"` 轮播池畔提示（10 条逐字文案，含 `<code>/</code>` 与 `<code>@</code>`）。
+2. 时间线根容器：`pt-3` 改为原版 `pt-[10px]`；消息列表容器补 `data-conversation-recent-activity`、`data-testid="conversation-recent-activity"`、`data-streaming-recent`。
+3. 消息气泡：用户/助手操作行改为原版悬停淡入（`group-hover/message` + `opacity-0`）；用户等待中显示 `Pending`；助手不完整响应由 `Response stopped` 改为原版 `Incomplete response`；流式空内容占位由 `Working…` 改为 `Working`；复制按钮 description 对齐 `Copy` / `Copy response`。
+4. 思考行：外层补 `group-has-[[data-grouped-leading-reasoning]]/reasoning-activity:hidden` 与 `data-standalone-reasoning` 结构；触发按钮补 `data-disclosure-row-button`；进行中折叠时显示 `·` + 首行摘要（`text-disabled`），与 `Gl` 的 summary 行为一致。
+5. 工具调用行：按原版分派 `bash-tool-call` / `view-tool-call` / `edit-tool-call` / `search-tool-call` / `generic-tool-call`（保留外层 `tool-call-row` 与 `tool-call-list-item`）；标签改为原版词汇（`Bash`、`View ${filename}`、`Create/Edit ${path}`、`Searched` + pattern、人类可读工具名）；运行中尾部 `…`；输出空态改为 `Running...` / `No error details` / `No content` / `No output`；bash 输出显示 `$ ` 命令；参数 JSON 不再追加自造标题，输出标题改为原版 `Output`。
+6. 模型/系统行：`model-change-notice`（`data-a11y-chat-announcement="model-change"`）、`system-error-row` 使用原版 `l5` 结构（`flex items-start gap-2 text-body-ui leading-body-ui text-muted`、`h-(--leading-body-ui) w-3.5` 图标容器、`div.min-w-0[data-selectable="true"]`）；`applySessionEvent` 的 `session.model_change` 文案补齐 `Limit reached.` / `Content policy refusal.` / `Auto switched` / `Changing model` / `Model will change` / `Queued:` / `selectionReason · From X` 全部 `tCe` 分支。
+
+仍保留的重建取舍：无虚拟化、无工具调用分组面板（`tool-call-group`、`view-group`、`office-file-group`）、无 `tool-call-meta` 元信息表与任务卡、无排队消息/fork 历史；工具调用输出以通用折叠卡片呈现，而非原版按工具类型的专用结果查看器。

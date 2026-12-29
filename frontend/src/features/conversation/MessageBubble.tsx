@@ -7,6 +7,17 @@ import type { ConversationRole } from './types';
 const MARKDOWN_ROOT_CLASS =
   'min-w-0 wrap-anywhere !text-body-medium !leading-[1.5] [&>*]:my-0 [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_pre]:my-0 [&_ul]:my-0';
 
+const USER_ACTIONS_CLASS =
+  'mt-1 flex items-center transition-opacity duration-150 pointer-events-none opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100 justify-end';
+
+const USER_ACTION_GUTTER_CLASS = 'absolute top-0 bottom-0 flex items-center whitespace-nowrap right-full mr-2';
+
+const USER_BUBBLE_CLASS =
+  'w-fit max-w-full text-body-medium font-normal rounded-large ml-auto bg-muted text-default [--inline-code-background:var(--background-color-neutral-muted)] px-3 py-2.5';
+
+const ASSISTANT_ACTIONS_CLASS =
+  'mt-1 flex items-center gap-1 transition-opacity duration-150 pointer-events-none opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100';
+
 const ACTION_BUTTON_CLASS =
   'flex items-center gap-1 rounded-small px-1 py-0.5 text-muted transition-colors hover:bg-control-transparent-hover hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
 
@@ -43,23 +54,39 @@ function useCopyText(text: string): [boolean, () => void] {
   return [copied, copy];
 }
 
-function MessageTimestamp({ createdAt }: { createdAt?: string }) {
+function MessageTimestamp({ createdAt, className }: { createdAt?: string; className?: string }) {
   const label = formatTimestamp(createdAt);
   if (!createdAt || label.length === 0) return null;
   return (
     <time
       dateTime={createdAt}
       title={formatFullTimestamp(createdAt)}
-      className="rounded-tiny text-caption text-muted tabular-nums"
+      className={className ?? 'rounded-tiny text-caption text-muted tabular-nums'}
     >
       {label}
     </time>
   );
 }
 
-function CopyButton({ label, copied, onCopy }: { label: string; copied: boolean; onCopy: () => void }) {
+function CopyButton({
+  label,
+  description,
+  copied,
+  onCopy,
+}: {
+  label: string;
+  description: string;
+  copied: boolean;
+  onCopy: () => void;
+}) {
   return (
-    <button type="button" aria-label={label} title={copied ? 'Copied' : 'Copy'} onClick={onCopy} className={ACTION_BUTTON_CLASS}>
+    <button
+      type="button"
+      aria-label={label}
+      title={copied ? 'Copied' : description}
+      onClick={onCopy}
+      className={ACTION_BUTTON_CLASS}
+    >
       <CopyIcon size={12} className="shrink-0" />
     </button>
   );
@@ -95,6 +122,7 @@ export function MessageBubble({
   }
 
   if (role === 'user') {
+    const pending = status === 'pending';
     return (
       <div
         className={className ?? 'group/message my-2 flex w-full justify-end'}
@@ -108,13 +136,24 @@ export function MessageBubble({
             data-user-message-bubble=""
             data-markdown-compact=""
             data-selectable="true"
-            className="w-fit max-w-full text-body-medium font-normal rounded-large ml-auto bg-muted text-default [--inline-code-background:var(--background-color-neutral-muted)] px-3 py-2.5"
+            className={USER_BUBBLE_CLASS}
           >
             <MarkdownLite text={content} className={MARKDOWN_ROOT_CLASS} />
           </div>
-          <div data-testid="user-message-actions" className="mt-1 flex items-center justify-end gap-1">
-            <MessageTimestamp createdAt={createdAt} />
-            <CopyButton label="Copy user message" copied={copied} onCopy={copy} />
+          <div data-testid="user-message-actions" className={USER_ACTIONS_CLASS}>
+            <span className="relative inline-flex items-center gap-1">
+              {pending ? (
+                <span className={`${USER_ACTION_GUTTER_CLASS} text-body-small text-muted`}>Pending</span>
+              ) : createdAt ? (
+                <span className={USER_ACTION_GUTTER_CLASS}>
+                  <MessageTimestamp
+                    createdAt={createdAt}
+                    className="rounded-tiny! text-body-small text-muted focus-visible:!outline-offset-2"
+                  />
+                </span>
+              ) : null}
+              <CopyButton label="Copy user message" description="Copy" copied={copied} onCopy={copy} />
+            </span>
           </div>
         </div>
       </div>
@@ -140,25 +179,33 @@ export function MessageBubble({
             data-markdown-compact=""
             data-markdown-breakout=""
             data-selectable="true"
+            data-a11y-chat-announcement="conversation"
             className={`py-2 ${failed ? 'text-danger' : ''}`.trim()}
           >
             {streaming && content.length === 0 ? (
               <p className="text-body-ui leading-body-ui text-muted" data-testid="assistant-message-pending">
-                Working…
+                Working
               </p>
             ) : (
               <MarkdownLite text={content} className={MARKDOWN_ROOT_CLASS} streaming={streaming} />
             )}
             {interrupted && content.length > 0 ? (
-              <p className="mt-1 text-caption text-muted" data-testid="assistant-message-interrupted">
-                Response stopped
+              <p
+                className="text-body-small text-muted"
+                data-testid="assistant-message-interrupted"
+                data-a11y-chat-announcement="conversation"
+              >
+                Incomplete response
               </p>
             ) : null}
           </div>
           {createdAt ? (
-            <div data-testid="assistant-message-actions" className="mt-1 flex items-center gap-1">
-              <MessageTimestamp createdAt={createdAt} />
-              <CopyButton label="Copy assistant message" copied={copied} onCopy={copy} />
+            <div data-testid="assistant-message-actions" className={ASSISTANT_ACTIONS_CLASS}>
+              <MessageTimestamp
+                createdAt={createdAt}
+                className="max-w-72 shrink truncate rounded-tiny! text-body-small text-muted"
+              />
+              <CopyButton label="Copy assistant message" description="Copy response" copied={copied} onCopy={copy} />
             </div>
           ) : null}
         </div>
