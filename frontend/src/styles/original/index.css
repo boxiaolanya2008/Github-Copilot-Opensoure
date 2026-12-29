@@ -1,34 +1,34 @@
 /* Import order mirrors the original bundle's stylesheet order (index-B8EZvXZE.js deps and runtime <link> order in the desktop app).
-   App-qt0aIhk0.css keeps its Tailwind theme tokens in @layer theme; main-DsiH8pLb.css maps the app semantic tokens to Primer
+   app-base.part*.css keeps its Tailwind theme tokens in @layer theme; github-theme.part*.css maps the app semantic tokens to Primer
    --bgColor-* / --fgColor-* on the unlayered [data-theme-source=github] selector, so unlayered rules win over the layered defaults.
    The two largest stylesheets are split into ordered parts so each part can be read and reformatted independently. */
-@import './App-qt0aIhk0.part1.css';
-@import './App-qt0aIhk0.part2.css';
-@import './App-qt0aIhk0.part3.css';
-@import './App-qt0aIhk0.part4.css';
-@import './App-qt0aIhk0.part5.css';
-@import './App-qt0aIhk0.part6.css';
-@import './App-qt0aIhk0.part7.css';
-@import './App-qt0aIhk0.part8.css';
-@import './main-DsiH8pLb.part1.css';
-@import './main-DsiH8pLb.part2.css';
-@import './button-group-DiUIKMiU.css';
-@import './katex-B-Q3nfDX.css';
-@import './run-CoxA8VCs.css';
-@import './useWorkspaceRemoteHostPresentation-BkcnZlNn.css';
-@import './composer-extras-C8inzfFZ.css';
-@import './composer-CoBxeWEg.css';
-@import './voiceIntroScript-QKHT4vGL.css';
-@import './YearInReviewSnow-Cp-6J0zf.css';
-@import './comments-plugin-yirAY_9P.css';
-@import './App-DVxaXLQC.css';
-@import './DiffViewer-B4azO_hV.css';
-@import './StartupPermissionPrompt-t9wv_ozH.css';
-@import './ActivityTicker-DW8PNh-p.css';
-@import './sidebar-section-C-jXQqG8.css';
-@import './MarkdownFileEditor-BzVRpXFy.css';
-@import './DiffSurfaceV4-BGsAOV3i.css';
-@import './useConversationTaskOpener-Fs_o9AXK.css';
-@import './vendor-terminal-DkTCHfhq.css';
-@import './UniverWorkbookCanvas-CloOBRRW.css';
-@import './launch-DhkZbs-q.css';
+@import './app-base.part1.css';
+@import './app-base.part2.css';
+@import './app-base.part3.css';
+@import './app-base.part4.css';
+@import './app-base.part5.css';
+@import './app-base.part6.css';
+@import './app-base.part7.css';
+@import './app-base.part8.css';
+@import './github-theme.part1.css';
+@import './github-theme.part2.css';
+@import './button-group.css';
+@import './katex.css';
+@import './run.css';
+@import './workspace-remote-host.css';
+@import './composer-extras.css';
+@import './composer.css';
+@import './voice-intro.css';
+@import './year-in-review-snow.css';
+@import './comments-plugin.css';
+@import './app-sidebar.css';
+@import './diff-viewer.css';
+@import './startup-permission-prompt.css';
+@import './activity-ticker.css';
+@import './sidebar-section.css';
+@import './markdown-file-editor.css';
+@import './diff-surface.css';
+@import './conversation-task-opener.css';
+@import './vendor-terminal.css';
+@import './univer-workbook-canvas.css';
+@import './launch.css';
