@@ -1,0 +1,8 @@
+# Source material and runtime artifacts are not committed
+github-app-no-soure/
+node_modules/
+dist/
+*.log
+.DS_Store
+Thumbs.db
+*.tmp

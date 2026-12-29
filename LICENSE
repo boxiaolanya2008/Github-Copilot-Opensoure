@@ -1,0 +1,94 @@
+1Titan Open Source License
+Version 1.0 (1TOSL-1.0)
+
+Copyright (c) 2026 1Titan. All rights reserved.
+
+This license applies to the software project "1t-code" and its source code,
+documentation, and associated files (the "Work") made available by 1Titan
+(the "Licensor"). By using, copying, modifying, or distributing the Work, you
+(the "Licensee") accept and agree to be bound by the terms of this license.
+
+1. GRANT OF COPYRIGHT LICENSE
+   Subject to the terms and conditions of this license, the Licensor hereby
+   grants to the Licensee a worldwide, royalty-free, non-exclusive,
+   perpetual, irrevocable copyright license to reproduce, prepare derivative
+   works of, publicly display, publicly perform, sublicense, and distribute
+   the Work and such derivative works, in source code and object code form,
+   for any purpose, including commercial purposes.
+
+2. GRANT OF PATENT LICENSE
+   Subject to the terms and conditions of this license, the Licensor hereby
+   grants to the Licensee a worldwide, royalty-free, non-exclusive,
+   perpetual, irrevocable patent license to make, have made, use, offer to
+   sell, sell, import, and otherwise transfer the Work, where such license
+   applies only to those patent claims licensable by the Licensor that are
+   necessarily infringed by the Work alone or by combination of the Work with
+   other software. If the Licensee institutes patent litigation against the
+   Licensor or any other entity alleging that the Work constitutes direct or
+   contributory patent infringement, then any patent licenses granted to the
+   Licensee under this license shall terminate as of the date such litigation
+   is filed.
+
+3. CONDITIONS
+   a) Redistributions of the Work, in source code or object code form, must
+      retain the copyright notice above and this license text in full.
+   b) Any modified version of the Work must carry a prominent notice stating
+      that the Licensee changed the files and the date of any change.
+   c) Attribution to "1Titan" and "1t-code" must be preserved in the
+      documentation, "About" screens, and distribution materials of the Work
+      or derivative works. This attribution requirement does not require
+      displaying the Licensor's logo in a way that suggests endorsement.
+   d) The Licensee may not use the Work to intentionally mislead recipients
+      about the origin of the Work or to remove or alter the license and
+      copyright notices.
+
+4. TRADEMARKS
+   This license does not grant permission to use the trade names, trademarks,
+   service marks, or product names of the Licensor, except as required for
+   reasonable and customary use in describing the origin of the Work and
+   reproducing the content of the NOTICE file or this license. The "1Titan"
+   name and logo are trademarks of 1Titan; you may use them only for factual,
+   nominative attribution unless you have separate written permission.
+
+5. CONTRIBUTIONS
+   Unless the Licensee explicitly states otherwise, any contribution
+   intentionally submitted by the Licensee to the Licensor for inclusion in
+   the Work shall be considered a contribution licensed under the terms of
+   this license, without additional terms or conditions.
+
+6. DISCLAIMER OF WARRANTY
+   THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT. IN NO EVENT
+   SHALL THE LICENSOR OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES,
+   OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE,
+   ARISING FROM, OUT OF, OR IN CONNECTION WITH THE WORK OR THE USE OR OTHER
+   DEALINGS IN THE WORK.
+
+7. LIMITATION OF LIABILITY
+   IN NO EVENT AND UNDER NO LEGAL THEORY, WHETHER IN TORT (INCLUDING
+   NEGLIGENCE), CONTRACT, OR OTHERWISE, SHALL THE LICENSOR BE LIABLE TO THE
+   LICENSEE FOR DAMAGES, INCLUDING ANY DIRECT, INDIRECT, SPECIAL, INCIDENTAL,
+   OR CONSEQUENTIAL DAMAGES OF ANY CHARACTER ARISING AS A RESULT OF THIS
+   LICENSE OR OUT OF THE USE OR INABILITY TO USE THE WORK, EVEN IF THE
+   LICENSOR HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+8. TERMINATION
+   This license and the rights granted hereunder will terminate automatically
+   if the Licensee fails to comply with any of its terms. The Licensee's
+   rights under this license shall be reinstated automatically upon full
+   cure of the breach, provided the Licensor has not notified the Licensee of
+   the breach in writing. Upon termination, the Licensee must cease all use
+   and distribution of the Work that is not independently licensed.
+
+9. MISCELLANEOUS
+   This license constitutes the entire agreement between the parties
+   regarding the licensing of the Work. If any provision of this license is
+   held to be unenforceable, that provision shall be reformed to the minimum
+   extent necessary to make it enforceable, and the remaining provisions
+   shall remain in full force and effect. This license is governed by the
+   laws of the jurisdiction where the Licensor is established, without regard
+   to its conflict-of-law rules.
+
+SPDX-License-Identifier: LicenseRef-1Titan-1.0
+License text: https://github.com/1Titan/1titan-open-source-license/blob/main/LICENSE
