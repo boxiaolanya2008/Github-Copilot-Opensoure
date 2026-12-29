@@ -1,11 +1,19 @@
 import { wsInvoke } from '@/protocol/client';
+import {
+  WORKSPACE_PICK_LOCAL_FOLDER_COMMAND,
+  type WorkspacePickLocalFolderParams,
+  type WorkspacePickLocalFolderResult,
+} from '@shared/domain/workspaces';
 import type {
   PickerDirectoryChoice,
   PickerDirectoryListing,
   PickerRepository,
   PickerWorkspace,
 } from './types';
+
 import { WORKSPACE_PICKER_SETTINGS_EVENT, WORKSPACE_PICKER_SETTINGS_TAB_KEY } from './strings';
+
+export type { WorkspacePickLocalFolderParams, WorkspacePickLocalFolderResult };
 
 const OPEN_TIMEOUT_MS = 30000;
 const CLONE_TIMEOUT_MS = 120000;
@@ -128,6 +136,23 @@ export async function pickDirectoryListing(path?: string): Promise<PickerDirecto
     parent: text(result?.parent),
     roots: toDirectoryChoices(result?.roots),
     directories: toDirectoryChoices(result?.directories ?? result?.entries),
+  };
+}
+
+export async function pickLocalFolder(params: WorkspacePickLocalFolderParams = {}): Promise<WorkspacePickLocalFolderResult> {
+  const request: Record<string, unknown> = {};
+  const title = text(params.title);
+  if (title) request.title = title;
+  const initialPath = text(params.initialPath);
+  if (initialPath) request.initialPath = initialPath;
+  const result = await wsInvoke<Record<string, unknown>>(WORKSPACE_PICK_LOCAL_FOLDER_COMMAND, request, { timeoutMs: 0 });
+  const path = text(result?.path);
+  const cancelled = result?.cancelled === true || (path === null && !text(result?.error));
+  const error = text(result?.error);
+  return {
+    path,
+    cancelled,
+    ...(error ? { error } : {}),
   };
 }
 
