@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { AnimationEvent, FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { wsInvoke } from '@/protocol/client';
 import {
@@ -20,6 +20,8 @@ import { claimBrowserOpenedOnce, useAutoCopyStatus, useCopyFeedback } from '@/fe
 import { OnboardingWaveCanvas } from '@/features/onboarding/OnboardingWaveCanvas';
 import { WordReveal } from '@/features/onboarding/WordReveal';
 import { onboardingStore } from '@/features/onboarding/onboardingStore';
+import { isOnboardingResetRequested } from '@/features/onboarding/onboardingRouting';
+import { CloudBrowserLogin } from '@/features/cloudAuth/CloudBrowserLogin';
 import { ACCOUNT_COMMANDS, pickDefaultGitHubAccount, type Account } from '@shared/domain/accounts';
 
 type OnboardingStep =
@@ -40,11 +42,13 @@ const VALID_STEPS: OnboardingStep[] = [
   'health-check',
   'missing-features',
   'missing-subscription',
+  'complete',
 ];
 
 const MOD_KEY_LABEL = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? 'Mod' : 'Ctrl';
 
-function resolveInitialStep(queryStep: string | null): OnboardingStep {
+function resolveInitialStep(queryStep: string | null, search: string): OnboardingStep {
+  if (isOnboardingResetRequested(search)) return 'welcome';
   if (queryStep && (VALID_STEPS as string[]).includes(queryStep)) return queryStep as OnboardingStep;
   return 'welcome';
 }
@@ -58,13 +62,17 @@ export default function OnboardingPage() {
   const userCode = useAccountStore((state) => state.userCode);
   const verificationUri = useAccountStore((state) => state.verificationUri);
   const authError = useAccountStore((state) => state.authError);
-  const [step, setStep] = useState<OnboardingStep>(() => resolveInitialStep(searchParams.get('step')));
+  const [step, setStep] = useState<OnboardingStep>(() =>
+    resolveInitialStep(searchParams.get('step'), searchParams.toString()),
+  );
   const [headlineRevealed, setHeadlineRevealed] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [pendingHost, setPendingHost] = useState<string | null>(null);
-  const previousStepRef = useRef<OnboardingStep>(step);
+  const [completing, setCompleting] = useState(false);
+  const search = searchParams.toString();
   const sawUserCodeRef = useRef(false);
   const advancedRef = useRef(false);
+  const finalizedRef = useRef(false);
 
   useEffect(() => {
     const unbind = bindAccountEvents();
@@ -72,26 +80,59 @@ export default function OnboardingPage() {
     return unbind;
   }, []);
 
-  const finishOnboarding = useCallback(() => {
-    setStep('complete');
-  }, []);
+  useEffect(() => {
+    if (isOnboardingResetRequested(search)) {
+      onboardingStore.getState().resetOnboarding();
+    }
+  }, [search]);
 
   useEffect(() => {
-    if (step !== 'complete') return;
-    onboardingStore.getState().completeOnboarding();
-    const timer = setTimeout(() => {
-      navigate('/', { replace: true });
-    }, 360);
-    return () => clearTimeout(timer);
-  }, [step, navigate]);
+    if (step === 'complete') setCompleting(true);
+  }, [step]);
 
-  const goTo = useCallback(
-    (next: OnboardingStep) => {
-      previousStepRef.current = step;
-      setStep(next);
+  const finalizeOnboarding = useCallback(() => {
+    if (finalizedRef.current) return;
+    finalizedRef.current = true;
+    onboardingStore.getState().completeOnboarding();
+    navigate('/', { replace: true });
+  }, [navigate]);
+
+  useEffect(() => {
+    if (!completing) return;
+    const timer = setTimeout(finalizeOnboarding, 520);
+    return () => clearTimeout(timer);
+  }, [completing, finalizeOnboarding]);
+
+  const finishOnboarding = useCallback(() => {
+    setCompleting(true);
+  }, []);
+
+  const goTo = useCallback((next: OnboardingStep) => {
+    setStep(next);
+  }, []);
+
+  const advanceAfterAuth = useCallback(
+    (delayMs = 1200) => {
+      const timer = setTimeout(() => {
+        const defaultAccount = pickDefaultGitHubAccount(accountStore.getState().accounts);
+        if (defaultAccount && defaultAccount.copilotAccess === false) {
+          goTo('missing-subscription');
+        } else if (defaultAccount && defaultAccount.copilotCapable === false) {
+          goTo('missing-features');
+        } else {
+          goTo('repositories');
+        }
+      }, delayMs);
+      return () => clearTimeout(timer);
     },
-    [step],
+    [goTo],
   );
+
+  const handleCloudSignedIn = useCallback(() => {
+    accountStore.getState().clearAuthFlow();
+    void requestAccountsList().catch(() => {});
+    goTo('repositories');
+  }, [goTo]);
 
   const enterAuthorize = useCallback(
     (host?: string) => {
@@ -154,17 +195,15 @@ export default function OnboardingPage() {
 
   useEffect(() => {
     if (!authorized || step !== 'authorize' || advancedRef.current) return;
+    const cancel = advanceAfterAuth(1200);
     const timer = setTimeout(() => {
       advancedRef.current = true;
-      const defaultAccount = pickDefaultGitHubAccount(accountStore.getState().accounts);
-      if (defaultAccount && defaultAccount.copilotAccess === false) {
-        goTo('missing-subscription');
-      } else {
-        goTo('repositories');
-      }
     }, 1200);
-    return () => clearTimeout(timer);
-  }, [authorized, step, goTo]);
+    return () => {
+      cancel();
+      clearTimeout(timer);
+    };
+  }, [authorized, step, advanceAfterAuth]);
 
   const headerVisible =
     step === 'welcome' ||
@@ -174,12 +213,12 @@ export default function OnboardingPage() {
     step === 'missing-features' ||
     step === 'missing-subscription';
 
-  const stageClass =
-    step === 'complete'
-      ? 'animate-onboarding-completion-out'
-      : previousStepRef.current !== step
-        ? 'animate-onboarding-step-in'
-        : '';
+  const stageClass = completing ? 'animate-onboarding-completion-out' : 'animate-onboarding-step-in';
+
+  const handleStageAnimationEnd = (event: AnimationEvent<HTMLDivElement>) => {
+    if (!completing || event.target !== event.currentTarget) return;
+    if (event.animationName.includes('onboarding-completion-out')) finalizeOnboarding();
+  };
 
   const githubAccount = pickDefaultGitHubAccount(accounts);
   const hostLabel = pendingHost ?? 'GitHub.com';
@@ -201,7 +240,12 @@ export default function OnboardingPage() {
               <OnboardingWaveCanvas animate={step === 'welcome'} className="size-8 md:size-12" />
             </div>
           )}
-          <div className={stageClass}>
+          <div
+            key={step}
+            className={`${stageClass}${completing ? ' pointer-events-none' : ''}`}
+            onAnimationEnd={handleStageAnimationEnd}
+            aria-busy={completing || undefined}
+          >
             {step === 'welcome' && (
               <WelcomeStep
                 account={githubAccount}
@@ -211,6 +255,7 @@ export default function OnboardingPage() {
                 }}
                 onSignIn={() => enterAuthorize()}
                 onEnterpriseSignIn={() => goTo('enterprise')}
+                onCloudSignedIn={handleCloudSignedIn}
                 onHeadlineRevealed={() => setHeadlineRevealed(true)}
                 headlineRevealed={headlineRevealed}
                 shortcutLabel={shortcutLabel}
@@ -317,6 +362,7 @@ function WelcomeStep({
   onContinueAsUser,
   onSignIn,
   onEnterpriseSignIn,
+  onCloudSignedIn,
   onHeadlineRevealed,
   headlineRevealed,
   shortcutLabel,
@@ -326,6 +372,7 @@ function WelcomeStep({
   onContinueAsUser: () => void;
   onSignIn: () => void;
   onEnterpriseSignIn: () => void;
+  onCloudSignedIn: () => void;
   onHeadlineRevealed: () => void;
   headlineRevealed: boolean;
   shortcutLabel: string;
@@ -415,6 +462,9 @@ function WelcomeStep({
         <p id={descriptionId} className="text-body-ui text-muted">
           {note} Authorize the app there, then return here to continue.
         </p>
+        <div className="border-t border-muted pt-4">
+          <CloudBrowserLogin onSignedIn={onCloudSignedIn} />
+        </div>
       </div>
     </div>
   );

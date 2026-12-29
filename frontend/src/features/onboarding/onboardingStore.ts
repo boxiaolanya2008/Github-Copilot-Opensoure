@@ -1,4 +1,5 @@
 import { createStore, useStore } from '@/lib/store';
+import { appStore } from '@/stores/appStore';
 import { updateSetting } from '@/stores/settingsStore';
 
 export const ONBOARDING_STORAGE_KEY = 'copilot-rebuild.onboarded';
@@ -47,10 +48,12 @@ export const onboardingStore = createStore<OnboardingState>({
   hasCompletedOnboarding: readPersistedOnboarding(),
   completeOnboarding: () => {
     onboardingStore.setState({ hasCompletedOnboarding: true });
+    appStore.getState().completeOnboarding();
     persistOnboarding(true);
   },
   resetOnboarding: () => {
     onboardingStore.setState({ hasCompletedOnboarding: false });
+    appStore.getState().resetOnboarding();
     persistOnboarding(false);
   },
 });
