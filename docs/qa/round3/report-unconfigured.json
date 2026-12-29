@@ -1,0 +1,170 @@
+{
+  "baseUrl": "http://localhost:5181",
+  "phase": "auth",
+  "startedAt": "2026-12-29T16:43:49.346Z",
+  "checks": {
+    "auth": {
+      "seed": {
+        "seeded": true,
+        "id": "acct_r3_qa",
+        "login": "qa-viewer"
+      },
+      "signInWhenSignedIn": {
+        "path": "/",
+        "bodyText": "Sidebar\nQuick links\nNew\nMy Copilot\nPull requests\nSecurity\nAutomations\nCustomize\nGet started\nOnboarding\nMore\nProjects\nR\nr3qa\nSessions\nSessions\nNo sessions yet\nQ\n@qa-viewer\nNew\nAsk anything or paste a URL. Use / for commands, & sessions, # issues…\nNew session\nComputer\nChat\nNo models configured\nInterac"
+      },
+      "settingsGithub": {
+        "clickedGithub": true,
+        "hasStatusSection": true,
+        "statusText": "Not configured\n\nClient ID: not set · Client secret: not set\n\nRefresh\n▸ Use a custom GitHub OAuth App",
+        "overrideExpanded": "false",
+        "inputs": [
+          {
+            "type": "text",
+            "value": "github.com",
+            "placeholder": "",
+            "ariaLabel": null,
+            "name": null
+          },
+          {
+            "type": "password",
+            "value": "",
+            "placeholder": "",
+            "ariaLabel": null,
+            "name": null
+          }
+        ],
+        "marker": "qa-placeholder-client-id",
+        "markerInText": false,
+        "markerInInputValues": false,
+        "nonEmptyInputValues": [
+          "github.com"
+        ],
+        "bodySample": "GitHub OAuth\n\nGitHub OAuth sign-in is configured by the app (or by the GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET environment variables). Settings only hold an optional custom OAuth App override for this device.\n\nNot configured\n\nClient ID: not set · Client secret: not set\n\nRefresh\n▸ Use a custom GitHub OAuth App\nSign in with a personal access token\n\nConnect a GitHub account with a personal access token. The token is verified with GitHub and stored only in the local app database; it is never returned to the interface.\n\nConnected to GitHub\n\nSigned in as @qa-viewer · github.com\n\nGitHub host\n\nUse github.com for GitHub.com accounts, or your server host for GitHub Enterprise.\n\nPersonal access token\n\nThe token is verified with GitHub (GET /user) and stored only in the local app database.\n\nSign in with token\nUse device flow in Accounts"
+      },
+      "settingsGithubOverride": {
+        "expanded": true,
+        "text": "▾ Use a custom GitHub OAuth App\n\nOverride the OAuth App configured by the app with your own GitHub OAuth App on this device. Leave these empty to keep using the app configuration.\n\nCustom OAuth client ID\n\nNot a secret. Only enter a value to override the app configuration.\n\nCustom OAuth client secret\n\nOnly used by the local backend to exchange GitHub OAuth codes for tokens. Stored locally on this device and never shown again.\n\nSave override",
+        "inputs": [
+          {
+            "type": "text",
+            "value": "",
+            "placeholder": "Your GitHub OAuth App client ID",
+            "ariaLabel": null
+          },
+          {
+            "type": "password",
+            "value": "",
+            "placeholder": "Enter a client secret",
+            "ariaLabel": null
+          }
+        ]
+      },
+      "pulls": {
+        "path": "/pulls",
+        "titleText": "Pull requests",
+        "titleRect": {
+          "left": 296,
+          "top": 9,
+          "right": 412,
+          "bottom": 39
+        },
+        "headerRect": {
+          "left": 280,
+          "top": 0,
+          "right": 1600,
+          "bottom": 48
+        },
+        "headerText": "Pull requests\n0\nCreate pull request",
+        "icons": [
+          {
+            "className": "",
+            "parentText": "",
+            "left": 1452,
+            "top": 17,
+            "right": 1466,
+            "bottom": 31
+          }
+        ],
+        "overlaps": [],
+        "headerChildren": [
+          {
+            "tag": "DIV",
+            "attr": null,
+            "left": 296,
+            "top": 9,
+            "right": 1435,
+            "bottom": 39
+          },
+          {
+            "tag": "DIV",
+            "attr": null,
+            "left": 1443,
+            "top": 10,
+            "right": 1584,
+            "bottom": 38
+          }
+        ],
+        "bodySample": "Sidebar\nQuick links\nNew\nMy Copilot\nPull requests\nSecurity\nAutomations\nCustomize\nGet started\nOnboarding\nMore\nProjects\nR\nr3qa\nSessions\nSessions\nNo sessions yet\nQ\n@qa-viewer\nPull requests\n0\nCreate pull request\nOpen\nClosed\nMerged\nAll\nOpen pull requests\nReview requested\nMerged pull requests\n\nConnect your GitHub account\n\nSign in to GitHub to continue. Pull requests are read from your GitHub account.\n\nSign in to GitHub\nTry again"
+      },
+      "newSessionMenu": {
+        "trigger": {
+          "tag": "BUTTON",
+          "ariaLabel": "Workspace: New session",
+          "testId": null,
+          "text": "New session"
+        },
+        "menu": {
+          "rect": {
+            "left": 565,
+            "top": 326,
+            "right": 945,
+            "bottom": 511,
+            "width": 380,
+            "height": 186
+          },
+          "backgroundColor": "rgb(255, 255, 255)",
+          "opacity": "1",
+          "visibility": "visible",
+          "zIndex": "80",
+          "text": "Where to work\nr3qa\nC:\\Users\\31702\\AppData\\Local\\Temp\\r3qa\nOpen folder\nBrowse folders\nGitHub repositories",
+          "items": [
+            "r3qaC:\\Users\\31702\\AppData\\Local\\Temp\\r3qa",
+            "Open folder",
+            "Browse folders",
+            "GitHub repositories"
+          ],
+          "topmostAtCenterInsideMenu": true
+        },
+        "dialogs": []
+      },
+      "newSessionMenuClickedItem": "Open folder",
+      "openFolder": {
+        "clickedLabel": "Open folder",
+        "pickCalls": [
+          {
+            "type": "pick_local_folder",
+            "title": "Select a folder",
+            "initialPath": null,
+            "request_id": "c58432d0-fc96-473f-b445-13dc596a3bb6"
+          }
+        ],
+        "dialogs": [],
+        "menuStillOpen": false,
+        "workspaceTrigger": {
+          "ariaLabel": "Workspace: r3qa",
+          "text": "r3qa"
+        },
+        "bodySample": "Sidebar\nQuick links\nNew\nMy Copilot\nPull requests\nSecurity\nAutomations\nCustomize\nGet started\nOnboarding\nMore\nProjects\nR\nr3qa\nSessions\nSessions\nNo sessions yet\nQ\n@qa-viewer\nNew\nAsk anything or paste a URL. Use / for commands, & sessions, # issues…\nr3qa\nNo models configured\nInteractive\nEnter to send · Shift+Enter for new line\nNo model provider configured. Add an API key in Settings → Model providers.\nOpen settings\n\nGitHub Copilot uses AI. Check for mistakes."
+      }
+    }
+  },
+  "consoleErrors": {
+    "sign-in-authed": [],
+    "settings-github": [],
+    "pulls": [],
+    "new-session-menu": [],
+    "open-folder": []
+  },
+  "finishedAt": "2026-12-29T16:44:16.678Z"
+}
