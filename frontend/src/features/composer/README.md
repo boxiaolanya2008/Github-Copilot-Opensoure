@@ -44,7 +44,12 @@ wired to real backend commands for models and workspaces.
   `onOpenSettings` is provided). Load errors show the error and a `Retry` item.
 - Workspace picker loads `@/features/workspacePicker` (`WorkspacePicker({ value, onChange, className? })`) with
   `import.meta.glob` and falls back to a built-in dropdown backed by `list_workspaces` when that module is absent.
-  The fallback shows `No workspace`, the real workspaces, loading/error notes, and an empty-state note.
+  The footer row is `overflow-visible` so the picker's `bottom-full` dropdown ("New session" trigger) is not clipped
+  by the composer footer; the menu floats above the composer box.
+  The fallback trigger reads `New session` when no workspace is selected, lists `New session`, the real workspaces,
+  loading/error notes, an empty-state note and `Open folder…`, which opens the `WorkspacePickerDialog` exported by
+  `@/features/workspacePicker` (loaded with `import.meta.glob`, which wires `Open folder` to the native
+  `pick_local_folder` command) and falls back to the folder input when that dialog is absent.
 - Send button turns into Stop while `busy` and `onStop` is provided.
 
 ## Behavior
@@ -65,7 +70,7 @@ wired to real backend commands for models and workspaces.
 - [useComposerModels.ts](useComposerModels.ts) — real model catalog loading (`list_session_models`/`list_models`/`get_active_model`)
 - [useWorkspaces.ts](useWorkspaces.ts) — real workspace list loading (`list_workspaces`)
 - [workspacePickerLoader.ts](workspacePickerLoader.ts) — optional dynamic loader for `@/features/workspacePicker`
-- [ComposerMenu.tsx](ComposerMenu.tsx) — floating menu + menu item; the menu is rendered through a portal on `document.body` and positioned `fixed` from an in-place anchor marker, so it opens above the trigger without being clipped by the composer bar or its overflow/stacking contexts
+- [ComposerMenu.tsx](ComposerMenu.tsx) — floating menu + menu item; the menu is rendered through a portal on `document.body` and positioned `fixed` (z-index 80) from an in-place anchor marker, so it opens above the trigger without being clipped by the composer bar or its overflow/stacking contexts. The portal container carries fallback inline background/border/radius/shadow/min-width/max-height styles on top of the original `surface-floating` / `z-context-menu` classes, so it stays opaque and scrollable even if the utility classes are unavailable
 - [composerStrings.ts](composerStrings.ts) — verbatim copy, placeholder map, mode tone classes
 - [slashCommands.ts](slashCommands.ts) — command registry extracted from the bundle
 - [mentions.ts](mentions.ts) — trigger token parsing and mention filtering

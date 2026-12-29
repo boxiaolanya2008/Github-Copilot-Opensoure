@@ -147,7 +147,14 @@ export function ComposerMenu({
     ...(position?.left !== undefined ? { left: position.left } : {}),
     ...(position?.right !== undefined ? { right: position.right } : {}),
     ...(position?.width !== undefined ? { width: position.width } : {}),
+    minWidth: 192,
     maxHeight: position?.maxHeight ?? 320,
+    overflowY: 'auto',
+    backgroundColor: 'var(--background-color-floating, var(--surface-fill-floating, var(--background-color-default, #ffffff)))',
+    color: 'var(--text-color-default, #1f2328)',
+    border: '1px solid var(--border-color-muted, var(--shadow-border-ring-color, #d1d9e0))',
+    borderRadius: 'var(--border-radius-large, 12px)',
+    boxShadow: 'var(--shadow-floating-border-medium, 0 8px 24px rgba(0, 0, 0, 0.16))',
     visibility: position ? undefined : 'hidden',
   };
 

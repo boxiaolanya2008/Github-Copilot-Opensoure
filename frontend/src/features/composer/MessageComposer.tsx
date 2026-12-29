@@ -7,6 +7,7 @@ import {
   useState,
   type ChangeEvent,
   type ClipboardEvent,
+  type ComponentType,
   type DragEvent,
   type KeyboardEvent,
   type ReactNode,
@@ -64,6 +65,48 @@ interface PopupItem {
 
 const TRIGGER_ICON = { '/': SlashIcon, '@': FileIcon, '#': CommentIcon, '&': CommentIcon } as const;
 
+interface PickedWorkspace {
+  id: string;
+  name: string;
+  path: string;
+}
+
+interface WorkspacePickerDialogComponentProps {
+  open: boolean;
+  onClose: () => void;
+  onSelect: (workspace: PickedWorkspace, path: string) => void;
+  value?: string | null;
+}
+
+type WorkspacePickerDialogComponent = ComponentType<WorkspacePickerDialogComponentProps>;
+
+const workspacePickerDialogModules = import.meta.glob<{ WorkspacePickerDialog?: WorkspacePickerDialogComponent }>(
+  '/src/features/workspacePicker/index.{tsx,ts}',
+);
+
+function useWorkspacePickerDialogComponent(): WorkspacePickerDialogComponent | null {
+  const [component, setComponent] = useState<WorkspacePickerDialogComponent | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const loaders = Object.values(workspacePickerDialogModules);
+    if (loaders.length === 0) return;
+    void Promise.all(loaders.map((loader) => loader().catch(() => null))).then((loaded) => {
+      for (const mod of loaded) {
+        const dialog = mod?.WorkspacePickerDialog;
+        if (typeof dialog === 'function') {
+          // Wrap in an updater so React does not treat the component function as a state reducer.
+          if (!cancelled) setComponent(() => dialog);
+          return;
+        }
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return component;
+}
+
 function MenuNote({ children, tone }: { children: ReactNode; tone?: 'danger' }) {
   return (
     <div className={joinClassNames('px-2 py-1.5 text-body-small', tone === 'danger' ? 'text-danger' : 'text-muted')}>
@@ -117,6 +160,7 @@ export function MessageComposer({
   const [trigger, setTrigger] = useState<ComposerTriggerState | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [openMenu, setOpenMenu] = useState<'add' | 'model' | 'mode' | 'environment' | 'workspace' | null>(null);
+  const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
   const [isFocusWithin, setIsFocusWithin] = useState(false);
   const [isDropTarget, setIsDropTarget] = useState(false);
 
@@ -128,6 +172,7 @@ export function MessageComposer({
   const { textareaRef, resize } = useAutoGrow(value, minRows);
 
   const pickerComponent = useWorkspacePickerComponent();
+  const workspaceDialogComponent = useWorkspacePickerDialogComponent();
   const activeWorkspaceId = workspaceId !== undefined ? workspaceId : internalWorkspaceId;
   const usesCustomPicker = Boolean(workspacePicker) || pickerComponent !== null;
   const fallbackWorkspaces = useWorkspaceOptions(showFooter && !footerStart && !usesCustomPicker);
@@ -365,6 +410,7 @@ export function MessageComposer({
   const selectedEnvironment = environmentOptions.find((option) => option.id === environmentId) ?? environmentOptions[0];
   const selectedWorkspace = fallbackWorkspaces.workspaces.find((workspace) => workspace.id === activeWorkspaceId);
   const DynamicWorkspacePicker = pickerComponent;
+  const WorkspacePickerDialog = workspaceDialogComponent;
   const canSend = !disabled && !busy && value.trim().length > 0;
   const stopping = busy && Boolean(onStop);
   const TriggerIcon = trigger ? TRIGGER_ICON[trigger.trigger] : PlusIcon;
@@ -572,7 +618,7 @@ export function MessageComposer({
 
         {showFooter ? (
           <div
-            className="relative grid overflow-hidden transition-[grid-template-rows,opacity] duration-200 ease-out"
+            className="relative grid overflow-visible transition-[grid-template-rows,opacity] duration-200 ease-out"
             style={{ gridTemplateRows: '1fr', opacity: 1 }}
           >
             <div className="min-h-0 min-w-0">
@@ -588,14 +634,14 @@ export function MessageComposer({
                         <button
                           type="button"
                           data-testid="composer-workspace-button"
-                          aria-label={`Workspace: ${selectedWorkspace?.name ?? 'No workspace'}`}
+                          aria-label={`Workspace: ${selectedWorkspace?.name ?? 'New session'}`}
                           aria-haspopup="menu"
                           aria-expanded={openMenu === 'workspace'}
                           onClick={() => setOpenMenu(openMenu === 'workspace' ? null : 'workspace')}
                           className="flex h-7 max-w-48 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
                         >
                           <FolderIcon size={16} />
-                          <span className="truncate">{selectedWorkspace?.name ?? 'No workspace'}</span>
+                          <span className="truncate">{selectedWorkspace?.name ?? 'New session'}</span>
                         </button>
                         <ComposerMenu
                           open={openMenu === 'workspace'}
@@ -612,7 +658,7 @@ export function MessageComposer({
                             leadingVisual={!activeWorkspaceId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
                             onSelect={() => handleWorkspaceSelect(null)}
                           >
-                            No workspace
+                            New session
                           </ComposerMenuItem>
                           {fallbackWorkspaces.loading ? <MenuNote>Loading workspaces…</MenuNote> : null}
                           {fallbackWorkspaces.error ? <MenuNote tone="danger">{fallbackWorkspaces.error}</MenuNote> : null}
@@ -634,7 +680,26 @@ export function MessageComposer({
                               {workspace.name}
                             </ComposerMenuItem>
                           ))}
+                          <div className="my-1 border-t border-muted" role="separator" />
+                          <ComposerMenuItem
+                            leadingVisual={<FolderIcon size={16} />}
+                            onSelect={() => {
+                              setOpenMenu(null);
+                              if (WorkspacePickerDialog) setWorkspaceDialogOpen(true);
+                              else folderInputRef.current?.click();
+                            }}
+                          >
+                            Open folder…
+                          </ComposerMenuItem>
                         </ComposerMenu>
+                        {WorkspacePickerDialog ? (
+                          <WorkspacePickerDialog
+                            open={workspaceDialogOpen}
+                            value={activeWorkspaceId ?? null}
+                            onClose={() => setWorkspaceDialogOpen(false)}
+                            onSelect={(workspace) => handleWorkspaceSelect(workspace.id)}
+                          />
+                        ) : null}
                       </div>
                     ))}
                   {environmentOptions.length > 0 ? (
