@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { deleteRecord, listRecords, readKv, upsertRecord } from '../db';
+import { deleteRecord, listRecords, upsertRecord } from '../db';
 import { DEFAULT_ACCOUNT_HOST, accountAvatarUrl, type Account } from '../../../shared/src/domain/accounts';
+import { getGithubOAuthStatus, resolveGithubOAuthConfig } from './oauthConfig';
+
+export { getGithubOAuthStatus };
 
 export const ACCOUNTS_COLLECTION = 'accounts';
-const SETTINGS_VALUES_KEY = 'settings:values';
 const DEVICE_FLOW_SCOPES = 'repo read:user user:email read:org notifications';
 const GITHUB_API_VERSION = '2022-11-28';
 const USER_AGENT = 'CopilotDesktopReconstruction';
@@ -82,33 +84,19 @@ export function githubWebBase(host: string): string {
   return `https://${host}`;
 }
 
-function readSettingsValues(db: DatabaseSync): Record<string, unknown> {
-  const stored = readKv<Record<string, unknown> | null>(db, SETTINGS_VALUES_KEY, null);
-  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
-  return stored;
-}
-
 export function getOAuthClientId(db: DatabaseSync): string | null {
-  const fromEnv = process.env.GITHUB_OAUTH_CLIENT_ID?.trim();
-  if (fromEnv) return fromEnv;
-  const fromSettings = readSettingsValues(db)['github.oauthClientId'];
-  if (typeof fromSettings === 'string' && fromSettings.trim().length > 0) return fromSettings.trim();
-  return null;
+  return resolveGithubOAuthConfig(db).clientId;
 }
 
 export function getOAuthClientSecret(db: DatabaseSync): string | null {
-  const fromEnv = process.env.GITHUB_OAUTH_CLIENT_SECRET?.trim();
-  if (fromEnv) return fromEnv;
-  const fromSettings = readSettingsValues(db)['github.oauthClientSecret'];
-  if (typeof fromSettings === 'string' && fromSettings.trim().length > 0) return fromSettings.trim();
-  return null;
+  return resolveGithubOAuthConfig(db).clientSecret;
 }
 
 export function buildGithubOAuthAuthorizeUrl(
   db: DatabaseSync,
   options: { redirectUri: string; state: string; host?: string },
 ): string {
-  const clientId = getOAuthClientId(db);
+  const { clientId } = resolveGithubOAuthConfig(db);
   if (!clientId) {
     throw new GithubAuthError(
       'GitHub OAuth is not configured. Set GITHUB_OAUTH_CLIENT_ID (and GITHUB_OAUTH_CLIENT_SECRET) or the github.oauthClientId setting.',
@@ -130,8 +118,7 @@ export async function exchangeGithubOAuthCode(
   db: DatabaseSync,
   options: { code: string; redirectUri: string; host?: string },
 ): Promise<string> {
-  const clientId = getOAuthClientId(db);
-  const clientSecret = getOAuthClientSecret(db);
+  const { clientId, clientSecret } = resolveGithubOAuthConfig(db);
   if (!clientId || !clientSecret) {
     throw new GithubAuthError(
       'GitHub OAuth is not configured. Set GITHUB_OAUTH_CLIENT_ID and GITHUB_OAUTH_CLIENT_SECRET, or save them in GitHub settings.',
