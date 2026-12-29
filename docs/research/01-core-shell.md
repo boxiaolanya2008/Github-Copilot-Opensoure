@@ -55,10 +55,13 @@
   折叠时在根元素加 `data-sidebar-collapsed`，CSS 将轨道宽度置 `0px`；拖拽时加 `data-sidebar-resizing`。
 - 侧栏宽度：默认 280，最小 220，最大 480，持久化到 `localStorage['sidebarWidth']`（对应原版 appState `sidebarWidth`）。
 - 折叠后仅保留顶部 44px 宽的折叠按钮；鼠标移入侧栏区域时浮动表面滑出（`-translate-x-1 opacity-0` ↔ `translate-x-0 opacity-100 shadow-small`）。
-- 快捷导航（原版 `Qie` 数组，App-CadoFbyw.js:879067）：`home` → `Home`、`my-copilot` → `My Copilot`、`pulls` → `Pull requests`、
-  `issues` → `Issues`、`security` → `Security`、`spaces` → `Dashboards`、`workflows` → `Automations`、`extensions` → `Customize`。
+- 快捷导航（原版 `Qie` 数组，App-CadoFbyw.js:879067）：`home` → `Home`（渲染处 App-CadoFbyw.js:884610 无条件覆盖为
+  `{...e, label: 'New', icon: Kg}`，即实际显示 `New` + plus 图标）、`my-copilot` → `My Copilot`、`pulls` → `Pull requests`、
+  `issues` → `Issues`、`security` → `Security`、`spaces` → `Dashboards`、`workflows` → `Automations`、`extensions` → `Customize`；
+  `spaces` 仅在 dashboards 特性开启时显示、`security` 仅在 security_alerts 开启时显示、`my-copilot` 按特性开关过滤。
   原版默认隐藏项 `V2t = ['issues', 'spaces']`（useWebSocketTransport-B_zITPWP.js）；隐藏项收进 `More` 弹出菜单，
-  菜单底部有分隔线和 `Edit sidebar...`（切换各项显隐的 switch 面板）。导航行配置在 `router/navConfig.ts`（S02/T06 owner）。
+  菜单底部有分隔线和 `Edit sidebar...`（切换各项显隐的 switch 面板）。导航行配置在 `router/navConfig.ts`（S02/T06 owner），
+  `label: 'New'` 与原版渲染结果一致。
 - 侧栏滚动区：`--sidebar-scroll-fade-bg` 原版为 `var(--background-color-default)`；滚动视口带 `data-sidebar-scroll-mask`，
   并在滚动时按需设置 `data-fade-top` / `data-fade-bottom`（`app-sidebar.css` 的 `[data-sidebar-scroll-mask]` mask 规则）。
 - 导航行类名：`relative grid min-w-0 flex-1 rounded-medium px-2 ... data-[selected=true]:bg-control-transparent-selected ... !rounded-[6px] group/nav-item`；
@@ -116,5 +119,5 @@
 | 侧栏根 | `section[aria-labelledby=sidebar-heading]` + `h2.sr-only "Sidebar"` + header bar + `[data-testid=sidebar-floating-surface][data-sidebar-root]` | 一致 | 保持 |
 | 头部栏 | `h-11`、`pr-[13px]`、`pl-[var(--traffic-light-padding)]`、折叠 `navigation.sidebar.toggle`、Search `Ctrl + K`、Back/Forward | 一致 | 保持 |
 | 启动加载器 | `document.getElementById('startup-loader')?.remove()` + `loader-removed` 性能标记 | 移除实现一致 | 保持 |
-| 快捷导航 `home` 文案 | `Qie` 中 `home` → `Home` | `router/navConfig.ts` 中为 `New`（S02/T06 owner） | 已通过 board 通知 @worker-s02 修正，壳层侧不越界修改 |
+| 快捷导航 `home` 文案 | `Qie` 定义 `home` → `Home`，但唯一渲染处（App-CadoFbyw.js:884610）无条件覆盖为 `label: 'New'` + `Kg` 图标 | `router/navConfig.ts` 中为 `New` | 经 @worker-s02 核对确认 `New` 即原版实际显示文案，保持不变（docs/research/02-routing.md 第 9 节有记录） |
 | Get started 入口 | 原版无独立入口；文案 `Get started` 来自 `HomeView-ChwOEFyF.js`（`home-onboarding-checklist-title`） | 无 | `SidebarNav` 新增 `Get started` 导航行 → `/get-started`（T04 `PATHS.getStarted`） |
