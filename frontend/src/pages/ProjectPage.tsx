@@ -1,5 +1,7 @@
+import { useParams } from 'react-router-dom';
 import { ProjectShellView } from '@/features/workflows/ProjectShellView';
 
 export default function ProjectPage() {
-  return <ProjectShellView />;
+  const { projectId } = useParams<{ projectId: string }>();
+  return <ProjectShellView key={projectId} />;
 }
