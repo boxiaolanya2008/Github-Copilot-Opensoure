@@ -3,7 +3,8 @@
 Workspace view backed by real local folders and `git` (see `docs/subsystems/11-workspaces.md`).
 
 - `WorkspaceView.tsx` — `/workspaces/:id` view: header, section tabs (Files / Changes / Terminal / PR),
-  branch menu (list / checkout / create), workspace actions menu and right-hand details / PR drawers.
+  branch menu (list / checkout / create), `Session actions` menu (Rename / Refresh / Archive / Restore / Delete)
+  and right-hand `Workspace` / `Pull request` drawers.
 - `WorkspaceFilesPane.tsx` — real directory tree (`workspaces.list_files`), recursive search, create file/folder,
   delete file and `CodeFileViewer` read/edit/save via `workspaces.read_file` / `write_file`.
 - `WorkspaceChangesPane.tsx` — `git status` changes, unified diff per file, commit box, discard single file.

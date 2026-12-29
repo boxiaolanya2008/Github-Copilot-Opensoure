@@ -2,7 +2,7 @@
 
 工作区从一个真实本地目录（Git 仓库或普通文件夹）建立，记录保存在 SQLite `records` 集合 `workspaces`。
 所有文件、变更、分支、提交操作都直接作用于磁盘与 `git` CLI；没有任何演示工作区，首次启动列表为空。
-未打开任何目录时页面显示真实空态并提供「Open folder / Open GitHub repo」入口。
+未打开任何目录时页面显示真实空态并提供「Open folder / Open GitHub repository」入口。
 
 ## 文件
 
@@ -15,7 +15,7 @@
 | `backend/src/commands/workspaces.ts` | 工作区全部命令（真实目录/git 操作），`registry.has` 守卫防重名 |
 | `backend/src/commands/files.ts` | files-viewer 通用本地文件命令（`workspaceId` + 相对 `path`，越界拒绝） |
 | `frontend/src/stores/workspaceStore.ts` | 状态层：工作区映射/顺序、当前工作区、每工作区标签与布局持久化（`save_workspace_layout`/`get_workspace_layout`）、changes/isGit 缓存、全部命令封装（open/pickDirectory/文件读写/git）与事件订阅 |
-| `frontend/src/features/workspaces/WorkspaceView.tsx` | `/workspaces/:id` 主视图：`WorkspaceHeader`、标签栏（Files / Changes / Terminal / PR）、分支下拉（切换/创建分支）、路径、操作菜单（Rename/Refresh/Archive/Restore/Remove from list）、右侧详情抽屉与 PR 抽屉 |
+| `frontend/src/features/workspaces/WorkspaceView.tsx` | `/workspaces/:id` 主视图：`WorkspaceHeader`、标签栏（Files / Changes / Terminal / PR）、分支下拉（切换/创建分支，`title="show branch"`）、路径、`Session actions` 菜单（Rename/Refresh/Archive/Restore/Delete）、`workspace-split-grid` 网格、右侧详情抽屉（`Workspace`）与 PR 抽屉 |
 | `frontend/src/features/workspaces/WorkspaceHeader.tsx` | 标题（重命名）、PR 徽章、打开 changes/terminal、切换详情抽屉 |
 | `frontend/src/features/workspaces/WorkspaceFilesPane.tsx` | Files 标签：真实目录树（`workspaces.list_files`）、面包屑/Up、过滤、递归搜索（`workspaces.search_files`）、新建文件/文件夹、删除文件、`CodeFileViewer` 读取/编辑/保存（`workspaces.read_file`/`write_file`） |
 | `frontend/src/features/workspaces/WorkspaceChangesPane.tsx` | Changes 标签：真实 `git status` 变更列表、基准分支、逐文件 unified diff（`workspaces.file_diff`）、提交框（`workspaces.commit`）、单文件丢弃（`workspaces.discard_file`）；非 git 目录显示说明 |
@@ -23,9 +23,9 @@
 | `frontend/src/features/workspaces/WorkspaceOpenDialogs.tsx` | `OpenFolderDialog`（路径输入 + `workspaces.pickDirectory` 目录浏览，Windows 盘符根）与 `OpenGithubRepoDialog`（`owner/name` + 可选分支，克隆到 `~/.copilot-rebuild/workspaces/<owner>__<repo>`） |
 | `frontend/src/features/workspaces/WorkspacePrOverviewContent.tsx` | PR 标签/抽屉内容（当前工作区没有关联 PR 时显示空态） |
 | `frontend/src/features/workspaces/WorkspaceRightDrawer.tsx` | 右侧抽屉（基于 `@/components/ui/Dialog`，`position="right"`） |
-| `frontend/src/features/workspaces/WorkspaceHoverPreviewCard.tsx` / `WorkspaceAgentConversationTab.tsx` | 会话悬停预览卡、嵌入视图切换器（保留导出） |
+| `frontend/src/features/workspaces/WorkspaceHoverPreviewCard.tsx` / `WorkspaceAgentConversationTab.tsx` | 会话悬停预览卡（`data-testid="workspace-hover-preview-card"`、`w-[300px] max-w-full cursor-default px-3 py-2`、`Session: `/`Pull request: `/`Agent state: `、`N file(s) changed`、`Resume` 按钮 `aria-label="Resume session"` + `data-testid="workspace-hover-preview-resume"`）、嵌入视图切换器（`Agent views` / Chat / Changes / `Go to file`） |
 | `frontend/src/features/workspaces/WorkspaceIcon.tsx` | 16px 内联图标 |
-| `frontend/src/pages/WorkspacesPage.tsx` | `/workspaces` 列表页：真实工作区表格（Name/Branch/Git/Status/Folder/Last opened）、搜索、状态筛选、Pin/Archive/Restore/Remove、空态引导与两个打开弹窗 |
+| `frontend/src/pages/WorkspacesPage.tsx` | `/workspaces` 列表页：真实工作区表格（`Sessions table`，列 Name/Repository/Branch/Status/Path）、`Search sessions`（placeholder `Search…`）、`Status` 筛选、Pin/Archive/Restore/Delete、空态 `No sessions yet` / `Sessions you open will appear here.`、筛选空态 `No sessions found` / `Try a different search or adjust your filters.` / `Show all sessions` 与两个打开弹窗 |
 | `frontend/src/pages/WorkspaceDetailPage.tsx` | `/workspaces/:workspaceId`，渲染 `WorkspaceView` |
 
 ## 后端命令
@@ -57,6 +57,11 @@
 | `save_workspace_layout` / `get_workspace_layout` | `workspace_id`, `layout` | 保存/读取每工作区标签布局（tabs、activeTabId、splitRatio、isRightPanelOpen）到记录 |
 | `rename_workspace` / `rename_workspace_branch` / `set_workspace_comparison_base` / `set_workspace_pinned` | 旧参数 | 重命名记录名、真实 `git branch -m`、更新 baseBranch、置顶 |
 | `retry_workspace_init` / `run_workspace_setup` / `get_workspace_disk_usage` / `list_workspace_file_paths` / `subscribe_workspace_changes` / `unsubscribe_workspace_changes` | 旧参数 | 重新探测目录与 git 元数据、空输出、真实目录字节数、递归文件路径、订阅占位 |
+| `list_managed_chat_sessions` | — | `{ chats: [] }`（本重建无托管托管聊天会话） |
+| `read_workspace_file_by_path` | `id`/`workspace_id`, `path` | 与 `read_workspace_file` 相同（`readFile`） |
+| `repair_workspace_diff` | `id` | 刷新记录时间戳、重算真实变更并广播 `workspace_changed`，返回 `{ workspace_id, changes, isGit }` |
+| `download_workspace_entry` | — | 本重建无原生保存对话框，抛 `not_supported`（`Downloads are not available in this build.`） |
+| `cancel_workspace_download` | — | `{ cancelled: false }` |
 
 ### 通用本地文件命令（`backend/src/commands/files.ts`）
 
@@ -73,8 +78,9 @@
 
 ### 事件
 
-`workspace_created` / `workspace_changed` 携带 `{ workspace }`；`workspace_deleted` / `workspace_archived` / `workspace_ready` 携带 `{ workspace_id }`。
-`workspaceStore.applyWorkspaceEvent` 与 `subscribeWorkspaceEvents()` 消费这些事件。
+`workspace_created` / `workspace_reused` / `workspace_changed` 携带 `{ workspace }`；`workspace_deleted` / `workspace_archived` / `workspace_ready` 携带 `{ workspace_id }`。
+同一路径再次 `workspaces.open` 时复用原 id 并广播 `workspace_reused`（新建时仍广播 `workspace_created`）。
+`workspaceStore.applyWorkspaceEvent` 与 `subscribeWorkspaceEvents()` 消费这些事件；`WORKSPACE_EVENTS.worktreeMissing`（`workspace_worktree_missing`）已登记供未来宿主广播。
 
 ### SQLite 存储
 
@@ -110,6 +116,7 @@
 ## 与旧版差异
 
 - 删除了 4 条演示工作区种子（`seedWorkspaces`）、`WorkspaceRightPanel` / `WorkspacePanelAddMenu`（原版标签壳被新的主标签栏 + 详情抽屉取代）。
+- T15 对齐：加载/失败态改为原版 `Preparing session…` / `Initialization failed` + `Retry`；工具栏恢复原版 `h-11 gap-3 px-3`；分支按钮 `data-testid="workspace-agent-tab-branch"` + `title="show branch"`；菜单 `aria-label` 为 `Session actions`，归档项文案 `Archive`、删除项文案 `Delete`（原 `Remove from list` 非 bundle 文案）；`workspace-split-grid` 网格补 `max-w-full grid-rows-[minmax(0,1fr)]` 与 `data-testid="workspace-split-grid"`；头部标题触发加 `select-none`、aria-label 带 `(Archived)` 后缀；详情抽屉标题 `Workspace`；PR 空态标题 `Pull request`；`WorkspaceHoverPreviewCard` 与 `WorkspaceAgentConversationTab` 文案/测试 id/className 按原 chunk 修正。
 - `list_workspace_directory` / `create_workspace_file` / `create_workspace_directory` / `discard_workspace_file_changes` 等旧命令改为真实磁盘/git 操作并保留原名。
 - `backend/src/seed.ts` 仍可能写入 `workspaces` 集合的旧演示记录，列表命令只接受带 `path` 的真实记录，因此不会显示。
 

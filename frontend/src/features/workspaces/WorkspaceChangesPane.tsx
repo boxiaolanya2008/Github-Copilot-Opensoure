@@ -259,7 +259,7 @@ export function WorkspaceChangesPane({ workspace, changes, isGit = true, isLoadi
             </div>
           ) : null}
           {isLoading ? (
-            <div className="flex h-full items-center justify-center text-body-ui text-muted">Loading changes…</div>
+            <div className="flex h-full items-center justify-center text-body-ui text-muted">Loading changes...</div>
           ) : files.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 px-4 text-center">
               <WorkspaceIcon name="changes" size={24} className="text-muted" />
@@ -310,7 +310,7 @@ export function WorkspaceChangesPane({ workspace, changes, isGit = true, isLoadi
           ) : (
             <div className="flex h-full flex-col items-center justify-center gap-1 px-4 text-center">
               <div className="text-body-ui text-default">Open a file</div>
-              <div className="text-body-small text-muted">Choose a file from the list to view its diff.</div>
+              <div className="text-body-small text-muted">Choose a file from the tree.</div>
             </div>
           )}
         </section>

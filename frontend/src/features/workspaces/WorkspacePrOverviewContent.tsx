@@ -21,7 +21,7 @@ export function WorkspacePrOverviewContent({ workspace, onOpenPullRequest }: Wor
     return (
       <div className="flex h-full min-h-0 flex-col items-center justify-center gap-2 px-6 text-center">
         <WorkspaceIcon name="pr" size={24} className="text-muted" />
-        <div className="text-body-medium font-medium text-default">PR overview</div>
+        <div className="text-body-medium font-medium text-default">Pull request</div>
         <div className="max-w-sm text-body-small text-muted">
           Pull request details, discussion, and checks will appear here once the workspace is linked to a PR.
         </div>

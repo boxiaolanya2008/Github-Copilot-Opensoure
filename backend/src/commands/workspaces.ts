@@ -315,7 +315,7 @@ async function openLocalDirectory(
   }
   writeOne(db, refreshed);
   const summary = toSummary(refreshed);
-  broadcast({ type: WORKSPACE_EVENTS.created, workspace: summary });
+  broadcast({ type: existing ? WORKSPACE_EVENTS.reused : WORKSPACE_EVENTS.created, workspace: summary });
   broadcast({ type: WORKSPACE_EVENTS.changed, workspace: summary });
   return refreshed;
 }
@@ -407,6 +407,7 @@ export function registerCommands(
   register(WORKSPACE_COMMANDS.listWorkspaces, listWorkspaces);
   register(WORKSPACE_COMMANDS.listWorkspacesAndChats, (params) => ({ ...listWorkspaces(params), chats: [] }));
   register(WORKSPACE_COMMANDS.listManagedWorkspaces, (params) => listWorkspaces(params));
+  register(WORKSPACE_COMMANDS.listManagedChatSessions, () => ({ chats: [] }));
 
   const handleGet = (params: Record<string, unknown>) => {
     const record = requireRecord(db, requireId(params));
@@ -538,6 +539,7 @@ export function registerCommands(
   const readFile = (params: Record<string, unknown>) => readPayload(requireRecord(db, requireId(params)), params.path);
   register(WORKSPACE_COMMANDS.readFile, readFile);
   register(WORKSPACE_COMMANDS.readWorkspaceTextFile, readFile);
+  register(WORKSPACE_COMMANDS.readWorkspaceFileByPath, readFile);
   register('read_workspace_file', readFile);
 
   const writeFile = (params: Record<string, unknown>) => writePayload(requireRecord(db, requireId(params)), params.path, params.content);
@@ -740,6 +742,21 @@ export function registerCommands(
     const record = requireRecord(db, id);
     return { workspace_id: id, layout: record.layout };
   });
+
+  register(WORKSPACE_COMMANDS.repairWorkspaceDiff, async (params) => {
+    const record = requireRecord(db, requireId(params));
+    const updated: WorkspaceRecord = { ...record, updatedAt: nowIso() };
+    writeOne(db, updated);
+    const changes = await changesFor(updated);
+    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: toSummary(updated) });
+    return { workspace_id: record.id, ...changes };
+  });
+
+  register(WORKSPACE_COMMANDS.downloadWorkspaceEntry, () => {
+    throw commandError('Downloads are not available in this build.', 'not_supported');
+  });
+
+  register(WORKSPACE_COMMANDS.cancelWorkspaceDownload, () => ({ cancelled: false }));
 
   register(WORKSPACE_COMMANDS.subscribeWorkspaceChanges, (params) => {
     const id = requireId(params);

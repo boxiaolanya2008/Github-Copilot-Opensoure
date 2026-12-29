@@ -64,7 +64,7 @@ export function WorkspaceAgentConversationTab({ workspace, activeView, onViewCha
           onClick={onGoToFile}
           className="inline-flex h-7 min-w-0 items-center rounded-small px-1.5 text-body-small text-muted hover:bg-control-transparent-hover hover:text-default"
         >
-          Go to file...
+          Go to file
         </button>
       ) : null}
     </div>

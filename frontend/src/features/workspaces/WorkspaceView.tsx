@@ -2,6 +2,10 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   WORKSPACE_ARCHIVED_NOTICE,
+  WORKSPACE_INITIALIZATION_FAILED_TEXT,
+  WORKSPACE_PREPARING_SESSION_TEXT,
+  WORKSPACE_RESTORE_LABEL,
+  WORKSPACE_SESSION_ACTIONS_LABEL,
   isArchivedWorkspace,
   type WorkspaceBranchInfo,
   type WorkspaceSummary,
@@ -244,13 +248,13 @@ export function WorkspaceView({ workspaceId, isActive = true }: WorkspaceViewPro
   if (!workspace) {
     if (!loadFailed) {
       return (
-        <div className="flex h-full min-h-0 items-center justify-center px-4 text-body-ui text-muted">Loading workspace…</div>
+        <div className="flex h-full min-h-0 items-center justify-center px-4 text-body-ui text-muted">{WORKSPACE_PREPARING_SESSION_TEXT}</div>
       );
     }
     return (
       <div className="flex h-full min-h-0 flex-col items-center justify-center gap-2 px-4 text-center">
-        <div className="text-body-medium font-medium text-default">Workspace unavailable</div>
-        <div className="max-w-sm text-body-small text-muted">This workspace may have been removed or its record could not be loaded.</div>
+        <div className="text-body-medium font-medium text-default">{WORKSPACE_INITIALIZATION_FAILED_TEXT}</div>
+        <div className="max-w-sm text-body-small text-muted">The workspace record could not be loaded. It may have been removed.</div>
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -382,7 +386,7 @@ export function WorkspaceView({ workspaceId, isActive = true }: WorkspaceViewPro
 
       <div
         data-testid="workspace-agent-tab-toolbar"
-        className="flex h-10 shrink-0 items-center gap-2 border-b border-muted px-2"
+        className="flex h-11 shrink-0 items-center gap-3 border-b border-muted px-3"
       >
         <div className="flex shrink-0 items-center gap-0.5 rounded-medium bg-neutral-muted p-0.5" role="tablist" aria-label="Workspace sections">
           {tabs.map((tab) => {
@@ -412,15 +416,16 @@ export function WorkspaceView({ workspaceId, isActive = true }: WorkspaceViewPro
           <div className="relative min-w-0">
             <button
               type="button"
-              data-testid="workspace-agent-tab-branch"
-              title="Switch branch"
+              title="show branch"
               aria-haspopup="menu"
               aria-expanded={isBranchMenuOpen}
               onClick={() => setIsBranchMenuOpen((value) => !value)}
-              className="inline-flex h-6 max-w-[220px] min-w-0 items-center gap-1 rounded-small px-1.5 font-mono text-body-small text-muted hover:bg-control-transparent-hover hover:text-default"
+              className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-small px-1 font-mono text-body-small text-muted hover:bg-control-transparent-hover hover:text-default"
             >
               <WorkspaceIcon name="repo" size={12} className="shrink-0" />
-              <span className="truncate">{workspace.branch}</span>
+              <span data-testid="workspace-agent-tab-branch" className="min-w-0 truncate">
+                {workspace.branch}
+              </span>
               <WorkspaceIcon name="chevron-down" size={10} className="shrink-0" />
             </button>
             {isBranchMenuOpen ? (
@@ -459,10 +464,10 @@ export function WorkspaceView({ workspaceId, isActive = true }: WorkspaceViewPro
         <div className="relative shrink-0">
           <button
             type="button"
-            aria-label="Workspace actions"
+            aria-label={WORKSPACE_SESSION_ACTIONS_LABEL}
             aria-haspopup="menu"
             aria-expanded={isMenuOpen}
-            title="Workspace actions"
+            title={WORKSPACE_SESSION_ACTIONS_LABEL}
             onClick={() => setIsMenuOpen((value) => !value)}
             className="inline-flex size-7 items-center justify-center rounded-small text-muted hover:bg-control-transparent-hover hover:text-default"
           >
@@ -471,7 +476,7 @@ export function WorkspaceView({ workspaceId, isActive = true }: WorkspaceViewPro
           {isMenuOpen ? (
             <div
               role="menu"
-              aria-label="Workspace actions"
+              aria-label={WORKSPACE_SESSION_ACTIONS_LABEL}
               className="absolute top-full right-0 z-50 mt-1 min-w-48 rounded-large surface-overlay p-1 text-default shadow-[var(--shadow-floating-border-medium)]"
               onPointerDown={(event) => event.stopPropagation()}
             >
@@ -504,7 +509,7 @@ export function WorkspaceView({ workspaceId, isActive = true }: WorkspaceViewPro
                     className="flex w-full items-center gap-2 rounded-small px-2 py-1.5 text-left text-body-ui text-default hover:bg-control-transparent-hover"
                   >
                     <WorkspaceIcon name="restore" size={14} className="text-muted" />
-                    Restore
+                    {WORKSPACE_RESTORE_LABEL}
                   </button>
                   <button
                     type="button"
@@ -513,7 +518,7 @@ export function WorkspaceView({ workspaceId, isActive = true }: WorkspaceViewPro
                     className="flex w-full items-center gap-2 rounded-small px-2 py-1.5 text-left text-body-ui text-danger hover:bg-control-transparent-hover"
                   >
                     <WorkspaceIcon name="trash" size={14} />
-                    Remove from list
+                    Delete
                   </button>
                 </>
               ) : (
@@ -540,9 +545,9 @@ export function WorkspaceView({ workspaceId, isActive = true }: WorkspaceViewPro
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
-          className="workspace-split-grid relative grid min-h-0 min-w-0 flex-1 overflow-hidden"
+          className="workspace-split-grid relative grid min-h-0 min-w-0 max-w-full flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden"
           data-split-open="false"
-          data-testid="workspace-main-content"
+          data-testid="workspace-split-grid"
           style={gridStyle}
         >
           <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
@@ -571,7 +576,7 @@ export function WorkspaceView({ workspaceId, isActive = true }: WorkspaceViewPro
         <RightPanelToggle tab="changes" testId="workspace-right-panel-toggle" />
       </div>
 
-      <WorkspaceRightDrawer open={isDetailsOpen} onOpenChange={setIsDetailsOpen} title="Workspace details">
+      <WorkspaceRightDrawer open={isDetailsOpen} onOpenChange={setIsDetailsOpen} title="Workspace">
         <WorkspaceDetailsContent workspace={workspace} />
       </WorkspaceRightDrawer>
 

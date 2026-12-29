@@ -11,7 +11,7 @@
 | `frontend/src/features/workspacePicker/WorkspacePicker.tsx` | 下拉触发按钮、`list` / `folder` / `github` 三视图弹层与全部交互 |
 | `frontend/src/features/workspacePicker/api.ts` | 命令封装与响应归一化：`list_workspaces`、`workspaces.open`、`workspaces.pickDirectory`、`list_repositories`、`list_accounts`，错误识别与 `prepareSettingsTab` |
 | `frontend/src/features/workspacePicker/types.ts` | `PickerWorkspace`、`PickerDirectoryListing`、`PickerDirectoryChoice`、`PickerRepository`、`WorkspacePickerProps` |
-| `frontend/src/features/workspacePicker/strings.ts` | 界面英文文案常量 `WORKSPACE_PICKER_STRINGS` 与设置页 tab 键/事件名 |
+| `frontend/src/features/workspacePicker/strings.ts` | 界面英文文案常量 `WORKSPACE_PICKER_STRINGS` 与设置页 tab 键/事件名；标题/空态/按钮文案对齐 bundle（`Where to work`、`Open folder`、`Select folder`、`GitHub repositories`、`Loading sessions…`、`Loading repositories`、`Loading folders`、`Cloning...`、`Repository cloned to this computer.`、未选择时触发按钮 `New session`） |
 | `frontend/src/features/workspacePicker/README.md` | 模块说明与 props/命令表 |
 | `frontend/src/pages/NewSessionPage.tsx` | `/new` 页面集成选择器、无模型配置提示、创建会话时传递工作区 |
 
@@ -54,8 +54,8 @@ WorkspacePicker({
 ## 状态与行为
 
 - 打开弹层时刷新工作区与 GitHub 登录状态；弹层由 `relative` 容器绝对定位，`z-context-menu`，点击外部或 `Escape` 关闭。
-- 加载/错误/空三态：`Loading workspaces…`；错误文本（`role="alert"`）+ `Retry`；`No workspaces yet.` + 引导文案。
-- 空工作区时弹层下方固定显示 `Open folder…` 与 `GitHub repositories` 两个入口；未登录时后者右侧显示 `Connect GitHub`。
+- 加载/错误/空三态：`Loading sessions…`；错误文本（`role="alert"`）+ `Retry`；`No sessions yet` + `Sessions you open will appear here.`（均取自 RecentWorkspacesView chunk）。
+- 弹层顶部标题为 `Where to work`（normalize-workspace-type chunk）；弹层下方固定显示 `Open folder` 与 `GitHub repositories` 两个入口；未登录时后者右侧显示 `Connect GitHub`。
 - `folder` 视图：返回按钮、绝对路径输入（回车或 `Open` 提交）、可浏览目录列表（`..` 上级、子目录进入、根按钮）、
   当前目录 `Select folder` 按钮；`workspaces.pickDirectory` 失败时仍可手动输入路径并打开。
 - `github` 视图：未登录显示 `Connect GitHub` 与说明；已登录加载仓库列表，空/错误/加载三态；`github_unauthorized`
@@ -66,7 +66,7 @@ WorkspacePicker({
 
 - 保留 `/new` 原布局（Invertocat、居中 composer、底部提示）。`MessageComposer` 通过 `footerStart` 渲染
   `<WorkspacePicker value={workspaceId} onChange={handleWorkspaceChange} selectedWorkspace={workspace} placement="top" />`；
-  未选择时触发按钮显示 `No workspace selected`。
+  未选择时触发按钮显示 `New session`（`WORKSPACE_PICKER_STRINGS.noWorkspaceSelected`）。
 - 模型列表：调用 `list_models`（兼容 feat-07 的 `LlmModelInfo`：`id/displayName/providerName` 与旧目录项
   `id/name/description`），过滤无效项后作为 `models` 传入 composer（无模型时不传递假模型数组）；随后调用
   `get_active_model` 并用 `extractActiveModelId` 解析，选中项优先为 active model（不在列表中时退回 `isDefault`/首项），
@@ -87,6 +87,12 @@ WorkspacePicker({
 - 手工核对命令契约与 feat-10 `backend/src/commands/workspaces.ts`（`workspaces.open` 返回 `{ workspace }`，
   `workspaces.pickDirectory` 返回 `{ path, parent, roots, directories }`）及 feat-07 `shared/src/domain/llm.ts`
   （`list_models` 返回 `{ models: LlmModelInfo[] }`）一致。
+
+## T15 对齐记录
+
+- 原版 workspace/environment 选择器拆在 `normalize-workspace-type-B3pZQB2H.js`（触发按钮 `Workspace: ${label}`、`Where to work`、`New worktree`、`Current checkout`、`Checkout branch`、`Base branch`、`Keep current branch`、`Default comparison`、`Cloning...`、`Repository cloned to this computer.`）、`repository-picker-Jrrak9Kj.js`（`Select repository`、`Search repositories`、`No matching branches found`）、`DirectoryPickerTree-BA7qbKns.js`（`Filter files...`、`Search and filter files`、`New file`、`New folder`）与 `StartupPermissionPrompt-B3VSX06M.js`（`Open folder`、`Select folder`、`Cancel`）。
+- `shared/src/domain/workspaces.ts` 新增对应常量：`WORKSPACE_WHERE_TO_WORK_LABEL`、`WORKSPACE_NEW_WORKTREE_LABEL`、`WORKSPACE_CURRENT_CHECKOUT_LABEL`、`WORKSPACE_CHECKOUT_BRANCH_LABEL`、`WORKSPACE_BASE_BRANCH_LABEL`、`WORKSPACE_KEEP_CURRENT_BRANCH_LABEL`、`WORKSPACE_DEFAULT_COMPARISON_LABEL`、`WORKSPACE_CLONED_TO_COMPUTER_TEXT`。
+- 未逐字还原原版「worktree / 当前 checkout / 分支子菜单」三段式环境选择器：本重建的工作区选择器绑定真实本地目录与 GitHub 仓库克隆，保留 `list` / `folder` / `github` 三视图，仅将可见文案与无障碍标签对齐 bundle 原词。
 
 ## 已知事项 / 交接
 

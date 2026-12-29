@@ -304,7 +304,7 @@ export function WorkspacePicker({
             {view === 'list' ? (
               <>
                 <div className="flex items-center justify-between gap-2 px-2 py-1">
-                  <span className="text-caption font-medium text-muted">{STRINGS.ariaLabel}</span>
+                  <span className="text-caption font-medium text-muted">{STRINGS.whereToWork}</span>
                   {value !== null ? (
                     <button
                       type="button"
@@ -363,7 +363,7 @@ export function WorkspacePicker({
 
                 <div className="my-1.5 border-t border-muted" />
 
-                <div role="group" aria-label="Workspace actions" className="flex flex-col gap-0.5">
+                <div role="group" aria-label={STRINGS.whereToWork} className="flex flex-col gap-0.5">
                   <PickerRow
                     icon="add"
                     role="menuitem"
