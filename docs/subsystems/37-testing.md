@@ -56,3 +56,9 @@ node scripts/compare-visual.mjs /pulls
 - The smoke test discovers commands by source regex; a command registered dynamically or through a non-standard helper would be missed by discovery (the candidate list partly covers this). It does not assert domain-level response payloads — those belong to each domain's own tests.
 - `compare-visual.mjs` needs both servers running (`node scripts/serve-original.mjs` and `npm run dev`) and Edge/Chrome installed; it compares a single viewport (1600x1000 from `screenshot.mjs`), so responsive states are not covered.
 - DOM text comparison is token-based, not semantic: identical rendering with different whitespace passes; copy changes are detected.
+
+## T30 status (2026-12-29)
+
+- `npx vitest run tests`: 5 files / 49 tests passing (protocol 9, compare-visual 11, github-client 5, llm-stream 9, dev-fakes 15).
+- `tests/README.md`, `scripts/README.md`, `tools/README.md`, `backend/test/README.md` document every suite and entry point.
+- Worktree caveat: keep `scripts/*.mjs`, `tests/*.ts` and `vitest.config.ts` LF; CRLF checkout makes vite-node fail with `SyntaxError: Invalid or unexpected token`.

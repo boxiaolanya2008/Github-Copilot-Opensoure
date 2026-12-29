@@ -95,3 +95,8 @@
 ## 3. 验证
 - `npx tsc --noEmit -p shared` 0 错误；`npx tsc --noEmit -p backend` 仅其他成员进行中的 `flags.ts` 报错；`npx tsc --noEmit -p frontend` 本切片相关文件 0 错误（剩余为 `features/pulse` 其他成员报错）。
 - Node 冒烟（`:memory:` SQLite + `CommandRegistry`，tsx）：`canvases_registry` 返回 9 种类型；`canvases_open/save_state/get/update/close/delete` 持久化与事件正确；`spaces_list` 空库返回空；`widgets_catalog` 含 notes/todo/clock/quick-links/activity 且无演示数据；`spaces_create/save_space/get_space` 持久化本地 widget 内容、清理非法链接；activity 数据集来自真实 workspaces/sessions 记录；无 GitHub 账户时 record 数据集返回 `signedIn:false` 空列表；重命名/重排/删除均通过。
+
+## 4. 归档说明（T30，2026-12-29）
+
+- 本文档为 S13/画布与空间宿主的现状说明，与 `docs/research/18-canvas.md`、`docs/subsystems/18-canvas.md`（S18 画布宿主调研/登记）互补：S13 记录画布与空间持久化的真实实现，不涉及演示数据。
+- `OnboardingWaveCanvas` 的渐变颜色变量解析由 T01 负责（`docs/research/18-canvas.md` / 对应子系统文档），本文件不重复记录。

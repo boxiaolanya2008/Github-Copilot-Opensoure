@@ -2,6 +2,23 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.1.0] - 2026-12-29 — T30 原生/UI 部件对齐、文档审计与仓库约定收尾
+
+### Added
+- `frontend/src/components/ui/ButtonGroup.tsx`（原版 `button-group-C7CH_e9N.js` 类名与 `data-button-group`）与 `ContextMenu.tsx`（`ContextMenu` / `ContextMenuItem` / `ContextMenuSeparator` / `ContextMenuLabel`，取自 `context-menu-8fv0nRoS.js`），并从 `@/components/ui` 导出；`Badge` 增加 `CounterLabel` 别名导出。
+- `frontend/src/features/window/index.tsx` 新增 `SecondaryWindowChrome`（对齐 `SecondaryWindowChrome-8ZCdwuAa.js`）。
+- 目录 README：`frontend/`、`backend/`、`shared/`、`frontend/src/`、`frontend/src/{components,lib,stores,pages}`、`backend/src/`、`backend/src/commands/`、`backend/test/`、`shared/src/`、`shared/src/domain/`、`scripts/`、`tools/`、`docs/`、`docs/{research,subsystems,qa}/`、`frontend/public/`。
+
+### Changed
+- 对照原版 chunk 核对 UI 基础件并修正不一致：`Tooltip` 按 surface 分离 motion（emphasis 150ms/scale-90、floating 200ms/scale-95）；`Select` 弹出层 `min-w-(--anchor-width) max-h-[min(20rem,var(--available-height))] px-1 py-2` 与选中项 `data-[selected=true]:bg-control-transparent-selected`；`SearchInput` 清除按钮改用原版 `size-6! rounded-small text-control-icon! ...` 并隐藏 WebKit 原生取消按钮。`lib/native.ts` 与 `windowsCustomTitlebar-C7J2bo3x.js` 逐项核对一致。
+- `tools/audit-coverage.mjs`：`DOMAINS` 登记 S41 `llm-providers` 与 S42 `get-started`；标题/汇总按领域数动态生成；bundle 根目录支持 `COPILOT_EXTRACTED_DIR` 与同级主仓库回退（worktree 可运行）。重新生成 `docs/COVERAGE.md` 与 `docs/INDEX.md`（S01–S42；当前 complete 40 / partial 1 / missing 1）。
+- `README.md` / `README-ZH.md`：修正过期的 `rebuilt/` 路径为实际 `frontend/`、`backend/`、`shared/`，补充开发命令与目录说明。
+- `docs/research/36–40`、`docs/subsystems/36–40`、`docs/subsystems/13-canvas.md` 补充 T30 收敛/对齐记录；`tests/README.md` 补充 LF 注意事项。
+- `docs/ISSUES.md` / `docs/PR.md` 补充格式说明与 T30 记录；`docs/INDEX.md` 中 S93 说明同步。
+
+### Fixed
+- worktree 检出为 CRLF 时 vitest 导入 `.mjs` 报 `SyntaxError: Invalid or unexpected token`：统一本任务涉及文件为 LF，`npx vitest run tests` 恢复 5 文件 49 tests 全通过；`npx tsc --noEmit -p frontend/tsconfig.json` 0 错误。
+
 ## [3.0.0] - 2026-12-29 — 真实功能补全（30 功能成员 + 5 清理/验证成员）
 
 ### Added / Changed

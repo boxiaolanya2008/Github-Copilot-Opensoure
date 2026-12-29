@@ -66,3 +66,11 @@ deviations. QA runs with `scripts/serve-original.mjs` + `scripts/screenshot.mjs`
 - Every class string in `components/ui/*.tsx` exists in the original chunk composition; custom utility classes
   (`text-body-ui`, `surface-floating`, `button-enabled:`, `rounded-large`, `z-context-menu`, `bg-skeleton`,
   `app-spinner-rotate`, ...) are verified present in `frontend/src/styles/original/App-qt0aIhk0.css`.
+
+## T30 alignment (2026-12-29)
+
+- Added `ButtonGroup.tsx` (`ButtonGroup`, `BUTTON_GROUP_CLASS` from `button-group-C7CH_e9N.js`) and `ContextMenu.tsx`
+  (`ContextMenu`, `ContextMenuItem`, `ContextMenuSeparator`, `ContextMenuLabel` from `context-menu-8fv0nRoS.js`), both exported from the `components/ui` barrel.
+- Added `CounterLabel` alias for `Badge`; aligned `Tooltip` motion per surface, `Select` popup/selected-item classes and `SearchInput` clear-button classes with the original chunks.
+- `frontend/src/features/window/index.tsx` adds `SecondaryWindowChrome` per `SecondaryWindowChrome-8ZCdwuAa.js`.
+- Details in `docs/research/40-visual-qa.md` §9.

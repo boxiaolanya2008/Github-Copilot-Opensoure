@@ -127,3 +127,4 @@ mock 类型定义在 `shared/src/mock/types.ts`，字段对齐同批成员的领
 - 领域字段调整时同步 `shared/src/mock/types.ts` 与对应工厂；新增领域时在同一目录新增 `<domain>.ts`
   并在 `index.ts` 的 `SeedBundle` / `createSeedBundle()` / 再导出列表登记。
 - 不要向工厂内引入时钟、随机数或 I/O；需要新示例数据时直接追加字面量并保持编号/外键一致。
+- T30（2026-12-29）：v3 已停用种子注入（空库启动），本目录仅作确定性夹具与参考；离线验证改用 `scripts/dev-fakes.mjs`。

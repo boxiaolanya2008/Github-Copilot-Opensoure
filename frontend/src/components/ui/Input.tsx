@@ -105,20 +105,22 @@ export interface SearchInputProps extends Omit<InputProps, 'size' | 'trailingVis
   clearable?: boolean;
 }
 
-export function SearchInput({ onClear, value, disabled, readOnly, ...rest }: SearchInputProps) {
+export function SearchInput({ onClear, value, disabled, readOnly, className, ...rest }: SearchInputProps) {
   const showClear = Boolean(onClear) && Boolean(value) && !disabled && !readOnly;
+  const hideNativeCancel = Boolean(onClear) && '[&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden';
   return (
     <Input
       type="search"
       value={value}
       disabled={disabled}
       readOnly={readOnly}
+      className={cn(className, hideNativeCancel)}
       trailingVisual={
         showClear ? (
           <button
             type="button"
             aria-label="Clear search"
-            className="flex size-6 items-center justify-center rounded-small text-muted hover:bg-control-transparent-hover"
+            className="flex size-6! items-center justify-center rounded-small text-control-icon! hover:bg-control-transparent-hover hover:text-control-icon! focus-visible:bg-control-transparent-hover focus-visible:text-control-icon! active:text-control-icon! [&_svg]:size-3.5!"
             onClick={onClear}
           >
             <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">

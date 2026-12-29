@@ -32,10 +32,10 @@ const SELECT_SIZES: Record<SelectSize, string> = {
 };
 
 const SELECT_POPUP =
-  'group absolute top-full left-0 z-context-menu mt-1 min-w-full max-h-80 overflow-y-auto overscroll-contain rounded-large surface-floating bg-clip-padding p-1 shadow-[var(--shadow-floating-border-medium)]';
+  'group absolute top-full left-0 z-context-menu mt-1 min-w-(--anchor-width) max-h-[min(20rem,var(--available-height))] overflow-y-auto overscroll-contain rounded-large surface-floating bg-clip-padding px-1 py-2 shadow-[var(--shadow-floating-border-medium)]';
 
 const SELECT_ITEM =
-  'relative grid grid-cols-[0.875rem_1fr] items-center gap-x-2 rounded-medium min-h-7 px-2 py-1 text-body-ui leading-body-ui cursor-default outline-none select-none hover:bg-control-transparent-hover data-disabled:text-control-disabled data-disabled:font-normal';
+  'relative grid grid-cols-[0.875rem_1fr] items-center gap-x-2 rounded-medium min-h-7 px-2 py-1 text-body-ui leading-body-ui cursor-default outline-none select-none data-[selected=true]:bg-control-transparent-selected hover:bg-control-transparent-hover data-disabled:text-control-disabled data-disabled:font-normal';
 
 export function Select<T extends string = string>({
   value,
@@ -108,7 +108,7 @@ export function Select<T extends string = string>({
               data-selected={option.value === value ? 'true' : undefined}
               data-disabled={option.disabled ? '' : undefined}
               disabled={option.disabled}
-              className={cn(SELECT_ITEM, option.value === value && 'bg-control-transparent-selected')}
+              className={SELECT_ITEM}
               onClick={() => {
                 onChange?.(option.value);
                 setOpen(false);

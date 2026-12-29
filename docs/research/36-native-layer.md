@@ -287,3 +287,11 @@ Tauri 兼容桥、窗口控制、缩放、DPI、焦点管理、剪贴板、下�
   焦点陷阱与热键 hook、应用更新纯函数与文案。
 - 依赖原生宿主或后端协议、仅保留接口/文档的能力：真实 webview 缩放的浏览器层（无 webview API）、
   应用退出准备握手与多窗口 IPC（需要后端对应命令，不在本切片后端范围）、`requestUserAttention`/托盘等窗口插件边缘方法。
+
+## 11. T30 收敛记录（2026-12-29）
+
+- 对照 `windowsCustomTitlebar-C7J2bo3x.js`：`resolveWindowsTitlebarColors` / `syncWindowsCustomTitlebarColors` / `bootstrapWindowsCustomTitlebar`
+  的颜色通道顺序 `[255,r,g,b]`（背景/前景）、`[a,r,g,b]`（边框）、叠层 alpha `1-(1-a)^n` 与 payload 去重签名已逐项核对，一致。
+- 对照 `SecondaryWindowChrome-8ZCdwuAa.js`：在 `frontend/src/features/window/index.tsx` 补齐 `SecondaryWindowChrome`
+  （`relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden` + `data-secondary-window-chrome`）。
+- 其余 Tauri 仿真命令与 `registerBuiltinSimulations` 未发现与原版契约的偏差。

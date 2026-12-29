@@ -505,4 +505,20 @@ export function WindowChrome({ children, className }: WindowChromeProps) {
   );
 }
 
+export interface SecondaryWindowChromeProps {
+  children: ReactNode;
+  className?: string;
+}
+
+export function SecondaryWindowChrome({ children, className }: SecondaryWindowChromeProps) {
+  return (
+    <div
+      className={['relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden', className].filter(Boolean).join(' ')}
+      data-secondary-window-chrome=""
+    >
+      {children}
+    </div>
+  );
+}
+
 export default WindowChrome;

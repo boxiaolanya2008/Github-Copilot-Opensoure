@@ -4,7 +4,21 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const EXTRACTED = path.join(ROOT, 'github-app-no-soure', 'files', 'github-exe-extracted');
+
+function resolveExtractedDir() {
+  const candidates = [
+    process.env.COPILOT_EXTRACTED_DIR,
+    path.join(ROOT, 'github-app-no-soure', 'files', 'github-exe-extracted'),
+    path.resolve(ROOT, '..', 'github-copilot-opensoure', 'github-app-no-soure', 'files', 'github-exe-extracted'),
+    path.resolve(ROOT, '..', 'github-app-no-soure', 'files', 'github-exe-extracted'),
+  ].filter(Boolean);
+  for (const candidate of candidates) {
+    if (fs.existsSync(path.join(candidate, '_report.json'))) return candidate;
+  }
+  return candidates[1];
+}
+
+const EXTRACTED = resolveExtractedDir();
 const ASSETS_DIR = path.join(EXTRACTED, 'assets');
 const REPORT_PATH = path.join(EXTRACTED, '_report.json');
 const RESEARCH_DIR = path.join(ROOT, 'docs', 'research');
@@ -53,6 +67,8 @@ const DOMAINS = [
   [38, 'mock-data', 'Mock 数据与种子工厂'],
   [39, 'docs-audit', '文档与资产覆盖审计'],
   [40, 'visual-qa', '原版视觉 QA（图标 / 字体 / 主题 / 语法目录）'],
+  [41, 'llm-providers', 'LLM Providers / API Keys'],
+  [42, 'get-started', 'Get Started 页面'],
 ].map(([id, slug, title]) => ({
   id,
   code: String(id).padStart(2, '0'),
@@ -446,7 +462,7 @@ function renderMarkdown(result) {
   lines.push('| 指标 | 数值 |');
   lines.push('|---|---|');
   lines.push(`| 提取资产条目 | ${result.totals.entries}（ok ${result.totals.ok} / fail ${result.totals.fail}） |`);
-  lines.push(`| 已归类到 R01–R40 | ${result.totals.assigned} |`);
+  lines.push(`| 已归类到 R01–R${String(result.domains.length).padStart(2, '0')} | ${result.totals.assigned} |`);
   lines.push(`| 非代码元数据 | ${result.totals.metadata} |`);
   lines.push(`| 未归类 | ${result.totals.unclassified} |`);
   lines.push(`| 原始大小（raw / comp） | ${result.totals.totalRaw} / ${result.totals.totalComp} 字节 |`);
@@ -459,7 +475,7 @@ function renderMarkdown(result) {
     lines.push(`| \`${cat}\` | ${CATEGORY_LABELS[cat] || cat} | ${count} |`);
   }
   lines.push('');
-  lines.push('## 领域矩阵（R01–R40）');
+  lines.push(`## 领域矩阵（R01–R${String(result.domains.length).padStart(2, '0')}）`);
   lines.push('');
   lines.push('| ID | 成员 | 领域 | research | subsystem | 文档状态 | 资产数 | 类别分布 |');
   lines.push('|---|---|---|---|---|---|---|---|');
@@ -502,7 +518,7 @@ function renderMarkdown(result) {
   const complete = result.domains.filter((d) => d.status === 'complete').length;
   const partial = result.domains.filter((d) => d.status === 'partial').length;
   const missing = result.domains.filter((d) => d.status === 'missing').length;
-  lines.push(`- 领域文档：complete ${complete} / partial ${partial} / missing ${missing}（共 40）`);
+  lines.push(`- 领域文档：complete ${complete} / partial ${partial} / missing ${missing}（共 ${result.domains.length}）`);
   lines.push(`- docs/research 编号文件数：${Object.keys(result.docs.research).length}；docs/subsystems 编号文件数：${Object.keys(result.docs.subsystems).length}`);
   lines.push('');
   lines.push('## 归类规则摘要');
@@ -535,10 +551,10 @@ function renderIndex(result) {
   lines.push(`| S90 | ${docCell('docs/COVERAGE.md', 'COVERAGE.md')} | ${docState('docs/COVERAGE.md')} | 资产到领域覆盖矩阵、类别统计、哈希 chunk 解析、未归类清单（\`tools/audit-coverage.mjs\`） |`);
   lines.push(`| S91 | ${docCell('docs/ISSUES.md', 'ISSUES.md')} | ${docState('docs/ISSUES.md')} | Issue 记录 |`);
   lines.push(`| S92 | ${docCell('docs/PR.md', 'PR.md')} | ${docState('docs/PR.md')} | Pull Request 记录 |`);
-  lines.push(`| S93 | ${docCell('docs/PLAN.md', 'PLAN.md')} | ${docState('docs/PLAN.md')} | v2 还原计划与 R01–R40 分工 |`);
+  lines.push(`| S93 | ${docCell('docs/PLAN.md', 'PLAN.md')} | ${docState('docs/PLAN.md')} | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started） |`);
   lines.push(`| S94 | ${docCell('docs/SPEC.md', 'SPEC.md')} | ${docState('docs/SPEC.md')} | v2 保真契约与线协议规格 |`);
   lines.push('');
-  lines.push('## 领域登记表（S01–S40）');
+  lines.push(`## 领域登记表（S01–S${String(result.domains.length).padStart(2, '0')}）`);
   lines.push('');
   lines.push('| ID | 成员 | 领域 | 状态 | research | subsystem |');
   lines.push('|---|---|---|---|---|---|');

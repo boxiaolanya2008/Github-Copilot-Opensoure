@@ -24,4 +24,6 @@ Fast, self-contained verification for the reconstructed Copilot desktop app.
 
 Note: vitest 2 (Vite 6) cannot resolve `node:sqlite` on Node 24, so suites touching backend modules stub `../backend/src/db` with `vi.mock`; real SQLite paths are covered by `scripts/verify-backend.mjs` and `backend/test/**`.
 
+Keep `tests/*.ts`, `scripts/*.mjs` and `vitest.config.ts` LF. A worktree checked out with `core.autocrlf=true` gives CRLF files and vite-node fails with `SyntaxError: Invalid or unexpected token` when a test imports a `.mjs` script.
+
 See `docs/research/37-testing.md`, `docs/subsystems/37-testing.md` and `docs/VERIFICATION.md` for the source analysis, design and verification results.
