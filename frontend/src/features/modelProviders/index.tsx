@@ -17,6 +17,7 @@ import {
   type ProviderTestResult,
   type SetActiveModelResult,
 } from '@shared/domain/llm';
+import { Select } from '@/components/ui/Select';
 import { SettingsSection } from '../settings/SettingsSection';
 import { SettingsButton, InlineBanner, SettingsSelect, SettingsSwitch, SettingsTextArea, SettingsTextInput } from '../settings/SettingsControls';
 import { sectionMeta } from '../settings/meta';
@@ -529,19 +530,20 @@ function ModelsPane({ controller }: { controller: Controller }) {
       {error && <InlineBanner tone="error">{error}</InlineBanner>}
       {info && <InlineBanner tone="info">{info}</InlineBanner>}
       {!hasEnabledModels && <InlineBanner tone="info">No models configured</InlineBanner>}
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col items-start gap-1">
         <label htmlFor="active-model-select" className="text-body-small font-medium text-default">
           Active model
         </label>
-        <SettingsSelect
+        <Select
           id="active-model-select"
-          label="Active model"
+          ariaLabel="Active model"
+          describedBy="active-model-description"
           value={activeModelId ?? ''}
           options={options}
           onChange={(value) => void handleChange(value)}
           disabled={saving}
         />
-        <p className="text-body-small text-muted">
+        <p id="active-model-description" className="text-body-small text-muted">
           The model new chats start with. Auto picks the first model of the first enabled provider.
         </p>
       </div>
