@@ -9,15 +9,17 @@
 
 ## 1. 架构与授权时序
 
-`kcool.work` 无 HTTPS，默认基址 `http://kcool.work`；桌面/手机 App 使用系统浏览器完成 GitHub 授权，
-再通过自定义协议 `myapp://auth` 携带一次性票据回跳 App。App 不接触 GitHub OAuth secret，也不直接持有
-kcool.work 的 GitHub token——它只换取并持有 kcool.work 自己签发的 session token。
+`kcool.work` 默认使用 HTTPS（默认基址 `https://kcool.work`，可用 `CLOUD_API_BASE` 覆盖）；桌面/手机 App
+使用系统浏览器完成 GitHub 授权，再通过自定义协议深链 `myapp://auth/callback?ticket=...&state=...` 携带
+一次性票据与 OAuth `state` 回跳 App。App 不接触 GitHub OAuth secret，也不直接持有 kcool.work 的 GitHub
+token——它只换取并持有 kcool.work 自己签发的 session token。
 
 ```
-App/后端                     系统浏览器                     kcool.work                      GitHub
-   |  GET /index.php?return=myapp://auth
+App/后端/Electron            系统浏览器                     kcool.work                      GitHub
+   |  pendingState = randomUUID()
+   |  GET /index.php?return=myapp://auth/callback&state=<state>
    |------------------------->|                               |
-   |                          | GET /index.php?return=...     |
+   |                          | GET /index.php?return=...&state=...
    |                          |------------------------------>|
    |                          | 302 -> GitHub authorize (state)
    |                          |<------------------------------|
@@ -26,13 +28,14 @@ App/后端                     系统浏览器                     kcool.work   
    |                          | GET /index.php?code=&state=   |
    |                          |------------------------------>|
    |                          |   校验 state，用 secret 换 token，取用户信息，生成一次性 ticket
-   |                          | 302 -> myapp://auth?ticket=xxx|
+   |                          | 302 -> myapp://auth/callback?ticket=xxx&state=<state>
    |<-------------------------|                               |
-   |  App 捕获 ticket（深链）                                 |
-   |  RPC: cloud_auth_complete { ticket }                     |
-   |  POST /api/token.php  { ticket }                         |
+   |  App 捕获深链（Electron second-instance/open-url 或浏览器兜底）
+   |  校验 ticket 存在且 state === pendingState，不匹配则丢弃；随后清空 pendingState
+   |  RPC: cloud_auth_complete { ticket, state? }             |
+   |  POST /api/token.php  (application/x-www-form-urlencoded, ticket=...)
    |--------------------------------------------------------->|
-   |                      200 { token, user?, expiresAt? }   |
+   |                      200 { token, user }                |
    |<---------------------------------------------------------|
    |  GET /api/me.php  Authorization: Bearer <token>          |
    |--------------------------------------------------------->|
@@ -43,24 +46,32 @@ App/后端                     系统浏览器                     kcool.work   
 
 分步说明：
 
-1. App 调后端命令 `cloud_auth_start`：后端生成授权地址 `${base}/index.php?return=myapp://auth`
-   （`return` 参数取 `CLOUD_AUTH_RETURN_URL` 并 URL 编码），尝试用系统浏览器打开，失败也仍返回 `authUrl`
-   供前端手动打开。
-2. `kcool.work/index.php` 生成 `state` 并 302 到 GitHub OAuth authorize。
+1. App 调后端命令 `cloud_auth_start`：生成 `pendingState`（`crypto.randomUUID()`），后端用
+   `buildCloudAuthUrl(base, state)` 生成授权地址
+   `${base}/index.php?return=myapp%3A%2F%2Fauth%2Fcallback&state=<state>`
+   （`return` 取 `CLOUD_AUTH_RETURN_URL = 'myapp://auth/callback'`），尝试用系统浏览器打开，失败也仍返回
+   `authUrl` 与 `state` 供前端手动打开并保存 `pendingState`。
+2. `kcool.work/index.php` 校验/沿用 `state` 并 302 到 GitHub OAuth authorize。
 3. GitHub 回调 `kcool.work/index.php?code=...&state=...`。
 4. `kcool.work` 校验 `state`，用 OAuth secret 换取 GitHub token、拉取用户信息，并生成一次性、短时效的
    `ticket`。
-5. `kcool.work` 302 到 `myapp://auth?ticket=xxx`（自定义协议回跳 App）。
-6. App 捕获 `ticket`（或由用户粘贴回调 URL），调后端命令 `cloud_auth_complete { ticket }`；后端
-   `POST /api/token.php`（JSON body `{ "ticket": "..." }`）换取 kcool.work 自有 session token，再调
-   `GET /api/me.php` 获取用户信息，保存会话并广播 `cloud_auth_succeeded`。
+5. `kcool.work` 302 到 `myapp://auth/callback?ticket=xxx&state=<state>`（自定义协议回跳 App）。
+6. App 捕获深链（Electron 单实例锁：win/linux `second-instance` 从 argv 找 `myapp://` 链接，macOS
+   `open-url`；浏览器环境由前端 deepLink/store 兜底），校验 `ticket` 存在且 `state === pendingState`，
+   不匹配直接丢弃，匹配后清空 `pendingState`。随后调后端命令 `cloud_auth_complete { ticket, state? }`
+   （若后端存在 `pendingAuth` 且 state 不匹配抛 `state_mismatch`）；后端
+   `POST /api/token.php`，`Content-Type: application/x-www-form-urlencoded`，body 为
+   `URLSearchParams({ ticket })`，响应 JSON `{ token, user }`（兼容 `{ data: ... }` 包裹），换取
+   kcool.work 自有 session token，再调 `GET /api/me.php` 获取用户信息，保存会话并广播
+   `cloud_auth_succeeded`。
 7. 之后所有云端请求带 `Authorization: Bearer <token>` 调用 `/api/me.php` 及云端数据端点。
 
 安全约束：
 
-- 全程明文 HTTP（用户环境限制），因此在文档与 UI 中不得宣称传输加密；token 仅存于后端本地存储/内存，
-  前端只通过 RPC 结果获得用户信息与认证状态。
-- `ticket` 一次性使用；过期/重复使用应返回明确错误码（见 §4）。
+- token 仅存于后端本地存储/内存，前端只通过 RPC 结果获得用户信息与认证状态；若通过
+  `CLOUD_API_BASE` 覆盖为 http 地址，文档与 UI 不得宣称传输加密。
+- `state` 必须每次登录随机生成并在回跳时严格比对，不匹配即丢弃深链（防登录 CSRF）。
+- `ticket` 一次性使用；过期/重复使用应返回明确错误码（见 §5）。
 - 不得把 GitHub OAuth secret 或 GitHub access token 引入 App 代码或日志。
 
 ## 2. 常量与端点（`shared/src/domain/cloud.ts`）
@@ -68,8 +79,9 @@ App/后端                     系统浏览器                     kcool.work   
 | 常量 | 值 | 用途 |
 |---|---|---|
 | `CLOUD_AUTH_SCHEME` | `'myapp'` | 自定义协议 scheme |
-| `CLOUD_AUTH_RETURN_URL` | `'myapp://auth'` | `return` 参数与深链回跳地址 |
-| `DEFAULT_CLOUD_API_BASE` | `'http://kcool.work'` | 默认云基址 |
+| `CLOUD_AUTH_DEEP_LINK_ORIGIN` | `'myapp://auth/callback'` | 深链 origin（`myapp://auth/callback?ticket=...&state=...`） |
+| `CLOUD_AUTH_RETURN_URL` | `'myapp://auth/callback'` | `return` 参数与深链回跳地址（等于 `CLOUD_AUTH_DEEP_LINK_ORIGIN`） |
+| `DEFAULT_CLOUD_API_BASE` | `'https://kcool.work'` | 默认云基址 |
 | `CLOUD_API_BASE_ENV` | `'CLOUD_API_BASE'` | 覆盖基址的环境变量 |
 | `CLOUD_WEB_AUTH_PATH` | `'/index.php'` | 浏览器授权入口 |
 | `CLOUD_TOKEN_PATH` | `'/api/token.php'` | ticket 换取 session token |
@@ -80,15 +92,19 @@ App/后端                     系统浏览器                     kcool.work   
 - `resolveCloudApiBase(env?)`：读取 `env.CLOUD_API_BASE`（通常传 `process.env`）；未设置或空白时回退
   `DEFAULT_CLOUD_API_BASE`；去掉末尾斜杠。
 - `buildCloudUrl(base, path)`：拼接基址与路径（规范化 `path` 前导 `/`）。
-- `buildCloudAuthUrl(base?)`：返回 `${base}/index.php?return=myapp%3A%2F%2Fauth`。
+- `generateCloudAuthState()`：`crypto.randomUUID()`。
+- `buildCloudAuthUrl(base?, state?)`：返回
+  `${base}/index.php?return=myapp%3A%2F%2Fauth%2Fcallback&state=<state>`（`return` 取
+  `CLOUD_AUTH_RETURN_URL`；`state` 未传时用 `generateCloudAuthState()` 生成，调用方应传入并保存同一
+  state 以便回跳校验）。
 
 HTTP 端点约定：
 
 | 方法与路径 | 请求 | 成功响应（兼容 `{ data: ... }` 包裹） | 失败 |
 |---|---|---|---|
-| `GET /index.php?return=myapp://auth` | 浏览器导航 | `302` GitHub authorize（携带 `state`） | `400` 缺少 return |
-| `GET /index.php?code=...&state=...` | GitHub 回调 | `302 myapp://auth?ticket=...` | `400/401` state 不匹配或 code 无效 |
-| `POST /api/token.php` | JSON `{ "ticket": "..." }` | `200 { "token": "...", "user"?: CloudUser, "expiresAt"?: ISO8601 }` | `400/410` ticket 无效/过期 |
+| `GET /index.php?return=myapp://auth/callback&state=<state>` | 浏览器导航 | `302` GitHub authorize（携带 `state`） | `400` 缺少 return |
+| `GET /index.php?code=...&state=...` | GitHub 回调 | `302 myapp://auth/callback?ticket=...&state=<state>` | `400/401` state 不匹配或 code 无效 |
+| `POST /api/token.php` | `application/x-www-form-urlencoded`，body `ticket=<ticket>`（兼容 JSON `{ "ticket": "..." }`） | `200 { "token": "...", "user"?: CloudUser, "expiresAt"?: ISO8601 }` | `400/410` ticket 无效/过期 |
 | `GET /api/me.php` | `Authorization: Bearer <token>` | `200 CloudUser`（或 `{ user }` / `{ data }`） | `401` token 无效或过期 |
 
 云端数据端点（R2-10/R2-11/R2-13 约定）：基于会话 token 代理到 `kcool.work`，路径形如
@@ -123,8 +139,8 @@ HTTP 端点约定：
 
 | `CLOUD_COMMANDS` key | wire 名 | 参数（wire） | 响应 |
 |---|---|---|---|
-| `authStart` | `cloud_auth_start` | `{}` | `CloudAuthStartResult` |
-| `authComplete` | `cloud_auth_complete` | `{ ticket }` | `CloudAuthCompleteResult` |
+| `authStart` | `cloud_auth_start` | `{}` | `CloudAuthStartResult`（含 `authUrl` 与 `state`） |
+| `authComplete` | `cloud_auth_complete` | `{ ticket, state? }`（state 不匹配抛 `state_mismatch`） | `CloudAuthCompleteResult` |
 | `authCancel` | `cloud_auth_cancel` | `{}` | `{ cancelled: true }` |
 | `status` | `cloud_status` | `{}` | `CloudStatus` |
 | `me` | `cloud_me` | `{}`（Bearer 由后端附加） | `CloudUser` 或 `{ user }` |
@@ -173,9 +189,13 @@ HTTP 端点约定：
 
 兼容规则：
 
-- `POST /api/token.php` 与 `GET /api/me.php` 的成功响应同时兼容直接对象与 `{ data: ... }` 包裹。
-- `expiresAt` 使用 ISO 8601 字符串；未知时为 `null`/省略。
+- `POST /api/token.php` 与 `GET /api/me.php` 的成功响应同时兼容直接对象与 `{ data: ... }` 包裹；
+  `token.php` 响应 shape 为 `{ token, user }`（`expiresAt` 可选，ISO 8601 字符串，未知时为 `null`/省略）。
+- 深链格式：`myapp://auth/callback?ticket=<ticket>&state=<state>`；`ticket` 缺失或
+  `state !== pendingState` 时丢弃，不发起换票。
 - 任何成功响应中 `source` 缺省视为 `'cloud'`。
+- Electron 桌面端单实例：`app.requestSingleInstanceLock()` 失败即退出；`second-instance` 从 argv 中找
+  `myapp://` 链接，macOS 监听 `open-url`，统一交给 deepLink 解析与 state 校验后调用 `cloud_auth_complete`。
 
 ## 6. 验收与关联
 
