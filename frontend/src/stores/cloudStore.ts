@@ -126,7 +126,7 @@ export async function refreshStatus(): Promise<CloudConnectionStatus> {
   }
 }
 
-export async function completeAuth(ticket: string): Promise<CloudUser | null> {
+export async function completeAuth(ticket: string, state?: string): Promise<CloudUser | null> {
   const trimmed = ticket.trim();
   if (!trimmed) {
     cloudStore.setState({ status: 'error', loading: false, error: 'A sign-in ticket is required.' });
@@ -134,8 +134,11 @@ export async function completeAuth(ticket: string): Promise<CloudUser | null> {
   }
   cloudStore.setState({ loading: true, error: null });
   try {
+    const params: Record<string, unknown> = { ticket: trimmed };
+    const trimmedState = state?.trim();
+    if (trimmedState) params.state = trimmedState;
     const payload = unwrapData(
-      await wsInvoke(CLOUD_COMMANDS.authComplete, { ticket: trimmed }, { queueIfDisconnected: false }),
+      await wsInvoke(CLOUD_COMMANDS.authComplete, params, { queueIfDisconnected: false }),
     );
     const user = pickUser(payload) ?? cloudStore.getState().user;
     const baseUrl = isRecord(payload) && typeof payload.baseUrl === 'string' ? payload.baseUrl : cloudStore.getState().baseUrl;
