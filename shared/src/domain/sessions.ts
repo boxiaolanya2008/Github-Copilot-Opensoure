@@ -71,6 +71,10 @@ export const SESSION_EVENTS = {
   readStateSet: 'session_read_state_set',
   resumed: 'session_resumed',
   modeChanged: 'session_mode_changed',
+  titleUpdated: 'session_title_updated',
+  metadataUpdated: 'session_metadata_updated',
+  workingDirectoryChanged: 'session_working_directory_changed',
+  renameError: 'session_rename_error',
   event: 'session_event',
 } as const;
 

@@ -41,7 +41,7 @@ import {
 } from '../db';
 import { createAgentEngine, type AgentRunStateChange } from '../engine/index';
 import { defaultModelId, readActiveModelId, resolveModelSelection } from '../engine/llmClient';
-import type { CommandRegistry } from '../registry';
+import type { CommandContext, CommandRegistry } from '../registry';
 
 interface SessionCommandDeps {
   db: DatabaseSync;
@@ -210,10 +210,16 @@ function loadSessionMessages(db: DatabaseSync, sessionId: string): SessionMessag
 export function registerCommands(registry: CommandRegistry, deps: SessionCommandDeps): void {
   const { db, broadcast } = deps;
 
-  const register = (type: string, handler: (params: Record<string, unknown>) => unknown): void => {
+  const register = (
+    type: string,
+    handler: (params: Record<string, unknown>, ctx: CommandContext) => unknown,
+  ): void => {
     if (registry.has(type)) return;
-    registry.register(type, (params) => handler(params));
+    registry.register(type, (params, ctx) => handler(params, ctx));
   };
+
+  const readRequestId = (params: Record<string, unknown>): string | undefined =>
+    typeof params.request_id === 'string' && params.request_id.length > 0 ? params.request_id : undefined;
 
   const broadcastSessionEvent = (sessionId: string, eventType: string, data?: Record<string, unknown>): void => {
     broadcast({
@@ -445,19 +451,36 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
   register(SESSION_COMMANDS.sessionsDelete, deleteSessionHandler);
   register(SESSION_COMMANDS.removeSession, deleteSessionHandler);
 
-  register(SESSION_COMMANDS.renameSession, (params): RenameSessionResponse => {
+  register(SESSION_COMMANDS.renameSession, (params, ctx): RenameSessionResponse => {
     const sessionId = readSessionId(params);
     const titleRaw = params.title ?? params.name;
     const title = typeof titleRaw === 'string' ? titleRaw.trim() : '';
-    if (title.length === 0) throw sessionError('Rename needs a name', 'invalid_params');
+    const notifyRenameError = (message: string): void => {
+      ctx.send({ type: SESSION_EVENTS.renameError, session_id: sessionId, message });
+    };
+    if (title.length === 0) {
+      notifyRenameError('Rename needs a name');
+      throw sessionError('Rename needs a name', 'invalid_params');
+    }
     const session = loadSession(db, sessionId);
-    if (!session) throw sessionError(`Session not found: ${sessionId}`, 'session_not_found');
+    if (!session) {
+      const message = `Session not found: ${sessionId}`;
+      notifyRenameError(message);
+      throw sessionError(message, 'session_not_found');
+    }
     const updated = patchSession(db, session, {
       title,
       promptDerivedTitle: undefined,
       promptDerivedTitleOrigin: undefined,
     });
     broadcast({ type: SESSION_EVENTS.renamed, session_id: sessionId, title, session: updated });
+    broadcast({ type: SESSION_EVENTS.titleUpdated, session_id: sessionId, title });
+    broadcast({
+      type: SESSION_EVENTS.metadataUpdated,
+      session_id: sessionId,
+      title,
+      updated_at: updated.updatedAt,
+    });
     broadcastSessionEvent(sessionId, 'session.title_changed', { title });
     notifySessionsChanged();
     return { session_id: sessionId, title, session: updated };
@@ -633,7 +656,21 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     if (typeof params.archived === 'boolean') patch.archivedAt = params.archived ? new Date().toISOString() : null;
     const updated = patchSession(db, session, patch);
     broadcast({ type: SESSION_EVENTS.updated, session_id: sessionId, session: updated });
-    if (patch.title) broadcastSessionEvent(sessionId, 'session.title_changed', { title: patch.title });
+    if (patch.title) {
+      broadcast({ type: SESSION_EVENTS.titleUpdated, session_id: sessionId, title: patch.title });
+      broadcastSessionEvent(sessionId, 'session.title_changed', { title: patch.title });
+    }
+    if (patch.title || typeof params.cwd === 'string') {
+      broadcast({
+        type: SESSION_EVENTS.metadataUpdated,
+        session_id: sessionId,
+        ...(patch.title ? { title: patch.title } : {}),
+        updated_at: updated.updatedAt,
+      });
+    }
+    if (typeof params.cwd === 'string') {
+      broadcast({ type: SESSION_EVENTS.workingDirectoryChanged, session_id: sessionId, cwd: patch.cwd });
+    }
     return { session_id: sessionId, session: updated };
   };
 
@@ -714,12 +751,15 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     return { session: sessionWithReadState(session, readReadStates(db)) };
   });
 
-  register(SESSION_COMMANDS.getSessionReadStates, (): SessionReadStatesResponse => {
+  register(SESSION_COMMANDS.getSessionReadStates, (params, ctx): SessionReadStatesResponse => {
     const sessions = loadSessions(db);
-    return { states: readStatesList(db, sessions) };
+    const states = readStatesList(db, sessions);
+    const requestId = readRequestId(params);
+    if (requestId) ctx.send({ type: SESSION_EVENTS.readStates, request_id: requestId, states });
+    return { states };
   });
 
-  register(SESSION_COMMANDS.setSessionReadState, (params): SetSessionReadStateResponse => {
+  register(SESSION_COMMANDS.setSessionReadState, (params, ctx): SetSessionReadStateResponse => {
     const sessionId = readSessionId(params);
     const isRead = params.is_read === true || params.isRead === true || params.read === true;
     const states = readReadStates(db);
@@ -744,13 +784,16 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
       saveSession(db, { ...session, ...patch });
     }
 
-    const requestId = typeof params.request_id === 'string' ? params.request_id : undefined;
-    broadcast({
-      type: SESSION_EVENTS.readStateSet,
-      session_id: sessionId,
-      is_read: isRead,
-      ...(requestId ? { request_id: requestId } : {}),
-    });
+    const requestId = readRequestId(params);
+    broadcast({ type: SESSION_EVENTS.readStateSet, session_id: sessionId, is_read: isRead });
+    if (requestId) {
+      ctx.send({
+        type: SESSION_EVENTS.readStateSet,
+        session_id: sessionId,
+        request_id: requestId,
+        is_read: isRead,
+      });
+    }
     return { session_id: sessionId, is_read: isRead };
   });
 
