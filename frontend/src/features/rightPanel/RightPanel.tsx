@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import { rightPanelStore, setRightPanelWidth, type RightPanelTab } from '@/stores/rightPanelStore';
+import { useCallback, useEffect, useId, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  RIGHT_PANEL_DEFAULT_WIDTH,
+  rightPanelStore,
+  setRightPanelWidth,
+  type RightPanelTab,
+} from '@/stores/rightPanelStore';
 import { ChangesTab } from './ChangesTab';
 import { ContextTab } from './ContextTab';
 import { FilesTab } from './FilesTab';
@@ -26,6 +31,7 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
   const panel = useRightPanel();
   const context = useRightPanelContext({ sessionId, workspaceId, enabled: panel.isOpen });
   const cleanupRef = useRef<(() => void) | null>(null);
+  const headingId = useId();
 
   useEffect(() => {
     return () => {
@@ -46,6 +52,7 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
     } catch {
       // Pointer capture can fail when the pointer is already gone.
     }
+    handle.setAttribute('data-panel-resize-active', '');
     document.body.setAttribute('data-panel-resizing', '');
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
@@ -67,6 +74,7 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
       } catch {
         // Capture may already be released.
       }
+      handle.removeAttribute('data-panel-resize-active');
       document.body.removeAttribute('data-panel-resizing');
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
@@ -82,24 +90,22 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
 
   const handleResizeKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
-      const step = event.shiftKey ? panel.keyboardStep * 4 : panel.keyboardStep;
       const current = rightPanelStore.getState().width;
+      const step = Math.max(1, Math.round(current * (event.shiftKey ? 0.05 : 0.01)));
       if (event.key === 'ArrowLeft') {
         event.preventDefault();
         setRightPanelWidth(current + step);
       } else if (event.key === 'ArrowRight') {
         event.preventDefault();
         setRightPanelWidth(current - step);
-      } else if (event.key === 'Home') {
-        event.preventDefault();
-        setRightPanelWidth(panel.minWidth);
-      } else if (event.key === 'End') {
-        event.preventDefault();
-        setRightPanelWidth(panel.maxWidth);
       }
     },
-    [panel.keyboardStep, panel.maxWidth, panel.minWidth],
+    [],
   );
+
+  const resetPanelWidth = useCallback(() => {
+    setRightPanelWidth(RIGHT_PANEL_DEFAULT_WIDTH);
+  }, []);
 
   if (!panel.isOpen) return null;
 
@@ -189,9 +195,13 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
         style={style}
         data-testid="right-panel"
         data-layout="full-height-right-panel"
+        data-f6-nav=""
         data-panel-tab={panel.activeTab}
-        aria-label="Session panel"
+        aria-labelledby={headingId}
       >
+        <h2 id={headingId} className="sr-only">
+          Session
+        </h2>
         <div
           role="separator"
           aria-orientation="vertical"
@@ -200,9 +210,10 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
           aria-valuemax={panel.maxWidth}
           aria-valuenow={panel.width}
           tabIndex={0}
-          title="Drag to resize"
+          data-panel-resize-handle=""
           onPointerDown={startResize}
           onKeyDown={handleResizeKeyDown}
+          onDoubleClick={resetPanelWidth}
           className="absolute inset-y-0 left-0 z-10 w-[4px] cursor-col-resize touch-none hover:bg-control-transparent-hover focus-visible:bg-control-transparent-hover focus-visible:outline-none"
         />
         <div className="flex h-11 shrink-0 items-center gap-1 border-b border-muted pr-1 pl-2">
@@ -227,7 +238,7 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
                       : 'text-muted hover:bg-control-transparent-hover hover:text-default'
                   }`}
                 >
-                  <RightPanelIcon name={TAB_ICONS[tab]} size={14} className="shrink-0" />
+                  <RightPanelIcon name={TAB_ICONS[tab]} size={16} className="shrink-0" />
                   <span className="truncate">{panel.tabLabels[tab]}</span>
                 </button>
               );
@@ -235,13 +246,13 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
           </div>
           <button
             type="button"
-            aria-label="Close panel"
-            title="Close panel"
+            aria-label="Close"
+            title="Close"
             data-testid="right-panel-close"
             onClick={handleClose}
             className="inline-flex size-7 shrink-0 items-center justify-center rounded-small text-muted hover:bg-control-transparent-hover hover:text-default"
           >
-            <RightPanelIcon name="close" size={14} />
+            <RightPanelIcon name="close" size={16} />
           </button>
         </div>
         <div

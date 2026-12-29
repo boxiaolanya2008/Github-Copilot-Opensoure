@@ -11,14 +11,14 @@ Tailwind 语义类与 CSS 变量（`border-muted`、`bg-control-transparent-sele
 |---|---|
 | `frontend/src/stores/rightPanelStore.ts` | `{ isOpen, activeTab, width }` 状态，`createPersistedStore` 持久化到 `localStorage['copilot:right-panel']`（version 1），宽度钳制 280–720，导出 `openRightPanel` / `closeRightPanel` / `toggleRightPanel` / `setRightPanelTab` / `setRightPanelWidth` / `clampRightPanelWidth` / `useRightPanelStore` |
 | `frontend/src/features/rightPanel/index.tsx` | 稳定导出契约：`RightPanel`、`RightPanelToggle`、`useRightPanel`、`useRightPanelContext`、`FilesTab`、`ChangesTab`、`TerminalTab`、`ContextTab`、`RightPanelEmptyState`、API 助手与 store 重导出 |
-| `frontend/src/features/rightPanel/RightPanel.tsx` | 面板壳：Tab 栏（Files / Changes / Terminal / Context）、关闭按钮、左侧拖拽手柄（pointer capture + `body[data-panel-resizing]`，键盘 `ArrowLeft/ArrowRight/Home/End`）、窄屏（`max-width: 900px`）固定浮层 + 遮罩 |
+| `frontend/src/features/rightPanel/RightPanel.tsx` | 面板壳：sr-only 标题 `Session`（`aria-labelledby`）+ `data-f6-nav`、Tab 栏（Files / Changes / Terminal / Context，`aria-label="Session panel tabs"`）、关闭按钮（`Close`）、左侧拖拽手柄（`aria-label="Resize session panel"`、`data-panel-resize-handle`、拖拽时 `data-panel-resize-active` + `body[data-panel-resizing]`、键盘 `ArrowLeft/ArrowRight` 按当前宽度 1%（Shift 5%）步进、双击恢复默认 420px）、窄屏（`max-width: 900px`）固定浮层 + 遮罩 |
 | `frontend/src/features/rightPanel/RightPanelToggle.tsx` | 标题栏按钮：`aria-label="Toggle panel"`、`aria-pressed`、`data-testid="review-panel-toggle"`，可选 `tab` 在打开时激活指定 Tab |
 | `frontend/src/features/rightPanel/useRightPanel.ts` | 订阅 store 并暴露 `tabs`、`tabLabels`、`minWidth/maxWidth`、`keyboardStep`、`isNarrow`（`matchMedia`）与操作函数 |
 | `frontend/src/features/rightPanel/useRightPanelContext.ts` | 解析会话 → 工作区 → 账户；监听 `accounts_changed` / `accounts_list` / `account_login_succeeded` 事件刷新账户 |
 | `frontend/src/features/rightPanel/rightPanelApi.ts` | 命令封装与响应归一化（兼容新旧命令名与参数拼写 `workspace_id`/`workspaceId`） |
 | `frontend/src/features/rightPanel/FilesTab.tsx` | 真实文件浏览：目录树组合 `@/features/viewers` 的 `FileTree`（`workspaceId` 懒加载 `workspaces.list_files`，展开子目录、选中文件）；代码/文本文件用 `CodeFileViewer`（语法高亮、Ctrl+S/保存按钮经 `workspaces.write_file` 写回、二进制/>2MB 保护、加载/错误态）；Markdown 文件用 `MarkdownView`（`@/features/markdown`）只读预览（二进制/截断提示 + 重试）；工作区路径栏 + 刷新（重挂载树与查看器）；文件区高 `h-52`，查看器占剩余空间 |
 | `frontend/src/features/rightPanel/ChangesTab.tsx` | 真实 Git 变更列表（状态徽标 A/M/D/R/U/C、`+`/`−` 统计、总计与分支、刷新）；选中文件探测真实 diff 文档命令并挂载 `DiffViewer`，失败时回退到 `workspaces.file_diff` 的简单 unified diff 渲染 |
-| `frontend/src/features/rightPanel/TerminalTab.tsx` | 无工作区时空态；有工作区时挂载 `@/features/terminal` 的 `TerminalPane`（`workspaceId` + `cwd = workspace.path`） |
+| `frontend/src/features/rightPanel/TerminalTab.tsx` | 无工作区时空态；有工作区时挂载 `@/features/terminal` 的 `TerminalPane`（`workspaceId` + `cwd = workspace.path`，`shouldAutoFocus={isActive}` 与原版一致） |
 | `frontend/src/features/rightPanel/ContextTab.tsx` | Session / Workspace / Model / Environment / Account 五个信息分区与真实空态（未配置模型 → 引导 Settings；未登录 → Connect GitHub） |
 | `frontend/src/features/rightPanel/EmptyState.tsx` | 通用真实空态组件与 `RIGHT_PANEL_ACTION_CLASS` 按钮样式 |
 | `frontend/src/features/rightPanel/icons.tsx` | 16px 描边图标（panel/files/changes/terminal/context/close/refresh/folder/file/branch/workspace/account/model…） |
@@ -33,7 +33,7 @@ interface RightPanelState { isOpen: boolean; activeTab: RightPanelTab; width: nu
 
 - 持久化键 `copilot:right-panel`，仅保存三个字段；读取时校验类型并重新钳制宽度，损坏数据回退默认值。
 - 默认 `{ isOpen: false, activeTab: 'files', width: 420 }`；`setRightPanelTab` 会同时打开面板。
-- 宽度范围 `RIGHT_PANEL_MIN_WIDTH = 280` 到 `RIGHT_PANEL_MAX_WIDTH = 720`；拖拽与键盘步长 16px（Shift ×4）。
+- 宽度范围 `RIGHT_PANEL_MIN_WIDTH = 280` 到 `RIGHT_PANEL_MAX_WIDTH = 720`；拖拽按像素调整，键盘步长为当前宽度的 1%（Shift 5%，对应原版 resize 分隔条的 0.01/0.05 比例步长），双击手柄恢复到 `RIGHT_PANEL_DEFAULT_WIDTH = 420`。
 - 窄屏阈值 `RIGHT_PANEL_NARROW_QUERY = '(max-width: 900px)'`：面板以 `fixed` 右侧浮层渲染（宽度 `min(100vw, width)`），
   带遮罩点击关闭；宽屏下作为 flex 行内的固定宽度列（`shrink-0`）。
 

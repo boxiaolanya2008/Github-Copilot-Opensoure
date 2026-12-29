@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { onServerEvent, onSocketStatus } from '@/protocol/client';
+import { Spinner } from '@/components/ui/Spinner';
 import {
   TERMINAL_DEFAULT_COLS,
   TERMINAL_DEFAULT_ROWS,
@@ -49,6 +50,7 @@ export interface TerminalPaneProps {
   readOnly?: boolean;
   command?: string;
   env?: Record<string, string>;
+  isWorkspaceProvisioning?: boolean;
   onSessionStart?: () => void;
   onSessionExit?: (exitCode: number | null) => void;
   onShellExit?: () => void;
@@ -82,6 +84,10 @@ const TERMINAL_BACKGROUND = 'var(--terminal-background, var(--background-color-s
 const TERMINAL_FOREGROUND = 'var(--terminal-foreground, var(--text-color-default, #1f2328))';
 const TERMINAL_CURSOR = 'var(--terminal-cursor, currentColor)';
 const SHELL_ENDED_NOTICE = '\r\n\x1b[2mShell session ended.\x1b[0m\r\n';
+const LOADING_MESSAGE = 'Setting up session…';
+const UNAVAILABLE_TITLE = 'Terminal unavailable';
+const UNAVAILABLE_DESCRIPTION = 'Repository path unavailable.';
+const START_FAILED_TITLE = 'Terminal failed to start';
 const CHAR_WIDTH_PX = TERMINAL_FONT_SIZE_PX * 0.6;
 const LINE_HEIGHT_PX = TERMINAL_FONT_SIZE_PX * TERMINAL_LINE_HEIGHT;
 
@@ -136,6 +142,34 @@ function renderLine(cells: TerminalCell[], cursorCol: number | null): ReactNode[
   ));
 }
 
+function TerminalMessage({
+  title,
+  description,
+  loading,
+}: {
+  title: string;
+  description?: string;
+  loading?: boolean;
+}) {
+  return (
+    <div className="flex h-full items-center justify-center">
+      <div className="flex min-h-40 w-full max-w-2xl flex-col items-center justify-center px-4 py-6 text-center text-muted">
+        {loading ? (
+          <div className="mb-2 flex justify-center text-muted/70">
+            <Spinner size="small" srText={null} />
+          </div>
+        ) : null}
+        <div className="text-body-medium font-semibold text-default">{title}</div>
+        {description ? (
+          <div className="mt-1 text-body-ui text-muted" data-selectable="true">
+            {description}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function measureTerminal(element: HTMLElement): { cols: number; rows: number } {
   const cols = clampTerminalCols(Math.floor(element.clientWidth / CHAR_WIDTH_PX));
   const rows = clampTerminalRows(Math.floor(element.clientHeight / LINE_HEIGHT_PX));
@@ -153,21 +187,30 @@ export function TerminalPane({
   readOnly,
   command,
   env,
+  isWorkspaceProvisioning,
   onSessionStart,
   onSessionExit,
   onShellExit,
 }: TerminalPaneProps) {
   const generatedId = useId();
   const resolvedTerminalId = terminalId ?? `terminal-${generatedId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const active = isActive !== false;
+  const autoFocus = shouldAutoFocus ?? active;
   const fontFamilySetting = useTerminalSettings((state) => state.fontFamily);
-  const fontFamily = resolveTerminalFontFamily(fontFamilySetting);
+  const installedFonts = useTerminalSettings((state) => state.installedFonts);
+  const fontLoadComplete = useTerminalSettings((state) => state.fontLoadComplete);
+  const fontFamily = resolveTerminalFontFamily(fontFamilySetting, {
+    availableFonts: installedFonts,
+    requireInstalledMatch: fontLoadComplete,
+  });
+  const hasPath = (cwd ?? '').trim().length > 0 || Boolean(workspaceId);
 
   const bufferRef = useRef<TerminalBuffer | null>(null);
   if (!bufferRef.current) bufferRef.current = new TerminalBuffer();
   const [snapshot, setSnapshot] = useState<TerminalSnapshot>(() => bufferRef.current!.snapshot());
-  const [spawning, setSpawning] = useState(true);
   const [failure, setFailure] = useState<TerminalFailure | null>(null);
   const [writeError, setWriteError] = useState<string | null>(null);
+  const [linkModifierPressed, setLinkModifierPressed] = useState(false);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -177,22 +220,22 @@ export function TerminalPane({
   const colsRef = useRef(TERMINAL_DEFAULT_COLS);
   const rowsRef = useRef(TERMINAL_DEFAULT_ROWS);
   const envRef = useRef(env);
-  const shouldAutoFocusRef = useRef(shouldAutoFocus !== false);
+  const shouldAutoFocusRef = useRef(autoFocus);
   const callbacksRef = useRef({ onSessionStart, onSessionExit, onShellExit });
   const handleExitRef = useRef<(exitCode: number | null) => void>(() => {});
 
   envRef.current = env;
-  shouldAutoFocusRef.current = shouldAutoFocus !== false;
+  shouldAutoFocusRef.current = autoFocus;
   callbacksRef.current = { onSessionStart, onSessionExit, onShellExit };
 
   useEffect(() => {
+    if (!hasPath) return;
     const buffer = bufferRef.current!;
     let cancelled = false;
     buffer.reset();
     setSnapshot(buffer.snapshot());
     setFailure(null);
     setWriteError(null);
-    setSpawning(true);
     exitedRef.current = false;
     aliveRef.current = false;
     ptyIdRef.current = null;
@@ -241,7 +284,6 @@ export function TerminalPane({
         buffer.reset();
         buffer.write(result.initialOutput);
         setSnapshot(buffer.snapshot());
-        setSpawning(false);
         callbacksRef.current.onSessionStart?.();
         void resizeTerminalSession(result.ptyId, colsRef.current, rowsRef.current).catch(() => {});
         void subscribeTerminalSession(result.ptyId)
@@ -258,10 +300,9 @@ export function TerminalPane({
       .catch((error: unknown) => {
         if (cancelled) return;
         setFailure({
-          title: 'Terminal failed to start',
+          title: START_FAILED_TITLE,
           description: error instanceof Error ? error.message : String(error),
         });
-        setSpawning(false);
       });
 
     return () => {
@@ -272,7 +313,7 @@ export function TerminalPane({
       aliveRef.current = false;
       if (ptyId) void killTerminalSession(ptyId).catch(() => {});
     };
-  }, [resolvedTerminalId, workspaceId, cwd, sessionId, command]);
+  }, [hasPath, resolvedTerminalId, workspaceId, cwd, sessionId, command]);
 
   useEffect(() => {
     return onSocketStatus((status) => {
@@ -313,10 +354,30 @@ export function TerminalPane({
   }, [snapshot]);
 
   useEffect(() => {
-    if (isActive === false) return;
-    if (shouldAutoFocus === false) return;
+    if (!active || !autoFocus) return;
     containerRef.current?.focus();
-  }, [isActive, shouldAutoFocus, focusRequestKey]);
+  }, [active, autoFocus, focusRequestKey]);
+
+  useEffect(() => {
+    const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent);
+    const isModifier = (event: globalThis.KeyboardEvent) =>
+      event.key === (isMac ? 'Meta' : 'Control') || (isMac ? event.metaKey : event.ctrlKey);
+    const handleModifierKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (isModifier(event)) setLinkModifierPressed(true);
+    };
+    const handleModifierKeyUp = (event: globalThis.KeyboardEvent) => {
+      if (!isModifier(event)) setLinkModifierPressed(false);
+    };
+    const handleWindowBlur = () => setLinkModifierPressed(false);
+    window.addEventListener('keydown', handleModifierKeyDown, true);
+    window.addEventListener('keyup', handleModifierKeyUp, true);
+    window.addEventListener('blur', handleWindowBlur);
+    return () => {
+      window.removeEventListener('keydown', handleModifierKeyDown, true);
+      window.removeEventListener('keyup', handleModifierKeyUp, true);
+      window.removeEventListener('blur', handleWindowBlur);
+    };
+  }, []);
 
   const sendInput = (data: string) => {
     const ptyId = ptyIdRef.current;
@@ -364,22 +425,24 @@ export function TerminalPane({
     containerRef.current?.focus();
   };
 
+  if (!hasPath) {
+    if (isWorkspaceProvisioning === true && active) {
+      return <TerminalMessage title={LOADING_MESSAGE} loading />;
+    }
+    return <TerminalMessage title={UNAVAILABLE_TITLE} description={UNAVAILABLE_DESCRIPTION} />;
+  }
+
+  const linkOpenModifier = active && linkModifierPressed ? 'pressed' : 'released';
+
   return (
     <>
-      {failure ? (
-        <div className="flex h-full items-center justify-center">
-          <div>
-            <div>{failure.title}</div>
-            <div data-selectable="true">{failure.description}</div>
-          </div>
-        </div>
-      ) : null}
+      {failure ? <TerminalMessage title={failure.title} description={failure.description} /> : null}
       <div
         hidden={failure !== null}
         className="relative h-full w-full p-3"
         data-terminal-id={resolvedTerminalId}
-        data-link-open-modifier="released"
-        style={{ backgroundColor: TERMINAL_BACKGROUND, color: TERMINAL_FOREGROUND, fontFamily }}
+        data-link-open-modifier={linkOpenModifier}
+        style={{ backgroundColor: TERMINAL_BACKGROUND, fontFamily }}
       >
         <div
           ref={containerRef}
@@ -393,9 +456,6 @@ export function TerminalPane({
           onMouseDown={handleMouseDown}
           style={{ outline: 'none', cursor: 'text' }}
         >
-          {spawning ? (
-            <div className="flex h-full items-center justify-center">Setting up session…</div>
-          ) : null}
           {writeError ? (
             <div
               role="alert"
@@ -407,7 +467,7 @@ export function TerminalPane({
           ) : null}
           <div
             className="xterm allow-transparency"
-            style={{ height: '100%', width: '100%', display: spawning ? 'none' : 'block' }}
+            style={{ height: '100%', width: '100%', color: TERMINAL_FOREGROUND }}
           >
             <div ref={viewportRef} className="xterm-viewport">
               <div className="xterm-screen">

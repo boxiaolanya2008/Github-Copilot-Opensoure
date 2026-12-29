@@ -8,9 +8,10 @@ export {
   setTerminalFontFamily,
   setTerminalWebglEnabled,
   resolveTerminalFontFamily,
+  isTerminalFontAvailable,
   useTerminalSettings,
 } from './terminalSettingsStore';
-export type { TerminalSettingsState } from './terminalSettingsStore';
+export type { ResolveTerminalFontOptions, TerminalSettingsState } from './terminalSettingsStore';
 export {
   attachTerminalListener,
   decodeTerminalOutputData,

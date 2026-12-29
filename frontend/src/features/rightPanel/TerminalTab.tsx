@@ -47,7 +47,7 @@ export function TerminalTab({ workspace, isActive, signedIn, contextLoading, con
         workspaceId={workspace.id}
         cwd={workspace.path ?? workspace.displayPath ?? undefined}
         isActive={isActive}
-        shouldAutoFocus
+        shouldAutoFocus={isActive}
       />
     </div>
   );
