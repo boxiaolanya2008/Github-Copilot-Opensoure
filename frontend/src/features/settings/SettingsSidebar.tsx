@@ -1,0 +1,113 @@
+import { useMemo, useState } from 'react';
+import { SETTINGS_TABS, SETTINGS_SECTION_META, type SettingsTabMeta } from '@shared/domain/settings';
+import { CloseIcon, SearchIcon, SettingsTabIcon } from './SettingsIcons';
+
+export interface SettingsSidebarProps {
+  activeTab: string;
+  onSelectTab: (tab: string) => void;
+  onSkipToContent: () => void;
+}
+
+function matchesQuery(tab: SettingsTabMeta, query: string): boolean {
+  if (!query) return true;
+  const tokens = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const haystack = [
+    tab.label,
+    tab.keywords,
+    ...tab.sectionIds.flatMap((id) => {
+      const meta = SETTINGS_SECTION_META[id];
+      return meta ? [meta.title, meta.description ?? ''] : [];
+    }),
+  ]
+    .join(' ')
+    .toLowerCase();
+  return tokens.every((token) => haystack.includes(token));
+}
+
+export function SettingsSidebar({ activeTab, onSelectTab, onSkipToContent }: SettingsSidebarProps) {
+  const [query, setQuery] = useState('');
+  const visibleTabs = useMemo(() => SETTINGS_TABS.filter((tab) => matchesQuery(tab, query)), [query]);
+
+  return (
+    <nav aria-label="Settings" className="flex w-[240px] shrink-0 flex-col border-r border-muted pt-3 select-none">
+      <div className="px-3 pb-3">
+        <div className="relative">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2 top-1/2 z-10 flex size-5 -translate-y-1/2 items-center justify-center text-muted"
+          >
+            <SearchIcon size={16} />
+          </span>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search settings…"
+            aria-label="Search settings"
+            role="searchbox"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            className="w-full rounded-medium border border-control-rest bg-default py-1.5 pr-8 pl-[34px] text-body-ui text-default placeholder:text-control-placeholder focus:outline-borderColor-accent-emphasis focus:outline-2 focus:-outline-offset-1"
+          />
+          {query && (
+            <button
+              type="button"
+              className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center justify-center rounded-full p-0.5 text-muted transition-colors hover:bg-control-transparent-hover hover:text-default"
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+            >
+              <CloseIcon size={14} />
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="relative">
+        <button
+          type="button"
+          onClick={onSkipToContent}
+          className="sr-only !absolute focus-visible:not-sr-only focus-visible:inset-x-3 focus-visible:top-0 focus-visible:border focus-visible:border-muted focus-visible:bg-overlay focus-visible:px-2 focus-visible:py-1.5 focus-visible:shadow-medium"
+        >
+          Skip to settings content
+        </button>
+      </div>
+      <ul
+        role="listbox"
+        aria-label="Settings"
+        className="flex-1 space-y-0.5 overflow-y-auto px-2 pb-4"
+      >
+        {visibleTabs.map((tab) => {
+          const active = tab.tab === activeTab;
+          const Icon = SettingsTabIcon[tab.tab as keyof typeof SettingsTabIcon];
+          return (
+            <li key={tab.tab} role="presentation">
+              <button
+                type="button"
+                role="option"
+                aria-selected={active}
+                aria-current={active ? 'true' : undefined}
+                onClick={() => onSelectTab(tab.tab)}
+                className={`flex w-full items-center gap-2 rounded-medium px-2 py-1.5 text-left text-body-ui transition-colors ${
+                  active
+                    ? 'bg-control-transparent-selected text-default'
+                    : 'text-default hover:bg-control-transparent-hover'
+                } focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default`}
+              >
+                <span className={`flex shrink-0 items-center ${active ? 'text-default' : 'text-muted'}`}>
+                  {Icon ? <Icon size={16} /> : null}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{tab.label}</span>
+                {tab.badge && (
+                  <span className="shrink-0 rounded-full bg-muted px-1.5 py-px text-caption text-muted">{tab.badge}</span>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+export default SettingsSidebar;

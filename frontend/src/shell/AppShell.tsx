@@ -1,0 +1,175 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import { cx } from '@/lib/utils';
+import { Sidebar } from './Sidebar';
+import { sidebarActions, useSidebarStore } from './sidebarStore';
+import { useSidebarData } from './useSidebarData';
+import { WorkspaceHeader } from './WorkspaceHeader';
+
+function applyDefaultDocumentChrome(): void {
+  const html = document.documentElement;
+  if (html.hasAttribute('data-color-mode')) return;
+  html.setAttribute('data-visual-refresh', '');
+  html.setAttribute('data-theme-source', 'github');
+  html.setAttribute('data-color-mode', 'light');
+  html.setAttribute('data-light-theme', 'light');
+  html.setAttribute('data-theme-tone', 'light');
+  html.setAttribute('data-platform', 'windows');
+  html.setAttribute('data-windows-custom-titlebar', '');
+  html.setAttribute('data-highlight-origin', 'pointer');
+  html.setAttribute('data-motion-preference', 'system');
+  html.style.colorScheme = 'light';
+}
+
+function removeStartupLoader(): void {
+  document.getElementById('startup-loader')?.remove();
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+}
+
+export interface AppShellProps {
+  children: ReactNode;
+}
+
+export function AppShell({ children }: AppShellProps) {
+  const { pathname } = useLocation();
+  const collapsed = useSidebarStore((state) => state.collapsed);
+  const width = useSidebarStore((state) => state.width);
+  const resizing = useSidebarStore((state) => state.resizing);
+  const sidebarData = useSidebarData();
+  const onboarding = pathname === '/onboarding';
+  const workspaceId = /^\/workspaces\/([^/]+)/.exec(pathname)?.[1] ?? null;
+  const pageContentRef = useRef<HTMLDivElement | null>(null);
+  const [pageRendersWorkspaceHeader, setPageRendersWorkspaceHeader] = useState(false);
+
+  useLayoutEffect(() => {
+    const container = pageContentRef.current;
+    if (!container || !workspaceId) {
+      setPageRendersWorkspaceHeader(false);
+      return;
+    }
+    const check = () => {
+      setPageRendersWorkspaceHeader(container.querySelector('[data-testid="workspace-header"]') !== null);
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(container, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [workspaceId, pathname]);
+
+  useLayoutEffect(() => {
+    applyDefaultDocumentChrome();
+    removeStartupLoader();
+  }, []);
+
+  useEffect(() => {
+    removeStartupLoader();
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'b') {
+        if (isEditableTarget(event.target)) return;
+        event.preventDefault();
+        sidebarActions.toggleCollapsed();
+      }
+    };
+    const onToggleSidebar = () => {
+      sidebarActions.toggleCollapsed();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('copilot:toggle-sidebar', onToggleSidebar);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('copilot:toggle-sidebar', onToggleSidebar);
+    };
+  }, []);
+
+  const activeWorkspaceTitle = useMemo(() => {
+    if (!workspaceId) return null;
+    for (const group of sidebarData.groups) {
+      const match = group.workspaces.find((workspace) => workspace.id === workspaceId);
+      if (match) return match.title;
+    }
+    return null;
+  }, [sidebarData.groups, workspaceId]);
+
+  const handleRun = useCallback(() => {
+    if (!workspaceId) return;
+    window.dispatchEvent(new CustomEvent('copilot:workspace-run', { detail: { workspaceId } }));
+  }, [workspaceId]);
+
+  if (onboarding) {
+    return (
+      <div className="h-screen min-h-0">
+        <div className="h-full min-h-0" data-window-chrome-content="true">
+          {children}
+        </div>
+      </div>
+    );
+  }
+
+  const shellStyle = {
+    '--sidebar-expanded-width': `${width}px`,
+    '--sidebar-settled-width': `${width}px`,
+  } as CSSProperties;
+
+  return (
+    <div className="h-screen min-h-0">
+      <div className="h-full min-h-0" data-window-chrome-content="true">
+        <div className="contents">
+          <div className="h-full">
+            <div
+              className={cx('app-layout-shell grid h-full grid-rows-[minmax(0,1fr)] bg-default text-default')}
+              data-sidebar-collapsed={collapsed ? '' : undefined}
+              data-sidebar-resizing={resizing ? '' : undefined}
+              style={shellStyle}
+            >
+              <div
+                data-testid="app-sidebar-reveal"
+                data-app-sidebar-reveal=""
+                className="col-start-1 row-start-1 h-full min-w-0"
+              >
+                <Sidebar projects={sidebarData.projects} user={sidebarData.user} repositoryNames={sidebarData.repositoryNames} />
+              </div>
+              <main
+                className="col-start-2 row-start-1 z-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+                data-app-shell-main="true"
+                data-f6-nav=""
+                tabIndex={-1}
+              >
+                <div className="contents" data-app-shell-banner="true" />
+                <div className="min-h-0 flex-1">
+                  {workspaceId && !pageRendersWorkspaceHeader ? (
+                    <div className="relative flex h-full min-h-0 flex-col">
+                      <WorkspaceHeader
+                        workspaceId={workspaceId}
+                        title={activeWorkspaceTitle ?? 'New session'}
+                        onRun={handleRun}
+                      />
+                      <div
+                        ref={pageContentRef}
+                        className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+                      >
+                        {children}
+                      </div>
+                    </div>
+                  ) : (
+                    <div ref={pageContentRef} className="h-full min-h-0">
+                      {children}
+                    </div>
+                  )}
+                </div>
+              </main>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

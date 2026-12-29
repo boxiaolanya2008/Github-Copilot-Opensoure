@@ -1,0 +1,543 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import {
+  SESSION_COLLECTION,
+  SESSION_COMMANDS,
+  SESSION_EVENTS,
+  SESSION_READ_STATES_KV_KEY,
+  SESSION_READ_VISIBILITY_KV_KEY,
+  isRecord,
+  normalizeSessionRecord,
+  sortSessionsByUpdatedAt,
+  type AbortSessionResponse,
+  type ArchiveSessionResponse,
+  type CreateSessionResponse,
+  type DeleteSessionResponse,
+  type ForkSessionResponse,
+  type GetSessionResponse,
+  type RenameSessionResponse,
+  type SessionReadState,
+  type SessionReadStatesResponse,
+  type SessionMessageRecord,
+  type SessionMessagesResponse,
+  type SessionRecord,
+  type SessionStateResponse,
+  type SetSessionReadStateResponse,
+  type SetSessionReadStatesResponse,
+} from '../../../shared/src/domain/sessions';
+import {
+  getRecord,
+  listRecords,
+  readKv,
+  upsertRecord,
+  writeKv,
+} from '../db';
+import type { CommandRegistry } from '../registry';
+
+interface SessionCommandDeps {
+  db: DatabaseSync;
+  broadcast: (payload: unknown) => void;
+}
+
+function sessionError(message: string, code: string): Error & { code: string } {
+  const error = new Error(message) as Error & { code: string };
+  error.code = code;
+  return error;
+}
+
+function readSessionId(params: Record<string, unknown>): string {
+  const candidate = params.session_id ?? params.sessionId ?? params.chatId ?? params.chat_id ?? params.id;
+  if (typeof candidate !== 'string' || candidate.trim().length === 0) {
+    throw sessionError('session_id is required', 'invalid_params');
+  }
+  return candidate.trim();
+}
+
+function readReadStates(db: DatabaseSync): Record<string, SessionReadState> {
+  const stored = readKv<Record<string, SessionReadState>>(db, SESSION_READ_STATES_KV_KEY, {});
+  if (!isRecord(stored)) return {};
+  const states: Record<string, SessionReadState> = {};
+  for (const [sessionId, state] of Object.entries(stored)) {
+    if (!isRecord(state)) continue;
+    if (typeof state.session_id !== 'string' || typeof state.is_read !== 'boolean') continue;
+    states[sessionId] = {
+      session_id: state.session_id,
+      is_read: state.is_read,
+      ...(typeof state.host_id === 'string' ? { host_id: state.host_id } : {}),
+      ...(typeof state.updated_at === 'string' ? { updated_at: state.updated_at } : {}),
+    };
+  }
+  return states;
+}
+
+function writeReadStates(db: DatabaseSync, states: Record<string, SessionReadState>): void {
+  writeKv(db, SESSION_READ_STATES_KV_KEY, states);
+}
+
+function readVisibility(db: DatabaseSync): Set<string> {
+  const stored = readKv<unknown>(db, SESSION_READ_VISIBILITY_KV_KEY, []);
+  if (!Array.isArray(stored)) return new Set();
+  return new Set(stored.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0));
+}
+
+function loadSessions(db: DatabaseSync): SessionRecord[] {
+  const now = new Date().toISOString();
+  const records = listRecords<unknown>(db, SESSION_COLLECTION);
+  const sessions: SessionRecord[] = [];
+  for (const record of records) {
+    const normalized = normalizeSessionRecord(record, now);
+    if (normalized) sessions.push(normalized);
+  }
+  return sessions;
+}
+
+function sessionWithReadState(session: SessionRecord, states: Record<string, SessionReadState>): SessionRecord {
+  const state = states[session.id];
+  if (!state) return session;
+  const next: SessionRecord = { ...session, hasUnread: !state.is_read };
+  if (state.is_read) {
+    delete next.unreadSource;
+    delete next.agentMergeUnreadIsBackground;
+    delete next.agentMergeUnreadIsCoordination;
+  }
+  return next;
+}
+
+function loadSession(db: DatabaseSync, sessionId: string): SessionRecord | null {
+  const raw = getRecord<unknown>(db, SESSION_COLLECTION, sessionId);
+  return raw === undefined ? null : normalizeSessionRecord(raw);
+}
+
+function saveSession(db: DatabaseSync, session: SessionRecord): void {
+  upsertRecord(db, SESSION_COLLECTION, session.id, session);
+}
+
+function deleteReadState(db: DatabaseSync, sessionId: string): void {
+  const states = readReadStates(db);
+  if (!(sessionId in states)) return;
+  delete states[sessionId];
+  writeReadStates(db, states);
+}
+
+function patchSession(db: DatabaseSync, session: SessionRecord, patch: Partial<SessionRecord>): SessionRecord {
+  const updated: SessionRecord = { ...session, ...patch, updatedAt: new Date().toISOString() };
+  saveSession(db, updated);
+  return updated;
+}
+
+function readStatesList(db: DatabaseSync, sessions: SessionRecord[]): SessionReadState[] {
+  const states = readReadStates(db);
+  return sessions.map((session) => {
+    const state = states[session.id];
+    if (state) return state;
+    return { session_id: session.id, is_read: session.hasUnread !== true, host_id: 'local' };
+  });
+}
+
+
+const MESSAGE_COLLECTIONS = ['messages', 'session_messages'] as const;
+
+function normalizeMessageContent(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value === null || value === undefined) return '';
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function normalizeSessionMessage(raw: unknown, sessionId: string, index: number): SessionMessageRecord | null {
+  if (!isRecord(raw)) return null;
+  const rawSessionId = raw.sessionId ?? raw.session_id;
+  if (typeof rawSessionId === 'string' && rawSessionId.length > 0 && rawSessionId !== sessionId) return null;
+  const kind = typeof raw.kind === 'string' && raw.kind.length > 0 ? raw.kind : typeof raw.messageKind === 'string' ? raw.messageKind : undefined;
+  const rawRole = typeof raw.role === 'string' && raw.role.length > 0 ? raw.role : undefined;
+  const role = rawRole ?? (kind === 'tool_call' || kind === 'tool_result' ? 'tool' : 'assistant');
+  const idRaw = raw.id ?? raw.messageId ?? raw.message_id ?? raw.toolCallId ?? raw.tool_call_id;
+  const id = typeof idRaw === 'string' && idRaw.length > 0 ? idRaw : `${sessionId}:${index}`;
+  const createdAtRaw = raw.createdAt ?? raw.created_at ?? raw.timestamp;
+  const createdAt = typeof createdAtRaw === 'string' && createdAtRaw.length > 0 ? createdAtRaw : '';
+  const toolNameRaw = raw.toolName ?? raw.tool_name ?? raw.name;
+  const toolCallIdRaw = raw.toolCallId ?? raw.tool_call_id;
+  const statusRaw = raw.status ?? raw.state;
+  const modelIdRaw = raw.modelId ?? raw.model_id;
+  const message: SessionMessageRecord = {
+    id,
+    sessionId,
+    role,
+    content: normalizeMessageContent(raw.content ?? raw.text ?? raw.message),
+    kind: kind ?? (role === 'tool' ? 'tool_call' : 'text'),
+    createdAt,
+  };
+  if (typeof toolNameRaw === 'string' && toolNameRaw.length > 0) message.toolName = toolNameRaw;
+  if (typeof toolCallIdRaw === 'string' && toolCallIdRaw.length > 0) message.toolCallId = toolCallIdRaw;
+  if (raw.arguments !== undefined) message.arguments = raw.arguments;
+  if (raw.result !== undefined) message.result = raw.result;
+  if (typeof raw.success === 'boolean') message.success = raw.success;
+  if (typeof statusRaw === 'string' && statusRaw.length > 0) message.status = statusRaw;
+  if (typeof modelIdRaw === 'string' && modelIdRaw.length > 0) message.modelId = modelIdRaw;
+  if (Array.isArray(raw.attachments)) message.attachments = raw.attachments;
+  return message;
+}
+
+function loadSessionMessages(db: DatabaseSync, sessionId: string): SessionMessageRecord[] {
+  const byId = new Map<string, SessionMessageRecord>();
+  let index = 0;
+  for (const collection of MESSAGE_COLLECTIONS) {
+    for (const raw of listRecords<unknown>(db, collection)) {
+      const message = normalizeSessionMessage(raw, sessionId, index);
+      index += 1;
+      if (!message) continue;
+      if (!byId.has(message.id)) byId.set(message.id, message);
+    }
+  }
+  return [...byId.values()].sort((left, right) => {
+    const byTime = left.createdAt.localeCompare(right.createdAt);
+    return byTime !== 0 ? byTime : left.id.localeCompare(right.id);
+  });
+}
+
+export function registerCommands(registry: CommandRegistry, deps: SessionCommandDeps): void {
+  const { db, broadcast } = deps;
+
+  const register = (type: string, handler: (params: Record<string, unknown>) => unknown): void => {
+    if (registry.has(type)) return;
+    registry.register(type, (params) => handler(params));
+  };
+
+  const broadcastSessionEvent = (sessionId: string, eventType: string, data?: Record<string, unknown>): void => {
+    broadcast({
+      type: SESSION_EVENTS.event,
+      session_id: sessionId,
+      event: { type: eventType, ...(data ? { data } : {}) },
+    });
+  };
+
+  const listHandler = (params: Record<string, unknown>): SessionReadStatesResponse & { sessions: SessionRecord[] } => {
+    const states = readReadStates(db);
+    let sessions = loadSessions(db).map((session) => sessionWithReadState(session, states));
+    if (params.include_archived === false) {
+      sessions = sessions.filter((session) => session.archivedAt == null);
+    }
+    const sessionType = typeof params.session_type === 'string' ? params.session_type : undefined;
+    if (sessionType) sessions = sessions.filter((session) => session.sessionType === sessionType);
+    return { sessions: sortSessionsByUpdatedAt(sessions), states: readStatesList(db, sessions) };
+  };
+
+  register(SESSION_COMMANDS.listGeneralChatSessions, (params) => listHandler(params));
+  register(SESSION_COMMANDS.listSessions, (params) => listHandler(params));
+
+  register(SESSION_COMMANDS.getSession, (params): GetSessionResponse => {
+    const sessionId = readSessionId(params);
+    const session = loadSession(db, sessionId);
+    if (!session) return { session: null };
+    return { session: sessionWithReadState(session, readReadStates(db)) };
+  });
+
+  register(SESSION_COMMANDS.getSessionState, (params): SessionStateResponse => {
+    const sessionId = readSessionId(params);
+    const session = loadSession(db, sessionId);
+    const withRead = session ? sessionWithReadState(session, readReadStates(db)) : null;
+    return {
+      session_id: sessionId,
+      status: withRead?.status ?? 'idle',
+      is_running: withRead?.isRunning === true,
+      runtime_connected: withRead?.runtimeConnected === true,
+      session: withRead,
+    };
+  });
+
+  register(SESSION_COMMANDS.createSession, (params): CreateSessionResponse => {
+    const now = new Date().toISOString();
+    const id = randomUUID();
+    const cwd = typeof params.cwd === 'string' ? params.cwd : '';
+    const sessionTypeRaw = params.session_type ?? params.sessionType;
+    const sessionType = typeof sessionTypeRaw === 'string' && sessionTypeRaw.length > 0 ? sessionTypeRaw : 'general_chat';
+    const executionLocation = typeof params.execution_location === 'string' ? params.execution_location : 'local';
+    const workspaceId =
+      typeof params.workspace_id === 'string'
+        ? params.workspace_id
+        : typeof params.workspaceId === 'string'
+          ? params.workspaceId
+          : undefined;
+    const title = typeof params.title === 'string' && params.title.trim().length > 0 ? params.title.trim() : undefined;
+
+    const session: SessionRecord = {
+      id,
+      ...(title !== undefined ? { title } : {}),
+      cwd,
+      createdAt: now,
+      updatedAt: now,
+      sessionType,
+      executionLocation,
+      ...(workspaceId ? { workspaceId } : {}),
+      ...(typeof params.repository_id === 'string' ? { repositoryId: params.repository_id } : {}),
+      ...(typeof params.model === 'string' ? { model: params.model } : {}),
+      ...(typeof params.model_id === 'string' ? { modelId: params.model_id } : {}),
+      status: 'idle',
+      isRunning: false,
+      isLoading: false,
+      hasUnread: false,
+      pinned: false,
+      archivedAt: null,
+      currentMode: 'interactive',
+    };
+    saveSession(db, session);
+
+    const requestId =
+      typeof params.request_id === 'string'
+        ? params.request_id
+        : typeof params.client_request_id === 'string'
+          ? params.client_request_id
+          : undefined;
+    broadcast({
+      type: SESSION_EVENTS.created,
+      session_id: id,
+      session,
+      ...(workspaceId ? { workspace_id: workspaceId } : {}),
+      ...(requestId ? { request_id: requestId } : {}),
+    });
+    broadcastSessionEvent(id, 'session.created');
+    return { session_id: id, session };
+  });
+
+  register(SESSION_COMMANDS.deleteSession, (params): DeleteSessionResponse => {
+    const sessionId = readSessionId(params);
+    const existing = loadSession(db, sessionId);
+    if (existing) {
+      db.prepare('DELETE FROM records WHERE collection = ? AND id = ?').run(SESSION_COLLECTION, sessionId);
+      deleteReadState(db, sessionId);
+      const visibility = readVisibility(db);
+      if (visibility.delete(sessionId)) writeKv(db, SESSION_READ_VISIBILITY_KV_KEY, [...visibility]);
+    }
+    const forkedChildren = loadSessions(db).filter((session) => session.forkedFromSessionId === sessionId);
+    for (const child of forkedChildren) {
+      patchSession(db, child, { forkedFromSessionId: undefined });
+    }
+    broadcast({ type: SESSION_EVENTS.deleted, session_id: sessionId, deletion_pending: false });
+    broadcast({ type: SESSION_EVENTS.deletionSucceeded, session_id: sessionId });
+    return { session_id: sessionId, deleted: existing !== null };
+  });
+
+  register(SESSION_COMMANDS.renameSession, (params): RenameSessionResponse => {
+    const sessionId = readSessionId(params);
+    const titleRaw = params.title ?? params.name;
+    const title = typeof titleRaw === 'string' ? titleRaw.trim() : '';
+    if (title.length === 0) throw sessionError('Rename needs a name', 'invalid_params');
+    const session = loadSession(db, sessionId);
+    if (!session) throw sessionError(`Session not found: ${sessionId}`, 'session_not_found');
+    const updated = patchSession(db, session, {
+      title,
+      promptDerivedTitle: undefined,
+      promptDerivedTitleOrigin: undefined,
+    });
+    broadcast({ type: SESSION_EVENTS.renamed, session_id: sessionId, title, session: updated });
+    broadcastSessionEvent(sessionId, 'session.title_changed', { title });
+    return { session_id: sessionId, title, session: updated };
+  });
+
+  register(SESSION_COMMANDS.archiveSession, (params): ArchiveSessionResponse => {
+    const sessionId = readSessionId(params);
+    const session = loadSession(db, sessionId);
+    if (!session) throw sessionError(`Session not found: ${sessionId}`, 'session_not_found');
+    const archived = params.archive !== false && params.restore !== true;
+    const updated = patchSession(db, session, {
+      archivedAt: archived ? new Date().toISOString() : null,
+      pinned: archived ? false : session.pinned,
+      status: archived ? 'idle' : session.status,
+      hasUnread: archived ? false : session.hasUnread,
+    });
+    broadcast({
+      type: archived ? SESSION_EVENTS.archived : SESSION_EVENTS.restored,
+      session_id: sessionId,
+      archived,
+      session: updated,
+    });
+    broadcastSessionEvent(sessionId, archived ? 'session.archived' : 'session.restored');
+    return { session_id: sessionId, archived, session: updated };
+  });
+
+  register(SESSION_COMMANDS.restoreSession, (params): ArchiveSessionResponse => {
+    const sessionId = readSessionId(params);
+    const session = loadSession(db, sessionId);
+    if (!session) throw sessionError(`Session not found: ${sessionId}`, 'session_not_found');
+    const updated = patchSession(db, session, { archivedAt: null });
+    broadcast({ type: SESSION_EVENTS.restored, session_id: sessionId, archived: false, session: updated });
+    broadcastSessionEvent(sessionId, 'session.restored');
+    return { session_id: sessionId, archived: false, session: updated };
+  });
+
+  register(SESSION_COMMANDS.forkSession, (params): ForkSessionResponse => {
+    const sourceId = readSessionId(params);
+    const source = loadSession(db, sourceId);
+    if (!source) throw sessionError(`Session not found: ${sourceId}`, 'session_not_found');
+    const now = new Date().toISOString();
+    const id = randomUUID();
+    const title =
+      typeof params.title === 'string' && params.title.trim().length > 0
+        ? params.title.trim()
+        : source.title;
+    const forked: SessionRecord = {
+      ...source,
+      id,
+      ...(title !== undefined ? { title } : {}),
+      createdAt: now,
+      updatedAt: now,
+      status: 'idle',
+      isRunning: false,
+      isLoading: false,
+      hasUnread: false,
+      unreadSource: undefined,
+      agentMergeUnreadIsBackground: undefined,
+      agentMergeUnreadIsCoordination: undefined,
+      archivedAt: null,
+      pinned: false,
+      pinnedOrder: undefined,
+      forkedFromSessionId: source.id,
+      parentSessionId: source.parentSessionId ?? source.id,
+    };
+    saveSession(db, forked);
+    const requestId = typeof params.request_id === 'string' ? params.request_id : undefined;
+    broadcast({
+      type: SESSION_EVENTS.created,
+      session_id: id,
+      session: forked,
+      forked_from_session_id: source.id,
+      ...(requestId ? { request_id: requestId } : {}),
+    });
+    broadcastSessionEvent(id, 'session.created', { forked_from_session_id: source.id });
+    return { session_id: id, forked_from_session_id: source.id, session: forked };
+  });
+
+  register(SESSION_COMMANDS.abortSession, (params): AbortSessionResponse => {
+    const sessionId = readSessionId(params);
+    const session = loadSession(db, sessionId);
+    if (!session) {
+      broadcastSessionEvent(sessionId, 'session.aborted');
+      return { session_id: sessionId, aborted: true };
+    }
+    const updated = patchSession(db, session, {
+      isRunning: false,
+      isLoading: false,
+      status: 'interrupted',
+      wasInterrupted: true,
+      interruptionReason: 'Aborted',
+    });
+    broadcast({ type: SESSION_EVENTS.updated, session_id: sessionId, session: updated });
+    broadcastSessionEvent(sessionId, 'session.aborted');
+    return { session_id: sessionId, aborted: true };
+  });
+
+
+  const listMessagesHandler = (params: Record<string, unknown>): SessionMessagesResponse => {
+    const sessionId = readSessionId(params);
+    return { session_id: sessionId, messages: loadSessionMessages(db, sessionId) };
+  };
+
+  register(SESSION_COMMANDS.listSessionMessages, listMessagesHandler);
+  register(SESSION_COMMANDS.getSessionMessages, listMessagesHandler);
+
+  register(SESSION_COMMANDS.getSessionReadStates, (): SessionReadStatesResponse => {
+    const sessions = loadSessions(db);
+    return { states: readStatesList(db, sessions) };
+  });
+
+  register(SESSION_COMMANDS.setSessionReadState, (params): SetSessionReadStateResponse => {
+    const sessionId = readSessionId(params);
+    const isRead = params.is_read === true || params.isRead === true || params.read === true;
+    const states = readReadStates(db);
+    const state: SessionReadState = {
+      session_id: sessionId,
+      is_read: isRead,
+      host_id: typeof params.host_id === 'string' ? params.host_id : 'local',
+      updated_at: new Date().toISOString(),
+    };
+    states[sessionId] = state;
+    writeReadStates(db, states);
+
+    const session = loadSession(db, sessionId);
+    if (session) {
+      const patch: Partial<SessionRecord> = { hasUnread: !isRead };
+      if (isRead) {
+        patch.unreadSource = undefined;
+        patch.agentMergeUnreadIsBackground = undefined;
+        patch.agentMergeUnreadIsCoordination = undefined;
+        if (session.status === 'completed' || session.status === 'agent-merge-updates') patch.status = 'idle';
+      }
+      saveSession(db, { ...session, ...patch });
+    }
+
+    const requestId = typeof params.request_id === 'string' ? params.request_id : undefined;
+    broadcast({
+      type: SESSION_EVENTS.readStateSet,
+      session_id: sessionId,
+      is_read: isRead,
+      ...(requestId ? { request_id: requestId } : {}),
+    });
+    return { session_id: sessionId, is_read: isRead };
+  });
+
+  register(SESSION_COMMANDS.setSessionReadStates, (params): SetSessionReadStatesResponse => {
+    const rawStates = Array.isArray(params.states) ? params.states : [];
+    const states = readReadStates(db);
+    const updated: SessionReadState[] = [];
+    for (const entry of rawStates) {
+      if (!isRecord(entry)) continue;
+      const sessionId = typeof entry.session_id === 'string' ? entry.session_id : typeof entry.sessionId === 'string' ? entry.sessionId : '';
+      if (!sessionId) continue;
+      const isRead = entry.is_read === true || entry.isRead === true;
+      const state: SessionReadState = {
+        session_id: sessionId,
+        is_read: isRead,
+        host_id: typeof entry.host_id === 'string' ? entry.host_id : 'local',
+        updated_at: new Date().toISOString(),
+      };
+      states[sessionId] = state;
+      updated.push(state);
+      const session = loadSession(db, sessionId);
+      if (session) saveSession(db, { ...session, hasUnread: !isRead });
+    }
+    writeReadStates(db, states);
+    for (const state of updated) {
+      broadcast({ type: SESSION_EVENTS.readStateSet, session_id: state.session_id, is_read: state.is_read });
+    }
+    return { states: updated };
+  });
+
+  register(SESSION_COMMANDS.setSessionReadVisibility, (params): { session_ids: string[]; republished: boolean } => {
+    const rawIds = Array.isArray(params.session_ids) ? params.session_ids : [];
+    const sessionIds = rawIds.filter((id): id is string => typeof id === 'string' && id.length > 0);
+    writeKv(db, SESSION_READ_VISIBILITY_KV_KEY, sessionIds);
+    return { session_ids: sessionIds, republished: params.republished === true };
+  });
+
+  register(SESSION_COMMANDS.setSessionPinned, (params): { session_id: string; pinned: boolean; session: SessionRecord | null } => {
+    const sessionId = readSessionId(params);
+    const session = loadSession(db, sessionId);
+    const pinned = params.pinned !== false;
+    if (!session) {
+      broadcastSessionEvent(sessionId, pinned ? 'session.pinned' : 'session.unpinned');
+      return { session_id: sessionId, pinned, session: null };
+    }
+    const updated = patchSession(db, session, { pinned });
+    broadcast({ type: SESSION_EVENTS.updated, session_id: sessionId, session: updated });
+    return { session_id: sessionId, pinned, session: updated };
+  });
+
+  register(SESSION_COMMANDS.markAllSessionsRead, (): SessionReadStatesResponse => {
+    const sessions = loadSessions(db);
+    const states = readReadStates(db);
+    const now = new Date().toISOString();
+    for (const session of sessions) {
+      states[session.id] = { session_id: session.id, is_read: true, host_id: 'local', updated_at: now };
+      if (session.hasUnread || session.status === 'completed' || session.status === 'agent-merge-updates') {
+        saveSession(db, { ...session, hasUnread: false, status: session.status === 'completed' || session.status === 'agent-merge-updates' ? 'idle' : session.status });
+      }
+    }
+    writeReadStates(db, states);
+    broadcast({ type: SESSION_EVENTS.readStates, states: sessions.map((session) => states[session.id]) });
+    return { states: sessions.map((session) => states[session.id]) };
+  });
+
+}

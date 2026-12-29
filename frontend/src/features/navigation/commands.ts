@@ -1,0 +1,250 @@
+export interface KeybindingDefault {
+  keys: string;
+  hintKeys: string[];
+  useKeyCode?: boolean;
+}
+
+export interface CommandKeyboardPolicy {
+  section: string;
+  contexts: string[];
+  defaultBindings: KeybindingDefault[];
+  inFormFields?: boolean;
+  repeats?: boolean;
+  remappable?: boolean;
+  keyArg?: string;
+}
+
+export interface NavigationCommandDefinition {
+  id: string;
+  label: string;
+  description: string;
+  keywords?: string[];
+  route?: string;
+  keyboard?: CommandKeyboardPolicy;
+}
+
+export const NAVIGATION_COMMANDS: readonly NavigationCommandDefinition[] = [
+  {
+    id: 'navigation.home',
+    label: 'Go to Home',
+    description: 'Show the home page.',
+    keywords: ['go-to-home', 'home'],
+    route: '/',
+  },
+  {
+    id: 'navigation.my-copilot',
+    label: 'Go to My Copilot',
+    description: 'Open My Copilot.',
+    route: '/my-copilot',
+  },
+  {
+    id: 'navigation.dashboards',
+    label: 'Go to Dashboards',
+    description: 'Open Dashboards.',
+    route: '/spaces',
+  },
+  {
+    id: 'navigation.issues',
+    label: 'Go to Issues',
+    description: 'Show your issues.',
+    keywords: ['go-to-issues', 'issues', 'my-work'],
+    route: '/issues',
+  },
+  {
+    id: 'navigation.pulls',
+    label: 'Go to Pull requests',
+    description: 'Show your pull requests.',
+    keywords: ['go-to-pull-requests', 'pulls', 'prs', 'my-work'],
+    route: '/pulls',
+  },
+  {
+    id: 'navigation.security',
+    label: 'Go to Security',
+    description: 'Open Security.',
+    keywords: ['go-to-security', 'security', 'alerts'],
+    route: '/security',
+  },
+  {
+    id: 'navigation.automations',
+    label: 'Go to Automations',
+    description: 'Show your automations.',
+    keywords: ['go-to-automations', 'automations', 'tasks'],
+    route: '/workflows',
+  },
+  {
+    id: 'navigation.customize',
+    label: 'Customize',
+    description: 'Manage extensions and integrations.',
+    keywords: ['customize', 'extensions', 'plugins', 'skills', 'marketplace'],
+    route: '/extensions',
+  },
+  {
+    id: 'navigation.conversation.open',
+    label: 'Open conversation',
+    description: 'Open an existing chat or project conversation.',
+  },
+  {
+    id: 'navigation.manage-sessions',
+    label: 'Manage sessions',
+    description: 'Show recent and archived sessions and the disk they use.',
+    keywords: ['recent', 'archived', 'storage', 'disk', 'cleanup', 'delete sessions'],
+    route: '/chats',
+  },
+  {
+    id: 'navigation.history.back',
+    label: 'Go back',
+    description: 'Navigate to the previous location.',
+    keywords: ['back', 'history'],
+    keyboard: {
+      section: 'Navigation',
+      contexts: ['global'],
+      defaultBindings: [{ keys: 'mod+[', hintKeys: ['mod', '['] }],
+      inFormFields: true,
+      repeats: true,
+    },
+  },
+  {
+    id: 'navigation.history.forward',
+    label: 'Go forward',
+    description: 'Navigate to the next location in history.',
+    keywords: ['forward', 'history'],
+    keyboard: {
+      section: 'Navigation',
+      contexts: ['global'],
+      defaultBindings: [{ keys: 'mod+]', hintKeys: ['mod', ']'] }],
+      inFormFields: true,
+      repeats: true,
+    },
+  },
+  {
+    id: 'navigation.session.previous',
+    label: 'Previous session',
+    description: 'Navigate to the previous session in the sidebar.',
+    keywords: ['previous session', 'navigate'],
+    keyboard: {
+      section: 'Navigation',
+      contexts: ['global'],
+      defaultBindings: [{ keys: 'mod+shift+BracketLeft', hintKeys: ['mod', 'shift', '['], useKeyCode: true }],
+      inFormFields: true,
+      repeats: true,
+    },
+  },
+  {
+    id: 'navigation.session.next',
+    label: 'Next session',
+    description: 'Navigate to the next session in the sidebar.',
+    keywords: ['next session', 'navigate'],
+    keyboard: {
+      section: 'Navigation',
+      contexts: ['global'],
+      defaultBindings: [{ keys: 'mod+shift+BracketRight', hintKeys: ['mod', 'shift', ']'], useKeyCode: true }],
+      inFormFields: true,
+      repeats: true,
+    },
+  },
+  {
+    id: 'navigation.sidebar.toggle',
+    label: 'Toggle sidebar',
+    description: 'Show or hide the main sidebar.',
+    keywords: ['sidebar', 'toggle'],
+    keyboard: {
+      section: 'Navigation',
+      contexts: ['global'],
+      defaultBindings: [{ keys: 'mod+b', hintKeys: ['mod', 'b'] }],
+      inFormFields: true,
+    },
+  },
+  {
+    id: 'app.settings.open',
+    label: 'Open settings',
+    description: 'Open Settings.',
+    keywords: ['go-to-settings', 'settings', 'preferences'],
+    route: '/settings',
+    keyboard: {
+      section: 'General',
+      contexts: ['global'],
+      defaultBindings: [{ keys: 'mod+,', hintKeys: ['mod', ','] }],
+      inFormFields: true,
+    },
+  },
+  {
+    id: 'app.quick-open',
+    label: 'Command palette',
+    description: 'Open the app-wide quick open dialog.',
+    keywords: ['quick open', 'search', 'jump', 'palette'],
+    keyboard: {
+      section: 'General',
+      contexts: ['global'],
+      defaultBindings: [
+        { keys: 'mod+k', hintKeys: ['mod', 'k'] },
+        { keys: 'mod+shift+p', hintKeys: ['mod', 'shift', 'p'] },
+      ],
+      inFormFields: true,
+    },
+  },
+  {
+    id: 'app.shortcuts.help',
+    label: 'View keyboard shortcuts',
+    description: 'Open the keyboard shortcuts help dialog.',
+    keywords: ['keyboard shortcuts', 'hotkeys', 'keybindings', 'bindings', 'commands', 'keys', 'help'],
+    keyboard: {
+      section: 'General',
+      contexts: ['global'],
+      defaultBindings: [{ keys: 'shift+?', hintKeys: ['?'] }],
+    },
+  },
+  {
+    id: 'app.workspace.jump',
+    label: 'Go to session by number',
+    description: 'Jump to a visible session by number.',
+    keywords: ['switch workspace', 'go to session', 'jump'],
+    keyboard: {
+      section: 'General',
+      contexts: ['global'],
+      defaultBindings: [
+        {
+          keys: 'mod+1,mod+2,mod+3,mod+4,mod+5,mod+6,mod+7,mod+8,mod+9',
+          hintKeys: ['mod', '1–9'],
+          useKeyCode: true,
+        },
+      ],
+      remappable: false,
+      inFormFields: true,
+      keyArg: 'position',
+    },
+  },
+  {
+    id: 'app.workspace.next-unread',
+    label: 'Next unread session',
+    description: 'Jump to the next unread session.',
+    keywords: ['next unread', 'session'],
+    keyboard: {
+      section: 'General',
+      contexts: ['global'],
+      defaultBindings: [{ keys: 'mod+u', hintKeys: ['mod', 'u'] }],
+      inFormFields: true,
+    },
+  },
+];
+
+const NAVIGATION_COMMAND_BY_ID = new Map(NAVIGATION_COMMANDS.map((command) => [command.id, command]));
+
+export function getNavigationCommand(commandId: string): NavigationCommandDefinition | undefined {
+  return NAVIGATION_COMMAND_BY_ID.get(commandId);
+}
+
+export const PALETTE_NAVIGATION_COMMAND_IDS = [
+  'navigation.home',
+  'navigation.customize',
+  'navigation.issues',
+  'navigation.pulls',
+  'navigation.automations',
+  'app.settings.open',
+  'navigation.manage-sessions',
+] as const;
+
+export const SESSION_NAVIGATION_COMMAND_IDS = [
+  'navigation.session.previous',
+  'navigation.session.next',
+  'app.workspace.next-unread',
+] as const;

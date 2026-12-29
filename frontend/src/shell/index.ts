@@ -1,0 +1,11 @@
+export { AppShell } from './AppShell';
+export { Sidebar } from './Sidebar';
+export { SidebarHeaderBar } from './SidebarHeaderBar';
+export { SidebarNav } from './SidebarNav';
+export { SidebarProjects } from './SidebarProjects';
+export { SidebarSessions } from './SidebarSessions';
+export { SidebarFooter } from './SidebarFooter';
+export { WorkspaceHeader } from './WorkspaceHeader';
+export { sidebarStore, sidebarActions, useSidebarStore, SIDEBAR_WIDTH_LIMITS } from './sidebarStore';
+export { useSidebarData } from './useSidebarData';
+export type { SidebarData, SidebarRepositoryGroup, SidebarWorkspaceRow, SidebarProjectRow, SidebarUser } from './useSidebarData';

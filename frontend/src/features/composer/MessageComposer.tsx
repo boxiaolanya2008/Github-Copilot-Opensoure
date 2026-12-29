@@ -1,0 +1,617 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type DragEvent,
+  type KeyboardEvent,
+} from 'react';
+import type {
+  ComposerAttachment,
+  ComposerAttachmentKind,
+  ComposerEnvironmentOption,
+  ComposerMode,
+  ComposerModelOption,
+  ComposerTriggerState,
+  MessageComposerProps,
+} from './types';
+import {
+  ADD_CONTEXT_LABEL,
+  ADD_MENU_FILES,
+  ADD_MENU_FOLDER,
+  HINT_TEXT,
+  MODE_DESCRIPTIONS,
+  MODE_LABELS,
+  MODE_ORDER,
+  SEND_LABEL,
+  STOP_LABEL,
+  composerBoxToneClass,
+  joinClassNames,
+  mentionSectionTitle,
+  resolveComposerPlaceholder,
+} from './composerStrings';
+import { filterSlashCommands } from './slashCommands';
+import { applyTriggerSelection, defaultMentionItems, filterMentionItems, findComposerTrigger } from './mentions';
+import { attachmentsFromFileList, extractTransferFiles, hasFileTransfer } from './attachments';
+import { ComposerMenu, ComposerMenuItem } from './ComposerMenu';
+import { useAutoGrow } from './useAutoGrow';
+import {
+  ArrowUpIcon,
+  CheckIcon,
+  CloseIcon,
+  CommentIcon,
+  FileIcon,
+  FolderIcon,
+  ModelChipIcon,
+  MonitorIcon,
+  PlusIcon,
+  SlashIcon,
+} from './composerIcons';
+
+interface PopupItem {
+  key: string;
+  title: string;
+  description: string;
+  insertText: string;
+}
+
+const FALLBACK_MODELS: ComposerModelOption[] = [{ id: 'default', label: 'Default', description: 'Use the default model', isDefault: true }];
+const FALLBACK_ENVIRONMENTS: ComposerEnvironmentOption[] = [{ id: 'local', label: 'Computer' }];
+
+const TRIGGER_ICON = { '/': SlashIcon, '@': FileIcon, '#': CommentIcon, '&': CommentIcon } as const;
+
+export function MessageComposer({
+  onSend,
+  disabled = false,
+  models,
+  initialValue = '',
+  placeholder,
+  surface = 'home',
+  mode,
+  onModeChange,
+  autoFocus = false,
+  busy = false,
+  onStop,
+  onSubmitCommand,
+  mentionItems,
+  environments,
+  selectedEnvironmentId,
+  onEnvironmentChange,
+  repositoryLabel = 'Chat',
+  footerStart,
+  minRows = 1,
+  showFooter = true,
+  className,
+  hintText = HINT_TEXT,
+}: MessageComposerProps) {
+  const [value, setValue] = useState(initialValue);
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
+  const [internalMode, setInternalMode] = useState<ComposerMode>('interactive');
+  const activeMode = mode ?? internalMode;
+  const modelOptions = models && models.length > 0 ? models : FALLBACK_MODELS;
+  const environmentOptions = environments && environments.length > 0 ? environments : FALLBACK_ENVIRONMENTS;
+  const [modelId, setModelId] = useState(() => modelOptions.find((option) => option.isDefault)?.id ?? modelOptions[0]?.id ?? 'default');
+  const [environmentId, setEnvironmentId] = useState(selectedEnvironmentId ?? environmentOptions[0]?.id ?? 'local');
+  const [trigger, setTrigger] = useState<ComposerTriggerState | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [openMenu, setOpenMenu] = useState<'add' | 'model' | 'mode' | 'environment' | null>(null);
+  const [isFocusWithin, setIsFocusWithin] = useState(false);
+  const [isDropTarget, setIsDropTarget] = useState(false);
+
+  const dragDepthRef = useRef(0);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const hintId = useId();
+  const { textareaRef, resize } = useAutoGrow(value, minRows);
+
+  useEffect(() => {
+    setValue(initialValue);
+  }, [initialValue]);
+
+  useEffect(() => {
+    if (!modelOptions.some((option) => option.id === modelId)) {
+      setModelId(modelOptions.find((option) => option.isDefault)?.id ?? modelOptions[0]?.id ?? 'default');
+    }
+  }, [modelOptions, modelId]);
+
+  useEffect(() => {
+    if (selectedEnvironmentId) setEnvironmentId(selectedEnvironmentId);
+  }, [selectedEnvironmentId]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [trigger?.kind, trigger?.query]);
+
+  const popupItems = useMemo<PopupItem[]>(() => {
+    if (!trigger) return [];
+    if (trigger.kind === 'command') {
+      return filterSlashCommands(trigger.query, surface).map((entry) => ({
+        key: entry.command,
+        title: entry.command,
+        description: entry.label === entry.command ? entry.description : `${entry.label} — ${entry.description}`,
+        insertText: `${entry.command} `,
+      }));
+    }
+    const source = mentionItems ?? defaultMentionItems(trigger.trigger);
+    return filterMentionItems(source, trigger.query).map((item) => ({
+      key: item.id,
+      title: `${trigger.trigger}${item.label}`,
+      description: item.description ?? mentionSectionTitle(trigger.trigger),
+      insertText: `${trigger.trigger}${item.label} `,
+    }));
+  }, [trigger, surface, mentionItems]);
+
+  const syncTrigger = useCallback(() => {
+    const element = textareaRef.current;
+    if (!element) {
+      setTrigger(null);
+      return;
+    }
+    setTrigger(findComposerTrigger(element.value, element.selectionStart ?? element.value.length));
+  }, [textareaRef]);
+
+  const submit = useCallback(() => {
+    if (disabled || busy || !value.trim()) return;
+    onSend(value, attachments.length > 0 ? attachments : undefined);
+    setValue('');
+    setAttachments([]);
+    setTrigger(null);
+    setOpenMenu(null);
+  }, [disabled, busy, value, attachments, onSend]);
+
+  const addFiles = useCallback(
+    async (files: FileList | File[], kind: ComposerAttachmentKind = 'file') => {
+      if (disabled) return;
+      const added = await attachmentsFromFileList(files, kind);
+      if (added.length > 0) setAttachments((previous) => [...previous, ...added]);
+    },
+    [disabled],
+  );
+
+  const selectPopupItem = useCallback(
+    (item: PopupItem) => {
+      if (!trigger) return;
+      const next = applyTriggerSelection(value, trigger, item.insertText);
+      setValue(next.text);
+      setTrigger(null);
+      requestAnimationFrame(() => {
+        const element = textareaRef.current;
+        if (!element) return;
+        element.focus();
+        element.setSelectionRange(next.caret, next.caret);
+        resize();
+      });
+    },
+    [trigger, value, textareaRef, resize],
+  );
+
+  const handleSendOrStop = useCallback(() => {
+    if (busy && onStop) {
+      onStop();
+      return;
+    }
+    submit();
+  }, [busy, onStop, submit]);
+
+  const handleTextareaKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (trigger && popupItems.length > 0) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setActiveIndex((index) => (index + 1) % popupItems.length);
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setActiveIndex((index) => (index - 1 + popupItems.length) % popupItems.length);
+        return;
+      }
+      if (event.key === 'Enter' || event.key === 'Tab') {
+        event.preventDefault();
+        selectPopupItem(popupItems[activeIndex] ?? popupItems[0]);
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setTrigger(null);
+        return;
+      }
+    }
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      if (value.trim().startsWith('/')) {
+        const [command, ...rest] = value.trim().split(/\s+/);
+        if (onSubmitCommand?.(command, rest.join(' '))) {
+          setValue('');
+          setAttachments([]);
+          setTrigger(null);
+          return;
+        }
+      }
+      submit();
+    }
+  };
+
+  const handleValueChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    setValue(event.target.value);
+    const element = event.target;
+    setTrigger(findComposerTrigger(element.value, element.selectionStart ?? element.value.length));
+  };
+
+  const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (disabled) return;
+    const files = Array.from(event.clipboardData?.files ?? []);
+    if (files.length === 0) return;
+    event.preventDefault();
+    void addFiles(files, 'file');
+  };
+
+  const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
+    if (disabled || !hasFileTransfer(event.dataTransfer)) return;
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setIsDropTarget(true);
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (disabled || !hasFileTransfer(event.dataTransfer)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+  };
+
+  const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    if (disabled || !hasFileTransfer(event.dataTransfer)) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setIsDropTarget(false);
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (disabled || !hasFileTransfer(event.dataTransfer)) return;
+    event.preventDefault();
+    dragDepthRef.current = 0;
+    setIsDropTarget(false);
+    void addFiles(extractTransferFiles(event.dataTransfer), 'file');
+  };
+
+  const handleFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (files && files.length > 0) void addFiles(files, 'file');
+    event.target.value = '';
+  };
+
+  const handleFolderInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (files && files.length > 0) void addFiles(files, 'folder');
+    event.target.value = '';
+  };
+
+  const handleModeSelect = (nextMode: ComposerMode) => {
+    setOpenMenu(null);
+    if (mode === undefined) setInternalMode(nextMode);
+    onModeChange?.(nextMode);
+  };
+
+  const handleModelSelect = (nextModelId: string) => {
+    setModelId(nextModelId);
+    setOpenMenu(null);
+  };
+
+  const handleEnvironmentSelect = (nextEnvironmentId: string) => {
+    setEnvironmentId(nextEnvironmentId);
+    setOpenMenu(null);
+    onEnvironmentChange?.(nextEnvironmentId);
+  };
+
+  const placeholderText = resolveComposerPlaceholder(activeMode, surface, placeholder);
+  const selectedModel = modelOptions.find((option) => option.id === modelId) ?? modelOptions[0];
+  const selectedEnvironment = environmentOptions.find((option) => option.id === environmentId) ?? environmentOptions[0];
+  const canSend = !disabled && !busy && value.trim().length > 0;
+  const stopping = busy && Boolean(onStop);
+  const TriggerIcon = trigger ? TRIGGER_ICON[trigger.trigger] : PlusIcon;
+
+  return (
+    <div className={joinClassNames('relative in-data-[home-background]:home-glass-composer', className)}>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-large bg-muted in-data-[home-background]:home-glass-surface" />
+      <div className="relative z-raised has-[[data-rich-composer-typeahead-menu]]:z-popup">
+        <div className="w-full pt-0" data-command-context="prompt-composer">
+          <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileInputChange} tabIndex={-1} aria-hidden="true" />
+          <input
+            ref={(element) => {
+              folderInputRef.current = element;
+              if (element) {
+                element.setAttribute('webkitdirectory', '');
+                element.setAttribute('directory', '');
+              }
+            }}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={handleFolderInputChange}
+            tabIndex={-1}
+            aria-hidden="true"
+          />
+          <div
+            data-prompt-composer-v2=""
+            data-command-context="prompt-composer"
+            className={joinClassNames(
+              'relative flex min-w-0 flex-col [min-inline-size:0]',
+              'bg-default transition-[border-color] duration-100 rounded-large',
+              composerBoxToneClass({ mode: activeMode, isFocusWithin, isRaised: isFocusWithin || isDropTarget, isDropTarget }),
+              surface === 'home' && 'z-20',
+              isFocusWithin && 'z-raised',
+              disabled && 'bg-control-disabled',
+            )}
+            onFocus={() => setIsFocusWithin(true)}
+            onBlur={(event) => {
+              if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+              setIsFocusWithin(false);
+              setTrigger(null);
+              dragDepthRef.current = 0;
+              setIsDropTarget(false);
+            }}
+            onDragEnter={handleDragEnter}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+          >
+            {trigger && popupItems.length > 0 ? (
+              <ComposerMenu
+                open
+                onClose={() => setTrigger(null)}
+                side="top"
+                align="start"
+                role="listbox"
+                ariaLabel={trigger.kind === 'command' ? 'Slash commands' : mentionSectionTitle(trigger.trigger)}
+                className="w-full max-w-[766px]"
+              >
+                {trigger.kind === 'mention' ? (
+                  <div className="flex items-center gap-1 px-2 pt-1.5 pb-1 text-caption font-medium text-muted">
+                    <TriggerIcon size={12} />
+                    <span>{mentionSectionTitle(trigger.trigger)}</span>
+                  </div>
+                ) : null}
+                {popupItems.map((item, index) => (
+                  <ComposerMenuItem
+                    key={item.key}
+                    role="option"
+                    active={index === activeIndex}
+                    ariaChecked={index === activeIndex}
+                    leadingVisual={index === 0 ? <TriggerIcon size={16} /> : <span className="inline-block size-4" />}
+                    description={item.description}
+                    onPointerEnter={() => setActiveIndex(index)}
+                    onSelect={() => selectPopupItem(item)}
+                  >
+                    <span className="font-mono">{item.title}</span>
+                  </ComposerMenuItem>
+                ))}
+              </ComposerMenu>
+            ) : null}
+
+            {attachments.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2 px-3 pt-2">
+                {attachments.map((attachment) => (
+                  <span
+                    key={attachment.id}
+                    className="flex h-6 max-w-60 min-w-0 shrink items-center gap-1 rounded-medium bg-control-transparent-hover pr-1 pl-2 text-body-small text-default"
+                  >
+                    {attachment.kind === 'folder' ? <FolderIcon size={12} /> : <FileIcon size={12} />}
+                    <span className="truncate">{attachment.name}</span>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${attachment.name}`}
+                      className="flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted hover:text-default"
+                      onClick={() => setAttachments((previous) => previous.filter((item) => item.id !== attachment.id))}
+                    >
+                      <CloseIcon size={10} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            ) : null}
+
+            <div className="flex min-h-0 min-w-0 items-end gap-1 px-2 py-1.5">
+              <div data-box-start="" className="relative flex h-7 shrink-0 items-center self-end">
+                <button
+                  type="button"
+                  aria-label={ADD_CONTEXT_LABEL}
+                  aria-haspopup="menu"
+                  aria-expanded={openMenu === 'add'}
+                  disabled={disabled}
+                  onClick={() => setOpenMenu(openMenu === 'add' ? null : 'add')}
+                  className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-control-transparent-hover hover:text-default focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <PlusIcon size={16} />
+                </button>
+                <ComposerMenu open={openMenu === 'add'} onClose={() => setOpenMenu(null)} side="top" align="start" ariaLabel={ADD_CONTEXT_LABEL} className="w-48">
+                  <ComposerMenuItem leadingVisual={<FileIcon size={16} />} onSelect={() => {
+                    setOpenMenu(null);
+                    fileInputRef.current?.click();
+                  }}>
+                    {ADD_MENU_FILES}
+                  </ComposerMenuItem>
+                  <ComposerMenuItem leadingVisual={<FolderIcon size={16} />} onSelect={() => {
+                    setOpenMenu(null);
+                    folderInputRef.current?.click();
+                  }}>
+                    {ADD_MENU_FOLDER}
+                  </ComposerMenuItem>
+                </ComposerMenu>
+              </div>
+
+              <div className="relative min-w-0 flex-1 self-center">
+                <textarea
+                  ref={textareaRef}
+                  rows={1}
+                  value={value}
+                  disabled={disabled}
+                  autoFocus={autoFocus}
+                  onChange={handleValueChange}
+                  onKeyDown={handleTextareaKeyDown}
+                  onKeyUp={syncTrigger}
+                  onClick={syncTrigger}
+                  onSelect={syncTrigger}
+                  onPaste={handlePaste}
+                  aria-label={placeholderText}
+                  aria-describedby={hintId}
+                  className="block w-full resize-none border-0 bg-transparent px-1 py-1 text-body-medium text-default outline-none disabled:cursor-not-allowed disabled:text-control-disabled"
+                />
+                {value.length === 0 ? (
+                  <div className="pointer-events-none absolute top-1 left-1 truncate text-body-medium text-control-placeholder select-none">
+                    {placeholderText}
+                  </div>
+                ) : null}
+              </div>
+
+              <div data-prompt-composer-trailing-actions="" className="ml-auto flex h-7 shrink-0 items-center self-end gap-2 pl-1">
+                <div data-prompt-composer-input-actions="" className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label={stopping ? STOP_LABEL : SEND_LABEL}
+                    title={stopping ? STOP_LABEL : hintText}
+                    disabled={disabled || (busy ? !onStop : !canSend)}
+                    onClick={handleSendOrStop}
+                    className={joinClassNames(
+                      'group relative flex shrink-0 cursor-default select-none items-center justify-center rounded-full border border-transparent text-on-emphasis transition-[background-color,color,border-color,box-shadow,filter] duration-150 focus-visible:z-raised focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+                      'size-7 bg-transparent',
+                    )}
+                  >
+                    <span
+                      style={{ backgroundColor: 'var(--bgColor-emphasis, #25292e)', color: 'var(--fgColor-onEmphasis, #fff)' }}
+                      className={joinClassNames(
+                        'flex items-center justify-center shrink-0 rounded-full text-on-emphasis shadow-button-default-rest group-disabled:shadow-none group-aria-disabled:shadow-none size-6',
+                        stopping
+                          ? 'transition-colors duration-150 motion-reduce:transition-none group-active:duration-0 bg-emphasis group-hover:bg-neutral-emphasis group-active:bg-emphasis'
+                          : 'transition-[filter] duration-150 motion-reduce:transition-none group-hover:brightness-125 group-active:brightness-110 group-active:duration-0 group-disabled:brightness-100 group-aria-disabled:brightness-100 will-change-[filter] bg-emphasis',
+                      )}
+                    >
+                      {stopping ? (
+                        <span className="size-2 rounded-[1.5px] bg-current forced-colors:bg-[ButtonText] forced-colors:forced-color-adjust-none" />
+                      ) : (
+                        <ArrowUpIcon size={16} />
+                      )}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        {showFooter ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1 pb-1.5 pr-2 pl-2">
+            <div className="flex min-w-0 items-center gap-1">
+              {footerStart ?? (
+                <>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      aria-label={`Environment: ${selectedEnvironment?.label ?? 'Computer'}`}
+                      aria-haspopup="menu"
+                      aria-expanded={openMenu === 'environment'}
+                      onClick={() => setOpenMenu(openMenu === 'environment' ? null : 'environment')}
+                      className="flex h-7 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                    >
+                      <MonitorIcon size={16} />
+                      <span className="truncate">{selectedEnvironment?.label ?? 'Computer'}</span>
+                    </button>
+                    <ComposerMenu open={openMenu === 'environment'} onClose={() => setOpenMenu(null)} side="top" align="start" ariaLabel="Environment" className="w-64">
+                      {environmentOptions.map((option) => (
+                        <ComposerMenuItem
+                          key={option.id}
+                          role="menuitemradio"
+                          ariaChecked={option.id === environmentId}
+                          active={option.id === environmentId}
+                          description={option.description}
+                          leadingVisual={option.id === environmentId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
+                          onSelect={() => handleEnvironmentSelect(option.id)}
+                        >
+                          {option.label}
+                        </ComposerMenuItem>
+                      ))}
+                    </ComposerMenu>
+                  </div>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      aria-label={`Repository: ${repositoryLabel}`}
+                      aria-haspopup="menu"
+                      className="flex h-7 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                    >
+                      <CommentIcon size={16} />
+                      <span className="truncate">{repositoryLabel}</span>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+            <div className="ml-auto flex max-w-full items-center justify-end gap-1">
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label={`Model: ${selectedModel?.label ?? 'Default'}`}
+                  aria-haspopup="menu"
+                  aria-expanded={openMenu === 'model'}
+                  onClick={() => setOpenMenu(openMenu === 'model' ? null : 'model')}
+                  className="flex h-7 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                >
+                  <ModelChipIcon size={16} />
+                  <span className="truncate">{selectedModel?.label ?? 'Default'}</span>
+                </button>
+                <ComposerMenu open={openMenu === 'model'} onClose={() => setOpenMenu(null)} side="top" align="end" ariaLabel="Model" className="w-64">
+                  {modelOptions.map((option) => (
+                    <ComposerMenuItem
+                      key={option.id}
+                      role="menuitemradio"
+                      ariaChecked={option.id === modelId}
+                      active={option.id === modelId}
+                      description={option.description}
+                      leadingVisual={option.id === modelId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
+                      onSelect={() => handleModelSelect(option.id)}
+                    >
+                      {option.label}
+                    </ComposerMenuItem>
+                  ))}
+                </ComposerMenu>
+              </div>
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label={`Mode: ${MODE_LABELS[activeMode]}`}
+                  aria-haspopup="menu"
+                  aria-expanded={openMenu === 'mode'}
+                  onClick={() => setOpenMenu(openMenu === 'mode' ? null : 'mode')}
+                  className="flex h-7 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                >
+                  <span className="truncate">{MODE_LABELS[activeMode]}</span>
+                </button>
+                <ComposerMenu open={openMenu === 'mode'} onClose={() => setOpenMenu(null)} side="top" align="end" ariaLabel="Mode" className="w-64">
+                  {MODE_ORDER.map((modeOption) => (
+                    <ComposerMenuItem
+                      key={modeOption}
+                      role="menuitemradio"
+                      ariaChecked={modeOption === activeMode}
+                      active={modeOption === activeMode}
+                      description={MODE_DESCRIPTIONS[modeOption]}
+                      leadingVisual={modeOption === activeMode ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
+                      onSelect={() => handleModeSelect(modeOption)}
+                    >
+                      {MODE_LABELS[modeOption]}
+                    </ComposerMenuItem>
+                  ))}
+                </ComposerMenu>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        <span id={hintId} className="sr-only">
+          {hintText}
+        </span>
+        </div>
+      </div>
+    </div>
+  );
+}

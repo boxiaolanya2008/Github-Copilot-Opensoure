@@ -1,0 +1,162 @@
+# COVERAGE — 资产到领域覆盖矩阵（v2 忠实还原）
+
+由 `node tools/audit-coverage.mjs --write` 生成；数据来源 `github-app-no-soure/files/github-exe-extracted/_report.json`。
+生成日期：2026-12-29。
+
+## 总计
+
+| 指标 | 数值 |
+|---|---|
+| 提取资产条目 | 1854（ok 1854 / fail 0） |
+| 已归类到 R01–R40 | 1852 |
+| 非代码元数据 | 2 |
+| 未归类 | 0 |
+| 原始大小（raw / comp） | 81580824 / 23489296 字节 |
+
+## 类别统计
+
+| 类别 | 说明 | 数量 |
+|---|---|---|
+| `js-view` | JS 视图/组件 | 798 |
+| `syntax` | 语法（Shiki grammar / CodeMirror mode） | 332 |
+| `js-state` | JS 状态/store/通用 hook | 169 |
+| `icon` | 图标 | 136 |
+| `locale` | locale 数据 | 78 |
+| `font` | 字体 | 77 |
+| `theme` | 主题（Shiki theme / 主题引导） | 66 |
+| `vendor` | vendor 依赖 | 57 |
+| `hash-chunk` | 哈希命名 chunk | 56 |
+| `media` | 媒体/图片 | 47 |
+| `css` | CSS | 23 |
+| `worker` | Web Worker | 11 |
+| `metadata` | 非代码元数据 | 2 |
+| `html` | HTML 入口 | 2 |
+
+## 领域矩阵（R01–R40）
+
+| ID | 成员 | 领域 | research | subsystem | 文档状态 | 资产数 | 类别分布 |
+|---|---|---|---|---|---|---|---|
+| R01 | redo-01 | 核心入口与壳层 | — | — | missing | 25 | js-view:20, js-state:3, html:2 |
+| R02 | redo-02 | 路由与导航 / 命令面板 | `docs/research/02-routing.md` | `docs/subsystems/02-routing.md` | complete | 32 | js-view:27, js-state:5 |
+| R03 | redo-03 | CSS / 字体 / 媒体与 UI 基础件 | `docs/research/03-design-system.md` | `docs/subsystems/03-design-system.md` | complete | 205 | font:77, js-view:58, media:47, css:23 |
+| R04 | redo-04 | WebSocket flat 协议（前后端） | `docs/research/04-transport.md` | `docs/subsystems/04-transport.md` | complete | 8 | js-view:5, js-state:3 |
+| R05 | redo-05 | 状态层与全局 store / 通用 hooks | `docs/research/05-state.md` | `docs/subsystems/05-state.md` | complete | 72 | js-state:56, vendor:12, js-view:3, worker:1 |
+| R06 | redo-06 | 设置与偏好 | `docs/research/06-settings.md` | `docs/subsystems/06-settings.md` | complete | 52 | js-view:40, js-state:12 |
+| R07 | redo-07 | 登录 / 引导 / 账户 | `docs/research/07-auth.md` | `docs/subsystems/07-auth.md` | complete | 11 | js-view:7, js-state:4 |
+| R08 | redo-08 | 会话列表 / Grid / 会话 RPC | — | — | missing | 27 | js-view:23, js-state:4 |
+| R09 | redo-09 | 会话详情 / 对话时间线 | — | — | missing | 16 | js-view:13, js-state:3 |
+| R10 | redo-10 | Composer 输入框 / NewSession | — | — | missing | 16 | js-view:12, js-state:4 |
+| R11 | redo-11 | 工作区 | `docs/research/11-workspaces.md` | `docs/subsystems/11-workspaces.md` | complete | 24 | js-view:15, js-state:9 |
+| R12 | redo-12 | 终端 | `docs/research/12-terminal.md` | `docs/subsystems/12-terminal.md` | complete | 11 | js-view:9, vendor:1, js-state:1 |
+| R13 | redo-13 | Git / Diff 视图 | `docs/research/13-git-diff.md` | `docs/subsystems/13-git-diff.md` | complete | 7 | js-view:6, worker:1 |
+| R14 | redo-14 | Pull Requests | `docs/research/14-pulls.md` | `docs/subsystems/14-pulls.md` | complete | 15 | js-view:13, worker:2 |
+| R15 | redo-15 | Issues / My Work / Inbox | `docs/research/15-work-items.md` | `docs/subsystems/15-work-items.md` | complete | 23 | js-view:18, js-state:5 |
+| R16 | redo-16 | 仓库与代码浏览 | — | — | missing | 42 | js-view:35, js-state:7 |
+| R17 | redo-17 | 文件查看器 / 编辑器 | `docs/research/17-viewers.md` | `docs/subsystems/17-viewers.md` | complete | 46 | vendor:28, js-view:11, js-state:6, worker:1 |
+| R18 | redo-18 | Spaces 画布宿主 / 3D 场景 | `docs/research/18-canvas.md` | `docs/subsystems/18-canvas.md` | complete | 29 | js-view:27, js-state:1, vendor:1 |
+| R19 | redo-19 | 工作流 / 云项目 / 软件工厂 / Takeoff | `docs/research/19-workflows.md` | `docs/subsystems/19-workflows.md` | complete | 94 | js-view:80, js-state:14 |
+| R20 | redo-20 | 扩展 / MCP / 技能 / 连接器 | `docs/research/20-extensions.md` | `docs/subsystems/20-extensions.md` | complete | 22 | js-view:16, js-state:6 |
+| R21 | redo-21 | 语音与 Dispatch | `docs/research/21-voice.md` | `docs/subsystems/21-voice.md` | complete | 18 | js-view:14, js-state:4 |
+| R22 | redo-22 | 通知 / toast / 弹层 / tooltip | `docs/research/22-notifications.md` | `docs/subsystems/22-notifications.md` | complete | 29 | js-view:29 |
+| R23 | redo-23 | 首页 / 最近 / 全局搜索 | `docs/research/23-home-search.md` | `docs/subsystems/23-home-search.md` | complete | 12 | js-view:10, js-state:2 |
+| R24 | redo-24 | 年度回顾 / 产品更新 / 诊断 / Dashboard | — | — | missing | 24 | js-view:23, js-state:1 |
+| R25 | redo-25 | 浏览器预览与媒体 | `docs/research/25-browser-media.md` | `docs/subsystems/25-browser-media.md` | complete | 24 | js-view:22, js-state:2 |
+| R26 | redo-26 | Markdown 渲染与图表（Mermaid / KaTeX / Vega） | `docs/research/26-markdown-charts.md` | `docs/subsystems/26-markdown-charts.md` | complete | 162 | js-view:88, hash-chunk:56, vendor:13, worker:4, js-state:1 |
+| R27 | redo-27 | 国际化与格式化（含 locale） | `docs/research/27-i18n.md` | `docs/subsystems/27-i18n.md` | complete | 92 | locale:78, js-view:12, js-state:2 |
+| R28 | redo-28 | 遥测 / 特性开关 / 实验 | — | — | missing | 17 | js-view:12, js-state:5 |
+| R29 | redo-29 | 后端核心与 SQLite 持久化 | `docs/research/29-backend-core.md` | `docs/subsystems/29-backend-core.md` | complete | 0 | — |
+| R30 | redo-30 | 后端原版命令面 | `docs/research/30-command-surface.md` | `docs/subsystems/30-command-surface.md` | complete | 0 | — |
+| R31 | redo-31 | 后端会话流式引擎（通用纯函数/工具归此） | `docs/research/31-agent-engine.md` | `docs/subsystems/31-agent-engine.md` | complete | 78 | js-view:78 |
+| R32 | redo-32 | 活动 / 安全 / 脉冲页面 | — | — | missing | 2 | js-view:2 |
+| R33 | redo-33 | GitHub 数据层 / 后端 PR·Issue·仓库命令 | `docs/research/33-github-data.md` | `docs/subsystems/33-github-data.md` | complete | 12 | js-view:11, js-state:1 |
+| R34 | redo-34 | 办公文档画布 / Gist / Invertocat | `docs/research/34-office-canvases.md` | `docs/subsystems/34-office-canvases.md` | complete | 19 | js-view:18, js-state:1 |
+| R35 | redo-35 | 空间与小组件 | `docs/research/35-spaces.md` | `docs/subsystems/35-spaces.md` | complete | 6 | js-view:5, worker:1 |
+| R36 | redo-36 | 原生桌面仿真层 | `docs/research/36-native-layer.md` | `docs/subsystems/36-native-layer.md` | complete | 31 | js-view:24, js-state:5, vendor:2 |
+| R37 | redo-37 | 测试与验证基建 | `docs/research/37-testing.md` | `docs/subsystems/37-testing.md` | complete | 0 | — |
+| R38 | redo-38 | Mock 数据与种子工厂 | `docs/research/38-mock-data.md` | `docs/subsystems/38-mock-data.md` | complete | 0 | — |
+| R39 | redo-39 | 文档与资产覆盖审计 | `docs/research/39-docs-audit.md` | `docs/subsystems/39-docs-audit.md` | complete | 0 | — |
+| R40 | redo-40 | 原版视觉 QA（图标 / 字体 / 主题 / 语法目录） | — | — | missing | 549 | syntax:332, icon:136, theme:66, js-view:12, js-state:2, worker:1 |
+
+## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
+
+| chunk | 解析领域 | 直接引用方数量 | 直接引用方 |
+|---|---|---|---|
+| `/assets/DR6PKOQU-ZhcyrnXo.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/GY35JXOZ-DGSIjZ2o.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/G3MDBVQH-BZmnMkFw.js` | R26 | 2 | BNMLP6AG-C_Bc7xm_.js, QYHQDLKZ-CpkdBEJq.js |
+| `/assets/XRRJ35LF-aUr7QzVp.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/KQOEJWJY-D-kJZ0RY.js` | R26 | 6 | FT5I3RHX-DpdKNF5e.js, MWY2J62P-bkiTqPve.js, NU5M23IW-DoyDa6Nw.js, UXCHDUKG-CkszdNjj.js |
+| `/assets/5THPTBWS-Ce_hS451.js` | R26 | 2 | GY35JXOZ-DGSIjZ2o.js, NU5M23IW-DoyDa6Nw.js |
+| `/assets/UHTQJXKL-BXxBPIgG.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/VKNV3BUX-CTR27CTb.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/E4RJ7UJB-DTQCTUhh.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/FP7KDXVC-DfJ__ksq.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/7WLXJQOR-D6QVYUu9.js` | R26 | 3 | F653G4FO-M_FtaGFj.js, N2QHACHQ-CclFJ1sa.js, QYHQDLKZ-CpkdBEJq.js |
+| `/assets/VMV7XPHP-BgeCwgCA.js` | R26 | 13 | 2DXBBFLN-CpY9VC7U.js, 4UF3HTLV-Dse2ukf3.js, AKE5O7KZ-CKcmZngr.js, E4RJ7UJB-DTQCTUhh.js |
+| `/assets/4TTDE5I4-CpBbdh4q.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/MWY2J62P-bkiTqPve.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/PU4ISKXV-CXEO9hhp.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/FKCDD66M-D_A5wn_D.js` | R26 | 7 | AAXQQPKT-h_FeGXad.js, BNMLP6AG-C_Bc7xm_.js, F653G4FO-M_FtaGFj.js, N2QHACHQ-CclFJ1sa.js |
+| `/assets/DKTLEL5E-DciMwFJ1.js` | R26 | 29 | 2DXBBFLN-CpY9VC7U.js, 46IJ22JX-DjqS0sBq.js, 4TTDE5I4-CpBbdh4q.js, AAXQQPKT-h_FeGXad.js |
+| `/assets/MFVI5XKI-DEXW6zl4.js` | R26 | 2 | AAXQQPKT-h_FeGXad.js, QYHQDLKZ-CpkdBEJq.js |
+| `/assets/H5EEJPP2-BCKW_O8f.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/2DXBBFLN-CpY9VC7U.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/4UF3HTLV-Dse2ukf3.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/ERTIBQVS-Dij-axOQ.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/46IJ22JX-DjqS0sBq.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/NU5M23IW-DoyDa6Nw.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/UEXXS2NB-Bblo5Sd4.js` | R26 | 3 | FP7KDXVC-DfJ__ksq.js, MXGNCBL2-YIR0c-kk.js, OGLU4SIR-_J0yOiiy.js |
+| `/assets/RZSVICHU-CsryxVW6.js` | R26 | 41 | 2DXBBFLN-CpY9VC7U.js, 46IJ22JX-DjqS0sBq.js, 4TTDE5I4-CpBbdh4q.js, 4UF3HTLV-Dse2ukf3.js |
+| `/assets/URA2L2QI-DS_it0zI.js` | R26 | 7 | 46IJ22JX-DjqS0sBq.js, AAXQQPKT-h_FeGXad.js, F653G4FO-M_FtaGFj.js, KS3BB3KE-BLBs0xNy.js |
+| `/assets/KXJRRZHI-BWKwVO3n.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/RVARI57O-CgA1WoRv.js` | R26 | 2 | 4TTDE5I4-CpBbdh4q.js, ZF3OVT4B-CWy_UWp2.js |
+| `/assets/OUNS5N76-CC5QrDzX.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/UXCHDUKG-CkszdNjj.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/AAXQQPKT-h_FeGXad.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/NV4XNBIS-DirGm2wa.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/F653G4FO-M_FtaGFj.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/JZWSX6AR-B64OzG35.js` | R26 | 8 | AAXQQPKT-h_FeGXad.js, BNMLP6AG-C_Bc7xm_.js, F653G4FO-M_FtaGFj.js, N2QHACHQ-CclFJ1sa.js |
+| `/assets/ZF3OVT4B-CWy_UWp2.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/KS3BB3KE-BLBs0xNy.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/AKE5O7KZ-CKcmZngr.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/HWDLEDTA-B3aKDPG5.js` | R26 | 18 | 46IJ22JX-DjqS0sBq.js, AAXQQPKT-h_FeGXad.js, AKE5O7KZ-CKcmZngr.js, BNMLP6AG-C_Bc7xm_.js |
+| `/assets/N2QHACHQ-CclFJ1sa.js` | R26 | 3 | H5EEJPP2-BCKW_O8f.js, NV4XNBIS-DirGm2wa.js, flowchart-PF23AjV-.js |
+| `/assets/FT5I3RHX-DpdKNF5e.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/EJ5KOXYD-CO3Nf6p0.js` | R26 | 5 | F653G4FO-M_FtaGFj.js, MWY2J62P-bkiTqPve.js, MermaidRendererImpl-Cq37bNvP.js, N2QHACHQ-CclFJ1sa.js |
+| `/assets/FTXIJQGB-CggtIYAM.js` | R26 | 2 | F653G4FO-M_FtaGFj.js, N2QHACHQ-CclFJ1sa.js |
+| `/assets/GUJTEFZK-DPEFMf5Q.js` | R26 | 22 | 46IJ22JX-DjqS0sBq.js, 4TTDE5I4-CpBbdh4q.js, AAXQQPKT-h_FeGXad.js, BNMLP6AG-C_Bc7xm_.js |
+| `/assets/WEVWDWVA-Q2ANvKKe.js` | R26 | 2 | FP7KDXVC-DfJ__ksq.js, MXGNCBL2-YIR0c-kk.js |
+| `/assets/YFKBLVVN-DuxS7UAI.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/ND66TM4A-BFiLn1jT.js` | R26 | 37 | 2DXBBFLN-CpY9VC7U.js, 46IJ22JX-DjqS0sBq.js, 4TTDE5I4-CpBbdh4q.js, 4UF3HTLV-Dse2ukf3.js |
+| `/assets/N6DAJLIZ-CQuoBy7h.js` | R26 | 2 | KS3BB3KE-BLBs0xNy.js, UHTQJXKL-BXxBPIgG.js |
+| `/assets/YHRE5QGZ-CGzMe634.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/PUZGS23X-B_vVIH4v.js` | R26 | 3 | E4RJ7UJB-DTQCTUhh.js, FT5I3RHX-DpdKNF5e.js, VKNV3BUX-CTR27CTb.js |
+| `/assets/ELSXBIJH-CaGpgQO0.js` | R26 | 5 | BNMLP6AG-C_Bc7xm_.js, F653G4FO-M_FtaGFj.js, N2QHACHQ-CclFJ1sa.js, OUNS5N76-CC5QrDzX.js |
+| `/assets/BNMLP6AG-C_Bc7xm_.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/Q3IYVLG5-CisM49Et.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/OGLU4SIR-_J0yOiiy.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/QYHQDLKZ-CpkdBEJq.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+| `/assets/MXGNCBL2-YIR0c-kk.js` | R26 | 1 | MermaidRendererImpl-Cq37bNvP.js |
+
+未解析哈希 chunk：0
+
+## 未归类清单
+
+无。全部 1854 条资产均已归类（其中 2 条非代码元数据另列）。
+
+## 非代码元数据
+
+- `/.build-fingerprint`
+- `/license-notices.json`
+
+## 文档状态汇总
+
+- 领域文档：complete 31 / partial 0 / missing 9（共 40）
+- docs/research 编号文件数：31；docs/subsystems 编号文件数：31
+
+## 归类规则摘要
+
+- 非 `/assets/` 条目：图标目录（app-icons/canvas-icons/connector-icons/icons/mcp-icons/model-icons/universe-connectors、favicon.png、vite.svg）→ R40；images/featured-assets → R03；`index.html`/`blank.html` → R01；`first-paint-theme.css` → R03；`first-paint-theme.js` → R40；`.build-fingerprint`、`license-notices.json` → 非代码元数据。
+- `/assets/` 静态资源：CSS → R03；字体（woff/woff2/ttf）→ R03；png/jpg/gif/svg/glb/mp4 媒体 → R03；内嵌 base64 字体的 JS chunk → R03。
+- `/assets/*.js`：按内容识别 Shiki grammar / CodeMirror legacy mode → R40、Shiki theme → R40、locale 数据表 → R27；`.worker` 按 worker 名称归属；`vendor-*` 与基础库按依赖归属（CodeMirror `dist-*` → R17，Tauri `dist-js-*` → R36，`vendor-3d` → R18，Mermaid/Markdown 依赖 → R26）；其余按领域关键字规则映射到 R01–R40（通用 hook/store → R05，UI 基础件 → R03，未命中者归 R31 通用工具）。
+- 纯哈希命名 chunk（`/assets/[A-Z0-9]{8}-*.js`）通过导入关系做迭代不动点解析：由已归类 chunk 的引用方向投票归类；双哈希命名（如 `pieDiagram-XXX-YYY.js`）按去尾哈希后的名称规则归类。

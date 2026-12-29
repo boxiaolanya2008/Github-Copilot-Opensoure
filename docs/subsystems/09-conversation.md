@@ -1,0 +1,199 @@
+# S09 子系统 — 会话详情与对话时间线（Conversation）
+
+实现目录：`frontend/src/features/conversation/`、页面 `frontend/src/pages/ChatDetailPage.tsx`。
+调研记录：`docs/research/09-conversation.md`。
+
+## 1. 职责
+
+- 渲染单个会话的消息时间线：用户气泡、助手 markdown 正文、思考行、工具调用折叠行、模型变更/系统行。
+- 通过 WebSocket RPC 读取会话元数据与消息，订阅 `session_event` 做流式增量更新，并在回合结束/空闲时静默回源校正。
+- 保持加载、空、错误三态与「Show N earlier tool calls」折叠、滚动到底部交互。
+- 页面壳层：顶部标题栏（标题 + `Run` 播放按钮 + `Toggle panel` 右侧面板开关）与底部覆盖式 composer 区
+  （`conversation-composer-area`、`conversation-status-area`，接入 `features/composer` 的 `MessageComposer`，
+  `Steer this session…` 占位、运行中 `Background 1` 胶囊、底部模型/模式/状态行）。
+
+仅前端；不修改后端命令与共享协议。
+
+## 2. 文件与导出
+
+| 文件 | 导出 | 说明 |
+|---|---|---|
+| `ConversationTimeline.tsx` | `ConversationTimeline`, `ConversationTimelineProps`（默认+具名） | 时间线列表、三态、工具调用折叠 |
+| `MessageBubble.tsx` | `MessageBubble`, `MessageBubbleProps` | `role: 'user' \| 'assistant' \| 'system'` 消息气泡与操作行 |
+| `ToolCallRow.tsx` | `ToolCallRow`, `ToolCallRowProps` | 工具调用折叠行 + 输出面板 |
+| `ThoughtRow.tsx` | `ThoughtRow`, `ThoughtRowProps` | 思考行（`Thinking` / `Thought for Ns`） |
+| `ModelChangeRow.tsx` | `ModelChangeRow`, `ModelChangeRowProps` | 系统/模型变更行 |
+| `MarkdownLite.tsx` | `MarkdownLite`, `MarkdownLiteProps` | 安全 markdown 渲染（段落/标题/列表/引用/代码块/行内样式/安全链接） |
+| `conversationApi.ts` | `loadSessionDetail`, `applySessionEvent`, `normalizeConversationMessage(s)`, `sortMessages`, `SessionDetail`, `AppliedSessionEvent` | RPC 容错加载与事件归约 |
+| `format.ts` | `formatTimestamp`, `formatFullTimestamp`, `formatThoughtDuration`, `formatDurationMs`, `truncateCommand`, `capitalizeFirst`, `formatModelName` | 时间/思考时长/工具标签格式化 |
+| `icons.tsx` | `ThoughtBalloonIcon`, `TerminalIcon`, `FileIcon`, `SearchIcon`, `ToolIcon`, `ChevronRightIcon`, `CopyIcon`, `ArrowDownIcon`, `ModelIcon` | 内联 SVG 图标（`currentColor`） |
+| `types.ts` | `ConversationMessage`, `ConversationRole`, `ConversationMessageKind`, `ConversationSessionSummary`, `ConversationSessionEvent` | 前端领域类型 |
+| `index.ts` | 上述全部再导出 | 统一入口 |
+
+页面 `ChatDetailPage.tsx` 默认导出组件：
+
+- `useParams<{ chatId: string }>()` 取 `chatId` 作为 `session_id`。
+- 状态：`session`、`messages`、`loading`、`error`、`streaming`、`showScrollToBottom`。
+- 订阅 `onServerEvent` 处理 `type === 'session_event'` 且 `session_id === chatId` 的帧；`session.idle` / `assistant.turn_end` / `session.error` 后 120ms 静默回源。
+- 滚动：接近底部（<48px）时新消息自动吸底；离开底部显示 `aria-label="Scroll to bottom"` 按钮；滚动容器带 `data-testid="conversation-body"` 与 `data-viewport-at-bottom`，末尾含 `conversation-bottom-spacer` 为覆盖式 composer 预留高度。
+- 顶部标题栏（`data-testid="conversation-header"`）：左侧会话标题（`text-body-medium font-medium text-default`）；右侧 `conversation-header-actions` 含
+  `Run` 按钮（原版 `DEFAULT_SMALL_BUTTON_CLASS` + `PlayIcon`）与 `Toggle panel` 按钮（`GHOST_ICON_BUTTON_CLASS` + `SidebarPanelIcon`，读写 `uiStore.rightPanel`）。
+- 底部 composer 区（`data-testid="conversation-composer-area"`）：`MessageComposer`（`surface="chat"`、`showFooter={false}`、`placeholder="Steer this session…"`（U+2026）、`mode` 受控、`busy={streaming}`、`onStop` 调 `abort_session`、`onSend` 调 `send_message`）；运行中/工作状态在输入框上方显示 `Background 1` 胶囊；输入框下方右对齐状态行显示 `${sessionId}/${modelName}`、`MODE_LABELS[mode]` 与状态圆点（运行中 `border-success-emphasis`，否则 `border-muted`）。
+
+## 3. 组件契约
+
+### ConversationTimeline
+
+```ts
+interface ConversationTimelineProps {
+  messages: ConversationMessage[];
+  streaming?: boolean;
+  sessionId?: string;
+  loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+  emptyMessage?: string;
+  maxVisibleToolCalls?: number; // 默认 50
+  className?: string;
+}
+```
+
+- `ConversationMessage` 必填 `{ id, role, content }`，可选 `kind/toolName/toolCallId/arguments/result/success/status/modelId/createdAt/durationMs/thoughtMs/startedAt/completedAt/sessionId`；与 `{id, role, content, kind?, toolName?, createdAt}[]` 兼容。
+- 工具调用超过 `maxVisibleToolCalls` 时隐藏最早的多余工具行，顶部显示 `Show N earlier tool calls`（`data-testid="tool-call-list-show-earlier"`）；点击展开全部并写入 `aria-live="polite"` 公告 `Showing N earlier tool calls`。
+- 三态：
+  - `loading && messages.length === 0` → `data-conversation-loading-surface`，spinner + `Resuming session`（`data-testid="conversation-loading-row"`）。
+  - `error && messages.length === 0` → `data-conversation-empty-state` + `role="alert"` + 可选 `Retry` 按钮（`onRetry`）。
+  - 非加载且无消息 → `data-conversation-empty-state`，文案 `Tool calls and agent activity will appear here once the session starts working.`
+- 行路由规则：`role === 'tool'` 或 `kind` 为 `tool_call`/`tool_result` → `ToolCallRow`；`role === 'assistant'` 且 `kind` 为 `thought`/`reasoning`/`thinking` → `ThoughtRow`；`role === 'system'` 或 `kind` 为 `model_change`/`error` → `ModelChangeRow`；其余 → `MessageBubble`。
+
+### MessageBubble
+
+```ts
+interface MessageBubbleProps {
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  messageId?: string;
+  createdAt?: string;
+  streaming?: boolean;
+  status?: string;
+  className?: string;
+}
+```
+
+- 用户：`group/message my-2 flex w-full justify-end` 行，内层 `w-fit min-w-0 max-w-full`，气泡 class 逐字来自原版 `vO`：
+  `w-fit max-w-full text-body-medium font-normal rounded-large ml-auto bg-muted text-default [--inline-code-background:var(--background-color-neutral-muted)] px-3 py-2.5`，
+  属性 `data-user-message-bubble=""`、`data-markdown-compact=""`、`data-selectable="true"`；下方 `data-testid="user-message-actions"` 右对齐时间戳与复制按钮（`aria-label="Copy user message"`）。
+- 助手：`group/reasoning-activity` 内 `div.py-2[data-assistant-message-id][data-entities="text"][data-markdown-compact][data-markdown-breakout][data-selectable]`，markdown 根带 `prose` 与原版 `pe` 排版类；流式时末尾显示 `animate-pulse` 光标；`data-testid="assistant-message-actions"` 时间戳与 `Copy assistant message`。
+
+### ThoughtRow
+
+```ts
+interface ThoughtRowProps {
+  content: string;
+  isActive?: boolean;
+  startedAt?: string;
+  completedAt?: string;
+  durationMs?: number;
+  thoughtMs?: number;
+  defaultCollapsed?: boolean; // 默认 true
+  announcementId?: string;
+  createdAt?: string;
+}
+```
+
+- 结构：`data-testid="assistant-reasoning-progress"` → 按钮 `data-testid="assistant-reasoning-toggle"`（图标 + `Thinking` 或 `Thought for Ns` + 时间）→ 展开体 `data-testid="assistant-reasoning-body"` > `ml-[6.5px] border-l border-muted pl-4` > markdown。
+- 时长优先取 `durationMs`/`thoughtMs`，否则由 `startedAt`/`completedAt` 按原版规则计算（缺失或 `end <= start` 记 1s）。
+
+### ToolCallRow
+
+```ts
+interface ToolCallRowProps {
+  id?: string;
+  toolName?: string;
+  content?: string;
+  arguments?: unknown;
+  result?: unknown;
+  success?: boolean;
+  status?: string;
+  createdAt?: string;
+  label?: string;
+  defaultOpen?: boolean; // 默认 false
+}
+```
+
+- 外层 `data-testid="tool-call-row"`，项 `data-testid="tool-call-list-item"` + `data-tool-call-list-item-key`，触发按钮带 `data-disclosure-row-button` 与 `aria-expanded`。
+- 参数解析顺序：`arguments` 对象 → `arguments`/`content` JSON 字符串。
+- 标签规则：bash/shell/terminal/command 等有 `description` → 首字母大写描述（并显示命令预览）；否则 `Ran ${truncateCommand(command)}`；view/read → `Read ${path}`；grep/search → `Searched for ${pattern}`；edit/write → `Edited ${path}`；其余回退 `toolName` 或 `Tool call`。
+- 展开面板：`mt-1 w-full overflow-hidden rounded-medium border border-muted bg-default`，头部显示命令/参数与状态（`Running`/`Failed`/`Cancelled`/`Completed`），输出用 `select-text px-3 py-2` + `pre.min-w-0.whitespace-pre-wrap.break-all.font-mono.text-code-block.leading-code-block`（失败 `text-danger`）。
+
+### ModelChangeRow
+
+```ts
+interface ModelChangeRowProps {
+  text?: string;
+  modelName?: string;
+  previousModelName?: string;
+  createdAt?: string;
+}
+```
+
+- 文本优先取 `text`；否则 `previousModelName` 存在时为 `Model changed from ${prev} to ${next}`，否则 `Model changed to ${next}`（`next` 缺省 `Auto`）。
+- 渲染 `data-testid="model-change-row"`，`text-body-ui leading-body-ui text-muted`，模型图标 + 文本 + 可选时间。
+
+## 4. 数据加载与事件归约
+
+`loadSessionDetail(sessionId, options)`：
+
+1. 并行执行会话元数据与消息读取（均带 10s 超时，透传 `signal`；Abort 立即抛出）。
+2. 会话元数据命令顺序：`get_session_state` → `get_session`；从 `session` 字段或顶层归一化 `{ id, title, cwd, workspaceId, repositoryId, model, status, createdAt, updatedAt }`。
+3. 消息命令顺序：`list_session_messages` → `get_session_messages` → `get_session_history` → `list_messages`，参数 `{ session_id }`；
+   响应支持数组或 `{ messages | items | records | history | data.messages | data.items | result.messages }`；
+   若返回的是原版事件历史（数组或 `{ events | history.events | data.events | result.events }`），则通过 `applySessionEvent` 折叠为消息。
+4. 消息归一化兼容 camelCase 与 snake_case（`sessionId/session_id`、`toolName/tool_name`、`toolCallId/tool_call_id`、`createdAt/created_at/timestamp`、`durationMs/duration_ms/thoughtMs/thought_ms`），role 缺失时按 kind 推断。
+5. 若会话与消息均未取到且存在错误，抛出首个错误供页面进入错误态；若会话成功但没有任何消息命令可用，返回 `{ messages: [], messagesAvailable: false }`（页面展示空态）。
+
+`applySessionEvent(messages, sessionId, event)` 支持的事件：
+
+| `event.type` | 归约行为 | `streaming` 返回 |
+|---|---|---|
+| `user.message` | upsert `role='user'`，`id = data.messageId` | 不变 |
+| `assistant.turn_start` | 无消息变更 | `true` |
+| `tool.execution_start` | upsert `tool:<toolCallId>`，`kind='tool_call'`，`status='running'`，`content = JSON(args)` | `true` |
+| `tool.execution_complete` | 按 `toolCallId` 更新 `success/status/result` | 不变 |
+| `assistant.message_delta` | upsert 流式助手消息并拼接 `deltaContent`（已 complete 的消息忽略 delta） | `true` |
+| `assistant.message` | upsert 助手消息并置 `status='complete'` | 不变 |
+| `assistant.turn_end` | 无消息变更 | `false` |
+| `session.model_change` | 追加 `role='system', kind='model_change'`，文本按 `Model changed ...` 规则 | 不变 |
+| `session.error` | 追加 `role='system', kind='error'`（`Something went wrong` 兜底） | `false` |
+| `session.idle` / `session.abort` | 将仍为 `streaming` 的消息置为 `interrupted` | `false` |
+
+页面在 `session.idle` / `assistant.turn_end` / `session.error` 后调用 `loadSessionDetail` 静默同步；若后端此时尚无可读消息命令（`messagesAvailable=false`），保留本地增量消息不被覆盖。
+
+## 5. 样式与结构保真
+
+- 所有 class 均取自原版压缩产物或原版 CSS（Tailwind v4 产物 `App-qt0aIhk0.css` / `main-DsiH8pLb.css`），未新增设计令牌或自写 CSS 文件。
+- 使用原版布局属性 `[data-conversation-row-layout]`、`data-selection-boundary="conversation-transcript"`、`data-transcript-session-id`、`data-conversation-empty-state`、`data-conversation-loading-surface`、`data-conversation-session-id`。
+- 关键 `data-testid`：`conversation-body`、`conversation-message-row`、`user-message-bubble`、`user-message-actions`、`assistant-message-actions`、`assistant-reasoning-progress`、`assistant-reasoning-toggle`、`assistant-reasoning-body`、`tool-call-list-show-earlier`、`tool-call-list-item`、`tool-call-row`、`tool-call-output`、`model-change-row`、`conversation-loading-row`。
+- 文案全部为原版英文（`Resuming session`、`Thinking`、`Thought for Ns`、`Show N earlier tool calls`、`Copy user message`、`Copy assistant message`、`Scroll to bottom`、`Model changed to ...` 等）。
+
+## 6. 与其它子系统的接口
+
+- 路由：redo-02 的 `frontend/src/router/routes.tsx` 将 `/chats/:chatId` 映射到 `ChatDetailPage` 默认导出。
+- 传输：`@/protocol/client` 的 `wsInvoke`、`onServerEvent`；错误类型来自 `@shared/protocol`。
+- Composer：`@/features/composer` 的 `MessageComposer`、`MODE_LABELS`、`ComposerMode`/`ComposerAttachment`/`ComposerModelOption` 类型；发送/停止分别调用 `send_message` / `abort_session`（缺命令时在 composer 下方 `role="alert"` 显示错误）。
+- 壳层/状态：`@/shell/classes`（`DEFAULT_SMALL_BUTTON_CLASS`、`GHOST_ICON_BUTTON_CLASS`）、`@/shell/icons`（`PlayIcon`、`SidebarPanelIcon`）、`@/stores/uiStore`（`rightPanel.isOpen` / `toggleRightPanel`）。
+- 后端会话命令：`backend/src/commands/sessions.ts` 提供 `get_session_state` / `get_session`，并已注册 `list_session_messages`（别名 `get_session_messages`），参数 `{ session_id }`，返回 `{ session_id, messages }`，读取 records collection `messages`（engine 的 `StoredMessage`）与 `session_messages`（seed 消息），按 `sessionId` 过滤、`createdAt` 升序 + id 排序并去重；前端 `loadSessionDetail` 优先调用该命令，并继续兼容 `get_session_history` / `list_messages` 候选与 `session_event` 实时流。
+- 引擎：`backend/src/engine/index.ts` 的 `session_event` 事件名与 `StoredMessage` 字段与 `applySessionEvent` / `normalizeConversationMessage` 对齐。
+
+## 7. 验证
+
+- `npx tsc --noEmit -p frontend`：本子系统文件 0 错误（仅其它成员未完成文件存在既有错误）。
+- class 审计：脚本比对 `frontend/src/features/conversation/*` 与 `ChatDetailPage.tsx` 中全部 class 与 `App-qt0aIhk0.css`，除 JSX 属性外全部命中。
+- 未运行 git。
+
+## 8. 限制
+
+- 无虚拟化：长会话全量渲染；无原版 framer-motion 过渡动画。
+- 消息发送依赖后端注册 `send_message` 命令（当前会话域尚未绑定 agent engine 的 `startRun`，未注册时 composer 会显示错误提示）；`Background` 胶囊按运行/工作状态显示固定计数 1，未接入真实后台任务列表。
+- 未还原工具调用分组面板（`tool-call-group`、`view-group`、`office-file-group`、`image-group`）、任务卡、排队消息区、侧聊天与 fork 历史。
+- 消息读取依赖 `list_session_messages`（已由 redo-08 在会话域实现）；若运行环境未注册任何消息命令，首次加载显示空态，之后仅能通过实时 `session_event` 看到新回合消息。

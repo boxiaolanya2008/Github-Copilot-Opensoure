@@ -1,13 +1,14 @@
 import { WebSocketServer, type WebSocket } from 'ws';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import type { CommandRequest, CommandResponse } from '@copilot-rebuild/shared';
+import { WS_CLOSE_CODE_UNAUTHORIZED, WS_ERROR_CODES, type CommandFailure } from '@copilot-rebuild/shared';
 import type { CommandRegistry } from './registry';
 
 export interface ServerOptions {
   port: number;
   token: string;
   registry: CommandRegistry;
+  host?: string;
 }
 
 export interface RunningServer {
@@ -16,8 +17,35 @@ export interface RunningServer {
   close: () => Promise<void>;
 }
 
+function buildFailure(requestId: string, err: unknown): CommandFailure {
+  const record = typeof err === 'object' && err !== null ? (err as Record<string, unknown>) : {};
+  const message =
+    err instanceof Error
+      ? err.message
+      : typeof record.error === 'string'
+        ? record.error
+        : typeof err === 'string'
+          ? err
+          : 'Internal error';
+  const code =
+    typeof record.code === 'string'
+      ? record.code
+      : typeof record.error_code === 'string'
+        ? record.error_code
+        : WS_ERROR_CODES.internalError;
+  const failure: CommandFailure = {
+    request_id: requestId,
+    error: message,
+    error_code: code,
+    data: record.data ?? null,
+  };
+  const publicError = 'publicError' in record ? record.publicError : record.public_error;
+  if (publicError !== undefined) failure.public_error = publicError;
+  return failure;
+}
+
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
-  const wss = new WebSocketServer({ port: options.port });
+  const wss = new WebSocketServer({ port: options.port, host: options.host ?? '127.0.0.1' });
   const sockets = new Map<string, WebSocket>();
 
   const broadcast = (payload: unknown) => {
@@ -32,9 +60,11 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     const token = url.searchParams.get('token') ?? url.searchParams.get('ws_token');
     const clientId = randomUUID();
 
-    if (token !== options.token) {
-      socket.send(JSON.stringify({ request_id: 'auth', error: 'Invalid or missing token', error_code: 'unauthorized', data: null }));
-      socket.close(4401, 'unauthorized');
+    if (!token || token !== options.token) {
+      socket.send(
+        JSON.stringify({ request_id: 'auth', error: 'Invalid or missing token', error_code: WS_ERROR_CODES.unauthorized, data: null }),
+      );
+      socket.close(WS_CLOSE_CODE_UNAUTHORIZED, 'unauthorized');
       return;
     }
 
@@ -44,27 +74,37 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     };
 
     socket.on('message', async (raw) => {
-      let frame: CommandRequest;
+      let parsed: unknown;
       try {
-        frame = JSON.parse(String(raw)) as CommandRequest;
+        parsed = JSON.parse(String(raw));
       } catch {
-        send({ request_id: '', error: 'Malformed JSON frame', error_code: 'bad_request', data: null });
+        send({ request_id: '', error: 'Malformed JSON frame', error_code: WS_ERROR_CODES.badRequest, data: null });
         return;
       }
-      if (!frame || typeof frame.type !== 'string') return;
-      const { type, request_id, ...params } = frame;
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        send({ request_id: '', error: 'Invalid request frame', error_code: WS_ERROR_CODES.badRequest, data: null });
+        return;
+      }
+      const frame = parsed as Record<string, unknown>;
+      const requestId = typeof frame.request_id === 'string' ? frame.request_id : undefined;
+      if (typeof frame.type !== 'string' || frame.type.length === 0) {
+        if (requestId) {
+          send({ request_id: requestId, error: 'Invalid request frame: missing command type', error_code: WS_ERROR_CODES.badRequest, data: null });
+        }
+        return;
+      }
+      const { type, request_id: _requestId, ...params } = frame;
       const ctx = { clientId, send, broadcast };
       try {
         const data = await options.registry.dispatch(type, params, ctx);
-        if (request_id) send({ request_id, data: data ?? null });
+        if (requestId) send({ request_id: requestId, data: data ?? null });
       } catch (err) {
-        const code = (err as { code?: string }).code ?? 'internal_error';
-        const message = err instanceof Error ? err.message : String(err);
-        if (request_id) send({ request_id, error: message, error_code: code, data: null });
+        if (requestId) send(buildFailure(requestId, err));
       }
     });
 
     socket.on('close', () => sockets.delete(clientId));
+    socket.on('error', () => sockets.delete(clientId));
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -81,6 +121,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     close: () =>
       new Promise<void>((resolve) => {
         for (const socket of sockets.values()) socket.terminate();
+        sockets.clear();
         wss.close(() => resolve());
       }),
   };

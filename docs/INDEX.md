@@ -1,62 +1,63 @@
-# Subsystem Registry
+# 文档索引（v2 忠实还原）
 
-`docs/` is the registry for every subsystem of the reconstruction. Each row links to its research note and
-subsystem document under `docs/research/` and `docs/subsystems/`. This index is updated whenever a subsystem is
-added or changed; the coverage matrix and source-asset counts live in [COVERAGE.md](COVERAGE.md).
+本文件由 `node tools/audit-coverage.mjs --write-index` 依据磁盘实际文件生成。
+状态规则：`complete` = `docs/research/NN-*.md` 与 `docs/subsystems/NN-*.md` 均存在；`partial` = 仅其一存在；`missing` = 均不存在。
+资产覆盖矩阵与统计见 [COVERAGE.md](COVERAGE.md)。
 
-## Cross-cutting documents
+## 跨领域文档
 
-| ID | Document | Status | Description |
+| ID | 文档 | 状态 | 说明 |
 |---|---|---|---|
-| S00 | [research/ASSET-INVENTORY.md](research/ASSET-INVENTORY.md) | complete | Raw asset inventory generated from `_report.json` (1854 entries) |
-| S90 | [COVERAGE.md](COVERAGE.md) | complete | Asset-to-domain coverage matrix and unclassified list (`tools/audit-coverage.mjs`) |
-| S91 | [ISSUES.md](ISSUES.md) | maintained | Issue log |
-| S92 | [PR.md](PR.md) | maintained | Pull request log |
+| S00 | [research/ASSET-INVENTORY.md](research/ASSET-INVENTORY.md) | present | 从 `_report.json` 提取的 1854 条原始资产清单 |
+| S90 | [COVERAGE.md](COVERAGE.md) | present | 资产到领域覆盖矩阵、类别统计、哈希 chunk 解析、未归类清单（`tools/audit-coverage.mjs`） |
+| S91 | [ISSUES.md](ISSUES.md) | present | Issue 记录 |
+| S92 | [PR.md](PR.md) | present | Pull Request 记录 |
+| S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工 |
+| S94 | [SPEC.md](SPEC.md) | present | v2 保真契约与线协议规格 |
 
-## Subsystems 01–40
+## 领域登记表（S01–S40）
 
-| ID | Subsystem | Member | Status | Research | Subsystem doc |
+| ID | 成员 | 领域 | 状态 | research | subsystem |
 |---|---|---|---|---|---|
-| 01 | 核心入口与壳层 | worker-01 | complete | [01-core-shell.md](research/01-core-shell.md) | [01-core-shell.md](subsystems/01-core-shell.md) |
-| 02 | 路由与导航 | worker-02 | partial | [02-routing.md](research/02-routing.md) | `docs/subsystems/02-routing.md` |
-| 03 | 设计系统与 UI 基础件 | worker-03 | complete | [03-design-system.md](research/03-design-system.md) | [03-design-system.md](subsystems/03-design-system.md) |
-| 04 | WebSocket 传输协议 | worker-04 | complete | [04-transport.md](research/04-transport.md) | [04-transport.md](subsystems/04-transport.md) |
-| 05 | 状态层与全局 store | worker-05 | complete | [05-state.md](research/05-state.md) | [05-state.md](subsystems/05-state.md) |
-| 06 | 设置与偏好 | worker-06 | complete | [06-settings.md](research/06-settings.md) | [06-settings.md](subsystems/06-settings.md) |
-| 07 | 登录 / 引导 / 账户 | worker-07 | complete | [07-auth.md](research/07-auth.md) | [07-auth.md](subsystems/07-auth.md) |
-| 08 | 会话与聊天 | worker-08 | complete | [08-chats.md](research/08-chats.md) | [08-chats.md](subsystems/08-chats.md) |
-| 09 | 输入框与对话渲染 | worker-09 | complete | [09-composer.md](research/09-composer.md) | [09-composer.md](subsystems/09-composer.md) |
-| 10 | 工作区 | worker-10 | complete | [10-workspaces.md](research/10-workspaces.md) | [10-workspaces.md](subsystems/10-workspaces.md) |
-| 11 | 终端 | worker-11 | complete | [11-terminal.md](research/11-terminal.md) | [11-terminal.md](subsystems/11-terminal.md) |
-| 12 | Git 与 Diff 视图 | worker-12 | complete | [12-git-diff.md](research/12-git-diff.md) | [12-git-diff.md](subsystems/12-git-diff.md) |
-| 13 | 画布平台 | worker-13 | complete | [13-canvas.md](research/13-canvas.md) | [13-canvas.md](subsystems/13-canvas.md) |
-| 14 | Pull Requests | worker-14 | complete | [14-pulls.md](research/14-pulls.md) | [14-pulls.md](subsystems/14-pulls.md) |
-| 15 | Issues / My Work / Inbox | worker-15 | complete | [15-work-items.md](research/15-work-items.md) | [15-work-items.md](subsystems/15-work-items.md) |
-| 16 | 仓库与代码浏览 | worker-16 | complete | [16-repositories.md](research/16-repositories.md) | [16-repositories.md](subsystems/16-repositories.md) |
-| 17 | 代码 / Markdown 查看与编辑 | worker-17 | complete | [17-viewers.md](research/17-viewers.md) | [17-viewers.md](subsystems/17-viewers.md) |
-| 18 | 云项目 | worker-18 | complete | [18-cloud-projects.md](research/18-cloud-projects.md) | [18-cloud-projects.md](subsystems/18-cloud-projects.md) |
-| 19 | 工作流 / 自动化 / 软件工厂 | worker-19 | complete | [19-workflows.md](research/19-workflows.md) | [19-workflows.md](subsystems/19-workflows.md) |
-| 20 | 扩展 / MCP / 技能 / 连接器 | worker-20 | complete | [20-extensions.md](research/20-extensions.md) | [20-extensions.md](subsystems/20-extensions.md) |
-| 21 | 语音与 Dispatch | worker-21 | complete | [21-voice.md](research/21-voice.md) | [21-voice.md](subsystems/21-voice.md) |
-| 22 | 通知、toast 与全局弹层 | worker-22 | complete | [22-notifications.md](research/22-notifications.md) | [22-notifications.md](subsystems/22-notifications.md) |
-| 23 | 首页 / 最近 / 全局搜索 | worker-23 | complete | [23-home-search.md](research/23-home-search.md) | [23-home-search.md](subsystems/23-home-search.md) |
-| 24 | 年度回顾 / 产品更新 / 诊断 | worker-24 | complete | [24-misc-features.md](research/24-misc-features.md) | [24-misc-features.md](subsystems/24-misc-features.md) |
-| 25 | 浏览器预览与媒体 | worker-25 | complete | [25-browser-media.md](research/25-browser-media.md) | [25-browser-media.md](subsystems/25-browser-media.md) |
-| 26 | Markdown 渲染与图表 | worker-26 | complete | [26-markdown-charts.md](research/26-markdown-charts.md) | [26-markdown-charts.md](subsystems/26-markdown-charts.md) |
-| 27 | 国际化与格式化 | worker-27 | complete | [27-i18n.md](research/27-i18n.md) | [27-i18n.md](subsystems/27-i18n.md) |
-| 28 | 遥测 / 特性开关 / 实验 | worker-28 | complete | [28-flags-telemetry.md](research/28-flags-telemetry.md) | [28-flags-telemetry.md](subsystems/28-flags-telemetry.md) |
-| 29 | 后端核心与 SQLite 持久化 | worker-29 | complete | [29-backend-core.md](research/29-backend-core.md) | [29-backend-core.md](subsystems/29-backend-core.md) |
-| 30 | Agent 会话流式引擎 | worker-30 | complete | [30-agent-engine.md](research/30-agent-engine.md) | [30-agent-engine.md](subsystems/30-agent-engine.md) |
-| 31 | 共享领域核心 | worker-31 | complete | [31-shared-core.md](research/31-shared-core.md) | [31-shared-core.md](subsystems/31-shared-core.md) |
-| 32 | 活动 / 安全 / 脉冲页面 | worker-32 | complete | [32-activity-security.md](research/32-activity-security.md) | [32-activity-security.md](subsystems/32-activity-security.md) |
-| 33 | GitHub 数据层与 API 客户端 | worker-33 | complete | [33-github-data.md](research/33-github-data.md) | [33-github-data.md](subsystems/33-github-data.md) |
-| 34 | 办公文档画布 | worker-34 | complete | [34-office-canvases.md](research/34-office-canvases.md) | [34-office-canvases.md](subsystems/34-office-canvases.md) |
-| 35 | 空间与小组件 | worker-35 | complete | [35-spaces.md](research/35-spaces.md) | [35-spaces.md](subsystems/35-spaces.md) |
-| 36 | 原生桌面仿真层 | worker-36 | complete | [36-native-layer.md](research/36-native-layer.md) | [36-native-layer.md](subsystems/36-native-layer.md) |
-| 37 | 测试与验证基建 | worker-37 | complete | [37-testing.md](research/37-testing.md) | [37-testing.md](subsystems/37-testing.md) |
-| 38 | Mock 数据与种子工厂 | worker-38 | complete | [38-mock-data.md](research/38-mock-data.md) | [38-mock-data.md](subsystems/38-mock-data.md) |
-| 39 | 文档与资产覆盖审计 | worker-39 | complete | [39-docs-audit.md](research/39-docs-audit.md) | [39-docs-audit.md](subsystems/39-docs-audit.md) |
-| 40 | 图标 / 字体 / 主题 / 语法目录 | worker-40 | complete | [40-assets-themes.md](research/40-assets-themes.md) | [40-assets-themes.md](subsystems/40-assets-themes.md) |
+| S01 | redo-01 | 核心入口与壳层 | missing | — | — |
+| S02 | redo-02 | 路由与导航 / 命令面板 | complete | [research/02-routing.md](research/02-routing.md) | [subsystems/02-routing.md](subsystems/02-routing.md) |
+| S03 | redo-03 | CSS / 字体 / 媒体与 UI 基础件 | complete | [research/03-design-system.md](research/03-design-system.md) | [subsystems/03-design-system.md](subsystems/03-design-system.md) |
+| S04 | redo-04 | WebSocket flat 协议（前后端） | complete | [research/04-transport.md](research/04-transport.md) | [subsystems/04-transport.md](subsystems/04-transport.md) |
+| S05 | redo-05 | 状态层与全局 store / 通用 hooks | complete | [research/05-state.md](research/05-state.md) | [subsystems/05-state.md](subsystems/05-state.md) |
+| S06 | redo-06 | 设置与偏好 | complete | [research/06-settings.md](research/06-settings.md) | [subsystems/06-settings.md](subsystems/06-settings.md) |
+| S07 | redo-07 | 登录 / 引导 / 账户 | complete | [research/07-auth.md](research/07-auth.md) | [subsystems/07-auth.md](subsystems/07-auth.md) |
+| S08 | redo-08 | 会话列表 / Grid / 会话 RPC | missing | — | — |
+| S09 | redo-09 | 会话详情 / 对话时间线 | missing | — | — |
+| S10 | redo-10 | Composer 输入框 / NewSession | missing | — | — |
+| S11 | redo-11 | 工作区 | complete | [research/11-workspaces.md](research/11-workspaces.md) | [subsystems/11-workspaces.md](subsystems/11-workspaces.md) |
+| S12 | redo-12 | 终端 | complete | [research/12-terminal.md](research/12-terminal.md) | [subsystems/12-terminal.md](subsystems/12-terminal.md) |
+| S13 | redo-13 | Git / Diff 视图 | complete | [research/13-git-diff.md](research/13-git-diff.md) | [subsystems/13-git-diff.md](subsystems/13-git-diff.md) |
+| S14 | redo-14 | Pull Requests | complete | [research/14-pulls.md](research/14-pulls.md) | [subsystems/14-pulls.md](subsystems/14-pulls.md) |
+| S15 | redo-15 | Issues / My Work / Inbox | complete | [research/15-work-items.md](research/15-work-items.md) | [subsystems/15-work-items.md](subsystems/15-work-items.md) |
+| S16 | redo-16 | 仓库与代码浏览 | missing | — | — |
+| S17 | redo-17 | 文件查看器 / 编辑器 | complete | [research/17-viewers.md](research/17-viewers.md) | [subsystems/17-viewers.md](subsystems/17-viewers.md) |
+| S18 | redo-18 | Spaces 画布宿主 / 3D 场景 | complete | [research/18-canvas.md](research/18-canvas.md) | [subsystems/18-canvas.md](subsystems/18-canvas.md) |
+| S19 | redo-19 | 工作流 / 云项目 / 软件工厂 / Takeoff | complete | [research/19-workflows.md](research/19-workflows.md) | [subsystems/19-workflows.md](subsystems/19-workflows.md) |
+| S20 | redo-20 | 扩展 / MCP / 技能 / 连接器 | complete | [research/20-extensions.md](research/20-extensions.md) | [subsystems/20-extensions.md](subsystems/20-extensions.md) |
+| S21 | redo-21 | 语音与 Dispatch | complete | [research/21-voice.md](research/21-voice.md) | [subsystems/21-voice.md](subsystems/21-voice.md) |
+| S22 | redo-22 | 通知 / toast / 弹层 / tooltip | complete | [research/22-notifications.md](research/22-notifications.md) | [subsystems/22-notifications.md](subsystems/22-notifications.md) |
+| S23 | redo-23 | 首页 / 最近 / 全局搜索 | complete | [research/23-home-search.md](research/23-home-search.md) | [subsystems/23-home-search.md](subsystems/23-home-search.md) |
+| S24 | redo-24 | 年度回顾 / 产品更新 / 诊断 / Dashboard | missing | — | — |
+| S25 | redo-25 | 浏览器预览与媒体 | complete | [research/25-browser-media.md](research/25-browser-media.md) | [subsystems/25-browser-media.md](subsystems/25-browser-media.md) |
+| S26 | redo-26 | Markdown 渲染与图表（Mermaid / KaTeX / Vega） | complete | [research/26-markdown-charts.md](research/26-markdown-charts.md) | [subsystems/26-markdown-charts.md](subsystems/26-markdown-charts.md) |
+| S27 | redo-27 | 国际化与格式化（含 locale） | complete | [research/27-i18n.md](research/27-i18n.md) | [subsystems/27-i18n.md](subsystems/27-i18n.md) |
+| S28 | redo-28 | 遥测 / 特性开关 / 实验 | missing | — | — |
+| S29 | redo-29 | 后端核心与 SQLite 持久化 | complete | [research/29-backend-core.md](research/29-backend-core.md) | [subsystems/29-backend-core.md](subsystems/29-backend-core.md) |
+| S30 | redo-30 | 后端原版命令面 | complete | [research/30-command-surface.md](research/30-command-surface.md) | [subsystems/30-command-surface.md](subsystems/30-command-surface.md) |
+| S31 | redo-31 | 后端会话流式引擎（通用纯函数/工具归此） | complete | [research/31-agent-engine.md](research/31-agent-engine.md) | [subsystems/31-agent-engine.md](subsystems/31-agent-engine.md) |
+| S32 | redo-32 | 活动 / 安全 / 脉冲页面 | missing | — | — |
+| S33 | redo-33 | GitHub 数据层 / 后端 PR·Issue·仓库命令 | complete | [research/33-github-data.md](research/33-github-data.md) | [subsystems/33-github-data.md](subsystems/33-github-data.md) |
+| S34 | redo-34 | 办公文档画布 / Gist / Invertocat | complete | [research/34-office-canvases.md](research/34-office-canvases.md) | [subsystems/34-office-canvases.md](subsystems/34-office-canvases.md) |
+| S35 | redo-35 | 空间与小组件 | complete | [research/35-spaces.md](research/35-spaces.md) | [subsystems/35-spaces.md](subsystems/35-spaces.md) |
+| S36 | redo-36 | 原生桌面仿真层 | complete | [research/36-native-layer.md](research/36-native-layer.md) | [subsystems/36-native-layer.md](subsystems/36-native-layer.md) |
+| S37 | redo-37 | 测试与验证基建 | complete | [research/37-testing.md](research/37-testing.md) | [subsystems/37-testing.md](subsystems/37-testing.md) |
+| S38 | redo-38 | Mock 数据与种子工厂 | complete | [research/38-mock-data.md](research/38-mock-data.md) | [subsystems/38-mock-data.md](subsystems/38-mock-data.md) |
+| S39 | redo-39 | 文档与资产覆盖审计 | complete | [research/39-docs-audit.md](research/39-docs-audit.md) | [subsystems/39-docs-audit.md](subsystems/39-docs-audit.md) |
+| S40 | redo-40 | 原版视觉 QA（图标 / 字体 / 主题 / 语法目录） | missing | — | — |
 
-Status legend: `complete` = research + subsystem docs present; `partial` = one of the two present; `missing` = neither
-present yet (as reported by `node tools/audit-coverage.mjs`).
+汇总（生成日期 2026-12-29）：complete 31 / partial 0 / missing 9。

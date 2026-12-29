@@ -1,22 +1,25 @@
-@import './main-DsiH8pLb.css';
-@import './App-DVxaXLQC.css';
+/* Import order mirrors the original bundle's stylesheet order (index-B8EZvXZE.js deps and runtime <link> order in the desktop app).
+   App-qt0aIhk0.css keeps its Tailwind theme tokens in @layer theme; main-DsiH8pLb.css maps the app semantic tokens to Primer
+   --bgColor-* / --fgColor-* on the unlayered [data-theme-source=github] selector, so unlayered rules win over the layered defaults. */
 @import './App-qt0aIhk0.css';
+@import './main-DsiH8pLb.css';
 @import './button-group-DiUIKMiU.css';
-@import './composer-CoBxeWEg.css';
-@import './composer-extras-C8inzfFZ.css';
-@import './DiffSurfaceV4-BGsAOV3i.css';
-@import './DiffViewer-B4azO_hV.css';
-@import './MarkdownFileEditor-BzVRpXFy.css';
-@import './UniverWorkbookCanvas-CloOBRRW.css';
-@import './StartupPermissionPrompt-t9wv_ozH.css';
-@import './vendor-terminal-DkTCHfhq.css';
 @import './katex-B-Q3nfDX.css';
-@import './ActivityTicker-DW8PNh-p.css';
+@import './run-CoxA8VCs.css';
+@import './useWorkspaceRemoteHostPresentation-BkcnZlNn.css';
+@import './composer-extras-C8inzfFZ.css';
+@import './composer-CoBxeWEg.css';
+@import './voiceIntroScript-QKHT4vGL.css';
 @import './YearInReviewSnow-Cp-6J0zf.css';
 @import './comments-plugin-yirAY_9P.css';
+@import './App-DVxaXLQC.css';
+@import './DiffViewer-B4azO_hV.css';
+@import './StartupPermissionPrompt-t9wv_ozH.css';
+@import './ActivityTicker-DW8PNh-p.css';
 @import './sidebar-section-C-jXQqG8.css';
-@import './useWorkspaceRemoteHostPresentation-BkcnZlNn.css';
+@import './MarkdownFileEditor-BzVRpXFy.css';
+@import './DiffSurfaceV4-BGsAOV3i.css';
 @import './useConversationTaskOpener-Fs_o9AXK.css';
-@import './run-CoxA8VCs.css';
+@import './vendor-terminal-DkTCHfhq.css';
+@import './UniverWorkbookCanvas-CloOBRRW.css';
 @import './launch-DhkZbs-q.css';
-@import './voiceIntroScript-QKHT4vGL.css';

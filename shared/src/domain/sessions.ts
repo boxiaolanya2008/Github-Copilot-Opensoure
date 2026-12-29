@@ -1,0 +1,352 @@
+// Session wire contract extracted from github-exe-extracted/assets:
+// list_general_chat_sessions, general_chat_sessions_changed, session_created,
+// session_deleted, session_event, get/set_session_read_state(s), set_session_read_visibility.
+
+export const SESSION_COLLECTION = 'sessions';
+export const SESSION_READ_STATES_KV_KEY = 'sessions:read-states';
+export const SESSION_READ_VISIBILITY_KV_KEY = 'sessions:read-visibility';
+
+export const SESSION_COMMANDS = {
+  listGeneralChatSessions: 'list_general_chat_sessions',
+  listSessions: 'list_sessions',
+  getSession: 'get_session',
+  getSessionState: 'get_session_state',
+  listSessionMessages: 'list_session_messages',
+  getSessionMessages: 'get_session_messages',
+  createSession: 'create_session',
+  deleteSession: 'delete_session',
+  renameSession: 'rename_session',
+  archiveSession: 'archive_session',
+  restoreSession: 'restore_session',
+  forkSession: 'fork_session',
+  abortSession: 'abort_session',
+  getSessionReadStates: 'get_session_read_states',
+  setSessionReadState: 'set_session_read_state',
+  setSessionReadStates: 'set_session_read_states',
+  setSessionReadVisibility: 'set_session_read_visibility',
+  setSessionPinned: 'set_session_pinned',
+  markAllSessionsRead: 'mark_all_sessions_read',
+} as const;
+
+export type SessionCommandName = (typeof SESSION_COMMANDS)[keyof typeof SESSION_COMMANDS];
+
+export const SESSION_EVENTS = {
+  list: 'general_chat_sessions_list',
+  changed: 'general_chat_sessions_changed',
+  created: 'session_created',
+  deleted: 'session_deleted',
+  deletionSucceeded: 'session_deletion_succeeded',
+  updated: 'session_updated',
+  renamed: 'session_renamed',
+  archived: 'session_archived',
+  restored: 'session_restored',
+  readStates: 'session_read_states',
+  readStateSet: 'session_read_state_set',
+  event: 'session_event',
+} as const;
+
+export const SESSION_STATUSES = [
+  'answer-required',
+  'failed',
+  'interrupted',
+  'paused',
+  'working',
+  'loading',
+  'completed',
+  'merge-ready',
+  'agent-merge-updates',
+  'idle',
+] as const;
+
+export type SessionStatus = (typeof SESSION_STATUSES)[number];
+
+export const SESSION_STATUS_PRIORITY: Record<SessionStatus, number> = {
+  'answer-required': 0,
+  failed: 1,
+  interrupted: 2,
+  paused: 3,
+  working: 4,
+  loading: 5,
+  completed: 6,
+  'merge-ready': 7,
+  'agent-merge-updates': 8,
+  idle: 9,
+};
+
+export const SESSION_STATUS_LABELS: Record<SessionStatus, string | null> = {
+  working: 'Working',
+  failed: 'Failed',
+  completed: 'Done',
+  'agent-merge-updates': null,
+  'answer-required': 'Needs input',
+  'merge-ready': 'Ready to merge',
+  interrupted: 'Interrupted',
+  paused: 'Paused',
+  loading: 'Loading',
+  idle: null,
+};
+
+export const SESSION_STATE_PILL_LABELS: Record<SessionStatus, string> = {
+  idle: 'Idle',
+  working: 'Working',
+  failed: 'Failed',
+  completed: 'Done',
+  'agent-merge-updates': 'Agent merge',
+  'answer-required': 'Needs input',
+  'merge-ready': 'Ready to merge',
+  interrupted: 'Interrupted',
+  paused: 'Paused',
+  loading: 'Loading',
+};
+
+export function isSessionStatus(value: unknown): value is SessionStatus {
+  return typeof value === 'string' && (SESSION_STATUSES as readonly string[]).includes(value);
+}
+
+export type SessionExecutionLocation = 'local' | 'cloud' | (string & {});
+export type SessionType =
+  | 'general_chat'
+  | 'side_chat'
+  | 'agent'
+  | 'project'
+  | 'cloud_project_session'
+  | 'workflow'
+  | 'workflow_workspace'
+  | (string & {});
+
+export type SessionUnreadSource = 'agent-merge' | (string & {});
+
+export interface SessionPullRequestFact {
+  number?: number;
+  state?: 'open' | 'draft' | 'merged' | 'closed' | 'queued' | 'unknown';
+  mergeReady?: boolean;
+  agentMerge?: boolean;
+  title?: string;
+  url?: string;
+  repoFullName?: string;
+}
+
+export interface SessionRecord {
+  id: string;
+  title?: string;
+  promptDerivedTitle?: string;
+  promptDerivedTitleOrigin?: string;
+  cwd: string;
+  createdAt: string;
+  updatedAt: string;
+  sessionType: SessionType;
+  executionLocation?: SessionExecutionLocation;
+  workspaceId?: string;
+  repositoryId?: string;
+  projectId?: string;
+  accountId?: string;
+  model?: string;
+  modelId?: string;
+  status?: SessionStatus;
+  isRunning?: boolean;
+  isLoading?: boolean;
+  wasInterrupted?: boolean;
+  interruptionReason?: string;
+  hasUnread?: boolean;
+  unreadSource?: SessionUnreadSource;
+  agentMergeUnreadIsBackground?: boolean;
+  agentMergeUnreadIsCoordination?: boolean;
+  archivedAt?: string | null;
+  pinned?: boolean;
+  pinnedOrder?: number;
+  workflowId?: string;
+  workflowTakenOverAt?: string | null;
+  workflowOwned?: boolean;
+  scheduled?: boolean;
+  ownWindow?: boolean;
+  pullRequest?: SessionPullRequestFact | null;
+  location?: string;
+  currentMode?: string;
+  parentSessionId?: string;
+  forkedFromSessionId?: string;
+  lastMessagePreview?: string;
+  messageCount?: number;
+  tokenUsage?: unknown;
+  contextWindow?: number;
+  aiCreditUsage?: unknown;
+  sessionAutomation?: unknown;
+  remoteAvailability?: string;
+  remoteAvailabilityRevision?: number;
+  runtimeConnected?: boolean;
+}
+
+export interface SessionReadState {
+  session_id: string;
+  is_read: boolean;
+  host_id?: string;
+  updated_at?: string;
+}
+
+export interface SessionReadStatesResponse {
+  states: SessionReadState[];
+}
+
+export interface SessionListResponse {
+  sessions: SessionRecord[];
+  request_id?: string;
+}
+
+export interface GetSessionResponse {
+  session: SessionRecord | null;
+}
+
+export interface SessionMessageRecord {
+  id: string;
+  sessionId: string;
+  role: string;
+  content: string;
+  kind?: string;
+  toolName?: string;
+  toolCallId?: string;
+  arguments?: unknown;
+  result?: unknown;
+  success?: boolean;
+  status?: string;
+  modelId?: string;
+  attachments?: unknown[];
+  createdAt: string;
+}
+
+export interface SessionMessagesResponse {
+  session_id: string;
+  messages: SessionMessageRecord[];
+}
+
+export interface SessionStateResponse {
+  session_id: string;
+  status: SessionStatus;
+  is_running: boolean;
+  runtime_connected: boolean;
+  session: SessionRecord | null;
+}
+
+export interface CreateSessionParams {
+  cwd?: string;
+  prompt?: string;
+  title?: string;
+  session_type?: string;
+  sessionType?: string;
+  workspace_id?: string;
+  workspaceId?: string;
+  project_id?: string;
+  repository_id?: string;
+  model?: string;
+  model_id?: string;
+  execution_location?: string;
+  request_id?: string;
+  client_request_id?: string;
+  [key: string]: unknown;
+}
+
+export interface CreateSessionResponse {
+  session_id: string;
+  session: SessionRecord;
+}
+
+export interface RenameSessionResponse {
+  session_id: string;
+  title: string;
+  session: SessionRecord;
+}
+
+export interface ArchiveSessionResponse {
+  session_id: string;
+  archived: boolean;
+  session: SessionRecord;
+}
+
+export interface ForkSessionResponse {
+  session_id: string;
+  forked_from_session_id: string;
+  session: SessionRecord;
+}
+
+export interface AbortSessionResponse {
+  session_id: string;
+  aborted: boolean;
+}
+
+export interface DeleteSessionResponse {
+  session_id: string;
+  deleted: boolean;
+}
+
+export interface SetSessionReadStateResponse {
+  session_id: string;
+  is_read: boolean;
+}
+
+export interface SetSessionReadStatesResponse {
+  states: SessionReadState[];
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function normalizeSessionRecord(raw: unknown, now = new Date().toISOString()): SessionRecord | null {
+  if (!isRecord(raw)) return null;
+  const id = typeof raw.id === 'string' && raw.id.length > 0 ? raw.id : typeof raw.session_id === 'string' ? raw.session_id : '';
+  if (!id) return null;
+  const createdAt = typeof raw.createdAt === 'string' && raw.createdAt ? raw.createdAt : now;
+  const updatedAt = typeof raw.updatedAt === 'string' && raw.updatedAt ? raw.updatedAt : createdAt;
+  const archivedFlag = raw.archived === true;
+  const archivedAt =
+    typeof raw.archivedAt === 'string'
+      ? raw.archivedAt
+      : archivedFlag
+        ? updatedAt
+        : raw.archivedAt === null
+          ? null
+          : undefined;
+  const hasUnread = typeof raw.hasUnread === 'boolean' ? raw.hasUnread : raw.unread === true;
+  let status: SessionStatus | undefined = isSessionStatus(raw.status) ? raw.status : undefined;
+  if (!status) {
+    if (raw.isRunning === true && raw.wasInterrupted !== true) status = 'working';
+    else if (raw.wasInterrupted === true) status = 'interrupted';
+    else if (hasUnread) status = raw.unreadSource === 'agent-merge' ? 'agent-merge-updates' : 'completed';
+    else status = 'idle';
+  }
+  const sessionType = typeof raw.sessionType === 'string' && raw.sessionType ? raw.sessionType : typeof raw.session_type === 'string' && raw.session_type ? raw.session_type : 'general_chat';
+  const executionLocation =
+    typeof raw.executionLocation === 'string'
+      ? raw.executionLocation
+      : typeof raw.execution_location === 'string'
+        ? raw.execution_location
+        : 'local';
+
+  const record: SessionRecord = {
+    ...(raw as Partial<SessionRecord>),
+    id,
+    cwd: typeof raw.cwd === 'string' ? raw.cwd : '',
+    createdAt,
+    updatedAt,
+    sessionType,
+    executionLocation,
+    hasUnread,
+    status,
+    archivedAt,
+  };
+  if (raw.title === undefined || raw.title === null) delete record.title;
+  else record.title = String(raw.title);
+  if (raw.pinnedOrder === undefined && raw.pinnedOrderId !== undefined) record.pinnedOrder = Number(raw.pinnedOrderId);
+  return record;
+}
+
+export function sortSessionsByUpdatedAt(sessions: SessionRecord[]): SessionRecord[] {
+  return [...sessions].sort((left, right) => {
+    const pinnedLeft = left.pinned === true ? 1 : 0;
+    const pinnedRight = right.pinned === true ? 1 : 0;
+    if (pinnedLeft !== pinnedRight) return pinnedRight - pinnedLeft;
+    return right.updatedAt.localeCompare(left.updatedAt);
+  });
+}
+
+export function isSessionArchived(session: SessionRecord): boolean {
+  return typeof session.archivedAt === 'string' && session.archivedAt.length > 0;
+}

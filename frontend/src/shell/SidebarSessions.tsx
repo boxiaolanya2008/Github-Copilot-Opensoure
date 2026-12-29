@@ -1,0 +1,376 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { cx } from '@/lib/utils';
+import { SessionRow } from '@/features/chats/SessionRow';
+import {
+  NO_REPOSITORY_LABEL,
+  NO_SESSIONS_FILTERED_TEXT,
+  NO_SESSIONS_YET_TEXT,
+  PINNED_SECTION_LABEL,
+  SESSION_SORT_MODES,
+  SESSION_SORT_MODE_LABELS,
+  SESSION_VIEW_MODES,
+  SESSION_VIEW_MODE_LABELS,
+  hasActiveSessionFilters,
+  projectSessions,
+} from '@/features/chats/sessionPresentation';
+import { sessionActions, useSessionStore, type SessionRecordState } from '@/stores/sessionStore';
+import {
+  GHOST_ICON_BUTTON_CLASS,
+  REPOSITORY_GROUP_ACTIONS_CLASS,
+  REPOSITORY_GROUP_ACTION_BUTTON_CLASS,
+  REPOSITORY_GROUP_CONTENT_CLASS,
+  REPOSITORY_GROUP_LABEL_MASK_CLASS,
+  REPOSITORY_GROUP_ROW_CLASS,
+  REPOSITORY_GROUP_TRAILING_CLASS,
+  SECTION_DISCLOSURE_BUTTON_CLASS,
+  SECTION_DISCLOSURE_CHEVRON_CLASS,
+  SECTION_DISCLOSURE_TITLE_CLASS,
+  SECTION_HEADER_CLASS,
+  TREE_EMPTY_ROW_CLASS,
+  TREE_ITEM_CLASS,
+} from './classes';
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  FolderIcon,
+  ListFilterIcon,
+  PlusIcon,
+} from './icons';
+import { sidebarActions, useSidebarStore } from './sidebarStore';
+
+interface SessionFolder {
+  id: string;
+  name: string;
+  rows: SessionRecordState[];
+}
+
+function repositoryNameFor(sectionId: string, fallbackLabel: string, repositoryNames: Record<string, string>): string {
+  if (!sectionId.startsWith('repository:')) return fallbackLabel;
+  const repositoryKey = sectionId.slice('repository:'.length);
+  if (repositoryKey === NO_REPOSITORY_LABEL) return NO_REPOSITORY_LABEL;
+  return repositoryNames[repositoryKey] ?? repositoryKey;
+}
+
+export interface SidebarSessionsProps {
+  repositoryNames: Record<string, string>;
+}
+
+export function SidebarSessions({ repositoryNames }: SidebarSessionsProps) {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const sessions = useSessionStore((state) => state.sessions);
+  const loaded = useSessionStore((state) => state.loaded);
+  const activeSessionId = useSessionStore((state) => state.activeSessionId);
+  const viewMode = useSessionStore((state) => state.viewMode);
+  const sortMode = useSessionStore((state) => state.sortMode);
+  const statusFilters = useSessionStore((state) => state.statusFilters);
+  const pullRequestFilters = useSessionStore((state) => state.pullRequestFilters);
+  const environmentFilters = useSessionStore((state) => state.environmentFilters);
+  const sourceFilters = useSessionStore((state) => state.sourceFilters);
+  const expandedGroups = useSidebarStore((state) => state.expandedGroups);
+  const [headerExpanded, setHeaderExpanded] = useState(true);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const routeSessionId = /^\/chats\/([^/]+)/.exec(pathname)?.[1] ?? null;
+  const currentSessionId = routeSessionId ?? activeSessionId;
+
+  useEffect(() => {
+    void sessionActions.loadSessions();
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (menuRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      setMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMenuOpen(false);
+      triggerRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
+
+  const filters = useMemo(
+    () => ({ statusFilters, pullRequestFilters, environmentFilters, sourceFilters }),
+    [statusFilters, pullRequestFilters, environmentFilters, sourceFilters],
+  );
+  const hasFilters = hasActiveSessionFilters(filters);
+
+  const folders = useMemo<SessionFolder[]>(() => {
+    const projection = projectSessions(Array.from(sessions.values()), viewMode, sortMode, filters);
+    const result: SessionFolder[] = [];
+    if (projection.pinned.length > 0) {
+      result.push({ id: 'pinned', name: PINNED_SECTION_LABEL, rows: projection.pinned as SessionRecordState[] });
+    }
+    for (const section of projection.sections) {
+      result.push({
+        id: section.id,
+        name: repositoryNameFor(section.id, section.label, repositoryNames),
+        rows: section.rows as SessionRecordState[],
+      });
+    }
+    return result;
+  }, [sessions, viewMode, sortMode, filters, repositoryNames]);
+
+  const totalRows = folders.reduce((count, folder) => count + folder.rows.length, 0);
+
+  const handleSelectSession = (sessionId: string) => {
+    sessionActions.openSession(sessionId);
+    navigate(`/chats/${encodeURIComponent(sessionId)}`);
+  };
+
+  const handleArchiveSession = (sessionId: string) => {
+    void sessionActions.archiveSession(sessionId);
+  };
+
+  const handleDeleteSession = (sessionId: string) => {
+    void sessionActions.deleteSession(sessionId);
+  };
+
+  return (
+    <div className="relative flex flex-col mt-4" data-sidebar-session-list="true">
+      <div className="group flex items-center absolute right-3 top-0 z-raised">
+        <h3 id="sidebar-sessions-heading" className="sr-only">
+          Sessions
+        </h3>
+        <div className="flex items-center">
+          <button
+            ref={triggerRef}
+            type="button"
+            aria-label="Configure sessions"
+            data-variant="invisible"
+            data-size="small"
+            data-testid="sidebar-session-configuration"
+            data-sidebar-session-configuration=""
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            className={GHOST_ICON_BUTTON_CLASS}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span className="flex items-center justify-center" aria-hidden="true">
+              <ListFilterIcon size={16} />
+            </span>
+          </button>
+          <button
+            type="button"
+            aria-label="New session"
+            data-variant="invisible"
+            data-size="small"
+            data-testid="sidebar-new-session"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            className={GHOST_ICON_BUTTON_CLASS}
+            onClick={() => navigate('/new')}
+          >
+            <span className="flex items-center justify-center" aria-hidden="true">
+              <PlusIcon size={16} />
+            </span>
+          </button>
+          {menuOpen ? (
+            <div
+              ref={menuRef}
+              role="menu"
+              className="absolute right-0 top-full z-50 mt-1 w-56 rounded-medium border border-default bg-default p-1 shadow-small"
+            >
+              <div className="flex items-center justify-between gap-4 px-2 py-1.5 text-body-small text-muted">
+                <span>Group by</span>
+                <span className="text-muted">{SESSION_VIEW_MODE_LABELS[viewMode]}</span>
+              </div>
+              {SESSION_VIEW_MODES.map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={viewMode === mode}
+                  className="flex w-full items-center gap-2 rounded-medium px-2 py-1.5 text-left text-body-ui leading-body-ui text-default hover:bg-control-transparent-hover"
+                  onClick={() => {
+                    sessionActions.setViewMode(mode);
+                    setMenuOpen(false);
+                  }}
+                >
+                  <span className="min-w-0 flex-1 truncate">{SESSION_VIEW_MODE_LABELS[mode]}</span>
+                </button>
+              ))}
+              <hr className="mx-4 my-1 border-b border-muted" />
+              <div className="flex items-center justify-between gap-4 px-2 py-1.5 text-body-small text-muted">
+                <span>Sort by</span>
+                <span className="text-muted">{SESSION_SORT_MODE_LABELS[sortMode]}</span>
+              </div>
+              {SESSION_SORT_MODES.map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={sortMode === mode}
+                  className="flex w-full items-center gap-2 rounded-medium px-2 py-1.5 text-left text-body-ui leading-body-ui text-default hover:bg-control-transparent-hover"
+                  onClick={() => {
+                    sessionActions.setSortMode(mode);
+                    setMenuOpen(false);
+                  }}
+                >
+                  <span className="min-w-0 flex-1 truncate">{SESSION_SORT_MODE_LABELS[mode]}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+      <div className="px-2">
+        <ul role="presentation" className="relative m-0 list-none p-0">
+          <li role="presentation" className="group mt-4 block first:mt-0">
+            <section aria-labelledby="sidebar-sessions-section-heading">
+              <div data-sidebar-section-header="" className={cx(SECTION_HEADER_CLASS, 'pl-2 pr-1')}>
+                <h4 id="sidebar-sessions-section-heading" className={SECTION_DISCLOSURE_TITLE_CLASS}>
+                  <button
+                    type="button"
+                    aria-expanded={headerExpanded}
+                    className={SECTION_DISCLOSURE_BUTTON_CLASS}
+                    onClick={() => setHeaderExpanded((value) => !value)}
+                  >
+                    <span className="truncate">Sessions</span>
+                    <ChevronDownIcon size={12} className={SECTION_DISCLOSURE_CHEVRON_CLASS} />
+                  </button>
+                </h4>
+                <span aria-hidden="true" className="block w-14 shrink-0" />
+              </div>
+              {headerExpanded ? (
+                <ul
+                  role="tree"
+                  tabIndex={-1}
+                  aria-labelledby="sidebar-sessions-section-heading"
+                  data-sidebar-session-summary-hint-group="sidebar-sessions-section-heading"
+                  className="m-0 list-none p-0"
+                >
+                  {folders.length === 0 ? (
+                    <li
+                      role="treeitem"
+                      aria-level={1}
+                      aria-disabled="true"
+                      aria-posinset={1}
+                      aria-setsize={1}
+                      tabIndex={0}
+                      data-roving-item="true"
+                      className={TREE_EMPTY_ROW_CLASS}
+                    >
+                      {loaded ? (hasFilters ? NO_SESSIONS_FILTERED_TEXT : NO_SESSIONS_YET_TEXT) : null}
+                    </li>
+                  ) : (
+                    folders.map((folder, folderIndex) => {
+                      const containsActive = folder.rows.some((session) => session.id === currentSessionId);
+                      const expanded =
+                        folder.id === 'pinned' && expandedGroups[folder.id] === undefined
+                          ? true
+                          : expandedGroups[folder.id] ?? containsActive;
+                      return (
+                        <li
+                          key={folder.id}
+                          role="treeitem"
+                          aria-level={1}
+                          aria-expanded={expanded}
+                          aria-label={`${folder.name}. repository. Additional actions available, press tab to explore.`}
+                          aria-posinset={folderIndex + 1}
+                          aria-setsize={folders.length}
+                          tabIndex={0}
+                          data-roving-item="true"
+                          data-roving-key={folder.id}
+                          className={TREE_ITEM_CLASS}
+                        >
+                          <div
+                            data-testid="repository-group-row"
+                            data-repository={folder.id}
+                            className={REPOSITORY_GROUP_ROW_CLASS}
+                          >
+                            <div
+                              id={`sidebar-group-${folder.id}`}
+                              className={REPOSITORY_GROUP_CONTENT_CLASS}
+                              onClick={() => sidebarActions.setGroupExpanded(folder.id, !expanded)}
+                            >
+                              <span
+                                data-leading-visual="true"
+                                className="flex size-5 shrink-0 items-center justify-center text-muted"
+                              >
+                                <span
+                                  data-testid="repository-group-icon"
+                                  data-icon-variant="folder"
+                                  className="items-center justify-center flex group-hover/repo-row:hidden group-has-[:focus-visible]/repo-row:hidden group-data-[roving-focused=true]/tree-item:hidden group-data-[popup-open]/repo-row:hidden"
+                                >
+                                  <FolderIcon size={16} className="text-muted" />
+                                </span>
+                                <span
+                                  data-testid="repository-group-chevron"
+                                  className="size-5 items-center justify-center text-muted hidden group-hover/repo-row:flex group-has-[:focus-visible]/repo-row:flex group-data-[roving-focused=true]/tree-item:flex group-data-[popup-open]/repo-row:!flex"
+                                >
+                                  <ChevronRightIcon
+                                    size={16}
+                                    className={cx('transition-[rotate] duration-100 ease-out', expanded && 'rotate-90')}
+                                  />
+                                </span>
+                              </span>
+                              <span className={REPOSITORY_GROUP_LABEL_MASK_CLASS}>{folder.name}</span>
+                            </div>
+                            <div className={REPOSITORY_GROUP_TRAILING_CLASS}>
+                              <div data-testid="repository-group-actions" className={REPOSITORY_GROUP_ACTIONS_CLASS}>
+                                <button
+                                  type="button"
+                                  data-testid="repository-group-new-workspace-action"
+                                  className={REPOSITORY_GROUP_ACTION_BUTTON_CLASS}
+                                  aria-label={`New session in ${folder.name}`}
+                                  tabIndex={-1}
+                                  onClick={(event) => {
+                                    event.stopPropagation();
+                                    navigate('/new');
+                                  }}
+                                >
+                                  <PlusIcon size={16} />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                          {expanded && folder.rows.length > 0 ? (
+                            <ul
+                              data-open=""
+                              id={`repository-group-children-${folder.id}`}
+                              role="group"
+                              data-testid={`repository-group-children-${folder.id}`}
+                              data-sidebar-session-summary-hint-group={folder.id}
+                              className="relative m-0 list-none p-0"
+                            >
+                              {folder.rows.map((session, index) => (
+                                <SessionRow
+                                  key={session.id}
+                                  session={session}
+                                  isActive={currentSessionId === session.id}
+                                  onSelect={handleSelectSession}
+                                  onArchive={handleArchiveSession}
+                                  onDelete={handleDeleteSession}
+                                  treeLevel={2}
+                                  treePosInSet={index + 1}
+                                  treeSetSize={folder.rows.length}
+                                />
+                              ))}
+                            </ul>
+                          ) : null}
+                        </li>
+                      );
+                    })
+                  )}
+                </ul>
+              ) : null}
+            </section>
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}
