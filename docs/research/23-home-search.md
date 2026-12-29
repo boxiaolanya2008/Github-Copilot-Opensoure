@@ -76,3 +76,9 @@
 ## 已核验的 CSS 类
 
 所有新写组件的 className 均用脚本对照 `frontend/src/styles/original/*.css` 核对，除自创 footer 阴影外全部命中；footer 阴影改为原版存在的 `border border-default`。
+
+## T25 对齐记录
+
+- 首页清单 Dismiss 补齐原版 toast：`Checklist hidden` / `You can restore it anytime from settings.` + `Open settings`。
+- 最近视图补齐原版 aria-live 播报：`Show all` 触发 `Showing all N sessions.`，`Clear` 触发 `Filters cleared.`。
+- 新增 `features/home/README.md` 与 `features/search/README.md`（子模块 README 约定）。

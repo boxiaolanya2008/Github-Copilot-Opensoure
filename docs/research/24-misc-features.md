@@ -65,3 +65,10 @@
 - 原平台/进程诊断的 feature flag（`isEnabled('platform_data_diagnostics')` 等）在本切片默认启用；`useDashboardsFlagState` 的 flag 门控在 Dashboard 中默认启用。
 - 原 WebView 采集依赖多条内部 store 选择器（conversation/index、resource subscriptions、session channels 等）；重建中无这些 store 时返回零基线，仍保留完整字段与卡片结构；frame/timer/longtask/storage/memory 为真实浏览器采样。
 - 原 `export_diagnostics_zip` / `save_diagnostics_snapshot` 通过 Tauri 保存对话框写用户选择路径；Web 重建只写后端数据目录（`exports/`、`snapshots/`），不写任意路径。
+
+## 5. T25 对齐记录
+
+- `YearInReviewDialog` intro 空态文案逐字对齐：`No saved activity to recap for <year> yet. Start a session or create a project, and keep building toward next year's recap.`；`deepest_conversation.status === 'available'` 时显示 `Your conversations kept the story going` / `You kept exploring in an existing conversation.`。
+- `ProcessDiagnosticsView` 复制成功 toast `Copied process diagnostics to clipboard.`，加载/保存提示 `Wait for process diagnostics to load` / `Saving process diagnostics`；`WebViewDiagnosticsView` 保存提示 `Wait for WebView diagnostics to load` / `Saving WebView diagnostics`。
+- `PlatformDataDiagnosticsView` Checks canary 描述与状态提示对齐 bundle（`Backend-only comparison for the next eligible Checks Shadow job...` 及各阻塞原因文案）；复制失败 toast `Couldn't copy platform data diagnostics` / `Try selecting the diagnostics and copying manually.`。
+- `DashboardPage` 菜单新增 `Reorder views`（复用 `ReorderViewsDialog`）；删除视图改为原版确认对话框 `Delete view?` / `Delete "<name>" and all its widgets? This cannot be undone.` / `Delete view`。

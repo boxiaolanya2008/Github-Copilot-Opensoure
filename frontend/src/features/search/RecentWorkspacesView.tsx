@@ -138,6 +138,7 @@ export function RecentWorkspacesView() {
   const [pinned, setPinned] = useState<PinnedOption>('all');
   const [repository, setRepository] = useState<string>('all');
   const [showAll, setShowAll] = useState(false);
+  const [actionAnnouncement, setActionAnnouncement] = useState('');
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -231,6 +232,7 @@ export function RecentWorkspacesView() {
   const clearSearch = () => {
     setQuery('');
     clearFilters();
+    setActionAnnouncement('Filters cleared.');
   };
 
   const activateSession = (session: SessionRow) => {
@@ -273,7 +275,7 @@ export function RecentWorkspacesView() {
         className="sr-only"
         data-testid="sessions-search-results-announcement"
       >
-        {resultAnnouncement}
+        {actionAnnouncement || resultAnnouncement}
       </div>
       {hasSessions ? (
         <div
@@ -287,7 +289,10 @@ export function RecentWorkspacesView() {
                 data-session-search-input=""
                 type="search"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  setActionAnnouncement('');
+                  setQuery(event.target.value);
+                }}
                 aria-label="Search sessions"
                 placeholder="Search…"
                 autoComplete="off"
@@ -568,7 +573,10 @@ export function RecentWorkspacesView() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setShowAll(true)}
+                      onClick={() => {
+                        setShowAll(true);
+                        setActionAnnouncement(`Showing all ${filtered.length} sessions.`);
+                      }}
                       className="rounded-medium px-1.5 py-0.5 text-body-small text-muted hover:bg-control-transparent-hover hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
                     >
                       Show all

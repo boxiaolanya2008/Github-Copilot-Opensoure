@@ -11,8 +11,10 @@ import {
 } from '@shared/domain/diagnostics';
 import { CheckIcon, CopyIcon, RefreshIcon } from './icons';
 import { HealthRowGroup } from './HealthCheckRows';
-import { IconButton, UiButton, copyValue } from './ui';
+import { IconButton, UiButton } from './ui';
+import { copyTextToClipboard } from './clipboard';
 import { usePlatformDataDiagnostics } from './diagnosticsHooks';
+import { showToast } from '@/stores/notificationStore';
 
 const SURFACE_OPTIONS = [
   ['all', 'All surfaces'],
@@ -203,11 +205,13 @@ function EventsTable({ events }: { events: PlatformDataEvent[] }) {
 
 function ChecksCanarySection({
   inspection,
+  checksShadow,
   canaryAnnouncement,
   canaryRequestStatus,
   onArmChecksCanary,
 }: {
   inspection: PlatformDataItemInspection;
+  checksShadow: PlatformDataDiagnosticsSnapshot['overview']['checksShadow'];
   canaryAnnouncement?: string | null;
   canaryRequestStatus: 'idle' | 'pending' | 'unconfirmed';
   onArmChecksCanary?: (item: PlatformDataEventItem) => void;
@@ -217,6 +221,17 @@ function ChecksCanarySection({
   const canary = inspection.checksCanary;
   const busy = canary?.state === 'arming' || canary?.state === 'requested' || canaryRequestStatus === 'pending';
   const unavailable = inspection.checksCanaryAvailability === 'unavailable';
+  const hint = unavailable
+    ? 'Checks canary arming is unavailable in this diagnostics host.'
+    : checksShadow.runtimeState !== 'active' || checksShadow.authorityState !== 'shadow'
+      ? 'Checks Shadow must be active with Shadow authority.'
+      : busy
+        ? 'A checks canary request is being armed.'
+        : canaryRequestStatus === 'unconfirmed'
+          ? 'The checks canary request is unconfirmed. Refresh platform data diagnostics before trying again.'
+          : canary
+            ? 'This pull request already has an active checks canary request.'
+            : 'Checks canary rollout is disabled.';
   const statusTextValue =
     canaryRequestStatus === 'unconfirmed'
       ? 'The arm request was sent, but no confirmation arrived within 30 seconds. Refresh platform data diagnostics to check for a late response or durable result.'
@@ -227,7 +242,7 @@ function ChecksCanarySection({
         <div className="min-w-0">
           <h4 className="font-medium text-body-small text-default">Normalized checks canary</h4>
           <p id={descriptionId} className="mt-1 text-body-small text-muted">
-            Pending backend authorization and stable-scope resolution.
+            Backend-only comparison for the next eligible Checks Shadow job. The legacy checks path remains product authority; this does not enable actions, change cohorts, or issue another GitHub request.
           </p>
         </div>
         <UiButton
@@ -243,6 +258,9 @@ function ChecksCanarySection({
       </div>
       <p id={statusId} role="status" className="mt-2 text-body-small text-muted">
         {statusTextValue}
+      </p>
+      <p id={`${statusId}-hint`} className="mt-1 text-body-small text-muted">
+        {hint}
       </p>
     </div>
   );
@@ -383,6 +401,7 @@ function ItemInspector({
           {inspection.kind === 'pull_request' ? (
             <ChecksCanarySection
               inspection={inspection}
+              checksShadow={snapshot.overview.checksShadow}
               canaryAnnouncement={canaryAnnouncement}
               canaryRequestStatus={canaryRequestStatus}
               onArmChecksCanary={onArmChecksCanary}
@@ -709,10 +728,17 @@ export function PlatformDataDiagnosticsView() {
 
   const handleCopy = async () => {
     if (snapshot === null) return;
-    await copyValue(JSON.stringify(snapshot, null, 2), () => {
+    const ok = await copyTextToClipboard(JSON.stringify(snapshot, null, 2));
+    if (ok) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1200);
-    }, 'Try selecting the diagnostics and copying manually.');
+      return;
+    }
+    showToast({
+      title: "Couldn't copy platform data diagnostics",
+      description: 'Try selecting the diagnostics and copying manually.',
+      type: 'error',
+    });
   };
 
   const handleArm = async (item: PlatformDataEventItem) => {

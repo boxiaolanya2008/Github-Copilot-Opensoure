@@ -4,6 +4,7 @@ import { REPOSITORY_COMMANDS, type RepositorySummary } from '@shared/domain/repo
 import { wsInvoke } from '@/protocol/client';
 import { PlusIcon } from '@/features/diagnostics/icons';
 import { UiButton } from '@/features/diagnostics/ui';
+import { ReorderViewsDialog } from '@/features/security/ReorderViewsDialog';
 
 const STORAGE_KEY = 'copilot-repo-dashboards-v1';
 const RESERVED_SEGMENTS = new Set([
@@ -144,6 +145,8 @@ export default function DashboardPage() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [menuId, setMenuId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DashboardView | null>(null);
+  const [reorderOpen, setReorderOpen] = useState(false);
 
   useEffect(() => {
     if (!ownerKey) return;
@@ -222,11 +225,13 @@ export default function DashboardPage() {
   const deleteView = (viewId: string) => {
     if (!ownerKey || views.length <= 1) return;
     const targetView = views.find((view) => view.id === viewId);
-    if (!targetView) return;
-    const confirmed =
-      typeof window === 'undefined' ||
-      window.confirm(`Delete "${targetView.name}" and all its widgets? This cannot be undone.`);
-    if (!confirmed) return;
+    if (targetView) setDeleteTarget(targetView);
+  };
+
+  const confirmDeleteView = () => {
+    if (!deleteTarget || !ownerKey || views.length <= 1) return;
+    const viewId = deleteTarget.id;
+    setDeleteTarget(null);
     setStored((current) => {
       const currentPage = current.pagesByOwner[ownerKey];
       const existingIds = currentPage?.viewIds?.length ? currentPage.viewIds : ['pulse'];
@@ -249,6 +254,27 @@ export default function DashboardPage() {
       const remaining = views.find((view) => view.id !== viewId);
       if (remaining) selectView(remaining.id);
     }
+  };
+
+  const reorderViews = (fromIndex: number, toIndex: number) => {
+    if (!ownerKey) return;
+    setStored((current) => {
+      const currentPage = current.pagesByOwner[ownerKey];
+      const existingIds = currentPage?.viewIds?.length ? currentPage.viewIds : ['pulse'];
+      if (fromIndex < 0 || fromIndex >= existingIds.length || toIndex < 0 || toIndex >= existingIds.length) return current;
+      const nextIds = existingIds.slice();
+      const [moved] = nextIds.splice(fromIndex, 1);
+      nextIds.splice(toIndex, 0, moved);
+      const next: StoredDashboards = {
+        ...current,
+        pagesByOwner: {
+          ...current.pagesByOwner,
+          [ownerKey]: { viewIds: nextIds, activeViewId: currentPage?.activeViewId ?? activeViewId },
+        },
+      };
+      saveStored(next);
+      return next;
+    });
   };
 
   const startRename = (view: DashboardView) => {
@@ -392,6 +418,19 @@ export default function DashboardPage() {
                         >
                           Duplicate
                         </button>
+                        {views.length > 1 ? (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="block w-full px-3 py-1.5 text-left text-body-ui text-default hover:bg-button-invisible-hover"
+                            onClick={() => {
+                              setMenuId(null);
+                              setReorderOpen(true);
+                            }}
+                          >
+                            Reorder views
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           role="menuitem"
@@ -442,6 +481,39 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+      {deleteTarget ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color-mix(in_oklab,var(--background-color-default)_60%,transparent)] p-4" role="presentation">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-dashboard-view-title"
+            aria-describedby="delete-dashboard-view-body"
+            className="w-full max-w-sm rounded-large border border-default bg-default p-5 shadow-lg"
+          >
+            <h2 id="delete-dashboard-view-title" className="m-0 text-title-small font-semibold text-default">
+              Delete view?
+            </h2>
+            <p id="delete-dashboard-view-body" className="mt-2 text-body-ui text-muted">
+              Delete &quot;{deleteTarget.name}&quot; and all its widgets? This cannot be undone.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <UiButton autoFocus size="small" variant="default" onClick={() => setDeleteTarget(null)}>
+                Cancel
+              </UiButton>
+              <UiButton size="small" variant="danger" onClick={confirmDeleteView}>
+                Delete view
+              </UiButton>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      <ReorderViewsDialog
+        open={reorderOpen}
+        onOpenChange={setReorderOpen}
+        views={views.map((view) => ({ id: view.id, name: view.name }))}
+        itemType="dashboards"
+        onReorder={reorderViews}
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { useRepositoryStore } from '@/stores/repositoryStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { CheckIcon, ChevronDownIcon, CircleIcon, CloseIcon } from './icons';
+import { showToast } from '@/stores/notificationStore';
 
 const DISMISSED_STORAGE_KEY = 'home-onboarding-checklist-dismissed';
 
@@ -98,8 +99,14 @@ export function HomeOnboardingChecklist() {
     try {
       localStorage.setItem(DISMISSED_STORAGE_KEY, 'true');
     } catch {
-      return;
+      // Storage may be unavailable; the checklist stays hidden for this mount.
     }
+    showToast({
+      title: 'Checklist hidden',
+      description: 'You can restore it anytime from settings.',
+      type: 'default',
+      action: { label: 'Open settings', onClick: () => navigate('/settings') },
+    });
   };
 
   const handleSelect = (item: HomeChecklistItemDefinition) => {
