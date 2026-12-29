@@ -1,19 +1,24 @@
-import { Link } from 'react-router-dom';
-import { CLOUD_NOT_CONNECTED_MESSAGE } from '@shared/domain/workflows';
+import { CloudConnectionGate } from '@/features/cloud';
 
 interface CloudNotConnectedProps {
   title: string;
+  description?: string;
 }
 
-export function CloudNotConnected({ title }: CloudNotConnectedProps) {
+const DEFAULT_DESCRIPTION =
+  'Check your connection and account access, then try again.';
+
+export function CloudNotConnected({ title, description }: CloudNotConnectedProps) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-      <span className="rounded-full border border-muted px-2 py-0.5 text-body-small text-muted">Not connected</span>
-      <span className="text-body-large font-semibold text-default">{title}</span>
-      <span className="max-w-md text-body-small text-muted">{CLOUD_NOT_CONNECTED_MESSAGE}</span>
-      <Link to="/workflows" className="rounded-medium border border-default px-3 py-1.5 text-body-ui text-default hover:bg-muted">
-        Back to Automations
-      </Link>
-    </div>
+    <CloudConnectionGate title={title}>
+      <div
+        data-testid="cloud-not-connected"
+        className="flex h-full min-h-0 flex-col items-center justify-center gap-3 p-6 text-center"
+      >
+        <span className="rounded-full border border-muted px-2 py-0.5 text-body-small text-muted">Cloud</span>
+        <span className="text-body-large font-semibold text-default">{title}</span>
+        <span className="max-w-md text-body-small text-muted">{description ?? DEFAULT_DESCRIPTION}</span>
+      </div>
+    </CloudConnectionGate>
   );
 }
