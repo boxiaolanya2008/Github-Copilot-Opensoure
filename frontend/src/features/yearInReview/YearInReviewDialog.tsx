@@ -480,15 +480,20 @@ export function YearInReviewDialog({
     if (!review || !hasReviewActivity(review)) {
       const isError = Boolean(failed) || (!review && !loading);
       const isWide = !isError;
+      const keptConversation = Boolean(review) && review?.deepest_conversation.status === 'available';
       const title = isError
         ? "Your recap couldn't load"
         : review
-          ? 'Your next idea starts the story'
+          ? keptConversation
+            ? 'Your conversations kept the story going'
+            : 'Your next idea starts the story'
           : 'Cooking up your recap…';
       const description = isError
         ? "We couldn't read your activity right now. Try again, or start a new session and come back later."
         : review
-          ? `No saved activity to recap for ${review.year} yet. Start a session, send a message, or open a workspace, and come back later.`
+          ? keptConversation
+            ? 'You kept exploring in an existing conversation.'
+            : `No saved activity to recap for ${review.year} yet. Start a session or create a project, and keep building toward next year's recap.`
           : '';
       return [
         {

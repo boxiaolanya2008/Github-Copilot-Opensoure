@@ -16,12 +16,13 @@
 | `frontend/src/features/home/HomeWorkSections.tsx` | 首页真实数据区：快捷操作（New session → `/new`、Search → `/search`、Open workspace → `/workspaces`、Recent sessions → `/recent`）与 Recent / Sessions / Workspaces / Repositories 四个区块；真实空态（`No recent items yet` / `No sessions yet` / `No workspaces yet` / `No repositories yet`）与未登录 GitHub 引导（`Connect GitHub` → 设置 GitHub 标签页）；点击条目写入最近项 |
 | `frontend/src/features/composer/MessageComposer.tsx`（复用 R10） | 首页输入框：原版 `Li` 外壳（`absolute inset-0 rounded-large bg-muted` 灰条 + `bg-default` 输入盒）与 Computer/Chat/Default/Interactive 底栏、`SURFACE_PLACEHOLDERS.home.interactive`（末尾 U+2026）、中性灰聚焦描边，HomeView 以 `surface="home"` 复用 |
 | `frontend/src/features/home/HomeBanners.tsx` | `FeaturedBanner` 基座、Slack MCP 推荐、模型促销（保持原版样式；无真实数据源时不挂载，Prerelease 假 nudge 已移除） |
-| `frontend/src/features/home/HomeOnboardingChecklist.tsx` | “Get started” 清单、进度、Completed 折叠、Dismiss（`home-onboarding-checklist-dismissed`）；完成项由真实状态推导（`start-session` = 会话数 > 0，`add-project` = 工作区或仓库数 > 0），计数为真实值 |
+| `frontend/src/features/home/HomeOnboardingChecklist.tsx` | “Get started” 清单、进度、Completed 折叠、Dismiss（`home-onboarding-checklist-dismissed`，关闭时 toast `Checklist hidden` / `You can restore it anytime from settings.` + `Open settings`）；完成项由真实状态推导（`start-session` = 会话数 > 0，`add-project` = 工作区或仓库数 > 0），计数为真实值 |
 | `frontend/src/features/home/HomeSectionHeader.tsx` | 区块标题原语（`count` 显示真实条目数） |
 | `frontend/src/features/home/icons.tsx` | 内联 SVG 图标（Invertocat 标记与界面图标） |
+| `frontend/src/features/home/README.md` / `frontend/src/features/search/README.md` | 两个子模块的目录说明 |
 | `frontend/src/features/search/recentItemsStore.ts` | `recent-items` 持久化 store（version 1、上限 50、`kind:key`） |
 | `frontend/src/features/search/searchData.ts` | `searchGlobal(query, scope, signal)` 调 `search_all` 并归一化；`resolveRecentEntries` 解析最近项；`fetchSearchSources` 通过 `wsInvoke` 拉取 `list_workspaces` / `list_general_chat_sessions` / `list_repositories` / `list_inbox_prs` / `list_inbox_issues` 供最近页 `RecentWorkspacesView` 使用（单命令超时 5s、断线不排队、逐命令容错） |
-| `frontend/src/features/search/RecentWorkspacesView.tsx` | 最近视图：表头/表格/过滤/空态/分页/时间格式 |
+| `frontend/src/features/search/RecentWorkspacesView.tsx` | 最近视图：表头/表格/过滤/空态/分页/时间格式；`Show all` 点击播报 `Showing all N sessions.`，清除过滤播报 `Filters cleared.`（与 bundle 一致） |
 | `frontend/src/features/search/SearchView.tsx` | 搜索页：URL `q` 同步、200ms 防抖、`search_all` 分组结果与最近项（详见 [23-search.md](./23-search.md)） |
 | `frontend/src/features/search/SearchHighlight.tsx` | `<mark>` 高亮渲染 |
 | `frontend/src/features/search/SearchResultsAnnouncer.tsx` | aria-live 播报与 `countMessage` |

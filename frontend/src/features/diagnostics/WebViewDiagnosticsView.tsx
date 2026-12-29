@@ -528,6 +528,8 @@ export function WebViewDiagnosticsView() {
             size="small"
             variant="invisible"
             disabled={snapshot === null || saving}
+            title={snapshot === null ? 'Wait for WebView diagnostics to load' : saving ? 'Saving WebView diagnostics' : undefined}
+            aria-busy={saving || undefined}
             onClick={() => void handleSave()}
             leadingVisual={saving ? <SpinnerIcon size={16} /> : <CopyIcon size={16} />}
           >

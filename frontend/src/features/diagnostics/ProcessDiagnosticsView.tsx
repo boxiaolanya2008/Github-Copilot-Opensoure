@@ -4,6 +4,7 @@ import { IconButton, UiButton, copyValue } from './ui';
 import { ProcessDiagnosticsPanel } from './ProcessDiagnosticsPanel';
 import { useProcessDiagnostics } from './diagnosticsHooks';
 import { saveDiagnosticsSnapshot } from './diagnosticsSnapshot';
+import { showToast } from '@/stores/notificationStore';
 
 export function ProcessDiagnosticsView() {
   const { refresh, snapshot, clearPlatformCache } = useProcessDiagnostics({ enabled: true, intervalMs: 2000 });
@@ -13,7 +14,7 @@ export function ProcessDiagnosticsView() {
     if (snapshot === null) return;
     await copyValue(
       JSON.stringify(snapshot, null, 2),
-      undefined,
+      () => showToast({ title: 'Copied process diagnostics to clipboard.', type: 'success' }),
       'Could not copy process diagnostics to clipboard.',
     );
   };
@@ -38,6 +39,7 @@ export function ProcessDiagnosticsView() {
             size="small"
             variant="invisible"
             disabled={snapshot === null}
+            title={snapshot === null ? 'Wait for process diagnostics to load' : undefined}
             onClick={() => void handleCopy()}
             leadingVisual={<CopyIcon size={16} />}
           >
@@ -47,6 +49,8 @@ export function ProcessDiagnosticsView() {
             size="small"
             variant="invisible"
             disabled={snapshot === null || saving}
+            title={snapshot === null ? 'Wait for process diagnostics to load' : saving ? 'Saving process diagnostics' : undefined}
+            aria-busy={saving || undefined}
             onClick={() => void handleSave()}
             leadingVisual={saving ? <SpinnerIcon size={16} /> : <CopyIcon size={16} />}
           >

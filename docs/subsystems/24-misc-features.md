@@ -68,14 +68,15 @@
 
 ### 其他诊断页
 
-- `ProcessDiagnosticsView`：每 2 秒请求 `get_cli_process_debug` 并监听 `cli_process_debug`；当前数据源为真实后端进程指标与系统进程数，无 CLI 子进程时进程表显示空态。
-- `WebViewDiagnosticsView`：浏览器内真实帧间隔/事件循环延迟/长任务采样。
-- `PlatformDataDiagnosticsView`：请求 `get_platform_data_diagnostics`；当前返回 platform store 禁用与空事件表，Item inspector 无数据。
+- `ProcessDiagnosticsView`：每 2 秒请求 `get_cli_process_debug` 并监听 `cli_process_debug`；当前数据源为真实后端进程指标与系统进程数，无 CLI 子进程时进程表显示空态；复制成功 toast `Copied process diagnostics to clipboard.`，加载/保存提示 `Wait for process diagnostics to load` / `Saving process diagnostics`。
+- `WebViewDiagnosticsView`：浏览器内真实帧间隔/事件循环延迟/长任务采样；保存提示 `Wait for WebView diagnostics to load` / `Saving WebView diagnostics`。
+- `PlatformDataDiagnosticsView`：请求 `get_platform_data_diagnostics`；当前返回 platform store 禁用与空事件表，Item inspector 无数据；Checks canary 区块文案对齐 bundle（`Backend-only comparison for the next eligible Checks Shadow job...`、`Checks Shadow must be active with Shadow authority.`、`A checks canary request is being armed.`、`The checks canary request is unconfirmed. Refresh platform data diagnostics before trying again.`、`This pull request already has an active checks canary request.`、`Checks canary rollout is disabled.`）；复制失败 toast `Couldn't copy platform data diagnostics` / `Try selecting the diagnostics and copying manually.`。
 
 ### Year in Review（`features/yearInReview`）
 
 - `YearInReviewDialog` 接受 `{review?, error?, onRetry?, onClose, user?, canShare?}`；未传 `review` 时自行 `wsInvoke('get_year_in_review')`。
 - 空态判定使用 `hasReviewActivity`（sessions/messages/workspaces/GitHub 计数全为 0 才显示空态）；有 messages/workspaces/GitHub 活动但无 sessions 时显示 `local-activity` 幻灯片。
+- intro 空态文案逐字对齐 bundle：`No saved activity to recap for <year> yet. Start a session or create a project, and keep building toward next year's recap.`；`deepest_conversation.status === 'available'` 且无会话时显示 `Your conversations kept the story going` / `You kept exploring in an existing conversation.`。
 - Overview 幻灯片新增 "Local and GitHub activity in <year>" 区块（Messages、Workspaces，登录时加 Pull requests/Issues/Commits）；未登录/失败显示对应提示。
 - 其余幻灯片生成规则、分享卡 SVG/菜单、自动播放保持原还原；`canShare` 仍要求 `sessions > 0`。
 
@@ -89,7 +90,8 @@
 ### Dashboard（`pages/DashboardPage.tsx`）
 
 - 仅从路径解析 `owner/repo`（无默认假仓库）；通过 `get_repository` 加载仓库，呈现加载/错误（可重试）/就绪三态。无 owner/repo 时显示 `No repository selected` 空态并引导回首页。
-- 视图元数据仍存于 `localStorage['copilot-repo-dashboards-v1']`：标签选择、`New view`、重命名、Duplicate、Delete、空视图 `No widgets yet` 保持原交互。
+- 视图元数据仍存于 `localStorage['copilot-repo-dashboards-v1']`：标签选择、`New view`、重命名、Duplicate、Reorder views（复用 `ReorderViewsDialog`，`itemType="dashboards"`）、Delete、空视图 `No widgets yet` 保持原交互。
+- 删除视图使用原版确认对话框：标题 `Delete view?`、正文 `Delete "<name>" and all its widgets? This cannot be undone.`、按钮 `Cancel` / `Delete view`（替代 `window.confirm`）。
 
 ## 验证
 
