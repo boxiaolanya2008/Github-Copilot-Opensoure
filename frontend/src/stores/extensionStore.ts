@@ -7,6 +7,7 @@ import {
   type ExtensionEntryKind,
   type ExtensionFilter,
   type ExtensionItem,
+  type ExtensionSurface,
   type ExtensionsListResponse,
   type MarketplaceRepository,
   type MarketplaceSearchResponse,
@@ -41,6 +42,7 @@ export interface ExtensionState {
   error: string | null;
   items: ExtensionItem[];
   connectorNote: string;
+  surface: ExtensionSurface;
   filter: ExtensionFilter;
   searchQuery: string;
   dialog: ExtensionDialog;
@@ -62,6 +64,7 @@ const initialState: ExtensionState = {
   error: null,
   items: [],
   connectorNote: CONNECTORS_UNAVAILABLE_NOTE,
+  surface: 'installed',
   filter: 'all',
   searchQuery: '',
   dialog: null,
@@ -263,6 +266,7 @@ export const extensionSelectors = {
   status: (state: ExtensionState) => state.status,
   items: (state: ExtensionState) => state.items,
   connectorNote: (state: ExtensionState) => state.connectorNote,
+  surface: (state: ExtensionState) => state.surface,
   filter: (state: ExtensionState) => state.filter,
   searchQuery: (state: ExtensionState) => state.searchQuery,
   dialog: (state: ExtensionState) => state.dialog,

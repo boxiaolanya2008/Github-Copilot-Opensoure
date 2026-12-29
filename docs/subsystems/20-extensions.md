@@ -8,16 +8,17 @@
 
 | 文件 | 职责 |
 |---|---|
-| `shared/src/domain/extensions.ts` | 领域类型（`ExtensionItem`、`McpServerConfig`、`McpServerRecord`、`ExtensionEntryRecord`、`MarketplaceRepository` 等）、分区/类型标签与空态文案（`EXTENSION_FILTERS`、`EXTENSION_TYPE_LABELS`、`EXTENSION_TYPE_EMPTY_MESSAGES`、`CONNECTORS_UNAVAILABLE_NOTE`）、MCP 传输常量、技能扫描目录说明（`SKILL_SCAN_DIRECTORIES`）、命令常量 `EXTENSION_COMMANDS`、纯函数（筛选、搜索、MCP 描述） |
+| `shared/src/domain/extensions.ts` | 领域类型（`ExtensionItem`、`McpServerConfig`、`McpServerRecord`、`ExtensionEntryRecord`、`MarketplaceRepository`、`ExtensionSurface` 等）、分区/类型标签与空态文案（`EXTENSION_SURFACES`、`EXTENSION_FILTERS`、`EXTENSION_TYPE_LABELS`、`EXTENSION_TYPE_EMPTY_LABELS`、`EXTENSION_TYPE_LEARN_MORE`、`extensionEmptyMessage`、`CONNECTORS_UNAVAILABLE_NOTE`）、MCP 传输常量（`Local` / `HTTP` / `SSE`）、技能扫描目录说明（`SKILL_SCAN_DIRECTORIES`）、命令常量 `EXTENSION_COMMANDS`、纯函数（筛选、搜索、MCP 描述；连接器条目归入 `MCP` 筛选） |
 | `backend/src/commands/extensions.ts` | 注册全部扩展相关 RPC；SQLite `records` 集合 `extension_mcp_servers`、`extension_entries` 存真实用户配置，`kv('extensions.skillPrefs')` 存技能启用偏好；技能从磁盘实时扫描；市场查询走 `getGithubClient` 调 GitHub Search API |
-| `frontend/src/stores/extensionStore.ts` | `createStore` 状态：`items`（全部真实条目）、`connectorNote`、`filter`、`searchQuery`、`dialog`、`pending`、`actionError`、`marketplace`；异步动作（保存/删除/开关 MCP、技能、扩展条目，市场搜索）与服务器事件订阅 `bindExtensionEvents()` |
-| `frontend/src/features/extensions/ExtensionsView.tsx` | 主视图：`Customize` 标题、类型筛选标签（All / MCP servers / Skills / Extensions / Connectors）、搜索、`Add` 菜单、加载/错误/空态、各分区列表、GitHub marketplace 区块、底部真实计数与 “Not configured” 提示 |
-| `frontend/src/features/extensions/ExtensionRow.tsx` | 列表行：图标、名称/版本/来源标签、描述与传输/路径摘要、状态、启用开关、编辑/删除/详情菜单 |
+| `frontend/src/stores/extensionStore.ts` | `createStore` 状态：`items`（全部真实条目）、`connectorNote`、`surface`（`discover` / `installed` / `organization`，默认 `installed`）、`filter`、`searchQuery`、`dialog`、`pending`、`actionError`、`marketplace`；异步动作（保存/删除/开关 MCP、技能、扩展条目，市场搜索）与服务器事件订阅 `bindExtensionEvents()` |
+| `frontend/src/features/extensions/ExtensionsView.tsx` | 主视图：按原版 `category-header-shell` 的 header（`sr-only` `Customize` 标题、`Customize sections` 标签 Browse / Installed / From your organization、响应式搜索、`Add` 菜单）、类型筛选下拉（All types / MCP / Skills / Extensions）、加载/错误/空态（`Nothing installed`、`You don’t have any … installed.`、`Your organization hasn’t shared any plugins.`、`No results`）、各分区列表（含 `Learn more`）、Browse 的 GitHub marketplace 区块与对话框 |
+| `frontend/src/features/extensions/ExtensionRow.tsx` | 列表行：图标、名称/版本/来源标签、描述与传输/路径摘要、状态、启用开关、`Edit configuration` / `Remove` / `Details` 菜单 |
 | `frontend/src/features/extensions/ExtensionIcon.tsx` | 类型字形图标（M/S/E/C） |
 | `frontend/src/features/extensions/ToggleSwitch.tsx` | `role="switch"` 开关 |
 | `frontend/src/features/extensions/PopoverMenu.tsx` | 菜单触发器（`role="menu"` / `menuitem`），点击外部与 Esc 关闭 |
 | `frontend/src/features/extensions/Modal.tsx` | 通用对话框骨架（`role="dialog"`、`aria-modal`、Esc 关闭） |
-| `frontend/src/features/extensions/McpServerDialog.tsx` | Add / Edit MCP server 表单：Name、Type（Local (stdio) / HTTP / SSE）、Command、Arguments、Environment variables、URL、Headers、Timeout 与校验 |
+| `frontend/src/features/extensions/McpServerDialog.tsx` | Add / Edit MCP server 表单：Name、Type（Local / HTTP / SSE）、Command、Arguments、URL，`Advanced configuration` 折叠区含 Environment variables / Headers / Timeout 与校验（`Error: Command is required.`、`Enter a public HTTPS MCP URL without credentials or a fragment.`） |
+| `frontend/src/features/extensions/README.md` | 模块说明 |
 | `frontend/src/features/extensions/ExtensionEntryDialog.tsx` | Add / Edit 扩展条目表单：Name、Source（Local / Remote）、Folder path / Repository URL、Description、Version |
 | `frontend/src/features/extensions/ItemDetailsDialog.tsx` | 详情对话框：状态、来源、路径/位置、MCP 配置（命令/URL/环境变量键/Headers 键/超时）、启用/禁用、编辑、删除 |
 | `frontend/src/features/extensions/MarketplaceSearch.tsx` | GitHub marketplace 搜索区块：搜索框、加载/错误/空态、仓库结果（名称链接、描述、stars、topics）与 “Add extension”（预填 Remote 表单） |
@@ -69,13 +70,13 @@
 ## 5. 前端数据流
 
 1. 挂载 `ExtensionsView` → `bindExtensionEvents()` + 首次 `loadExtensions()`（并行调用 `extensions_list` 与 `connectors_list`）。
-2. 类型筛选/搜索为前端本地状态（`extensionStore.filter` / `searchQuery`）；分区列表由 `items` 按 `type` 分组。
-3. 添加/编辑 MCP 服务器 → `McpServerDialog` → `saveMcpServer` → 成功把返回条目 upsert 进 store 并关闭对话框；失败信息同时显示在表单与页头 `role="alert"`。
+2. 分区（`surface`）、类型筛选、搜索为前端本地状态（`extensionStore.surface` / `filter` / `searchQuery`）；`Installed` 分区列表由 `items` 按 `type` 分组，`MCP` 筛选同时包含 `connector` 条目。
+3. 添加/编辑 MCP 服务器 → `McpServerDialog` → `saveMcpServer` → 成功把返回条目 upsert 进 store 并关闭对话框；失败信息同时显示在表单与页头下方 `role="alert"`。
 4. 添加/编辑扩展条目 → `ExtensionEntryDialog` → `saveExtensionEntry`；市场结果的 “Add extension” 打开预填 Remote 表单。
 5. 启用/禁用 → `toggleItem`（MCP / 技能 / 扩展条目分别调用对应命令）；删除 → `removeMcpServer` / `removeExtensionEntry`，挂起时行内显示 `Removing…`。
-6. 市场搜索 → `searchMarketplace` → 独立 `marketplace` 状态显示 idle/loading/loaded/error 与结果列表。
-7. 底部状态栏始终用真实 `items` 计算：`X MCP servers · Y skills · Z extensions · 0 connectors`；全部为 0 时显示 “Not configured — add an MCP server, extension, or SKILL.md to get started.”，否则显示 “Connectors not configured.”。
-8. 连接器分区无条目，固定展示后端返回的 `note`（空态说明）。
+6. 市场搜索 → `searchMarketplace` → 独立 `marketplace` 状态显示 idle/loading/loaded/error 与结果列表，仅在 `Browse` 分区展示。
+7. `From your organization` 分区固定显示 `Your organization hasn’t shared any plugins.`；页面无 footer。
+8. 连接器分区无条目，显示 `You don’t have any connectors installed.` 并附带后端返回的 `note`。
 
 ## 6. 视觉与文案约束
 

@@ -1,6 +1,8 @@
 export type ExtensionType = 'mcp' | 'skill' | 'extension' | 'connector';
 
-export type ExtensionFilter = 'all' | ExtensionType;
+export type ExtensionSurface = 'discover' | 'installed' | 'organization';
+
+export type ExtensionFilter = 'all' | Exclude<ExtensionType, 'connector'>;
 
 export type McpTransportType = 'local' | 'http' | 'sse';
 
@@ -93,38 +95,54 @@ export interface ExtensionFilterDescriptor {
   id: ExtensionFilter;
   label: string;
   searchLabel: string;
+  description?: string;
 }
 
 export const EXTENSION_SECTION_ORDER: ExtensionType[] = ['mcp', 'skill', 'extension', 'connector'];
 
+export const EXTENSION_SURFACES: Array<{ id: ExtensionSurface; label: string }> = [
+  { id: 'discover', label: 'Browse' },
+  { id: 'installed', label: 'Installed' },
+  { id: 'organization', label: 'From your organization' },
+];
+
 export const EXTENSION_FILTERS: ExtensionFilterDescriptor[] = [
-  { id: 'all', label: 'All', searchLabel: 'extensions' },
-  { id: 'mcp', label: 'MCP servers', searchLabel: 'MCP servers' },
-  { id: 'skill', label: 'Skills', searchLabel: 'skills' },
-  { id: 'extension', label: 'Extensions', searchLabel: 'extensions' },
-  { id: 'connector', label: 'Connectors', searchLabel: 'connectors' },
+  { id: 'all', label: 'All types', searchLabel: 'integrations' },
+  { id: 'mcp', label: 'MCP', description: 'External tools and data for agents.', searchLabel: 'MCP servers' },
+  { id: 'skill', label: 'Skills', description: 'Resources for specialized tasks.', searchLabel: 'skills' },
+  { id: 'extension', label: 'Extensions', description: 'Extensions from plugins or direct installs.', searchLabel: 'extensions' },
 ];
 
 export const EXTENSION_TYPE_LABELS: Record<ExtensionType, string> = {
-  mcp: 'MCP servers',
+  mcp: 'MCP Servers',
   skill: 'Skills',
   extension: 'Extensions',
   connector: 'Connectors',
 };
 
-export const EXTENSION_TYPE_DESCRIPTIONS: Record<ExtensionType, string> = {
-  mcp: 'MCP servers configured on this computer.',
-  skill: 'Skills discovered in personal and project skill folders.',
-  extension: 'Local folders and remote repositories you added as extensions.',
-  connector: 'External services connected to Copilot.',
+export const EXTENSION_TYPE_EMPTY_LABELS: Record<ExtensionType, string> = {
+  mcp: 'MCP servers',
+  skill: 'skills',
+  extension: 'extensions',
+  connector: 'connectors',
 };
 
-export const EXTENSION_TYPE_EMPTY_MESSAGES: Record<ExtensionType, string> = {
-  mcp: 'No MCP servers configured.',
-  skill: 'No skills found. Add a SKILL.md file under ~/.copilot/skills or .github/skills.',
-  extension: 'No extensions added.',
-  connector: 'No connectors are configured.',
+export const EXTENSION_TYPE_DESCRIPTIONS: Record<ExtensionType, string> = {
+  mcp: 'External tools and data for agents.',
+  skill: 'Resources for specialized tasks.',
+  extension: 'Extensions from plugins or direct installs.',
+  connector: 'External context and actions.',
 };
+
+export const EXTENSION_TYPE_LEARN_MORE: Partial<Record<ExtensionType, string>> = {
+  mcp: 'https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app#configuring-mcp-servers',
+  skill: 'https://docs.github.com/en/copilot/concepts/agents/about-agent-skills',
+  extension: 'https://docs.github.com/en/copilot/concepts/agents/copilot-cli/about-cli-extensions',
+};
+
+export function extensionEmptyMessage(type: ExtensionType): string {
+  return `You don’t have any ${EXTENSION_TYPE_EMPTY_LABELS[type]} installed.`;
+}
 
 export const CONNECTORS_UNAVAILABLE_NOTE =
   'No connectors are configured. Connectors require an external service account and none is set up in this workspace.';
@@ -132,7 +150,7 @@ export const CONNECTORS_UNAVAILABLE_NOTE =
 export const MCP_TRANSPORT_TYPES: McpTransportType[] = ['local', 'http', 'sse'];
 
 export const MCP_TRANSPORT_LABELS: Record<McpTransportType, string> = {
-  local: 'Local (stdio)',
+  local: 'Local',
   http: 'HTTP',
   sse: 'SSE',
 };
@@ -200,7 +218,9 @@ export interface MarketplaceSearchResponse {
 }
 
 export function filterMatchesType(item: ExtensionItem, filter: ExtensionFilter): boolean {
-  return filter === 'all' || item.type === filter;
+  if (filter === 'all') return true;
+  if (item.type === 'connector') return filter === 'mcp';
+  return item.type === filter;
 }
 
 export function matchesExtensionQuery(item: ExtensionItem, rawQuery: string): boolean {
@@ -228,11 +248,11 @@ export function matchesRepositoryQuery(repository: MarketplaceRepository, rawQue
 }
 
 export function filterLabel(filter: ExtensionFilter): string {
-  return EXTENSION_FILTERS.find((entry) => entry.id === filter)?.label ?? 'All';
+  return EXTENSION_FILTERS.find((entry) => entry.id === filter)?.label ?? 'All types';
 }
 
 export function filterSearchLabel(filter: ExtensionFilter): string {
-  return EXTENSION_FILTERS.find((entry) => entry.id === filter)?.searchLabel ?? 'extensions';
+  return EXTENSION_FILTERS.find((entry) => entry.id === filter)?.searchLabel ?? 'integrations';
 }
 
 export function isLocalMcpConfig(config: McpServerConfig | undefined): boolean {

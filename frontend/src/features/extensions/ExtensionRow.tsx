@@ -29,7 +29,7 @@ export function ExtensionRow({ item, pending, onToggle, onEdit, onDetails, onRem
   const actions: PopoverAction[] = [];
 
   if (item.type === 'mcp' || item.type === 'extension') {
-    actions.push({ key: 'edit', label: 'Edit', onClick: () => onEdit(item), disabled: busy });
+    actions.push({ key: 'edit', label: 'Edit configuration', onClick: () => onEdit(item), disabled: busy });
     actions.push({ key: 'remove', label: 'Remove', onClick: () => onRemove(item), disabled: busy, danger: true, separatorBefore: true });
   }
   actions.push({ key: 'details', label: 'Details', onClick: () => onDetails(item) });

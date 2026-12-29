@@ -48,18 +48,20 @@ function formatKeyValues(values: Record<string, string> | undefined): string {
     .join('\n');
 }
 
+const INVALID_REMOTE_URL = 'Enter a public HTTPS MCP URL without credentials or a fragment.';
+
 function validateRemoteUrl(url: string): string | null {
   const trimmed = url.trim();
-  if (!trimmed) return 'Enter a valid MCP URL (HTTPS, or HTTP for localhost) without credentials or a fragment.';
+  if (!trimmed) return INVALID_REMOTE_URL;
   try {
     const parsed = new URL(trimmed);
     const local = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]';
-    const allowed = parsed.protocol === 'https:' || (parsed.protocol === 'http:' && local);
-    if (allowed && parsed.hostname && !parsed.username && !parsed.password && !parsed.hash) return null;
+    const allowed = (parsed.protocol === 'https:' && parsed.hostname) || (parsed.protocol === 'http:' && local);
+    if (allowed && !parsed.username && !parsed.password && !parsed.hash) return null;
   } catch {
-    return 'Enter a valid MCP URL (HTTPS, or HTTP for localhost) without credentials or a fragment.';
+    return INVALID_REMOTE_URL;
   }
-  return 'Enter a valid MCP URL (HTTPS, or HTTP for localhost) without credentials or a fragment.';
+  return INVALID_REMOTE_URL;
 }
 
 export function McpServerDialog({ item, onSubmit, onClose }: McpServerDialogProps) {
@@ -75,7 +77,7 @@ export function McpServerDialog({ item, onSubmit, onClose }: McpServerDialogProp
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const title = item ? 'Edit MCP server' : 'Add MCP server';
+  const title = item ? 'Edit server' : 'Add MCP server';
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -96,7 +98,7 @@ export function McpServerDialog({ item, onSubmit, onClose }: McpServerDialogProp
     if (type !== 'local') {
       const urlError = validateRemoteUrl(url);
       if (urlError) {
-        setFormError(urlError);
+        setFormError(`Error: ${urlError}`);
         return;
       }
     }
@@ -218,88 +220,96 @@ export function McpServerDialog({ item, onSubmit, onClose }: McpServerDialogProp
                 autoCapitalize="off"
                 spellCheck={false}
                 aria-describedby="custom-mcp-args-hint"
-                placeholder="-y @modelcontextprotocol/server-everything"
+                placeholder="/tmp"
                 className="h-8 w-full rounded-medium border border-default bg-default px-2.5 font-mono text-body-ui text-default"
               />
               <p id="custom-mcp-args-hint" className="text-caption text-muted">
                 Separate arguments with spaces, or enter a JSON array if an argument contains spaces or is empty.
               </p>
             </div>
-            <div className="flex w-full flex-col gap-1.5">
-              <label htmlFor="custom-mcp-env" className="text-body-ui font-semibold text-default">
-                Environment variables
-              </label>
-              <textarea
-                id="custom-mcp-env"
-                value={env}
-                onChange={(event) => setEnv(event.target.value)}
-                rows={3}
-                placeholder="API_KEY=your-key"
-                aria-describedby="custom-mcp-env-hint"
-                className="w-full rounded-medium border border-default bg-default px-2.5 py-1.5 font-mono text-body-ui text-default"
-              />
-              <p id="custom-mcp-env-hint" className="text-caption text-muted">
-                One KEY=value per line. Passed to the server process when it starts.
-              </p>
-            </div>
           </>
         ) : (
-          <>
-            <div className="flex w-full flex-col gap-1.5">
-              <label htmlFor="custom-mcp-url" className="text-body-ui font-semibold text-default">
-                URL
-              </label>
-              <input
-                id="custom-mcp-url"
-                value={url}
-                onChange={(event) => setUrl(event.target.value)}
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                placeholder="https://…"
-                aria-required="true"
-                aria-describedby="custom-mcp-url-hint"
-                className="h-8 w-full rounded-medium border border-default bg-default px-2.5 font-mono text-body-ui text-default"
-              />
-              <p id="custom-mcp-url-hint" className="text-caption text-muted">
-                Enter a valid MCP URL (HTTPS, or HTTP for localhost) without credentials or a fragment.
-              </p>
-            </div>
-            <div className="flex w-full flex-col gap-1.5">
-              <label htmlFor="custom-mcp-headers" className="text-body-ui font-semibold text-default">
-                Headers
-              </label>
-              <textarea
-                id="custom-mcp-headers"
-                value={headers}
-                onChange={(event) => setHeaders(event.target.value)}
-                rows={3}
-                placeholder="Authorization=Bearer …"
-                aria-describedby="custom-mcp-headers-hint"
-                className="w-full rounded-medium border border-default bg-default px-2.5 py-1.5 font-mono text-body-ui text-default"
-              />
-              <p id="custom-mcp-headers-hint" className="text-caption text-muted">
-                One Header=value per line. Sent with each request to the server.
-              </p>
-            </div>
-          </>
+          <div className="flex w-full flex-col gap-1.5">
+            <label htmlFor="custom-mcp-url" className="text-body-ui font-semibold text-default">
+              URL
+            </label>
+            <input
+              id="custom-mcp-url"
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              placeholder="https://api.example.com/mcp/"
+              aria-required="true"
+              aria-describedby="custom-mcp-url-hint"
+              className="h-8 w-full rounded-medium border border-default bg-default px-2.5 font-mono text-body-ui text-default"
+            />
+            <p id="custom-mcp-url-hint" className="text-caption text-muted">
+              Enter a public HTTPS MCP URL without credentials or a fragment.
+            </p>
+          </div>
         )}
 
-        <div className="flex w-full flex-col gap-1.5">
-          <label htmlFor="custom-mcp-timeout" className="text-body-ui font-semibold text-default">
-            Timeout
-          </label>
-          <input
-            id="custom-mcp-timeout"
-            type="number"
-            min={1}
-            value={timeout}
-            onChange={(event) => setTimeoutValue(event.target.value)}
-            placeholder="Seconds"
-            className="h-8 w-40 rounded-medium border border-default bg-default px-2.5 text-body-ui text-default"
-          />
-        </div>
+        <details className="group flex flex-col gap-4 pt-4">
+          <summary className="flex w-full max-w-full cursor-pointer list-none items-center gap-1 rounded-small text-left text-body-ui font-semibold text-default focus-visible:outline-2 focus-visible:outline-focus-default">
+            Advanced configuration
+          </summary>
+          <div className="flex flex-col gap-4 pt-4">
+            {type === 'local' ? (
+              <div className="flex w-full flex-col gap-1.5">
+                <label htmlFor="custom-mcp-env" className="text-body-ui font-semibold text-default">
+                  Environment variables
+                </label>
+                <textarea
+                  id="custom-mcp-env"
+                  value={env}
+                  onChange={(event) => setEnv(event.target.value)}
+                  rows={3}
+                  placeholder="API_KEY=your-key"
+                  aria-describedby="custom-mcp-env-hint"
+                  className="w-full rounded-medium border border-default bg-default px-2.5 py-1.5 font-mono text-body-ui text-default"
+                />
+                <p id="custom-mcp-env-hint" className="text-caption text-muted">
+                  One KEY=value per line. Set environment variables for the server process.
+                </p>
+              </div>
+            ) : (
+              <div className="flex w-full flex-col gap-1.5">
+                <label htmlFor="custom-mcp-headers" className="text-body-ui font-semibold text-default">
+                  Headers
+                </label>
+                <textarea
+                  id="custom-mcp-headers"
+                  value={headers}
+                  onChange={(event) => setHeaders(event.target.value)}
+                  rows={3}
+                  placeholder="X-Example=value"
+                  aria-describedby="custom-mcp-headers-hint"
+                  className="w-full rounded-medium border border-default bg-default px-2.5 py-1.5 font-mono text-body-ui text-default"
+                />
+                <p id="custom-mcp-headers-hint" className="text-caption text-muted">
+                  One Header=value per line. Send additional headers with each request.
+                </p>
+              </div>
+            )}
+            <div className="flex w-full flex-col gap-1.5">
+              <label htmlFor="custom-mcp-timeout" className="text-body-ui font-semibold text-default">
+                Timeout
+              </label>
+              <input
+                id="custom-mcp-timeout"
+                type="number"
+                min={1}
+                value={timeout}
+                onChange={(event) => setTimeoutValue(event.target.value)}
+                placeholder="Seconds"
+                className="h-8 w-40 rounded-medium border border-default bg-default px-2.5 text-body-ui text-default"
+              />
+            </div>
+          </div>
+        </details>
 
         {formError ? (
           <p role="alert" className="text-body-ui text-danger" data-selectable="true">
