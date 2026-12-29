@@ -1,8 +1,6 @@
 export {
   ConversationTimeline,
-  DEFAULT_EMPTY_TITLE,
-  DEFAULT_EMPTY_DESCRIPTION,
-  DEFAULT_SUGGESTIONS,
+  DEFAULT_EMPTY_HINTS,
   type ConversationTimelineProps,
 } from './ConversationTimeline';
 export { MessageBubble, type MessageBubbleProps } from './MessageBubble';

@@ -6,6 +6,15 @@ import { formatDurationMs, formatThoughtDuration, formatTimestamp } from './form
 const TRIGGER_CLASS =
   'flex w-full cursor-pointer items-center gap-2 text-left text-body-ui leading-body-ui text-muted hover:text-default';
 
+function reasoningSummary(content: string): string {
+  const line = content
+    .split('\n')
+    .map((entry) => entry.trim())
+    .find((entry) => entry.length > 0);
+  if (!line) return '';
+  return line.length > 120 ? `${line.slice(0, 120)}…` : line;
+}
+
 export interface ThoughtRowProps {
   content: string;
   isActive?: boolean;
@@ -37,11 +46,21 @@ export function ThoughtRow({
   const label = isActive
     ? 'Thinking'
     : formatDurationMs(durationMs ?? thoughtMs) ?? formatThoughtDuration(start, completedAt);
+  const summary = isActive && collapsed ? reasoningSummary(trimmed) : '';
 
   return (
-    <div className="group/message flex w-full justify-start" data-testid="conversation-message-row" data-role="assistant" data-entities="reasoning">
+    <div
+      className="group/message flex w-full justify-start"
+      data-testid="conversation-message-row"
+      data-role="assistant"
+      data-entities="reasoning"
+    >
       <div className="group/reasoning-activity relative min-w-0 flex-1 flex flex-col gap-2">
-        <div data-standalone-reasoning="" data-entities="reasoning">
+        <div
+          className="group-has-[[data-grouped-leading-reasoning]]/reasoning-activity:hidden"
+          data-standalone-reasoning=""
+          data-entities="reasoning"
+        >
           <div
             data-testid="assistant-reasoning-progress"
             data-a11y-chat-announcement="reasoning"
@@ -50,6 +69,7 @@ export function ThoughtRow({
           >
             <button
               type="button"
+              data-disclosure-row-button=""
               data-testid="assistant-reasoning-toggle"
               aria-expanded={!collapsed}
               onClick={() => setCollapsed((value) => !value)}
@@ -57,8 +77,16 @@ export function ThoughtRow({
             >
               <ThoughtBalloonIcon size={12} className="shrink-0 text-muted" />
               <span className="min-w-0 truncate">{label}</span>
+              {summary ? (
+                <>
+                  <span className="shrink-0 text-disabled">·</span>
+                  <span className="min-w-0 truncate text-disabled">{summary}</span>
+                </>
+              ) : null}
               {!isActive && start ? (
-                <span className="min-w-0 shrink-0 truncate text-caption text-muted">{formatTimestamp(start)}</span>
+                <span className="ml-auto min-w-0 shrink-0 truncate text-caption text-muted">
+                  {formatTimestamp(start)}
+                </span>
               ) : null}
             </button>
             {!collapsed && trimmed.length > 0 ? (

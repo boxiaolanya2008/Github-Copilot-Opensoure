@@ -75,7 +75,13 @@ export function normalizeConversationMessage(
     readString(raw, ['id', 'messageId', 'message_id', 'toolCallId', 'tool_call_id']) ??
     `${sessionId ?? 'message'}:${index}`;
   let kind: ConversationMessageKind = rawKind ?? (role === 'tool' ? 'tool_call' : 'text');
-  if (role === 'system' && (kind === 'text' || kind === 'system') && /^(model changed|changing model|queued: model)/i.test(content.trim())) {
+  if (
+    role === 'system' &&
+    (kind === 'text' || kind === 'system') &&
+    /^(model changed|model will change|changing model|queued: model|limit reached\. model changed|content policy refusal\. model changed|auto switched)/i.test(
+      content.trim(),
+    )
+  ) {
     kind = 'model_change';
   }
   const message: ConversationMessage = {
@@ -452,9 +458,29 @@ export function applySessionEvent(
     case 'session.model_change': {
       const previous = formatModelName(readValue(data, ['previousModel', 'previous_model']));
       const nextModel = formatModelName(readValue(data, ['newModel', 'new_model', 'model']));
-      const text = previous
-        ? `Model changed from ${previous} to ${nextModel ?? 'Auto'}`
-        : `Model changed to ${nextModel ?? 'Auto'}`;
+      const selectionReason = readString(data, ['selectionReason', 'selection_reason']);
+      const cause = readString(data, ['cause']);
+      const observedUnderAuto = data.observedUnderAuto === true || data.observed_under_auto === true;
+      const isPending = data.isPending === true || data.is_pending === true;
+      const isQueued = data.isQueued === true || data.is_queued === true;
+      const isUnconfirmed = data.isUnconfirmed === true || data.is_unconfirmed === true;
+      const target = nextModel ?? 'Auto';
+      const from = previous ? `from ${previous} ` : '';
+      const prefix =
+        cause === 'rate_limit_auto_switch'
+          ? `Limit reached. Model changed ${from}to `
+          : cause === 'refusal_fallback'
+            ? `Content policy refusal. Model changed ${from}to `
+            : observedUnderAuto
+              ? `Auto switched ${from}to `
+              : isUnconfirmed && !isPending && !isQueued
+                ? `Changing model ${from}to `
+                : isPending || isUnconfirmed
+                  ? `${isQueued ? 'Queued: ' : ''}Model will change ${from}to `
+                  : `Model changed ${from}to `;
+      const text = selectionReason
+        ? `${selectionReason}${previous ? ` · From ${previous}` : ''}`
+        : `${prefix}${target}`;
       const id = `model-change:${eventId}`;
       const next = upsertMessage(messages, id, (existing) => ({
         ...(existing ?? { id, role: 'system', content: text, kind: 'model_change' }),
