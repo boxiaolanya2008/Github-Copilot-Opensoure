@@ -22,6 +22,22 @@ describe('parseCloudAuthCallback', () => {
     });
   });
 
+  it('extracts ticket and state from the myapp://auth/callback deep link', () => {
+    const callback = parseCloudAuthCallback('myapp://auth/callback?ticket=abc&state=state-123');
+    expect(callback).toEqual({
+      ticket: 'abc',
+      code: null,
+      state: 'state-123',
+      rawUrl: 'myapp://auth/callback?ticket=abc&state=state-123',
+    });
+  });
+
+  it('keeps the /callback path and state when the ticket is percent-encoded', () => {
+    const callback = parseCloudAuthCallback('myapp://auth/callback?state=s%2F1&ticket=t%2B1%3D');
+    expect(callback?.ticket).toBe('t+1=');
+    expect(callback?.state).toBe('s/1');
+  });
+
   it('extracts code and state from an auth callback', () => {
     const callback = parseCloudAuthCallback('myapp://auth?code=x&state=y');
     expect(callback?.ticket).toBeNull();
@@ -79,8 +95,10 @@ describe('parseCloudAuthCallback', () => {
 describe('extractCloudAuthTicket', () => {
   it('extracts ticket from deep links and query strings', () => {
     expect(extractCloudAuthTicket('myapp://auth?ticket=abc')).toBe('abc');
+    expect(extractCloudAuthTicket('myapp://auth/callback?ticket=abc&state=s1')).toBe('abc');
     expect(extractCloudAuthTicket('  myapp://auth?ticket=abc  ')).toBe('abc');
     expect(extractCloudAuthTicket('?ticket=from-query')).toBe('from-query');
+    expect(extractCloudAuthTicket('?return=myapp://auth/callback&ticket=abc&state=s1')).toBe('abc');
   });
 
   it('accepts a raw pasted ticket token', () => {

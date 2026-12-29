@@ -84,6 +84,28 @@ describe('cloudStore state machine', () => {
     expect(state.error).toBeNull();
   });
 
+  it('completeAuth forwards the pending state to cloud_auth_complete when provided', async () => {
+    invokeMock.mockResolvedValueOnce({ data: { authenticated: true, user, account: user } });
+    await expect(cloud.completeAuth('ticket-abc', '  state-42  ')).resolves.toEqual(user);
+    expect(invokeMock).toHaveBeenCalledWith(
+      'cloud_auth_complete',
+      { ticket: 'ticket-abc', state: 'state-42' },
+      { queueIfDisconnected: false },
+    );
+    expect(cloud.cloudStore.getState().status).toBe('signed_in');
+  });
+
+  it('completeAuth omits a blank state and surfaces state_mismatch errors', async () => {
+    invokeMock.mockResolvedValueOnce({ data: { authenticated: true, user } });
+    await cloud.completeAuth('ticket-abc', '   ');
+    expect(invokeMock).toHaveBeenLastCalledWith('cloud_auth_complete', { ticket: 'ticket-abc' }, { queueIfDisconnected: false });
+
+    invokeMock.mockRejectedValueOnce(new Error('state_mismatch'));
+    await expect(cloud.completeAuth('ticket-abc', 'wrong-state')).resolves.toBeNull();
+    expect(cloud.cloudStore.getState().status).toBe('error');
+    expect(cloud.cloudStore.getState().error).toBe('state_mismatch');
+  });
+
   it('completeAuth rejects an empty ticket without invoking the backend', async () => {
     const result = await cloud.completeAuth('   ');
     expect(result).toBeNull();
