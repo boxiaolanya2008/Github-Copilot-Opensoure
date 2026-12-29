@@ -48,10 +48,11 @@
 | 文件 | 导出 | 说明 |
 |---|---|---|
 | `browserPreviewStore.ts` | `browserPreviewStore`、`useBrowserPreviewState`、`getActiveBrowserTab`、`NAVIGATION_RECOVERY` | `createStore` 状态：`tabs/activeTabId/loading/initialized/online/error`；动作：`refreshTabs/openTab/closeTab/navigate/history/selectTab/updateTab/setZoom/setColorScheme/toggleSharedWithAgent/setError/reset`。RPC 失败时本地回退（`online=false`）并维护本地标签；监听 `browser_tabs_changed` 事件同步。 |
-| `BrowserPanel.tsx` | `BrowserPanel({ browserId?, className?, showTabs?, onOpenInBrowser? })` | 原版 DOM/class：`@container/browser-toolbar` 工具栏（Back/Forward/Reload/地址栏/Shared/配色/Options）、错误条、`@container` 内容区。无标签或无 URL 渲染 `Browse the web` 空态；`file:` URL 渲染 `This page needs a dev server`；`http(s)` 在 `browser-preview-native-host` section 中渲染 iframe；失败显示 `Preview unavailable` + `Open in browser`。多标签时渲染 `role="tablist"` 标签条。 |
+| `BrowserPanel.tsx` | `BrowserPanel({ browserId?, className?, onOpenInBrowser? })` | 原版 DOM/class：`@container/browser-toolbar` 工具栏（Back/Forward/Reload/地址栏/Shared/配色/Options、`data-browser-find-overlay` 查找浮层 `role="dialog"`）、错误条、`@container` 内容区。无标签或无 URL 渲染 `Browse the web` 空态；`file:` URL 渲染 `This page needs a dev server`；`http(s)` 在 `browser-preview-native-host` section 中渲染 iframe；失败显示 `Preview unavailable` + `Open in browser`。不渲染原版 bundle 中不存在的标签条文案。 |
 | `BrowserTabIcon.tsx` | `BrowserTabIcon({ faviconUrl, faviconPng, faviconVersion, fallbackIcon })` | 原版逻辑：base64 PNG 或代理 URL，`className="size-4 rounded-[2px] object-contain"`，失败回退。 |
 | `BrowserEmptyState.tsx` | `BrowserEmptyState({ title, description, icon, action, animateIcon, size })` | 复刻原版 `PanelEmptyState` 结构/class，支持 `animateIcon`（`browser-empty-icon-float`）。 |
 | `icons.tsx` | 图标组件 | 本地 SVG 图标（Back/Forward/Reload/Close/Plus/ShareAgent/Check/Sun/Moon/Globe/Options/Search/BrowserDefault）。 |
+| `README.md` | 模块说明 | 文件清单与职责。 |
 | `index.ts` | 统一导出 | — |
 
 工具栏与原版一致的英文文案：`Enter a URL`、`URL`、`Back`、`Forward`、`Reload`、`Reload preview page`、`Share browser tab with agent`、`Unshare browser tab from agent`、`Shared`、`Preview color scheme`、`Light preview theme`、`Dark preview theme`、`Browser options`、`Find in page`、`Previous match`、`Next match`、`Close find`、`Zoom out`、`Zoom in`、`Reset to 100%`、`Hard reload`、`Open GitHub links in app`、`Browse the web`、`Enter a URL in the address bar.`、`This page needs a dev server`、`Preview unavailable`、`Unable to open preview.`、`Open in browser`、`Check the address or use Back or Reload to recover.`
@@ -62,7 +63,7 @@
 |---|---|---|
 | `Video.tsx` | `Video`（forwardRef） | 原版卸载清理与 `src` 属性同步语义。 |
 | `VideoPlayer.tsx` | `VideoPlayer({ src, name?, controls?, autoPlay?, loop?, muted?, className?, onOpenInDefaultApp? })` | `data-testid="video-preview-background"`，加载失败显示 `Couldn't play this video.` 与 `Open in default app`；视频类 `max-h-[calc(100vh-160px)] max-w-[calc(100vw-160px)] rounded-medium`。 |
-| `ImagePreview.tsx` | `ImagePreview({ open, src, name?, alt?, onOpenChange, onCopyImage?, onDownload?, onOpenInDefaultApp?, onPrevious?, onNext?, hasPrevious?, hasNext? })` | Portal 灯箱：`!bg-image-preview-backdrop`、`data-image-preview-dialog`、`data-testid="image-preview-viewport"`、`image-preview-image`、`imagePreviewButtonsClassName`；缩放 25%–400%（`Zoom out`/`Zoom in`/`${percent}% zoom`）、`Close preview`、`Copy image`、`Download`、`Previous image`/`Next image`、`Open in default app`；键盘 Esc/←/→/+/−/0/1。 |
+| `ImagePreview.tsx` | `ImagePreview({ open, src, name?, alt?, onOpenChange, onCopyImage?, onDownload?, onOpenInDefaultApp?, onPrevious?, onNext?, hasPrevious?, hasNext? })` | Portal 灯箱：`!bg-image-preview-backdrop`、`data-image-preview-dialog`、`data-testid="image-preview-viewport"`、`image-preview-image`、`imagePreviewButtonsClassName`；缩放 25%–400%（`Zoom out`/`Zoom in`/`${percent}% zoom`）、`Close preview`、`Copy image`、`Download`、`Previous ${label}`/`Next ${label}`、`Open in default app`；sr-only 操作说明；键盘 Esc/←/→/+/−/0/1，双击图片适应窗口。 |
 | `Thumbnail.tsx` | `Thumbnail({ src?, alt?, kind?, width?, height?, eager?, className?, fallback?, onClick? })` | 图像缩略图 `checkerboard rounded-small shadow-[0_0_0_1px_var(--border-color-default)]` + `object-cover`；视频显示播放徽标；加载失败回退 `fallback`。 |
 | `MediaGrid.tsx` | `MediaGrid({ items, className?, emptyState?, onSelect? })` | 自适应网格 `grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]`；图片点击打开 `ImagePreview` 并支持上一张/下一张；空态 `No media`。 |
 | `MediaFilePreview.tsx` | `MediaFilePreview({ kind, src, filePath, onError?, contentClassName?, overlay? })`、`ImageFilePreview({ src, filePath, onCopyImage? })` | 对应原版 `file-content-image/audio/video` 节点与 `data-testid`；音频 `w-[90%]`、图片/视频 `max-h-[90%] max-w-[90%]`。 |
@@ -70,6 +71,7 @@
 | `mediaBackground.ts` | `MEDIA_BACKGROUND_OPTIONS`、`MEDIA_BACKGROUND_SWATCH_CLASS`、`getMediaBackgroundOption`、`getMediaBackgroundClassName` | 原版 `Auto/Light/Dark/Checkerboard` 四项与类名映射。 |
 | `imagePreviewButtonsClassName.ts` | `imagePreviewButtonsClassName` | 原样复制的按钮样式字符串。 |
 | `icons.tsx` | 图标组件 | 本地 SVG 图标。 |
+| `README.md` | 模块说明 | 文件清单与职责。 |
 | `index.ts` | 统一导出 | — |
 
 ## 6. 依赖与边界

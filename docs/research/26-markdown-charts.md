@@ -13,14 +13,14 @@
 | `markdown-toolbar-Tv4Yxegi.js` | 5 KB | 编辑态工具栏：`data-markdown-toolbar`、模式切换（`Editor mode`、`Rich text editing`、`Raw`）、`Copy markdown contents`、`Share as secret gist` |
 | `markdown-toolbar-plugin-DqnpqR-c.js` | 15 KB | 工具栏格式命令与图标按钮 |
 | `MarkdownCommentSurfaceContext-6HLTq9hN.js` | 193 B | 评论表面 Context：`null` 与 `undefined` 两个 context |
-| `comments-plugin-BICgVdyo.js` / `comments-plugin-yirAY_9P.css` | 88 KB / 585 B | 评论插件与编辑器评论层样式（`[data-rc-consumer=canvas-markdown-editor]`） |
+| `comments-plugin-BICgVdyo.js` / `comments-plugin.css`（原 `comments-plugin-yirAY_9P.css`） | 88 KB / 585 B | 评论插件与编辑器评论层样式（`[data-rc-consumer=canvas-markdown-editor]`） |
 | `MarkdownFileEditor-BYt-9y52.js` | 271 KB | Markdown 文件编辑器内的评论线程：`data-review-thread`、`data-review-comment-id`、`data-comment-row`、`Mark as resolved`、`Re-open`、`Reply to this thread...`、`Comment options`、`Delete`、`View replies` / `Hide replies`、`data-markdown-comment-*` |
 | `VegaLiteChart-Bflbzdnr.js` | 2.9 KB | 原版 Vega-Lite 渲染器：`<div data-chart-renderer="vega-lite" aria-hidden="true">`，禁止内联图表加载外部资源 |
 | `InlineChartImpl-DJO7_589.js` | 945 KB | 内联图表（```` ```chart ```` 代码块）：`data-testid="inline-chart"`、`inline-chart-error`、`Show source code`、`Copy chart`、`Download chart PNG`、`Open chart in side panel`、`Couldn't draw this chart.`、`Drawing chart…`；图表形式校验与主题色解析 |
 | `inlineChartArtifact-CWO9iCv9.js` | 1.1 KB | 图表文件名 slug 与 FNV-1a 哈希：`charts/<slug>-<hash>.chart.json` |
 | `MermaidRendererImpl-Cq37bNvP.js` | 50 KB | Mermaid 渲染器：worker 渲染、`Mermaid renderer` 切换（`Pele` / `Beautiful` / `Legacy`）、`Render aborted` |
 | `beautiful-mermaid-v2-D6piK3Vr.js` / `mermaid.core-CYOFor9d.js` / `flowchart-PF23AjV-.js` | — | 原版 Mermaid 流程图与主题调色板实现 |
-| `lazyMarkdownLibraries-dLba9Kmk.js` / `katex-*.js` / `rehype-katex-*.js` | — | Markdown/KaTeX 延迟加载清单；`katex-B-Q3nfDX.css` 与 KaTeX 字体已复制到 `frontend/src/styles/original/` 与 `frontend/public/` |
+| `lazyMarkdownLibraries-dLba9Kmk.js` / `katex-*.js` / `rehype-katex-*.js` | — | Markdown/KaTeX 延迟加载清单；`katex.css`（原 `katex-B-Q3nfDX.css`）与 KaTeX 字体已复制到 `frontend/src/styles/original/` 与 `frontend/public/` |
 | `streamingMarkdownBlocks-CjjtlgRy.js` / `splitProgressiveMarkdown-CwmYPWCI.js` / `markdown-progressive-processing-BqPRP6Ud.js` | 11 / 24 KB | 流式 Markdown 分块解析、渐进渲染与 `data-markdown-block-laid-out` |
 | `remark-strip-html-comments-D2ELRhwp.js` | 163 KB | 移除 HTML 注释的 remark 插件 |
 | `shikiTheme-Cf4OJCvz.js` / `code-highlight-CFoHpn_e.js` | — | 代码高亮主题与逐行 token 渲染 |
@@ -100,10 +100,10 @@
 
 ### 2.8 相关 CSS（`frontend/src/styles/original/`，均已导入 `index.css`）
 
-- `App-qt0aIhk0.css`：`.prose` / `.prose-sm|base|lg` 全部排版规则、`--tw-prose-*` 变量、`[data-markdown-compact] h1..h6`、`.markdown-breakout`、`.markdown-table-scroll`、`[data-wide-content-expanded] … [data-markdown-breakout]` 网格、`[data-markdown-change]` 增删标记（`del`/`ins`/`details`/`li`）、`[data-markdown-details-*]`、`.text-code-block`、`.leading-code-block`、`.overflow-x-auto`、`.rounded-medium`、`.bg-muted`、`.border-muted`、`hover:bg-button-invisible-hover` 等工具类。
-- `katex-B-Q3nfDX.css`：KaTeX 排版（`.katex`、`.katex-display`、`.mfrac` 等）；字体文件在 `frontend/public/assets/KaTeX_*`。
-- `MarkdownFileEditor-BzVRpXFy.css`、`comments-plugin-yirAY_9P.css`：编辑器与评论插件样式。
-- `composer-extras-C8inzfFZ.css`：`[data-markdown-media-scope]` 媒体预览样式。
+- `app-base.part1..8.css`（原 `App-qt0aIhk0.css`）：`.prose` / `.prose-sm|base|lg` 全部排版规则、`--tw-prose-*` 变量、`[data-markdown-compact] h1..h6`、`.markdown-breakout`、`.markdown-table-scroll`、`[data-wide-content-expanded] … [data-markdown-breakout]` 网格、`[data-markdown-change]` 增删标记（`del`/`ins`/`details`/`li`）、`[data-markdown-details-*]`、`.text-code-block`、`.leading-code-block`、`.overflow-x-auto`、`.rounded-medium`、`.bg-muted`、`.border-muted`、`hover:bg-button-invisible-hover` 等工具类。
+- `katex.css`（原 `katex-B-Q3nfDX.css`）：KaTeX 排版（`.katex`、`.katex-display`、`.mfrac` 等）；字体文件在 `frontend/public/assets/KaTeX_*`。
+- `markdown-file-editor.css`（原 `MarkdownFileEditor-BzVRpXFy.css`）、`comments-plugin.css`（原 `comments-plugin-yirAY_9P.css`）：编辑器与评论插件样式。
+- `composer-extras.css`：`[data-markdown-media-scope]` 媒体预览样式。
 
 ## 3. 还原实现映射
 
