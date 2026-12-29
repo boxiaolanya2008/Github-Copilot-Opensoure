@@ -2,8 +2,12 @@ export const DEFAULT_WS_PORT = 7801;
 export const DEFAULT_WS_TOKEN = 'dev-token';
 export const RPC_TIMEOUT_MS = 30000;
 export const MAX_QUEUED_MESSAGES = 100;
-export const RECONNECT_BASE_DELAY_MS = 500;
-export const RECONNECT_MAX_DELAY_MS = 5000;
+// Original backoff is linear: min(3000 * max(1, attempt + 1), 15000).
+export const RECONNECT_BASE_DELAY_MS = 3000;
+export const RECONNECT_MAX_DELAY_MS = 15000;
+
+export const RESPONSE_FRAME_TYPE = 'command_result';
+export const SERVER_HELLO_EVENT = 'server_hello';
 
 // Storage and query keys kept compatible with the original bundle's browser-mode transport.
 export const WS_STORAGE_KEYS = {
@@ -17,6 +21,8 @@ export const WS_QUERY_PARAMS = {
   port: 'ws_port',
   token: 'ws_token',
   url: 'ws_url',
+  requesterId: 'requester_id',
+  sessionChannels: 'session_channels',
 } as const;
 
 export const WS_ERROR_CODES = {
@@ -40,11 +46,13 @@ export interface CommandRequest {
 }
 
 export interface CommandSuccess {
+  type?: typeof RESPONSE_FRAME_TYPE;
   request_id: string;
   data?: unknown;
 }
 
 export interface CommandFailure {
+  type?: typeof RESPONSE_FRAME_TYPE;
   request_id?: string;
   error: string;
   error_code?: string;

@@ -14,16 +14,19 @@ Source slice (read-only): `github-app-no-soure/files/github-exe-extracted/assets
 
 | Minified | Domain name | Behaviour |
 |---|---|---|
-| `kQn` | `resolveSocketUrl` | Query/localStorage/env resolution, validation, exact error strings |
+| `kQn` | `resolveSocketUrl` (base resolution; `appendTransportParams` adds requester query) | Query/localStorage/env resolution, validation, exact error strings |
 | `$` / `Q9` | `sendCommandFrame` / `wsInvoke` transport layer | Sends flat frame or queues while disconnected |
 | `T_` | `wsInvoke` | Creates `request_id`, pending entry, timeout, abort, `onRequestId` |
 | `E_` | `WsCommandError` | Carries `code` (`error_code`), `publicError` (`public_error`), `data` |
-| `HHe` | `handleCommandResult` | Resolves/rejects pending entry from a response frame |
+| `HHe` | `handleCommandResult` | Resolves/rejects pending entry from a `command_result` frame |
+| `HZn` | inbound envelope parser | Requires JSON object with non-empty string `type`; `invalid_json` / `invalid_envelope` otherwise |
 | `nte` (alias `v`) | `WsInvokeTimeoutError` | Exported by this project as `WsTimeoutError` (alias `WsInvokeTimeoutError`) |
 | `ite` / `$l` | `WsTransportUnavailableError` | Connection lost / rejected before send |
 | `nu` | clear pending invocations | Rejects all pending with `WebSocket connection lost.` |
-| `M9` / `P9` | `queue` / `overflowQueue` | Bounded 100-entry queue, overflow kept unbounded |
+| `M9` / `P9` | `queue` / `overflowQueue` | Bounded 100-entry queue (`sQn=100`), overflow kept unbounded |
 | `Rt` | `pending` map | `request_id` → pending entry |
+| `aQn` / `oQn` / `HQn` | reconnect constants / `scheduleReconnect` | `min(3000 * max(1, R9+1), 15000)` ms, linear |
+| `bQn` / `vQn` | `getRequesterId` | UUID persisted in sessionStorage `copilot:websocket-requester-id` |
 
 ## URL resolution (original `kQn`, browser mode)
 
@@ -41,6 +44,11 @@ Order of precedence:
 4. Original waits 2 s (`uQn=2000`) for Tauri `get_websocket_info`; outside Tauri it throws:
    `Running outside Tauri: add ?ws_port=PORT&ws_token=TOKEN to the URL (find values in ~/.copilot/run/ws.port and ~/.copilot/run/ws.token)`.
 
+Before opening, the original `X9` wrapper appends `requester_id=<uuid>` (sessionStorage
+`copilot:websocket-requester-id`, regenerated if not a valid lowercase UUID) and
+`session_channels=<Tauri?true:false>` to the resolved URL. The reconstruction appends
+`requester_id` and `session_channels=false`.
+
 Storage keys: `copilot:browser-websocket-port`, `copilot:browser-websocket-token`,
 `copilot:browser-websocket-url`, plus `copilot:websocket-requester-id` (sessionStorage UUID).
 
@@ -52,14 +60,25 @@ env `VITE_WS_URL`/`VITE_WS_PORT`/`VITE_WS_TOKEN`, or same-origin `/ws` for hoste
 ## Wire protocol (flat envelope)
 
 - Request: `{ "type": "<command>", "request_id": "<uuid>", ...params }`
-- Response (this project, SPEC §2): success `{ "request_id": "<uuid>", "data": <any> }`;
-  failure `{ "request_id": "<uuid>", "error": "<message>", "error_code": "<code>",
-  "public_error"?: <any>, "data": <any|null> }`. The original bundle additionally wraps responses in
-  `type: "command_result"`; the client matches on pending `request_id` first, so both shapes work.
+- Response: the original frontend parser `HZn` rejects any inbound frame without a string `type`, and
+  `HHe` only handles `type === "command_result"`. Therefore both success and failure frames carry
+  `type: "command_result"`:
+  - success `{ "type": "command_result", "request_id": "<uuid>", "data": <any> }`
+  - failure `{ "type": "command_result", "request_id": "<uuid>", "error": "<message>", "error_code": "<code>",
+    "public_error"?: <any>, "data": <any|null> }`
+  The client also settles a pending `request_id` match when `type` is absent, so the simpler SPEC §2
+  envelope without `type` remains accepted on the client side only.
 - Server event: `{ "type": "<event>", ...payload }` (e.g. `session_event`, `session_resumed`, `server_hello`).
+- `server_hello`: sent by the backend immediately after a successful handshake, before any command
+  responses: `{ type: "server_hello", connection_id, instance_id, resource_subscription_batch,
+  frontend_log_level, local_history_request_fencing }`. Original frontend `BQn` reads these fields to bind
+  the requester connection; reconstruction backend sends `resource_subscription_batch: false`,
+  `frontend_log_level: null`, `local_history_request_fencing: false` because those capabilities are not
+  implemented. `connection_id` is per socket, `instance_id` per server process.
 - Token handshake: `?token=` (or `?ws_token=`), path `/` or `/ws`. Missing/wrong token →
-  `{ request_id: "auth", error: "Invalid or missing token", error_code: "unauthorized", data: null }`
-  then close `4401 unauthorized`.
+  `{ type: "command_result", request_id: "auth", error: "Invalid or missing token", error_code: "unauthorized", data: null }`
+  then close `4401 unauthorized`. `requester_id` / `session_channels` query params are ignored by the server.
+- Malformed JSON / invalid frames → `{ type: "command_result", request_id: "" | "<id>", error, error_code: "bad_request", data: null }`.
 
 ## Invoke semantics
 
@@ -70,10 +89,17 @@ env `VITE_WS_URL`/`VITE_WS_PORT`/`VITE_WS_TOKEN`, or same-origin `/ws` for hoste
 - `onRequestId(requestId)` fires synchronously before the frame is sent or queued.
 - `queueIfDisconnected`: default queues; `false` rejects immediately with
   `WsTransportUnavailableError("WebSocket transport rejected the command.")`.
+  `track_telemetry` is dropped with the same rejection whenever the socket is not open (original `Q9`).
   Queue cap 100 then overflow buffer; flushed in FIFO order on open.
-- Disconnect: all pending invocations reject with `WebSocket connection lost.`, queue is cleared,
-  reconnect uses `min(500 · 2^attempt, 5000)` ms (SPEC §2; original used 3000→15000 ms).
+- Disconnect: all pending invocations reject with `WebSocket connection lost.`, queue is cleared.
+- Reconnect: original `HQn` uses `min(aQn * max(1, R9 + 1), oQn)` with `aQn = 3000`, `oQn = 15000` ms —
+  linear backoff 3 s, 6 s, 9 s, 12 s, 15 s, 15 s…, reset to 0 on successful open. Reconstruction fixed
+  from the old SPEC §2 exponential 500→5000 ms to match the bundle (`RECONNECT_BASE_DELAY_MS=3000`,
+  `RECONNECT_MAX_DELAY_MS=15000`). URL resolution failures also schedule a reconnect.
 - Events are dispatched to `onServerEvent` handlers; handler exceptions are logged and isolated.
+  `command_result` frames are never forwarded to event handlers.
+- Original client requires `type` on every inbound frame (invalid envelope cancels the connection); the
+  reconstruction drops unparsable/invalid frames silently to stay tolerant of partial backends.
 
 ## Command extraction
 
@@ -85,9 +111,26 @@ env `VITE_WS_URL`/`VITE_WS_PORT`/`VITE_WS_TOKEN`, or same-origin `/ws` for hoste
 Cross-checked against redo-30's independent command-surface extraction
 (`docs/research/30-command-surface.md`, 546 commands): 148 additional names were merged (98 invoke + 50 send,
 including `history_page` and the `get_app_state`/`get_healthcheck`/`get_repository_*`/`get_space_*`/`skill_import`/
-`write_binary_file` families). Result: 728 bundle-derived names plus 5 legacy baseline names kept for compatibility
-(`assume_workspace_file`, `get_session_history`, `list_sessions`, `list_skills`, `set_session_read_states`),
-733 entries total, keys camelCased, values kept in snake_case wire spelling.
+`write_binary_file` families).
+
+T08 audit:
+
+- Every entry was checked against the 1567 bundle chunks: all names except the 5 documented legacy baseline
+  names (`assume_workspace_file`, `get_session_history`, `list_sessions`, `list_skills`,
+  `set_session_read_states`) exist as quoted strings in the bundle.
+- Removed two extraction false positives that are bundle strings but not commands: `d50: 'd50'` (not present
+  in any chunk) and `type: 'type'` (matches UI metadata literals such as `{type:\`type\`,label:\`Is\`}`).
+- Merged 124 reconstruction-only snake_case commands declared by the domain tables in `shared/src/domain/*.ts`
+  (e.g. `list_accounts`, `browser_list_tabs`, `pulls_list`, `spaces_list`, `save_workspace_layout`,
+  `telemetry_track`). These are NOT in the bundle; they are the backend command names registered by this
+  project's domain modules. Dotted reconstruction aliases (`workspaces.list`, `sessions.get`, `git.status`,
+  …) are intentionally kept out of `COMMANDS` because its values are snake_case wire names; they live only
+  in the domain tables and are documented in `docs/research/30-command-surface.md`.
+- Result: 855 entries (728 bundle-derived + 124 domain additions + 5 legacy - 2 false positives removed),
+  keys camelCased, values snake_case wire spelling, sorted by key.
+- Other T05–T30 workers add commands inside their own `shared/src/domain/<domain>.ts` tables; when their
+  branches merge, re-run the same merge check (domain snake_case names missing from `COMMANDS`) to keep this
+  table complete.
 
 ## Probe scripts
 

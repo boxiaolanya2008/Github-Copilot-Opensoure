@@ -5,6 +5,7 @@ import {
   MISSING_WS_PARAMS_MESSAGE,
   RECONNECT_BASE_DELAY_MS,
   RECONNECT_MAX_DELAY_MS,
+  RESPONSE_FRAME_TYPE,
   RPC_TIMEOUT_MS,
   WS_QUERY_PARAMS,
   WS_STORAGE_KEYS,
@@ -90,6 +91,39 @@ function removeStorage(key: string): void {
   }
 }
 
+const REQUESTER_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+let cachedRequesterId: string | null = null;
+
+function getRequesterId(): string {
+  if (cachedRequesterId) return cachedRequesterId;
+  try {
+    if (typeof sessionStorage !== 'undefined') {
+      const stored = sessionStorage.getItem(WS_STORAGE_KEYS.requesterId);
+      if (stored && REQUESTER_ID_PATTERN.test(stored)) {
+        cachedRequesterId = stored;
+        return stored;
+      }
+    }
+  } catch {
+    // sessionStorage may be blocked in sandboxed frames.
+  }
+  const created = makeRequestId();
+  cachedRequesterId = created;
+  try {
+    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(WS_STORAGE_KEYS.requesterId, created);
+  } catch {
+    // Same as getItem above.
+  }
+  return created;
+}
+
+function appendTransportParams(rawUrl: string): string {
+  const url = new URL(rawUrl);
+  url.searchParams.set(WS_QUERY_PARAMS.requesterId, getRequesterId());
+  url.searchParams.set(WS_QUERY_PARAMS.sessionChannels, 'false');
+  return url.toString();
+}
+
 function envValue(name: 'VITE_WS_URL' | 'VITE_WS_PORT' | 'VITE_WS_TOKEN'): string | undefined {
   const env = (import.meta as { env?: Record<string, string | undefined> }).env;
   return env?.[name];
@@ -107,7 +141,7 @@ function withToken(rawUrl: string, token: string): string {
   return url.toString();
 }
 
-export function resolveSocketUrl(options: ResolveSocketUrlOptions = {}): string {
+function resolveBaseSocketUrl(options: ResolveSocketUrlOptions): string {
   const search = typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search);
   const queryToken = search.get(WS_QUERY_PARAMS.token);
   const queryPort = search.get(WS_QUERY_PARAMS.port);
@@ -148,6 +182,10 @@ export function resolveSocketUrl(options: ResolveSocketUrlOptions = {}): string 
   }
   const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
   return `${scheme}://${window.location.host}/ws?token=${encodeURIComponent(token)}`;
+}
+
+export function resolveSocketUrl(options: ResolveSocketUrlOptions = {}): string {
+  return appendTransportParams(resolveBaseSocketUrl(options));
 }
 
 function removeFromQueues(entry: PendingInvocation): void {
@@ -202,7 +240,7 @@ function flushQueues(): void {
 
 function scheduleReconnect(): void {
   if (manualClose || reconnectTimer) return;
-  const delay = Math.min(RECONNECT_BASE_DELAY_MS * 2 ** reconnectAttempt, RECONNECT_MAX_DELAY_MS);
+  const delay = Math.min(RECONNECT_BASE_DELAY_MS * Math.max(1, reconnectAttempt + 1), RECONNECT_MAX_DELAY_MS);
   reconnectAttempt += 1;
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
@@ -223,6 +261,7 @@ export function connectSocket(): void {
   } catch (err) {
     setStatus('closed');
     rejectAllPending(new WsTransportUnavailableError(err instanceof Error ? err.message : String(err)));
+    scheduleReconnect();
     return;
   }
   setStatus('connecting');
@@ -261,7 +300,7 @@ export function connectSocket(): void {
       }
       return;
     }
-    if (typeof frame.type === 'string') {
+    if (typeof frame.type === 'string' && frame.type !== RESPONSE_FRAME_TYPE) {
       for (const handler of eventHandlers) {
         try {
           handler(frame as ServerEvent);
@@ -348,7 +387,7 @@ export function wsInvoke<T = unknown>(command: string, params: Record<string, un
       sendFrame(entry);
       return;
     }
-    if (options.queueIfDisconnected === false) {
+    if (options.queueIfDisconnected === false || command === 'track_telemetry') {
       const settled = settlePending(requestId);
       settled?.reject(new WsTransportUnavailableError('WebSocket transport rejected the command.'));
       return;
