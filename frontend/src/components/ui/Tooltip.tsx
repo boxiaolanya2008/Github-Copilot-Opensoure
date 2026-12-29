@@ -3,8 +3,12 @@ import { cn } from './cn';
 
 export type TooltipSurface = 'emphasis' | 'floating';
 
-const TOOLTIP_MOTION =
-  'origin-(--transform-origin) transition-[transform,scale,opacity] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 data-instant:duration-0';
+const TOOLTIP_MOTION: Record<TooltipSurface, string> = {
+  emphasis:
+    'origin-(--transform-origin) transition-[transform,scale,opacity] duration-150 motion-reduce:transition-none data-starting-style:scale-90 data-starting-style:opacity-0 data-ending-style:scale-90 data-ending-style:opacity-0 data-instant:duration-0',
+  floating:
+    'origin-(--transform-origin) transition-[transform,scale,opacity] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 data-instant:duration-0',
+};
 
 const TOOLTIP_SURFACES: Record<TooltipSurface, string> = {
   emphasis: 'rounded-medium bg-emphasis px-2 py-1 text-body-small text-on-emphasis text-center',
@@ -69,7 +73,7 @@ export function Tooltip({ content, children, surface = 'emphasis', side = 'top',
       {children}
       {open ? (
         <span role="tooltip" className={cn('pointer-events-none max-w-64', positionClass)}>
-          <span className={cn('block', TOOLTIP_MOTION, TOOLTIP_SURFACES[surface])}>
+          <span className={cn('block', TOOLTIP_MOTION[surface], TOOLTIP_SURFACES[surface])}>
             <span className="wrap-anywhere">{content}</span>
           </span>
         </span>

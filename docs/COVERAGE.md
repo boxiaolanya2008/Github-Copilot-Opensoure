@@ -8,7 +8,7 @@
 | 指标 | 数值 |
 |---|---|
 | 提取资产条目 | 1854（ok 1854 / fail 0） |
-| 已归类到 R01–R40 | 1852 |
+| 已归类到 R01–R42 | 1852 |
 | 非代码元数据 | 2 |
 | 未归类 | 0 |
 | 原始大小（raw / comp） | 81580824 / 23489296 字节 |
@@ -32,42 +32,42 @@
 | `metadata` | 非代码元数据 | 2 |
 | `html` | HTML 入口 | 2 |
 
-## 领域矩阵（R01–R40）
+## 领域矩阵（R01–R42）
 
 | ID | 成员 | 领域 | research | subsystem | 文档状态 | 资产数 | 类别分布 |
 |---|---|---|---|---|---|---|---|
-| R01 | redo-01 | 核心入口与壳层 | — | — | missing | 25 | js-view:20, js-state:3, html:2 |
+| R01 | redo-01 | 核心入口与壳层 | `docs/research/01-core-shell.md` | `docs/subsystems/01-core-shell.md` | complete | 25 | js-view:20, js-state:3, html:2 |
 | R02 | redo-02 | 路由与导航 / 命令面板 | `docs/research/02-routing.md` | `docs/subsystems/02-routing.md` | complete | 32 | js-view:27, js-state:5 |
-| R03 | redo-03 | CSS / 字体 / 媒体与 UI 基础件 | `docs/research/03-design-system.md` | `docs/subsystems/03-design-system.md` | complete | 205 | font:77, js-view:58, media:47, css:23 |
+| R03 | redo-03 | CSS / 字体 / 媒体与 UI 基础件 | `docs/research/03-design-system.md` | `docs/subsystems/03-css-formatting.md`<br>`docs/subsystems/03-design-system.md` | complete | 205 | font:77, js-view:58, media:47, css:23 |
 | R04 | redo-04 | WebSocket flat 协议（前后端） | `docs/research/04-transport.md` | `docs/subsystems/04-transport.md` | complete | 8 | js-view:5, js-state:3 |
 | R05 | redo-05 | 状态层与全局 store / 通用 hooks | `docs/research/05-state.md` | `docs/subsystems/05-state.md` | complete | 72 | js-state:56, vendor:12, js-view:3, worker:1 |
 | R06 | redo-06 | 设置与偏好 | `docs/research/06-settings.md` | `docs/subsystems/06-settings.md` | complete | 52 | js-view:40, js-state:12 |
 | R07 | redo-07 | 登录 / 引导 / 账户 | `docs/research/07-auth.md` | `docs/subsystems/07-auth.md` | complete | 11 | js-view:7, js-state:4 |
-| R08 | redo-08 | 会话列表 / Grid / 会话 RPC | — | — | missing | 27 | js-view:23, js-state:4 |
-| R09 | redo-09 | 会话详情 / 对话时间线 | — | — | missing | 16 | js-view:13, js-state:3 |
-| R10 | redo-10 | Composer 输入框 / NewSession | — | — | missing | 16 | js-view:12, js-state:4 |
-| R11 | redo-11 | 工作区 | `docs/research/11-workspaces.md` | `docs/subsystems/11-workspaces.md` | complete | 24 | js-view:15, js-state:9 |
-| R12 | redo-12 | 终端 | `docs/research/12-terminal.md` | `docs/subsystems/12-terminal.md` | complete | 11 | js-view:9, vendor:1, js-state:1 |
-| R13 | redo-13 | Git / Diff 视图 | `docs/research/13-git-diff.md` | `docs/subsystems/13-git-diff.md` | complete | 7 | js-view:6, worker:1 |
+| R08 | redo-08 | 会话列表 / Grid / 会话 RPC | `docs/research/08-chats.md` | `docs/subsystems/08-chats.md` | complete | 27 | js-view:23, js-state:4 |
+| R09 | redo-09 | 会话详情 / 对话时间线 | `docs/research/09-conversation.md` | `docs/subsystems/09-conversation.md` | complete | 16 | js-view:13, js-state:3 |
+| R10 | redo-10 | Composer 输入框 / NewSession | `docs/research/10-composer.md` | `docs/subsystems/10-composer.md` | complete | 16 | js-view:12, js-state:4 |
+| R11 | redo-11 | 工作区 | `docs/research/11-workspaces.md` | `docs/subsystems/11-workspace-picker.md`<br>`docs/subsystems/11-workspaces.md` | complete | 24 | js-view:15, js-state:9 |
+| R12 | redo-12 | 终端 | `docs/research/12-terminal.md` | `docs/subsystems/12-right-panel.md`<br>`docs/subsystems/12-terminal.md` | complete | 11 | js-view:9, vendor:1, js-state:1 |
+| R13 | redo-13 | Git / Diff 视图 | `docs/research/13-git-diff.md` | `docs/subsystems/13-canvas.md`<br>`docs/subsystems/13-git-diff.md` | complete | 7 | js-view:6, worker:1 |
 | R14 | redo-14 | Pull Requests | `docs/research/14-pulls.md` | `docs/subsystems/14-pulls.md` | complete | 15 | js-view:13, worker:2 |
-| R15 | redo-15 | Issues / My Work / Inbox | `docs/research/15-work-items.md` | `docs/subsystems/15-work-items.md` | complete | 23 | js-view:18, js-state:5 |
-| R16 | redo-16 | 仓库与代码浏览 | — | — | missing | 42 | js-view:35, js-state:7 |
+| R15 | redo-15 | Issues / My Work / Inbox | `docs/research/15-work-items.md` | `docs/subsystems/15-inbox-mywork.md`<br>`docs/subsystems/15-work-items.md` | complete | 23 | js-view:18, js-state:5 |
+| R16 | redo-16 | 仓库与代码浏览 | `docs/research/16-repositories.md` | `docs/subsystems/16-repositories.md` | complete | 42 | js-view:35, js-state:7 |
 | R17 | redo-17 | 文件查看器 / 编辑器 | `docs/research/17-viewers.md` | `docs/subsystems/17-viewers.md` | complete | 46 | vendor:28, js-view:11, js-state:6, worker:1 |
 | R18 | redo-18 | Spaces 画布宿主 / 3D 场景 | `docs/research/18-canvas.md` | `docs/subsystems/18-canvas.md` | complete | 29 | js-view:27, js-state:1, vendor:1 |
 | R19 | redo-19 | 工作流 / 云项目 / 软件工厂 / Takeoff | `docs/research/19-workflows.md` | `docs/subsystems/19-workflows.md` | complete | 94 | js-view:80, js-state:14 |
 | R20 | redo-20 | 扩展 / MCP / 技能 / 连接器 | `docs/research/20-extensions.md` | `docs/subsystems/20-extensions.md` | complete | 22 | js-view:16, js-state:6 |
 | R21 | redo-21 | 语音与 Dispatch | `docs/research/21-voice.md` | `docs/subsystems/21-voice.md` | complete | 18 | js-view:14, js-state:4 |
 | R22 | redo-22 | 通知 / toast / 弹层 / tooltip | `docs/research/22-notifications.md` | `docs/subsystems/22-notifications.md` | complete | 29 | js-view:29 |
-| R23 | redo-23 | 首页 / 最近 / 全局搜索 | `docs/research/23-home-search.md` | `docs/subsystems/23-home-search.md` | complete | 12 | js-view:10, js-state:2 |
-| R24 | redo-24 | 年度回顾 / 产品更新 / 诊断 / Dashboard | — | — | missing | 24 | js-view:23, js-state:1 |
+| R23 | redo-23 | 首页 / 最近 / 全局搜索 | `docs/research/23-home-search.md` | `docs/subsystems/23-home-search.md`<br>`docs/subsystems/23-search.md` | complete | 12 | js-view:10, js-state:2 |
+| R24 | redo-24 | 年度回顾 / 产品更新 / 诊断 / Dashboard | `docs/research/24-misc-features.md` | `docs/subsystems/24-misc-features.md` | complete | 24 | js-view:23, js-state:1 |
 | R25 | redo-25 | 浏览器预览与媒体 | `docs/research/25-browser-media.md` | `docs/subsystems/25-browser-media.md` | complete | 24 | js-view:22, js-state:2 |
 | R26 | redo-26 | Markdown 渲染与图表（Mermaid / KaTeX / Vega） | `docs/research/26-markdown-charts.md` | `docs/subsystems/26-markdown-charts.md` | complete | 162 | js-view:88, hash-chunk:56, vendor:13, worker:4, js-state:1 |
 | R27 | redo-27 | 国际化与格式化（含 locale） | `docs/research/27-i18n.md` | `docs/subsystems/27-i18n.md` | complete | 92 | locale:78, js-view:12, js-state:2 |
-| R28 | redo-28 | 遥测 / 特性开关 / 实验 | — | — | missing | 17 | js-view:12, js-state:5 |
+| R28 | redo-28 | 遥测 / 特性开关 / 实验 | `docs/research/28-flags-telemetry.md` | `docs/subsystems/28-flags-telemetry.md` | complete | 17 | js-view:12, js-state:5 |
 | R29 | redo-29 | 后端核心与 SQLite 持久化 | `docs/research/29-backend-core.md` | `docs/subsystems/29-backend-core.md` | complete | 0 | — |
 | R30 | redo-30 | 后端原版命令面 | `docs/research/30-command-surface.md` | `docs/subsystems/30-command-surface.md` | complete | 0 | — |
 | R31 | redo-31 | 后端会话流式引擎（通用纯函数/工具归此） | `docs/research/31-agent-engine.md` | `docs/subsystems/31-agent-engine.md` | complete | 78 | js-view:78 |
-| R32 | redo-32 | 活动 / 安全 / 脉冲页面 | — | — | missing | 2 | js-view:2 |
+| R32 | redo-32 | 活动 / 安全 / 脉冲页面 | `docs/research/32-activity-security.md` | `docs/subsystems/32-activity-security.md` | complete | 2 | js-view:2 |
 | R33 | redo-33 | GitHub 数据层 / 后端 PR·Issue·仓库命令 | `docs/research/33-github-data.md` | `docs/subsystems/33-github-data.md` | complete | 12 | js-view:11, js-state:1 |
 | R34 | redo-34 | 办公文档画布 / Gist / Invertocat | `docs/research/34-office-canvases.md` | `docs/subsystems/34-office-canvases.md` | complete | 19 | js-view:18, js-state:1 |
 | R35 | redo-35 | 空间与小组件 | `docs/research/35-spaces.md` | `docs/subsystems/35-spaces.md` | complete | 6 | js-view:5, worker:1 |
@@ -75,7 +75,9 @@
 | R37 | redo-37 | 测试与验证基建 | `docs/research/37-testing.md` | `docs/subsystems/37-testing.md` | complete | 0 | — |
 | R38 | redo-38 | Mock 数据与种子工厂 | `docs/research/38-mock-data.md` | `docs/subsystems/38-mock-data.md` | complete | 0 | — |
 | R39 | redo-39 | 文档与资产覆盖审计 | `docs/research/39-docs-audit.md` | `docs/subsystems/39-docs-audit.md` | complete | 0 | — |
-| R40 | redo-40 | 原版视觉 QA（图标 / 字体 / 主题 / 语法目录） | — | — | missing | 549 | syntax:332, icon:136, theme:66, js-view:12, js-state:2, worker:1 |
+| R40 | redo-40 | 原版视觉 QA（图标 / 字体 / 主题 / 语法目录） | `docs/research/40-visual-qa.md` | `docs/subsystems/40-visual-qa.md` | complete | 549 | syntax:332, icon:136, theme:66, js-view:12, js-state:2, worker:1 |
+| R41 | redo-41 | LLM Providers / API Keys | — | `docs/subsystems/41-llm-providers.md` | partial | 0 | — |
+| R42 | redo-42 | Get Started 页面 | — | — | missing | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -151,8 +153,8 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 31 / partial 0 / missing 9（共 40）
-- docs/research 编号文件数：31；docs/subsystems 编号文件数：31
+- 领域文档：complete 40 / partial 1 / missing 1（共 42）
+- docs/research 编号文件数：40；docs/subsystems 编号文件数：41
 
 ## 归类规则摘要
 

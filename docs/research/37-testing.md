@@ -31,3 +31,9 @@ Observations relevant to verification:
 - Auth boundary from the original transport: missing/wrong `token` closes with code `4401` and an error frame with `error_code: "unauthorized"`.
 - Visual verification needs both a pixel-level diff and a DOM text/class diff, because mirrored CSS can look close while copy or class names regress (and vice versa).
 - The source scripts never strip tokens from the URL before logging; `render_test_ws_proxy.js` explicitly redacts `ws_token` in console lines. The rebuilt tools keep tokens out of reports.
+
+## T30 convergence note (2026-12-29)
+
+- `npx vitest run tests` now passes all 5 suites / 49 tests (protocol 9, compare-visual 11, github-client 5, llm-stream 9, dev-fakes 15).
+- A git worktree checked out with `core.autocrlf=true` gives CRLF line endings; vite-node then throws `SyntaxError: Invalid or unexpected token` on `.mjs` scripts imported by tests. Keep repo script/test files LF when running vitest in a worktree.
+- `tests/README.md` lists the run commands, suites and script entry points; no old hashed CSS names are referenced by tests or scripts.

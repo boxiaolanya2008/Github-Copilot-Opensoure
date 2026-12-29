@@ -80,3 +80,9 @@
 - `npx tsc --noEmit -p shared`：mock 文件零错误（同批其他成员文件中曾出现的 `flags.ts` 报错与本目录无关）。
 - 使用临时 tsx 脚本对 `createSeedBundle()` 做运行时校验：两次调用 `JSON.stringify` 完全相等（确定性），
   上述所有交叉引用与计数不变量均通过（`errors: none`），产物约 134 KB。
+
+## 6. T30 收敛说明（2026-12-29）
+
+- v3（见 `CHANGELOG.md` [3.0.0]）已删除 `shared/src/mock/**` 的种子注入与 `backend/src/seed.ts` 的自动种子调用，默认空库启动；
+  本目录保留的 mock 工厂仅作为确定性测试夹具与旧文档参考，`scripts/dev-fakes.mjs` 提供离线验证用的假 GitHub/LLM 服务。
+- 本领域无新增资产映射：S38 覆盖资产数为 0，`.build-fingerprint` 与 `license-notices.json` 仍作为非代码元数据另列。

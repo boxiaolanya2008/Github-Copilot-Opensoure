@@ -87,3 +87,10 @@ v1 自创实现被整体推翻后，工作区只保留原版素材与最小基�
 - 资产归类无遗漏（1852 + 2 = 1854），哈希 chunk 全部可追溯。
 - 分类为启发式规则：通用 UI 基础件、通用 hook、纯工具在 R03/R05/R31 之间按约定划分，可能存在主观边界；规则集中在 `tools/audit-coverage.mjs` 的 `RULES`/`VENDOR_DOMAINS`/`WORKER_DOMAINS`，可审计、可修改。
 - 未发现需要新增排除项的其他非代码条目。
+
+## T30 收敛（2026-12-29）
+
+- `DOMAINS` 新增 `41 llm-providers`（LLM Providers / API Keys）与 `42 get-started`（Get Started 页面），登记表与矩阵渲染改为按领域数动态输出（R01–R42 / S01–S42）。
+- `tools/audit-coverage.mjs` 解析原版 bundle 根目录时支持 `COPILOT_EXTRACTED_DIR`、仓库根 `github-app-no-soure/`、以及同级 `github-copilot-opensoure` 检出目录，使 worktree 内也能运行。
+- 重跑 `node tools/audit-coverage.mjs --write --write-index`：资产归类仍为 1852 + 2 非代码元数据 + 0 未归类（R41/R42 资产数为 0），文档状态 complete 40 / partial 1（S41 仅 subsystem）/ missing 1（S42）；S42 文档由对应任务分支合并后重跑即可转 complete。
+- 根 `README.md` / `README-ZH.md` 中过期的 `rebuilt/` 路径已改为实际的 `frontend/`、`backend/`、`shared/`；新增 `scripts/`、`tools/`、`docs/`、`frontend/`、`backend/`、`shared/` 等目录 README。

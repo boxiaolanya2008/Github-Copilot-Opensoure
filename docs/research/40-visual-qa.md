@@ -186,3 +186,23 @@ node scripts/screenshot.mjs http://127.0.0.1:5173/chats rebuilt-chats.png rebuil
 ```
 
 对照要点：截图同尺寸（1600×1000），先看整体分栏宽度/背景色，再逐项看 §5 清单与逐字文案。
+
+## 9. T30 部件对齐记录（2026-12-29）
+
+对照原版 chunk 逐个核对 `frontend/src/components/ui/**`：
+
+| 原版 chunk | 核对结论 / 修正 |
+|---|---|
+| `button-KaFvIeLA.js` | 变体 class（default/primary/danger/emphasis/invisible/link）、尺寸、`data-component`（leadingVisual/label/trailingVisual/trailingAction/keyShortcut）一致。 |
+| `icon-button-CHW5tZGH.js` | 变体/尺寸一致；`loading` 时渲染 `Spinner` 且 `aria-busy` 与原文一致。 |
+| `counter-label-QAYCnKqq.js` | `Badge` 类名一致，补充 `CounterLabel` 别名导出。 |
+| `input-QySnxoao.js` | 尺寸/leading-trailing padding 一致；`SearchInput` 清除按钮改为原版 `size-6! rounded-small text-control-icon! ...` 并隐藏 WebKit 原生取消按钮。 |
+| `Field-CMcWXmDG.js` | `flex flex-col gap-1.5`、label/error/hint 与 `(optional)` 一致。 |
+| `tooltip-C0RqIly-.js` | motion 按 surface 分离：emphasis `duration-150 scale-90`，floating `duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] scale-95`。 |
+| `select-Djt5DwYM.js` | 触发器 class 一致；弹出层改为 `min-w-(--anchor-width) max-h-[min(20rem,var(--available-height))] px-1 py-2`，选中项为 `data-[selected=true]:bg-control-transparent-selected`。 |
+| `accordion-BKLkmnUX.js` | 面板 transition/height 变量与 chevron 旋转一致，保留简化受控实现。 |
+| `avatar-DOiFi7SU.js` | 尺寸变量 `--avatar-size`、字号 `min(18, max(5, 0.45*size))`、首字母与边框 ring 一致。 |
+| `dialog-CP2EMjCe.js` | 宽度/高度/位置变体与 header/body/footer 间距一致。 |
+| `button-group-C7CH_e9N.js` | 新增 `ButtonGroup`（`data-button-group`、首尾按钮圆角与 `-ml-[var(--button-group-overlap,1px)]`）。 |
+| `context-menu-8fv0nRoS.js` | 新增 `ContextMenu` / `ContextMenuItem` / `ContextMenuSeparator` / `ContextMenuLabel`，surface 与 item 类名取自原版。 |
+| `windowsCustomTitlebar-C7J2bo3x.js` / `SecondaryWindowChrome-8ZCdwuAa.js` | `native.ts` 颜色计算一致；`features/window` 补齐 `SecondaryWindowChrome`。 |

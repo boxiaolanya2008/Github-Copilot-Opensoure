@@ -169,3 +169,9 @@
 - 运行时验证建议：在 `localStorage` 写入 `copilot:desktop-sim=1` 或访问带 `?desktop=1` 的页面后检查
   `html[data-windows-custom-titlebar]`、`--windows-titlebar-height`、`--windows-caption-controls-width` 与缩放快捷键
   `Ctrl/Cmd +`、`Ctrl/Cmd -`、`Ctrl/Cmd 0` 对 `appearance.zoom` 与 `app-zoom-change` 事件的更新。
+
+## 9. T30 收敛（2026-12-29）
+
+- `frontend/src/lib/native.ts` 对照 `windowsCustomTitlebar-C7J2bo3x.js` 核对：`resolveWindowsTitlebarColors` 通道顺序、`syncWindowsCustomTitlebarColors` payload/去重、`bootstrapWindowsCustomTitlebar` 守卫均一致，无需改动。
+- `frontend/src/features/window/index.tsx` 新增 `SecondaryWindowChrome`（原版 `SecondaryWindowChrome-8ZCdwuAa.js`）：`relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden` + `data-secondary-window-chrome`，可在次级窗口复用。
+- 验证：`npx tsc --noEmit -p frontend/tsconfig.json` 0 错误。

@@ -5,9 +5,9 @@ Tauri WebView，共 1567 个 JS 分块、22 个 CSS 文件），进行**重命�
 
 ## 目标产物
 
-- `rebuilt/frontend` — React + Vite 单页应用，还原全部路由、视图、组件、状态仓库与 CSS 设计令牌。
-- `rebuilt/backend` — Node.js WebSocket 命令服务 + SQLite 持久化，实现前端实际调用的 RPC 命令面。
-- `rebuilt/shared` — 前后端共享的协议、Schema 与领域类型。
+- `frontend/` — React 18 + Vite 单页应用，还原全部路由、视图、组件、状态仓库与 CSS 设计令牌。
+- `backend/` — Node.js WebSocket 命令服务 + SQLite 持久化，实现前端实际调用的 RPC 命令面。
+- `shared/` — 前后端共享的协议、Schema 与领域类型。
 
 所有变量、函数、类型、文件、Store、路由、RPC 命令、CSS 类名均重新设计为清晰可读的领域命名，不复用压缩混淆名。
 
@@ -15,17 +15,29 @@ Tauri WebView，共 1567 个 JS 分块、22 个 CSS 文件），进行**重命�
 
 | 路径 | 说明 |
 |---|---|
-| `github-app-no-soure/` | 原始提取产物与探测脚本（只读素材） |
+| `github-app-no-soure/` | 原始提取产物与探测脚本（只读素材，不入库） |
+| `frontend/` | 还原后的前端（`frontend/src/{shell,router,protocol,lib,stores,features,pages,components,styles}`） |
+| `backend/` | 还原后的 Node.js WebSocket 命令服务、LLM/GitHub/Agent 引擎与 SQLite 持久化 |
+| `shared/` | 前后端共享的协议、命令与领域契约 |
+| `tests/` | Vitest 套件（协议、视觉对比、假 GitHub/LLM 服务） |
+| `scripts/` | 开发启动、原版 bundle 服务、截图/视觉对比、冒烟与假服务脚本 |
+| `tools/` | 资产覆盖审计（`audit-coverage.mjs`）与 CSS 校验（`css-verify.mjs`） |
 | `docs/` | 子系统登记处、调研笔记、PLAN、SPEC、ISSUES、PR 记录 |
-| `docs/research/` | 30 位只读 `[planner]` 成员产出的调研报告 |
-| `docs/subsystems/` | 每个还原子系统的登记文档 |
-| `rebuilt/` | 还原后的应用 Monorepo |
+
+## 开发
+
+```bash
+npm run dev        # 后端 (7801) + 前端 (5173)
+npm run typecheck  # shared + backend + frontend
+npm test           # vitest 套件
+npm run build      # 前端生产构建
+```
 
 ## 流程
 
-1. 30 个只读 `[planner]` 编排查看 `github-app-no-soure/` 的全部文件，输出 `docs/research/NN-<领域>.md` 与计划任务。
+1. 只读 `[planner]` 编排查看 `github-app-no-soure/` 的全部文件，输出 `docs/research/NN-<领域>.md` 与计划任务。
 2. 主代理汇总 `docs/PLAN.md` 与 `docs/SPEC.md`，`[qa]` 成员质检打分。
-3. 通过后派遣 30 个编码编排按模块实现 `rebuilt/`。
+3. 通过后派遣编码编排按模块实现；S01–S40 对应原 40 个领域，S41（LLM Providers）与 S42（Get Started）作为后续领域登记。
 
 ## 许可
 

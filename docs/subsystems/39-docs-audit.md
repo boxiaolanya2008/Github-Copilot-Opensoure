@@ -61,3 +61,4 @@ docs/subsystems/NN-*.md
   - `node tools/audit-coverage.mjs --write-index`
 - 新增/调整归类规则只改脚本内 `RULES`、`VENDOR_DOMAINS`、`WORKER_DOMAINS`、`classifyNonAssetEntry`、`detectSpecialContent`，保持未归类为 0 或明确列出未归类项。
 - 本领域不修改任何业务代码、样式、`docs/research` 或 `docs/subsystems` 下其他成员的文档。
+- T30（2026-12-29）：`DOMAINS` 已登记 S41 `llm-providers` 与 S42 `get-started`（资产数均为 0）；渲染标题/汇总按领域数动态生成；bundle 根目录支持 `COPILOT_EXTRACTED_DIR` 与同级主仓库回退，worktree 可直接运行。当前磁盘状态：complete 40 / partial 1（S41）/ missing 1（S42），S42 合并后重跑 `--write --write-index`。

@@ -26,6 +26,8 @@ export function Badge({ variant = 'secondary', className, children, ...rest }: B
   );
 }
 
+export const CounterLabel = Badge;
+
 export type StatusTone = 'neutral' | 'accent' | 'success' | 'attention' | 'danger' | 'muted';
 
 const STATUS_TONE_CLASSES: Record<StatusTone, string> = {
