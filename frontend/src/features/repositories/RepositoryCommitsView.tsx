@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { RepositoryCommit, RepositorySummary } from '@shared/domain/repositories';
+import { showToast } from '@/stores/notificationStore';
 import { fetchRepositoryCommits, type RepositoryCommitsResult } from './api';
 import { BranchPicker } from './BranchPicker';
 import { CommitAuthors } from './CommitAuthors';
@@ -151,6 +152,7 @@ export function RepositoryCommitsView({ repository, reference, path = '' }: Repo
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState<string | undefined>(undefined);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const refreshedRef = useRef(false);
   const target = useMemo(
     () => ({ owner: repository.owner, repo: repository.name, accountId: repository.githubAccountId }),
     [repository.owner, repository.name, repository.githubAccountId],
@@ -169,6 +171,10 @@ export function RepositoryCommitsView({ repository, reference, path = '' }: Repo
         if (!active) return;
         setState({ status: 'ready', data: result });
         setNextCursor(result.nextCursor ?? null);
+        if (refreshedRef.current) {
+          refreshedRef.current = false;
+          showToast({ title: 'Commit history updated.', type: 'success' });
+        }
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -205,7 +211,10 @@ export function RepositoryCommitsView({ repository, reference, path = '' }: Repo
       .finally(() => setLoadingMore(false));
   };
 
-  const retry = () => setReloadToken((value) => value + 1);
+  const retry = () => {
+    refreshedRef.current = true;
+    setReloadToken((value) => value + 1);
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6 pt-5">

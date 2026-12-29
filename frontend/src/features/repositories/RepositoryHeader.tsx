@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import type { RepositoryMetadata, RepositorySubscription, RepositorySummary, RepositoryVisibility } from '@shared/domain/repositories';
 import { fetchRepositoryMetadata, fetchRepositoryVisibility } from './api';
+import { RepoPicker } from './dialogs/RepoPicker';
 import { codePath, formatCount, issuesPath, pullsPath, pulsePath } from './format';
 import {
   CheckIcon,
@@ -20,7 +21,8 @@ import {
   StarIcon,
 } from './icons';
 import { Button, IconButton, Label } from './ui';
-import { updateRepositoryStarred, updateRepositorySubscription } from '@/stores/repositoryStore';
+import { showToast } from '@/stores/notificationStore';
+import { updateRepositoryStarred, updateRepositorySubscription, useRepositoryStore } from '@/stores/repositoryStore';
 import { CreateRepoDialog } from './dialogs/CreateRepoDialog';
 
 export type RepositoryActiveItem = 'code' | 'pr' | 'issue' | 'pulse' | 'dashboard';
@@ -53,6 +55,8 @@ type MenuName = 'watch' | 'new' | 'actions' | null;
 
 export function RepositoryHeader({ repository, activeItem, onRefreshMetadata }: RepositoryHeaderProps) {
   const location = useLocation();
+  const navigate = useNavigate();
+  const repositories = useRepositoryStore((state) => state.repositories);
   const [metadata, setMetadata] = useState<RepositoryMetadata | null>(null);
   const [metadataError, setMetadataError] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<RepositoryVisibility>({
@@ -60,9 +64,11 @@ export function RepositoryHeader({ repository, activeItem, onRefreshMetadata }: 
     archived: repository.isArchived,
     archivedAt: repository.archivedAt,
   });
+  const [visibilityFailed, setVisibilityFailed] = useState(false);
   const [openMenu, setOpenMenu] = useState<MenuName>(null);
   const [busy, setBusy] = useState<'star' | 'watch' | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [repoPickerOpen, setRepoPickerOpen] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
   const loadedKey = `${repository.fullName}:${repository.updatedAt}`;
 
@@ -71,6 +77,7 @@ export function RepositoryHeader({ repository, activeItem, onRefreshMetadata }: 
     const controller = new AbortController();
     setMetadata(null);
     setMetadataError(null);
+    setVisibilityFailed(false);
     fetchRepositoryMetadata(repository, controller.signal)
       .then((value) => {
         if (!active) return;
@@ -84,7 +91,9 @@ export function RepositoryHeader({ repository, activeItem, onRefreshMetadata }: 
       .then((value) => {
         if (active) setVisibility(value);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (active) setVisibilityFailed(true);
+      });
     return () => {
       active = false;
       controller.abort();
@@ -121,7 +130,7 @@ export function RepositoryHeader({ repository, activeItem, onRefreshMetadata }: 
   const forks = metadata?.forks ?? repository.forks;
   const watching = metadata?.watching ?? repository.watching;
   const subscription = metadata?.viewerSubscription ?? repository.viewerSubscription;
-  const archived = visibility.archived;
+  const archived = !visibilityFailed && visibility.archived;
   const visibilityLabel = visibility.private ? 'Private' : 'Public';
   const isPullsRoute = location.pathname.includes('/pulls');
 
@@ -134,7 +143,12 @@ export function RepositoryHeader({ repository, activeItem, onRefreshMetadata }: 
       setMetadata((current) =>
         current ? { ...current, viewerHasStarred: next, stars: Math.max(0, current.stars + (next ? 1 : -1)) } : current,
       );
-    } catch {
+    } catch (error) {
+      showToast({
+        title: starred ? 'Could not unstar repository' : 'Could not star repository',
+        description: error instanceof Error ? error.message : String(error),
+        type: 'error',
+      });
       return;
     } finally {
       setBusy(null);
@@ -156,7 +170,12 @@ export function RepositoryHeader({ repository, activeItem, onRefreshMetadata }: 
             }
           : current,
       );
-    } catch {
+    } catch (error) {
+      showToast({
+        title: 'Could not update repository notifications',
+        description: error instanceof Error ? error.message : String(error),
+        type: 'error',
+      });
       return;
     } finally {
       setBusy(null);
@@ -170,6 +189,14 @@ export function RepositoryHeader({ repository, activeItem, onRefreshMetadata }: 
       return;
     }
   };
+
+  const pickerItems = repositories.map((item) => ({
+    key: `${item.owner}/${item.name}`,
+    name: item.name,
+    org: item.owner,
+    avatarUrl: `https://github.com/${encodeURIComponent(item.owner)}.png?size=32`,
+    installed: false,
+  }));
 
   return (
     <div className="shrink-0">
@@ -185,13 +212,33 @@ export function RepositoryHeader({ repository, activeItem, onRefreshMetadata }: 
           className={`group/repository-title flex h-11 min-w-0 flex-1 items-center gap-0.5 pl-0.5 ${'basis-24'}`}
         >
           <nav aria-label="Breadcrumbs" className="inline-flex min-w-0 max-w-full items-center gap-1 overflow-hidden">
-            <Link
-              to={`/${encodeURIComponent(repository.owner)}`}
-              data-tauri-drag-region="false"
-              className="max-w-[14rem] min-w-0 shrink cursor-default truncate rounded-medium px-1.5 py-0.5 font-normal! text-muted outline-none hover:bg-button-invisible-hover hover:text-default focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus-default"
-            >
-              {repository.owner}
-            </Link>
+            <RepoPicker
+              repos={pickerItems}
+              selectedKeys={new Set([`${repository.owner}/${repository.name}`])}
+              onToggle={(key) => {
+                setRepoPickerOpen(false);
+                const next = repositories.find((item) => `${item.owner}/${item.name}` === key);
+                if (next) navigate(codePath(next.owner, next.name));
+              }}
+              multiple={false}
+              maxRepos={pickerItems.length}
+              open={repoPickerOpen}
+              onOpenChange={setRepoPickerOpen}
+              inputPlaceholder="Search repositories"
+              emptyText="No repositories found"
+              popupClassName="w-80"
+              trigger={
+                <button
+                  type="button"
+                  data-tauri-drag-region="false"
+                  aria-label="Repository owner"
+                  title="Repository owner"
+                  className="max-w-[14rem] min-w-0 shrink cursor-default truncate rounded-medium px-1.5 py-0.5 font-normal! text-muted outline-none hover:bg-button-invisible-hover hover:text-default focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-focus-default"
+                >
+                  {repository.owner}
+                </button>
+              }
+            />
             <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center opacity-60">
               /
             </span>
@@ -203,10 +250,16 @@ export function RepositoryHeader({ repository, activeItem, onRefreshMetadata }: 
               {repository.name}
             </Link>
           </nav>
-          <Label variant={archived ? 'attention' : 'outline'} className="shrink-0">
-            {visibilityLabel}
-            {archived ? ' archive' : ''}
-          </Label>
+          {visibilityFailed ? (
+            <Label variant="outline" className="shrink-0">
+              Visibility unavailable
+            </Label>
+          ) : (
+            <Label variant={archived ? 'attention' : 'outline'} className="shrink-0">
+              {visibilityLabel}
+              {archived ? ' archive' : ''}
+            </Label>
+          )}
           <IconButton
             label="Copy repository link"
             description="Copy repository link"

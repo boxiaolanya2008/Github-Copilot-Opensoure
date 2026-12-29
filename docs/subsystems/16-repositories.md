@@ -10,11 +10,13 @@
 | `backend/src/commands/repositories.ts` | 真实 GitHub REST 仓库命令实现（列表、详情、分支、树、文件、提交、元数据、Star/Watch、创建/删除、搜索、记录仓库） |
 | `frontend/src/stores/repositoryStore.ts` | 仓库列表 store（`loaded/loading/error/errorCode/repositories`），加载、创建、删除、Star/Watch 更新，服务端事件应用；`isGithubAuthError` 判断未登录 |
 | `frontend/src/features/repositories/api.ts` | 仓库内容/提交/元数据等 RPC 的 `wsInvoke` 封装（自动把 `RepositoryTarget` 转为 `repository_id` 或 `github_owner/github_repo/github_account_id`） |
-| `frontend/src/features/repositories/RepositoryHeader.tsx` | 仓库头部：面包屑、可见性标签、Code/Issues/Pull requests/Pulse 页签、Watch/Fork/Star/New/Repository actions、归档横幅 |
+| `frontend/src/features/repositories/clipboard.ts` | 剪贴板写入 + 成功/失败 toast 提示 |
+| `frontend/src/features/repositories/README.md` | 模块文件清单说明 |
+| `frontend/src/features/repositories/RepositoryHeader.tsx` | 仓库头部：仓库切换器面包屑（`Repository owner` + `RepoPicker`）、可见性标签（失败显示 `Visibility unavailable`）、Code/Issues/Pull requests/Pulse 页签、Watch/Fork/Star/New/Repository actions、操作失败 toast、归档横幅 |
 | `frontend/src/features/repositories/BranchPicker.tsx` | 分支选择器（150ms 防抖搜索、loading/error/empty/`Retry branches`） |
-| `frontend/src/features/repositories/RepositoryCodeView.tsx` | 代码浏览主视图：分支、文件列表/文件树、路径面包屑、最新提交条、README 文档、元数据面板、Refresh、错误/空状态 |
+| `frontend/src/features/repositories/RepositoryCodeView.tsx` | 代码浏览主视图：分支、文件列表/文件树、路径面包屑、目录选项菜单（Copy path / Copy permalink）、最新提交条、README 文档、元数据面板、Refresh、错误/空状态 |
 | `frontend/src/features/repositories/FileTree.tsx` | 懒加载目录树（点击目录按需拉取、展开状态、搜索过滤、重试） |
-| `frontend/src/features/repositories/FilePreview.tsx` | 文本/图片/不可预览文件展示，Markdown 文件用 `MarkdownContent` 渲染，复制路径/永久链接 |
+| `frontend/src/features/repositories/FilePreview.tsx` | 文本/图片/不可预览文件展示，Markdown Preview/Source 切换，行数/非空行/大小元数据，Download file，复制路径/永久链接（带 toast） |
 | `frontend/src/features/repositories/MetadataPanel.tsx` | About / Releases / Deployments / Activity / Contributors / Languages |
 | `frontend/src/features/repositories/ReadmePanel.tsx` | README / AGENTS / Code of conduct / Contributing / License / Security 页签 |
 | `frontend/src/features/repositories/MarkdownContent.tsx` | 轻量 Markdown 渲染（标题、列表、代码块、行内代码/粗体/链接） |
@@ -73,17 +75,21 @@
 - 目录按需加载：根目录来自 `get_repository_code`（`path=''`），子目录在树中展开时以根提交 `commitSha` 为上下文再请求。
 - 文件查看：文本带行号；`.md`/`.markdown` 使用 `MarkdownContent` 渲染；README 面板同样按文档类型渲染；图片内联预览。
 - 提交历史分页使用 `after` 游标（后端为页码字符串），`Load more` 按 sha 去重合并；提交详情展示文件侧栏与补丁 diff。
-- 仓库切换器：`RepoPicker`、`CreateRepoDialog` 使用真实 `list_repositories` / `create_repository` 数据。
+- 仓库切换器：`RepositoryHeader` 的 owner 按钮打开 `RepoPicker`（`Search repositories` / `No repositories found`，支持本地过滤，选中后跳转目标仓库代码页）；`CreateRepoDialog` 使用真实 `create_repository` 数据。
 - 顶部仓库页签在布局层渲染一次（`RepositoryHeader`），子页面只渲染内容区，避免与 R14/R15 页面重复头部。
+- 失败反馈：Star/Unstar 与 Watch 订阅失败通过 `showToast` 提示 `Could not star repository` / `Could not unstar repository` / `Could not update repository notifications`；复制路径/永久链接、文件下载、提交历史刷新手动均给出与原版一致的 toast 文案。
+- `get_repository_visibility` 失败时头部显示 `Visibility unavailable`，不再凭摘要猜测可见性。
+- 目录视图在路径面包屑行提供 `Directory options` 菜单（`Copy path` / `Copy permalink`）。
 
 ## 4. 验证
 
-- `npx tsc --noEmit -p shared/tsconfig.json`、`-p backend/tsconfig.json`、`-p frontend/tsconfig.json`：本模块文件无错误（其他成员模块的既有错误不计入）。
+- `npx tsc --noEmit -p shared/tsconfig.json`、`-p backend/tsconfig.json`、`-p frontend/tsconfig.json`：T20 核对后三个项目均通过，无错误。
 - Node 冒烟（临时脚本，内存 SQLite）：空库无 accounts 时 26 个命令全部抛 `github_unauthorized: Sign in to GitHub to continue`（含别名）；写入带 token 的 `accounts` 记录并替换 `globalThis.fetch` 为假 GitHub 服务器后：`list_repositories`/`get_repository`/`list_branches`(query)/`repos_tree`/`repos_file`(base64 解码)/`repos_commits`/`repos_commit`(files+patch)/`repos_search`/`repos_create`/`repos_add`/`get_repository_code`(根目录/文件/缺失路径)/`get_repository_commit_metadata`(latest 与 entry_paths)/`get_repository_file_paths`/`get_repository_metadata`/`get_repository_visibility`/`set_repository_starred`/`set_repository_subscription` 全部返回预期形状；空仓库（409 / 404 empty）返回 `kind: 'empty'` 与空提交列表。
 
 ## 5. 已知差异与简化
 
-- 文件预览使用原始 `<pre>` 而非 Shiki 高亮；Diff 视图为简化行渲染（使用原版 `diff-row-add`/`diff-row-del` 类），未实现原版虚拟滚动与折叠命令。
+- 文件预览使用原始 `<pre>` 而非 Shiki 高亮；未实现按行选择与 `Copy line(s)` / `New session` 浮动工具栏；Diff 视图为简化行渲染（使用原版 `diff-row-add`/`diff-row-del` 类），未实现原版虚拟滚动与折叠命令。
+- 未实现仓库侧栏拖拽调宽（`Resize repository sidebar`）与仓库页签管理（`New tab` / `Add repository tab`），也不含 `RemoteRepositoryLayout` 的 accountId 远程布局路由。
 - 目录列表逐项请求 lastCommit（并发 6）；根目录很大时会发出较多 GitHub 请求，受 token 速率限制影响。
 - 元数据面板省略 Agents 配置树；Deployments 仅显示环境名；活动图为简单柱状条而非原版 spark 组件。
-- 仓库切换器在原版中为完整浮层 SelectPanel；本还原在头部使用 owner 链接 + 预览页 `RepoPicker` 下拉，交互较少但文案与类名对齐。
+- 仓库切换器在原版中为完整浮层 SelectPanel（支持跨账号分组、键盘虚拟滚动）；本还原在头部用 `RepoPicker` 浮层下拉替代，支持搜索过滤与切换，交互较原版简化但文案与类名对齐。
