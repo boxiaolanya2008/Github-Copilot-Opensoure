@@ -65,13 +65,13 @@ export function PullRequestListView() {
   };
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col" data-my-work-detail-pane>
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col" data-my-work-detail-pane data-content-leading-inset="">
       <header
-        className="flex min-h-12 shrink-0 items-center gap-2 border-b border-muted bg-default px-4 py-2"
+        className="flex min-h-12 shrink-0 items-center gap-2 border-b border-muted bg-default py-2 pr-4 pl-[max(var(--content-leading-inset),16px)]"
         data-work-item-header
       >
-        <div className="flex min-w-0 flex-1 items-baseline gap-1.5">
-          <h1 className="truncate text-title-medium font-semibold text-default">Pull requests</h1>
+        <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+          <h1 className="min-w-0 truncate text-title-medium font-semibold text-default">Pull requests</h1>
           <span className="shrink-0 text-caption tabular-nums text-muted">{state.total}</span>
           {activeScoped ? (
             <span className="ml-2 truncate font-mono text-body-small text-muted">{activeName}</span>
