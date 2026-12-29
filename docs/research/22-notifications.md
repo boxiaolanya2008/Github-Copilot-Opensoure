@@ -125,3 +125,14 @@ The original desktop bundle has toasts + dialog primitives but no sidebar notifi
 backend contract for this reconstruction requires persisted notifications with list/push/mark-read/dismiss RPCs.
 `NotificationCenter` is therefore built from the original surface/list utility classes (`surface-overlay rounded-large`,
 `border-default`, `text-body-ui`, `bg-control-transparent-selected`, `bg-accent-muted`) and reuses `EmptyState`.
+
+## T24 verification
+
+Checked `toast-BBWLHTGc.js`, `notificationSoundStore-DTV_YM9O.js`, `aria-live-BHFRsgns.js`, `useAnnounce-Cage9cTm.js`,
+`alert-dialog-AxaDpZZH.js`, `confirmation-dialog-DbKtTZZn.js`, `copyAndToast-CxnxkT-8.js`, `copyTextWithToast-ggvoBAgj.js`,
+`NotificationsSettingsView-BmEJbpnV.js`, `voiceToastActions-BQbgaStT.js`, `error-state-C1TrJJCN.js`, `empty-state-Dikz8teJ.js`
+and `tooltip-C0RqIly-.js` against `shared/src/domain/notifications.ts`, `stores/notificationStore.ts`,
+`features/notifications/**` and `backend/src/commands/notifications.ts`. All product strings and the toast viewport /
+root class sets already matched; the only gap was the sound-preference save failure, which now logs
+`Failed to save notification sound preference` like the bundle. Tooltip chunk classes are consumed by
+`components/feedback/**` (owned by T30) and were not touched.
