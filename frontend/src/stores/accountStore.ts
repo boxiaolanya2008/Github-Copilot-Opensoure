@@ -49,6 +49,32 @@ export interface SetAuthenticatedMetadata {
   quotaOverageCount?: number | null;
 }
 
+export interface GithubOAuthStartPayload {
+  started: boolean;
+  authorizeUrl: string;
+  state: string;
+  redirectUri: string;
+  opened: boolean;
+  host?: string;
+}
+
+export interface GithubOAuthStatusPayload {
+  status: 'idle' | 'pending' | 'authorized' | 'error';
+  account?: Account;
+  message?: string;
+  host?: string;
+}
+
+export interface AuthStateSnapshot {
+  isAuthenticated: boolean;
+  accountsLoaded: boolean;
+  authRequired: boolean;
+  activeAccount: Account | null;
+  user: AccountUser | null;
+}
+
+export const AUTH_STATE_CHANGED_EVENT = 'copilot:auth-changed';
+
 export interface AccountStoreState {
   isAuthenticated: boolean;
   isAuthenticating: boolean;
@@ -87,6 +113,8 @@ export interface AccountStoreState {
   loginExpiresAt: number | null;
   accounts: Account[];
   accountsLoaded: boolean;
+  activeAccount: Account | null;
+  authRequired: boolean;
   staffAggregateResolved: boolean;
   gistSharingUnavailableReason: string | null | undefined;
   defaultAccountId: string | null;
@@ -209,6 +237,8 @@ const INITIAL_ACCOUNT_STATE: Omit<AccountStoreState, keyof AccountStoreActions> 
   loginExpiresAt: null,
   accounts: [],
   accountsLoaded: false,
+  activeAccount: null,
+  authRequired: false,
   staffAggregateResolved: false,
   gistSharingUnavailableReason: undefined,
   defaultAccountId: null,
@@ -583,7 +613,7 @@ function createInitialState(): AccountStoreState {
       const state = accountStore.getState();
       const defaultAccount = pickDefaultGitHubAccount(state.accounts);
       if (defaultAccount) {
-        if (!state.isAuthenticated || state.authIssue) {
+        if (!state.isAuthenticated || state.authIssue || !state.user) {
           accountStore.getState().setAuthenticated(undefined, {
             accountId: defaultAccount.id,
             hasCopilotAccess: defaultAccount.copilotAccess ?? true,
@@ -601,10 +631,61 @@ function createInitialState(): AccountStoreState {
   };
 }
 
+function deriveAuthFlags(
+  state: AccountStoreState,
+): Pick<AccountStoreState, 'activeAccount' | 'isAuthenticated' | 'authRequired'> {
+  const activeAccount =
+    state.accounts.find((account) => account.id === state.defaultAccountId) ??
+    (state.user ? state.accounts.find((account) => account.login === state.user?.login) : undefined) ??
+    state.accounts[0] ??
+    null;
+  const isAuthenticated = Boolean(state.user || activeAccount) && state.authIssue === null;
+  return { activeAccount, isAuthenticated, authRequired: state.accountsLoaded && !isAuthenticated };
+}
+
+function dispatchAuthStateChanged(state: AccountStoreState): void {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  if (typeof CustomEvent !== 'function') return;
+  const detail: AuthStateSnapshot = {
+    isAuthenticated: state.isAuthenticated,
+    accountsLoaded: state.accountsLoaded,
+    authRequired: state.authRequired,
+    activeAccount: state.activeAccount,
+    user: state.user,
+  };
+  window.dispatchEvent(new CustomEvent(AUTH_STATE_CHANGED_EVENT, { detail }));
+}
+
 export const accountStore = createStore<AccountStoreState>(createInitialState());
+
+const setAccountState = accountStore.setState.bind(accountStore);
+
+accountStore.setState = (patch) => {
+  const previous = accountStore.getState();
+  setAccountState(patch);
+  setAccountState(deriveAuthFlags(accountStore.getState()));
+  const next = accountStore.getState();
+  if (
+    previous.isAuthenticated !== next.isAuthenticated ||
+    previous.accountsLoaded !== next.accountsLoaded ||
+    previous.authRequired !== next.authRequired
+  ) {
+    dispatchAuthStateChanged(next);
+  }
+};
 
 export function useAccountStore<T>(selector: (state: AccountStoreState) => T): T {
   return useStore(accountStore, selector);
+}
+
+export function selectAuthState(state: AccountStoreState = accountStore.getState()): AuthStateSnapshot {
+  return {
+    isAuthenticated: state.isAuthenticated,
+    accountsLoaded: state.accountsLoaded,
+    authRequired: state.authRequired,
+    activeAccount: state.activeAccount,
+    user: state.user,
+  };
 }
 
 export async function requestAccountsList(): Promise<AccountsListPayload> {
@@ -681,6 +762,22 @@ export async function requestLogoutGithub(): Promise<{ ok: boolean }> {
   return result;
 }
 
+export function signOutAll(): Promise<{ ok: boolean }> {
+  return requestLogoutGithub();
+}
+
+export function requestGithubOAuthStart(host?: string): Promise<GithubOAuthStartPayload> {
+  return wsInvoke<GithubOAuthStartPayload>(
+    ACCOUNT_COMMANDS.githubOAuthStart,
+    host ? { host } : {},
+    { timeoutMs: 15000, queueIfDisconnected: false },
+  );
+}
+
+export function requestGithubOAuthStatus(): Promise<GithubOAuthStatusPayload> {
+  return wsInvoke<GithubOAuthStatusPayload>(ACCOUNT_COMMANDS.githubOAuthStatus, {}, { timeoutMs: 5000, queueIfDisconnected: false });
+}
+
 export function bindAccountEvents(): () => void {
   return onServerEvent((event) => {
     const state = accountStore.getState();
@@ -702,6 +799,7 @@ export function bindAccountEvents(): () => void {
       case ACCOUNT_EVENTS.loginSucceeded: {
         const accountId = typeof event.account_id === 'string' ? event.account_id : '';
         if (accountId) state.setAccountAuthRefreshed(accountId, undefined, true);
+        void requestAccountsList().catch(() => {});
         break;
       }
       case ACCOUNT_EVENTS.loginFailed: {
