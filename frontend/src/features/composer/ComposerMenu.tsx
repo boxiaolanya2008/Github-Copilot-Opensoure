@@ -14,7 +14,7 @@ export interface ComposerMenuProps {
   anchorWidth?: boolean;
 }
 
-interface MenuPosition {
+export interface MenuPosition {
   top?: number;
   bottom?: number;
   left?: number;
@@ -23,8 +23,49 @@ interface MenuPosition {
   maxHeight: number;
 }
 
+export interface MenuAnchorRect {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  width: number;
+}
+
+export interface MenuViewport {
+  width: number;
+  height: number;
+}
+
+export interface MenuPositionInput {
+  rect: MenuAnchorRect;
+  viewport: MenuViewport;
+  side: 'top' | 'bottom';
+  align: 'start' | 'end';
+  anchorWidth?: boolean;
+}
+
 const GAP = 4;
 const EDGE = 8;
+
+export function computeComposerMenuPosition({ rect, viewport, side, align, anchorWidth = false }: MenuPositionInput): MenuPosition {
+  const next: MenuPosition = { maxHeight: 320 };
+  if (side === 'top') {
+    next.bottom = viewport.height - rect.top + GAP;
+    next.maxHeight = Math.max(120, rect.top - GAP - EDGE);
+  } else {
+    next.top = rect.bottom + GAP;
+    next.maxHeight = Math.max(120, viewport.height - rect.bottom - GAP - EDGE);
+  }
+  if (anchorWidth) {
+    next.left = Math.max(EDGE, Math.min(rect.left, viewport.width - rect.width - EDGE));
+    next.width = rect.width;
+  } else if (align === 'end') {
+    next.right = Math.max(EDGE, viewport.width - rect.right);
+  } else {
+    next.left = Math.max(EDGE, Math.min(rect.left, viewport.width - EDGE));
+  }
+  return next;
+}
 
 // Rendered in place only as a zero-size anchor marker; the menu itself is portaled to document.body
 // so it floats above the composer box and is never clipped by the input bar or its overflow contexts.
@@ -48,25 +89,15 @@ export function ComposerMenu({
     const anchor = anchorRef.current;
     if (!anchor) return;
     const rect = anchor.getBoundingClientRect();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-    const next: MenuPosition = { maxHeight: 320 };
-    if (side === 'top') {
-      next.bottom = viewportHeight - rect.top + GAP;
-      next.maxHeight = Math.max(120, rect.top - GAP - EDGE);
-    } else {
-      next.top = rect.bottom + GAP;
-      next.maxHeight = Math.max(120, viewportHeight - rect.bottom - GAP - EDGE);
-    }
-    if (anchorWidth) {
-      next.left = Math.max(EDGE, Math.min(rect.left, viewportWidth - rect.width - EDGE));
-      next.width = rect.width;
-    } else if (align === 'end') {
-      next.right = Math.max(EDGE, viewportWidth - rect.right);
-    } else {
-      next.left = Math.max(EDGE, Math.min(rect.left, viewportWidth - EDGE));
-    }
-    setPosition(next);
+    setPosition(
+      computeComposerMenuPosition({
+        rect,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        side,
+        align,
+        anchorWidth,
+      }),
+    );
   }, [side, align, anchorWidth]);
 
   useLayoutEffect(() => {
