@@ -33,6 +33,18 @@ npm test           # vitest 套件
 npm run build      # 前端生产构建
 ```
 
+## 登录、路由与云端访问
+
+- 独立页面路由：`/sign-in`（GitHub 设备码登录 + 浏览器云端登录）、`/onboarding`（welcome / enterprise /
+  authorize / repositories / health-check）、`/get-started`（原版 Get Started 清单）。
+- 云端页面：`/cloud-projects`、`/cloud/:workflowId/:runId?`、`/takeoff`、`/takeoff/:projectId`、
+  `/projects/:projectId`、`/software-factories`、`/dreaming/:accountId/:scope/:runId`；未登录时由
+  `CloudConnectionGate` 引导到 `/sign-in`。
+- 浏览器云端登录对接 kcool.work 兼容 API（明文 HTTP）：App 打开 `${CLOUD_API_BASE}/index.php?return=myapp://auth`，
+  经 `myapp://auth` 重定向拿一次性 `ticket`，POST `/api/token.php` 换取 session token，之后带
+  `Authorization: Bearer <token>` 调 `/api/me.php`。默认 `http://kcool.work`，可用环境变量 `CLOUD_API_BASE`
+  覆盖（后端 `cloud.*` 命令与开发期假服务 `scripts/dev-cloud-fake.mjs` 均读取该变量）。
+
 ## 流程
 
 1. 只读 `[planner]` 编排查看 `github-app-no-soure/` 的全部文件，输出 `docs/research/NN-<领域>.md` 与计划任务。

@@ -12,10 +12,10 @@
 | S90 | [COVERAGE.md](COVERAGE.md) | present | 资产到领域覆盖矩阵、类别统计、哈希 chunk 解析、未归类清单（`tools/audit-coverage.mjs`） |
 | S91 | [ISSUES.md](ISSUES.md) | present | Issue 记录 |
 | S92 | [PR.md](PR.md) | present | Pull Request 记录 |
-| S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started） |
+| S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛） |
 | S94 | [SPEC.md](SPEC.md) | present | v2 保真契约与线协议规格 |
 
-## 领域登记表（S01–S42）
+## 领域登记表（S01–S47）
 
 | ID | 成员 | 领域 | 状态 | research | subsystem |
 |---|---|---|---|---|---|
@@ -61,5 +61,10 @@
 | S40 | redo-40 | 原版视觉 QA（图标 / 字体 / 主题 / 语法目录） | complete | [research/40-visual-qa.md](research/40-visual-qa.md) | [subsystems/40-visual-qa.md](subsystems/40-visual-qa.md) |
 | S41 | redo-41 | 模型提供商 / LLM | complete | [research/41-llm-providers.md](research/41-llm-providers.md) | [subsystems/41-llm-providers.md](subsystems/41-llm-providers.md) |
 | S42 | redo-42 | Get Started 独立引导页 | complete | [research/42-get-started.md](research/42-get-started.md) | [subsystems/42-get-started.md](subsystems/42-get-started.md) |
+| S43 | redo-43 | 云端浏览器认证与 kcool.work API | missing | — | — |
+| S44 | redo-44 | 云端界面（项目 / 工作流 / Takeoff / Dreaming / 工厂） | missing | — | — |
+| S45 | redo-45 | 独立登录与引导页 | missing | — | — |
+| S46 | redo-46 | UI 交互修复（composer 弹层 / 设置滚动 / 下拉组件） | missing | — | — |
+| S47 | redo-47 | 第二轮视觉 QA | missing | — | — |
 
-汇总（生成日期 2026-12-29）：complete 42 / partial 0 / missing 0。
+汇总（生成日期 2026-12-29）：complete 42 / partial 0 / missing 5。
