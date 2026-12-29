@@ -1,6 +1,6 @@
 # S13 Git / Diff 子系统
 
-负责范围：共享 diff 算法与契约、后端真实本地 Git 命令、前端差异视图组件。视觉与 class 以 `docs/research/13-git-diff.md` 抽取的原版 `DiffSurfaceV4` / `DiffViewer` 为准。
+负责范围：共享 diff 算法与契约、后端真实本地 Git 命令、前端差异视图组件。视觉与 class 以 `docs/research/13-git-diff.md` 抽取的原版 `DiffSurfaceV4` / `DiffViewer` 为准；原版样式文件已按领域重命名：`DiffSurfaceV4-BGsAOV3i.css` → `styles/original/diff-surface.css`，`DiffViewer-B4azO_hV.css` → `styles/original/diff-viewer.css`。
 
 所有 Git 数据来自真实本地仓库：按 `workspace_id` 从 `records` 表 `workspaces` 集合读取记录的 `path`，用 `child_process.execFile('git', ...)` 执行命令。无演示仓库、无内联种子、无内存伪造提交。无 workspace / 非 Git 目录 / 无变更时返回明确错误或真实空态。
 
@@ -72,24 +72,25 @@
 - 未传 `workspaceId`：`data-state="no-workspace"` 空态（`No workspace selected` / `Open a local folder to view Git changes.`）。
 - 加载：`get_diff_document_manifest(workspaceId, mode, …)` → 若 `initial_rows` 未覆盖 `total_rows` 用 `get_diff_document_rows` 补全 → `get_inline_review_comments`（失败降级为空列表）。
 - 三态：
-  - loading：`role="status" aria-label="Loading"`，12 条 `animate-pulse bg-muted` 骨架行。
+  - loading：`role="status" aria-label="Loading"`，文案 `Loading changes...`。
   - error：`Couldn't load changes.` + 后端错误消息（如 `This folder is not a Git repository.`）+ `Retry`；`data-state="error"`。
-  - empty：`uncommitted`/`all` → `No uncommitted changes.`；`conflicts` → `No merge conflicts.`；其余 → `No files changed`；`data-state="empty"`。
-- 就绪：左侧 `DiffFileList`（未传 `path` 时）+ 右侧顶部摘要条（`N files changed +X -Y` 与 `Refresh` 按钮）+ `DiffSurface`。
+  - empty：`uncommitted`/`all` → `No uncommitted changes.`；`conflicts` → `No unresolved conflicts`；`lastcommit`/`commit` → `No changes in this commit`；其余 → `No files changed`；`data-state="empty"`。
+- 就绪：左侧 `DiffFileList`（未传 `path` 时）+ `DiffSurface`。外层工具栏（摘要、刷新按钮）由宿主面板 `ChangesTab` 提供，不在本组件内重复渲染。
 - 评论操作持久化：回复（`parent_id`）、Resolve/Unresolve（带 `id` 更新 `resolved`）、Delete 均调用真实命令并更新本地状态。
 - 监听服务端事件 `git_status_result` / `workspace_changed`（匹配 `workspace_id`）自动刷新。
 
 ### `DiffSurface`
 
-- 根节点复刻原版 `data-testid="diff-surface-v4"`、`data-selection-boundary="diff-content"`、`data-selectable="true"`、`data-select-all-scope=""`、`data-text-selection-mode="custom"`、`data-wrap`。
-- 每个文件渲染吸顶 `diff-sticky-file-header` + `DiffFileHeader`；支持整文件折叠与 `Reviewed` 复选。
-- 每个 hunk 由 `DiffHunkView` 渲染：行号列（`old_line`/`new_line`）、± 行着色（`diff-row-add`/`diff-row-del`/`diff-row-ctx`）、hunk 头点击/回车折叠（`▸/▾`、`aria-expanded`）。
-- 传入 `onlyPath` 且没有对应文件时显示 `No changes for this file.`（`data-testid="diff-no-file-changes"`）。
+- 根节点复刻原版 `data-testid="diff-surface-v4"`、`data-selection-boundary="diff-content"`、`data-selectable="true"`、`data-select-all-scope=""`、`data-text-selection-mode="custom"`、`data-wrap`；背景按原版 `spacedFileBlocks`（`blockGapPx > 0`）切换 `bg-default` / 默认 `bg-muted`。
+- 每个文件渲染吸顶 `diff-sticky-file-header` + `DiffFileHeader`；支持整文件折叠与 `Reviewed` 复选；`DiffFileHeader` 含 `Generated` 徽章与悬停显现的 `diff-file-header-trailing` 操作区。
+- 每个 hunk 由 `DiffHunkView` 渲染：行号列（`old_line`/`new_line`）、± 行着色（`diff-row-add`/`diff-row-del`/`diff-row-ctx`）、符号列内 `.diff-line-selection-indicator`；hunk 头为原版纯展示行（`@@…@@` 包 `.diff-code-scroll-text`，notice 行加 `diff-row-hunk-notice` / 末行 `diff-row-hunk-notice-last`，无折叠箭头）。
+- 传入 `onlyPath` 且没有对应文件时显示 `No files changed`（`data-testid="diff-no-file-changes"`）。
+- `DiffFileList` 支持 `annotatedPaths`：无评论计数但存在批注时显示 `Has review annotations` 圆点。
 - 行内评论按 `side` 与 `new_line`/`old_line` 匹配挂到对应代码行之后；未匹配评论渲染在文件尾部；横向滚动条与原版一致。
 
 ### 组件契约
 
-- `DiffStat({ insertions, deletions, size?: 'small' | 'ui', className? })`、`DiffHunkView(...)`、`DiffFileList(...)`、`DiffFileHeader(...)`、`InlineCommentCard(...)`、`DiffHorizontalScrollbar(...)` 保持既有 props。
+- `DiffStat({ insertions, deletions, size?: 'small' | 'ui', className? })`、`DiffHunkView(...)`（新增 `isLastDisplayItem?`）、`DiffFileList(...)`（新增 `annotatedPaths?`）、`DiffFileHeader(...)`（新增 `isGenerated?`）、`DiffSurface(...)`（新增 `spacedFileBlocks?`）、`InlineCommentCard(...)`、`DiffHorizontalScrollbar(...)` 保持既有 props。
 - `gitClient` 导出：`getDiffDocumentManifest`、`getDiffDocumentRows`、`getInlineReviewComments`、`getWorkspaceFileDiff`、`saveInlineReviewComment`、`deleteInlineReviewComment`、`getGitStatus`、`getBranches`、`getWorkspaceChanges`、`getWorkspaceChangesSummary`、`diffWorkspace`、`getWorkspaceCommits`、`stageWorkspacePaths`、`discardWorkspacePaths`、`discardWorkspaceFile`、`checkoutWorkspaceBranch`、`commitWorkspaceChanges`。
 
 ## 验证

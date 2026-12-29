@@ -7,9 +7,9 @@
 | 分块 | 大小 | 内容 |
 |---|---|---|
 | `DiffSurfaceV4-CsyEUOfd.js` | 365 KB | 工作区/PR 差异主表面：虚拟化行渲染、`diff-surface-v4`、文件头（`ma`）、行模板 `Za`/`Qa`、hunk 头、上下文折叠、行内评论动态块、图片对比、空态/错误文案 |
-| `DiffSurfaceV4-BGsAOV3i.css` | 14.7 KB | `.diff-row`、`.diff-cell-old/new/sign/text`、`.diff-row-add/del/ctx/hunk/split/card/selected`、`.diff-code-scroll-text`、`.diff-file-editor-*`、`.diff-text-link-*`、CSS 变量 `--background-color-diffBlob-addLine` / `delLine` / `hunkLine` / `additionNum` / `deletionNum`、`--text-color-diffBlob-addSign` / `delSign` / `lineNum` |
+| `DiffSurfaceV4-BGsAOV3i.css` → `styles/original/diff-surface.css` | 14.7 KB | `.diff-row`、`.diff-cell-old/new/sign/text`、`.diff-row-add/del/ctx/hunk/split/card/selected`、`.diff-code-scroll-text`、`.diff-line-selection-indicator`、`.diff-row-handle-l/r`、`.diff-file-editor-*`、`.diff-text-link-*`、CSS 变量 `--background-color-diffBlob-addLine` / `delLine` / `hunkLine` / `additionNum` / `deletionNum`、`--text-color-diffBlob-addSign` / `delSign` / `lineNum` |
 | `DiffViewer-DRsaPty8.js` | 27.8 KB | 紧凑内联 diff 查看器：`wt` 组件、行内差异算法（`Ze`/`Qe`/`rt`）、上下文折叠 `q`（`N unchanged lines omitted`）、`diff-change-outline`、`Show full file` / `Show full diff`、`No diff content.` / `No file content.`、`highlight_rows` worker 消息、expo 常量 |
-| `DiffViewer-B4azO_hV.css` | 1.1 KB | `.agent-transcript-text` 排版规则（内联 diff 在会话转录中复用） |
+| `DiffViewer-B4azO_hV.css` → `styles/original/diff-viewer.css` | 1.1 KB | `.agent-transcript-text` 排版规则（内联 diff 在会话转录中复用） |
 | `DiffStat-CjerlshW.js` | 834 B | 统计徽章组件：`inline-flex items-center gap-1 whitespace-nowrap` + `text-body-small`/`text-body-ui leading-body-ui`；`+N` `text-success`、`-N` `text-danger`；0/0 返回 `null` |
 | `DiffHorizontalScrollbar-BVbRyhkw.js` | 3 KB | 横向滚动条：`data-testid="diff-horizontal-scrollbar"`、`diff-horizontal-scrollbar-control`、8px 高度、`role="group"`、`aria-label`、shift+wheel 透传 |
 | `diffRenderShared-CM_26_rf.js` | 2.4 KB | 行渲染共享常量：行容器 `flex h-full min-w-0 w-full items-center font-mono text-[12px] leading-[20px]`、行号 `flex h-full w-10 shrink-0 items-center justify-end pr-1 text-right select-none`、符号 `flex h-full w-4 shrink-0 items-center justify-center text-center select-none`、文本 `h-full min-w-max flex-1 whitespace-pre text-default cursor-text leading-[20px]`、行颜色映射、intraline 分段函数 |
@@ -54,11 +54,13 @@
 根节点：
 
 ```html
-<div class="relative flex h-full min-w-0 flex-col overflow-hidden text-body-small bg-default"
+<div class="relative flex h-full min-w-0 flex-col overflow-hidden text-body-small bg-muted"
      data-testid="diff-surface-v4" data-selection-boundary="diff-content"
      data-selectable="true" data-select-all-scope="" data-text-selection-mode="custom"
      data-wrap="on|off" tabindex="-1">
 ```
+
+根节点背景：`blockGapPx > 0`（`spacedFileBlocks`，PR/分段文件块）时为 `bg-default`，默认（工作区模式）为 `bg-muted`。可选属性 `data-diff-content-outcome="non-code"`、`data-line-selection="on|off"`。
 
 代码行（`Za` 生成的 HTML 字符串，统一视图）：
 
@@ -67,7 +69,7 @@
      data-row-kind="code_line" data-diff-file-path="..." data-diff-row-index="..">
   <div class="diff-cell diff-cell-old" data-diff-side="deletions">旧行号</div>
   <div class="diff-cell diff-cell-new" data-diff-side="additions">新行号</div>
-  <div class="diff-cell diff-cell-sign" data-diff-side="deletions|additions">+/-/空格</div>
+  <div class="diff-cell diff-cell-sign" data-diff-side="deletions|additions">+/-/空格<span class="diff-line-selection-indicator" data-diff-side=".." aria-hidden="true"></span></div>
   <div class="diff-cell diff-cell-text" data-diff-side=".." data-diff-text-cell="true" data-select-all-text>
     <span class="diff-code-scroll-text">行文本</span>
   </div>
@@ -83,11 +85,14 @@ Hunk 头：
 
 ```html
 <div class="diff-row diff-row-hunk [diff-row-hunk-notice diff-row-hunk-notice-last]" data-row-kind="hunk_header">
-  <div class="diff-cell diff-cell-hunk" data-selectable="true" data-select-all-text>@@ -a,b +c,d @@</div>
+  <div class="diff-cell diff-cell-hunk" data-selectable="true" data-select-all-text>
+    <span class="diff-code-scroll-text">@@ -a,b +c,d @@</span>
+  </div>
 </div>
 ```
 
-- 非 `@@` 文本（如 `No patch received`）作为 notice 居中显示（`.diff-row-hunk-notice`）。
+- 非 `@@` 文本（如 `No patch received`）作为 notice 居中显示（`.diff-row-hunk-notice`，最后一个显示项追加 `.diff-row-hunk-notice-last`），notice 文本不包 `diff-code-scroll-text`。
+- Hunk 头是纯展示行：原版没有 `role="button"` / `aria-expanded` / `▸▾` 折叠箭头。
 - 文件尾部卡片/展开态：`.diff-row-card`、`.diff-row-card-bottom`、`.diff-row-expanded`。
 
 分屏行（`Qa`）：`.diff-row.diff-row-code.diff-row-split` + `.diff-cell-old-l` / `.diff-cell-sign-l` / `.diff-cell-text-l` / `.diff-cell-divider` / `.diff-cell-old-r`?（源中为 `diff-cell-new-r`、`diff-cell-sign-r`、`diff-cell-text-r`、`diff-row-handle-l/r`）。
@@ -123,7 +128,9 @@ Hunk 头：
 </div>
 ```
 
-吸顶头：`data-testid="diff-sticky-file-header"`，`data-file-path`；容器在吸顶态为 `relative flex items-center border border-muted border-t-transparent bg-muted overflow-hidden`，非吸顶为 `border-b border-muted bg-default`。
+吸顶头：`data-testid="diff-sticky-file-header"`，`data-file-path`；容器在吸顶态为 `relative flex items-center border border-muted border-t-transparent bg-muted overflow-hidden`，非吸顶为 `border-b border-b-[color:var(--border-color-muted)] bg-default`。
+
+右侧槽 `diff-file-header-right-slot` 依次为：`diff-file-header-idle-stat`（`diff-file-header-generated` `Generated` 徽章、`diff-file-header-diffstat`）、`diff-file-header-reviewed`、`diff-file-header-trailing`（悬停显现的 `diff-file-header-open-file-action`，class 含 `opacity-0 group-hover:opacity-100 group-has-focus-visible:opacity-100`）。`diff-file-header-idle-stat` 中还可出现 `Edited`（accent 徽章）与 `Changed on disk`（attention 徽章）。
 
 ### 紧凑内联查看器（DiffViewer）
 
@@ -132,6 +139,7 @@ Hunk 头：
 - 行内布局：行号（old/new，`w-10 pr-1 text-right select-none`）、符号（`w-4 text-center`）、文本（`h-full min-w-max flex-1 whitespace-pre text-default cursor-text leading-[20px]`），文本列带 `data-diff-scroll-clip` / `data-diff-scroll-content`、`--file-horizontal-content-width`。
 - 截断：`Show full file` / `Show full diff` 按钮与底部渐变 `pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-default to-transparent`。
 - 空态：`No diff content.` / `No file content.`（`px-3 py-2 text-body-ui leading-body-ui text-muted`）。
+- 原文 `DiffViewer` 是会话转录内联查看器，其 CSS（现 `diff-viewer.css`）只含 `.agent-transcript-text` 排版规则；工作区 diff 外壳来自 `WorkspaceView`（加载文案 `Loading changes...`、错误 `Couldn't load changes.`、重试 `Retry`、空态 `No uncommitted changes.` / `No committed changes on this branch.`）。重建的 `features/diff/DiffViewer.tsx` 是工作区外壳，采用这些逐字文案，不再自带重复的摘要工具栏。
 - 折叠上下文行文案：`N unchanged lines omitted`；过大 diff：`Diff too large; showing new content only`；多段 diff：`Separate diff sections`。
 - 横向滚动条组件见 `DiffHorizontalScrollbar`：外框 `relative shrink-0 overflow-hidden`（8px），滚动控制 `h-full overflow-x-scroll overflow-y-hidden focus-visible:outline-2 focus-visible:outline-offset-[-2px] ...`，`data-testid="diff-horizontal-scrollbar-control"`。
 
@@ -141,7 +149,8 @@ Hunk 头：
 - 搜索：`placeholder="Filter files..."`，`aria-label="Search and filter files"`，`role="combobox"`，`aria-autocomplete="list"`。
 - 空列表：`px-3 py-4 text-muted` → `No files changed`；无匹配：`px-3 py-4 text-center text-muted` → `No files match “{query}”`。
 - 列表：`nav[aria-label="Changed files"]` > `div[role="listbox"][aria-label="Changed files"]`，class `group/sidebar-list m-0 list-none p-0 outline-none`。
-- 条目：`role="option"`，`data-file-path`、`data-selected`、`aria-selected`、`aria-label`，class `group mx-px flex h-7 min-w-0 cursor-default items-center gap-1.5 rounded-[6px] py-0 pr-[5px] pl-2 text-left hover:bg-control-transparent-hover`，选中追加 `bg-control-transparent-selected`；状态图标 `shrink-0 !size-4` + `text-success` / `text-danger` / `text-muted`；文件名 `min-w-0 flex-1 truncate` + 目录路径 `ml-1.5 text-body-ui text-muted`；评论计数 `data-file-comment-count` class `inline-flex h-[18px] shrink-0 items-center justify-center rounded-[20px] bg-control-transparent-hover px-1.5 font-normal text-[11px] leading-none text-muted tabular-nums lining-nums hover:bg-control-transparent-active`；统计使用 `DiffStat`（`size="small"`）。
+- 条目：`role="option"`，`data-file-path`、`data-selected`、`aria-selected`、`aria-label`，class `group mx-px flex h-7 min-w-0 cursor-default items-center gap-1.5 rounded-[6px] py-0 pr-[5px] pl-2 text-left hover:bg-control-transparent-hover`，选中追加 `bg-control-transparent-selected`；状态图标 `shrink-0 !size-4` + `text-success` / `text-danger` / `text-muted`；文件名 `min-w-0 flex-1 truncate` + 目录路径 `ml-1.5 text-body-ui text-muted`；评论计数 `data-file-comment-count` class `inline-flex h-[18px] shrink-0 items-center justify-center rounded-[20px] bg-control-transparent-hover px-1.5 font-normal text-[11px] leading-none text-muted tabular-nums lining-nums hover:bg-control-transparent-active`；无计数但有批注时渲染 `title="Has review annotations"` 的 `size-2 rounded-full bg-attention-emphasis` 圆点；统计使用 `DiffStat`（`size="small"`）。
+- 顶部工具栏（`WorkspaceView` 外壳）：tree/flat 切换按钮（`Switch to flat view` / `Switch to tree view`）与搜索框（带前置搜索图标）。
 
 ### 行内评论（InlineCommentCard）
 
@@ -172,5 +181,6 @@ Hunk 头：
 ## 重建映射
 
 - 共享计算：`shared/src/domain/git.ts` 提供 Myers/LCS 行级 diff、hunk 构建、统一 diff 生成/解析、rows 构建、统计、hash。
-- 后端命令：`backend/src/commands/git.ts` 使用 `records` 集合 `git_workspaces`（演示仓库快照）与 `git_documents`（diff 文档 manifest + 全部行）持久化。
+- 后端命令：`backend/src/commands/git.ts` 从 `records/workspaces` 读取真实本地路径并调用 `git`，diff 文档缓存在进程内 Map（最多 40 个），行内评审评论持久化在 `records/git_review_comments`。
 - 前端：`frontend/src/features/diff/**`，class 与 `data-*` 属性逐字沿用上表。
+- 样式文件新名：`DiffSurfaceV4-BGsAOV3i.css` → `diff-surface.css`，`DiffViewer-B4azO_hV.css` → `diff-viewer.css`，`useConversationTaskOpener-Fs_o9AXK.css` → `conversation-task-opener.css`。

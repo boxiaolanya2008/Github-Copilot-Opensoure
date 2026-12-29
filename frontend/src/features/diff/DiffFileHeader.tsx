@@ -43,9 +43,18 @@ export interface DiffFileHeaderProps {
   reviewed?: boolean;
   onReviewedChange?: (reviewed: boolean) => void;
   onOpenFile?: (path: string) => void;
+  isGenerated?: boolean;
 }
 
-export function DiffFileHeader({ file, collapsed = false, onToggleCollapsed, reviewed = false, onReviewedChange, onOpenFile }: DiffFileHeaderProps) {
+export function DiffFileHeader({
+  file,
+  collapsed = false,
+  onToggleCollapsed,
+  reviewed = false,
+  onReviewedChange,
+  onOpenFile,
+  isGenerated = false,
+}: DiffFileHeaderProps) {
   const displayPath = file.path;
   const oldPath = file.old_path ?? undefined;
   const isRename = Boolean(oldPath && oldPath !== file.path);
@@ -107,26 +116,20 @@ export function DiffFileHeader({ file, collapsed = false, onToggleCollapsed, rev
       </div>
       <div data-testid="diff-file-header-right-slot" className="relative z-10 ml-auto flex shrink-0 items-center gap-1 pointer-events-none">
         <span data-testid="diff-file-header-idle-stat" className="flex items-center gap-1 justify-self-end">
+          {isGenerated && (
+            <span
+              data-testid="diff-file-header-generated"
+              className="mr-1 inline-flex shrink-0 items-center rounded-full border border-muted px-1.5 text-caption text-muted"
+            >
+              Generated
+            </span>
+          )}
           {hasStats && (
             <span data-testid="diff-file-header-diffstat" className="inline-flex shrink-0 items-center">
               <DiffStat insertions={file.additions} deletions={file.deletions} size="small" />
             </span>
           )}
         </span>
-        {onOpenFile && (
-          <button
-            type="button"
-            data-testid="diff-file-header-open-file-action"
-            className="pointer-events-auto inline-flex h-5 items-center rounded-medium px-1 text-body-small text-muted hover:bg-button-invisible-hover"
-            aria-label={`Open file in a new tab ${displayPath}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              onOpenFile(file.path);
-            }}
-          >
-            Open file
-          </button>
-        )}
         {onReviewedChange && (
           <label
             data-testid="diff-file-header-reviewed"
@@ -138,6 +141,26 @@ export function DiffFileHeader({ file, collapsed = false, onToggleCollapsed, rev
             <span className="text-body-small leading-none text-muted">Reviewed</span>
           </label>
         )}
+        <div
+          data-testid="diff-file-header-trailing"
+          className="flex items-center gap-1 justify-self-end opacity-0 pointer-events-none group-hover:pointer-events-auto group-hover:opacity-100 group-has-focus-visible:pointer-events-auto group-has-focus-visible:opacity-100"
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          {onOpenFile && (
+            <button
+              type="button"
+              data-testid="diff-file-header-open-file-action"
+              className="pointer-events-auto inline-flex h-5 items-center rounded-medium px-1 text-body-small text-muted hover:bg-button-invisible-hover focus-visible:pointer-events-auto focus-visible:opacity-100"
+              aria-label={`Open file in a new tab ${displayPath}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenFile(file.path);
+              }}
+            >
+              Open file
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

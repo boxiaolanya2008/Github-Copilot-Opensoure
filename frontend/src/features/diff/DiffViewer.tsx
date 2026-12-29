@@ -39,11 +39,10 @@ type LoadState =
       comments: InlineReviewComment[];
     };
 
-const SKELETON_ROWS = 12;
-
 function emptyMessageForMode(mode: GitChangeMode): string {
   if (mode === 'uncommitted' || mode === 'all') return 'No uncommitted changes.';
-  if (mode === 'conflicts') return 'No merge conflicts.';
+  if (mode === 'conflicts') return 'No unresolved conflicts';
+  if (mode === 'lastcommit' || mode === 'commit') return 'No changes in this commit';
   return 'No files changed';
 }
 
@@ -197,10 +196,8 @@ export function DiffViewer({
   if (state.status === 'loading') {
     return (
       <div className={rootClass} data-testid="diff-viewer" style={style}>
-        <div className="flex flex-1 flex-col gap-2 p-4" role="status" aria-label="Loading">
-          {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-            <div key={index} className="h-5 w-full animate-pulse rounded bg-muted" />
-          ))}
+        <div className="flex flex-1 items-center justify-center text-body-ui text-muted" role="status" aria-label="Loading">
+          Loading changes...
         </div>
       </div>
     );
@@ -235,8 +232,6 @@ export function DiffViewer({
   }
 
   const activePath = path ?? selectedPath ?? state.files[0]?.path ?? null;
-  const { stats } = state.manifest;
-  const summary = `${stats.files_changed} ${stats.files_changed === 1 ? 'file' : 'files'} changed  +${stats.insertions}  -${stats.deletions}`;
 
   return (
     <div className={rootClass} data-testid="diff-viewer" data-state="ready" style={style}>
@@ -250,19 +245,6 @@ export function DiffViewer({
         />
       )}
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex h-9 shrink-0 items-center gap-2 border-b border-muted bg-default px-3 text-body-small text-muted">
-          <span className="min-w-0 flex-1 truncate" data-testid="diff-summary">
-            {summary}
-          </span>
-          <button
-            type="button"
-            aria-label="Refresh changes"
-            className="inline-flex h-6 shrink-0 items-center rounded-medium border border-default bg-default px-2 text-body-small text-default hover:bg-muted"
-            onClick={refresh}
-          >
-            Refresh
-          </button>
-        </div>
         <div
           className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden text-body-small bg-default"
           id="changes-view.diff-surface"

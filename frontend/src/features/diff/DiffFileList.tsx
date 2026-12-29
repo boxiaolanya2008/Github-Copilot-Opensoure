@@ -47,10 +47,11 @@ export interface DiffFileListProps {
   selectedPath?: string | null;
   onSelect?: (path: string) => void;
   commentCounts?: Map<string, number>;
+  annotatedPaths?: Set<string>;
   className?: string;
 }
 
-export function DiffFileList({ files, selectedPath, onSelect, commentCounts, className }: DiffFileListProps) {
+export function DiffFileList({ files, selectedPath, onSelect, commentCounts, annotatedPaths, className }: DiffFileListProps) {
   const [query, setQuery] = useState('');
   const needle = query.trim().toLowerCase();
 
@@ -126,7 +127,7 @@ export function DiffFileList({ files, selectedPath, onSelect, commentCounts, cla
                       <span>{primary}</span>
                       {secondary && <span className="ml-1.5 text-body-ui text-muted">{secondary}</span>}
                     </span>
-                    {count > 0 && (
+                    {count > 0 ? (
                       <span
                         data-file-comment-count={true}
                         aria-label={`${count} ${count === 1 ? 'comment' : 'comments'}`}
@@ -134,7 +135,12 @@ export function DiffFileList({ files, selectedPath, onSelect, commentCounts, cla
                       >
                         {count}
                       </span>
-                    )}
+                    ) : annotatedPaths?.has(file.path) ? (
+                      <span
+                        title="Has review annotations"
+                        className="size-2 shrink-0 rounded-full bg-attention-emphasis forced-colors:bg-[CanvasText] forced-colors:forced-color-adjust-none"
+                      />
+                    ) : null}
                     <DiffStat insertions={file.additions} deletions={file.deletions} size="small" className="shrink-0" />
                   </div>
                 );
