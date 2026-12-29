@@ -59,7 +59,7 @@
 | S38 | redo-38 | Mock 数据与种子工厂 | complete | [research/38-mock-data.md](research/38-mock-data.md) | [subsystems/38-mock-data.md](subsystems/38-mock-data.md) |
 | S39 | redo-39 | 文档与资产覆盖审计 | complete | [research/39-docs-audit.md](research/39-docs-audit.md) | [subsystems/39-docs-audit.md](subsystems/39-docs-audit.md) |
 | S40 | redo-40 | 原版视觉 QA（图标 / 字体 / 主题 / 语法目录） | complete | [research/40-visual-qa.md](research/40-visual-qa.md) | [subsystems/40-visual-qa.md](subsystems/40-visual-qa.md) |
-| S41 | redo-41 | 模型提供商 / LLM | partial | — | [subsystems/41-llm-providers.md](subsystems/41-llm-providers.md) |
-| S42 | redo-42 | Get Started 独立引导页 | missing | — | — |
+| S41 | redo-41 | 模型提供商 / LLM | complete | [research/41-llm-providers.md](research/41-llm-providers.md) | [subsystems/41-llm-providers.md](subsystems/41-llm-providers.md) |
+| S42 | redo-42 | Get Started 独立引导页 | complete | [research/42-get-started.md](research/42-get-started.md) | [subsystems/42-get-started.md](subsystems/42-get-started.md) |
 
-汇总（生成日期 2026-12-29）：complete 40 / partial 1 / missing 1。
+汇总（生成日期 2026-12-29）：complete 42 / partial 0 / missing 0。

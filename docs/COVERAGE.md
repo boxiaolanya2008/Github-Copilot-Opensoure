@@ -76,8 +76,8 @@
 | R38 | redo-38 | Mock 数据与种子工厂 | `docs/research/38-mock-data.md` | `docs/subsystems/38-mock-data.md` | complete | 0 | — |
 | R39 | redo-39 | 文档与资产覆盖审计 | `docs/research/39-docs-audit.md` | `docs/subsystems/39-docs-audit.md` | complete | 0 | — |
 | R40 | redo-40 | 原版视觉 QA（图标 / 字体 / 主题 / 语法目录） | `docs/research/40-visual-qa.md` | `docs/subsystems/40-visual-qa.md` | complete | 549 | syntax:332, icon:136, theme:66, js-view:12, js-state:2, worker:1 |
-| R41 | redo-41 | 模型提供商 / LLM | — | `docs/subsystems/41-llm-providers.md` | partial | 0 | — |
-| R42 | redo-42 | Get Started 独立引导页 | — | — | missing | 0 | — |
+| R41 | redo-41 | 模型提供商 / LLM | `docs/research/41-llm-providers.md` | `docs/subsystems/41-llm-providers.md` | complete | 0 | — |
+| R42 | redo-42 | Get Started 独立引导页 | `docs/research/42-get-started.md` | `docs/subsystems/42-get-started.md` | complete | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -153,8 +153,8 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 40 / partial 1 / missing 1（共 42）
-- docs/research 编号文件数：40；docs/subsystems 编号文件数：41
+- 领域文档：complete 42 / partial 0 / missing 0（共 42）
+- docs/research 编号文件数：42；docs/subsystems 编号文件数：42
 
 ## 归类规则摘要
 
