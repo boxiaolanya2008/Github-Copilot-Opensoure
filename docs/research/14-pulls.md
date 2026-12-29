@@ -104,9 +104,20 @@
 
 ## 6. 重建取舍与已知差距
 
-- 无真实 GitHub 网络与账号：后端用 SQLite `records` 集合 `pull_requests` 种子 6 条 PR（含 4 种状态、checks/comments/reviews/threads/files/commits/tour），所有写操作本地持久化并广播事件。
-- 与 R29/R33/R38 的 `pull_requests` 种子共存：读取时归一化（`author`/`headBranch`/`baseBranch`/`reviewers`/`checks`/`repositoryId`），缺失数组补空，写入时更新原 record id；仅 `pull_requests` 集合为空时才写入内置 6 条种子，避免与 `shared/src/mock/backendRecords.ts` 的 8 条桥接种子重复；注册命令前检查 `registry.has`，避免与其它模块同名命令冲突。
+- 已接入真实 GitHub REST/GraphQL（见 `docs/subsystems/14-pulls.md`），不再有本地种子/演示数据；未登录时返回 `github_unauthorized` 并展示 `SignInPrompt`。
 - 原版 1.1 MB 详情 chunk 含 Issue 共用逻辑、拖拽、Tour 生成器等；本域只还原 PR 主路径（列表/详情/检查/评审线程/评论/文件摘要/合并/状态切换/创建），不实现 Issue 共用交互、Agent merge 执行器、真实 merge queue 调度、Tour 生成与共享发布、图片上传/富文本编辑器、inline diff 行级评论创建（只展示已有 review comment 并可回复/解决/删除）。
 - diff 只渲染文件摘要与可选 `patch` 文本，不集成 R13 的完整 DiffSurface。
-- 检查状态为静态种子数据，未模拟轮询/重跑；`Re-run` 按钮未实现。
+- 检查状态来自 GitHub check-runs/commit statuses，未实现合并队列与 `Re-run` 按钮。
+- 合并框为简化卡片，合并方式与提交信息放在 `MergeDialog`（`Commit title` / `Commit message` 字段为本重建新增，原版 bundle 无对应文案）。
+- Auto-merge 提示行 `Auto-merge enabled using …` 为重建文案，原版 bundle 仅有 `Enabling auto-merge...` / `Disabling auto-merge...` / `Disable auto-merge`。
 - PR 操作日志（`checksPrStorage.worker`）的离线重放/对账未实现，写操作是即时 RPC。
+
+## 7. T18 核对修正（对照 bundle 逐字校验）
+
+- 检查标签（`PullRequestDetailView-Bat20_JB.js` 的 `HD` 映射）：`SUCCESS → Check passed`、`FAILURE/ERROR → Check failed`、`PENDING → Check in progress`、`EXPECTED → Check queued`、`ACTION_REQUIRED → Action required`、`NEUTRAL → Neutral result`、`SKIPPED → Check skipped`、`cancelled → Cancelled`；旧实现误用 `Passed/Failed/Running/Check skipped`。
+- 检查卡片汇总标题按原版分支：无 check `No checks have run yet`、失败 `Some checks were not successful`、待审批 `Action required`、运行中 `Checks are running`、取消 `Some checks were cancelled`、全部通过 `All checks have passed`；移除自创的 `x passed · y failed · z running`。
+- 合并阻塞文案改为原版：`Some required checks haven't passed yet.`、`Resolve conflicts`、`Draft must be marked ready for review`；移除不存在的 `This branch has no conflicts with the base branch.` 与 `This pull request is closed.` / `This pull request has been merged.`（已关闭 PR 不再渲染 ReviewComposer，合并框直接消失）。
+- 描述空态补 `italic`（原版 `text-body-small text-muted italic` + `No description provided.`）。
+- 文件页空态改为原版 `No files changed` / `This pull request has no file changes.`，加载文案 `Loading changes...`；检查胶囊 loading 改为原版 `Skeleton width={40} height={20} className="align-middle"`。
+- 评审决策由下拉框改为原版单选项列表（`Comment` / `Approve` / `Request changes` 各带原版说明文案，`Review decision` legend）。
+- 未变更且核对一致：`PULL_REQUEST_FILTER_PRESETS`（`Open pull requests` / `Review requested` / `Merged pull requests`）、`Search pull requests…`、状态图标映射（open `text-open` / closed `text-closed` / merged `text-done` / draft `text-draft`）、`pr-detail-tabs-row` / `pr-overview-branches-row` testid、`Pull request sections` aria-label、评审标签 `Approved` / `Changes requested` / `Commented` / `Dismissed` / `Pending review` / `Awaiting ready for review`、`Delete comment?` 文案。

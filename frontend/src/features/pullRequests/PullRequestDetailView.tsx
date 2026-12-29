@@ -5,7 +5,6 @@ import {
   pullRequestMergeBlockers,
   pullRequestStateLabel,
   reviewStateLabel,
-  summarizePullRequestChecks,
   type PullRequestCheck,
   type PullRequestDetail,
 } from '@shared/domain/pullRequests';
@@ -41,31 +40,42 @@ type DetailTab = 'conversation' | 'files' | 'tour';
 const BLOCKER_MESSAGES: Record<string, string> = {
   merge_conflicts: 'Resolve conflicts',
   required_checks_failed: 'Some required checks are failing.',
-  required_checks_pending: 'Checks are running.',
+  required_checks_pending: "Some required checks haven't passed yet.",
   changes_requested: 'Changes were requested in review.',
   missing_approvals: 'More approvals are required.',
   unresolved_review_comments: 'Some review comments are unresolved.',
-  draft: 'Draft pull requests cannot be merged.',
+  draft: 'Draft must be marked ready for review',
 };
 
 const CHECK_LABELS: Record<string, string> = {
-  SUCCESS: 'Passed',
-  FAILURE: 'Failed',
-  ERROR: 'Failed',
-  PENDING: 'Running',
-  EXPECTED: 'Running',
+  SUCCESS: 'Check passed',
+  FAILURE: 'Check failed',
+  ERROR: 'Check failed',
+  PENDING: 'Check in progress',
+  EXPECTED: 'Check queued',
   ACTION_REQUIRED: 'Action required',
-  NEUTRAL: 'Check skipped',
+  NEUTRAL: 'Neutral result',
   SKIPPED: 'Check skipped',
-  CANCELLED: 'Check skipped',
+  CANCELLED: 'Cancelled',
   UNAVAILABLE: 'Checks unavailable',
 };
 
 function checkTone(state: string): string {
   const upper = state.toUpperCase();
   if (upper === 'FAILURE' || upper === 'ERROR') return 'text-danger';
-  if (upper === 'PENDING' || upper === 'EXPECTED' || upper === 'ACTION_REQUIRED') return 'text-attention';
+  if (upper === 'PENDING' || upper === 'EXPECTED' || upper === 'ACTION_REQUIRED' || upper === 'NEUTRAL') return 'text-attention';
+  if (upper === 'SKIPPED' || upper === 'CANCELLED') return 'text-muted';
   return 'text-success';
+}
+
+function checksSummaryTitle(checks: PullRequestCheck[]): string {
+  if (checks.length === 0) return 'No checks have run yet';
+  const states = checks.map((check) => check.state.toUpperCase());
+  if (states.includes('FAILURE') || states.includes('ERROR')) return 'Some checks were not successful';
+  if (states.includes('ACTION_REQUIRED')) return 'Action required';
+  if (states.some((state) => state === 'PENDING' || state === 'EXPECTED')) return 'Checks are running';
+  if (states.includes('CANCELLED')) return 'Some checks were cancelled';
+  return 'All checks have passed';
 }
 
 function CheckRow({ check }: { check: PullRequestCheck }) {
@@ -294,7 +304,6 @@ export function PullRequestDetailView() {
 
   const mergeInfo = mergeActionLabel(detail);
   const mergeBlockers = pullRequestMergeBlockers(detail);
-  const checksSummary = summarizePullRequestChecks(detail.checks);
   const isPending = (name: string) => busyAction === name;
   const closed = detail.state === 'closed';
   const draftState = detail.state === 'draft' || detail.draft;
@@ -533,7 +542,7 @@ export function PullRequestDetailView() {
                       {detail.body}
                     </p>
                   ) : (
-                    <p className="text-body-small text-muted">No description provided.</p>
+                    <p className="text-body-small text-muted italic">No description provided.</p>
                   )}
                 </div>
               </section>
@@ -570,20 +579,14 @@ export function PullRequestDetailView() {
                   <h2 className="text-body-medium font-medium text-default">Checks</h2>
                   <ChecksPill checks={detail.checks} />
                 </div>
-                {detail.checks.length === 0 ? (
-                  <p className="px-3 py-4 text-center text-caption text-muted">Checks unavailable</p>
-                ) : (
+                {detail.checks.length > 0 ? (
                   <div>
                     {detail.checks.map((check) => (
                       <CheckRow key={check.id} check={check} />
                     ))}
                   </div>
-                )}
-                {checksSummary.status !== 'unavailable' ? (
-                  <div className="border-t border-muted px-3 py-2 text-caption text-muted">
-                    {checksSummary.passed} passed · {checksSummary.failed} failed · {checksSummary.pending} running
-                  </div>
                 ) : null}
+                <div className="border-t border-muted px-3 py-2 text-caption text-muted">{checksSummaryTitle(detail.checks)}</div>
               </section>
 
               {mergeInfo ? (
@@ -598,9 +601,7 @@ export function PullRequestDetailView() {
                             .filter((message, index, list) => list.indexOf(message) === index)
                             .join(' ')}
                         </p>
-                      ) : (
-                        <p className="text-caption text-muted">This branch has no conflicts with the base branch.</p>
-                      )}
+                      ) : null}
                     </div>
                     <Button
                       variant={mergeInfo.label === 'Ready to merge' ? 'primary' : 'default'}
@@ -616,14 +617,6 @@ export function PullRequestDetailView() {
                       Auto-merge enabled using {detail.autoMergeRequest.mergeMethod} by {detail.autoMergeRequest.enabledBy.login}.
                     </div>
                   ) : null}
-                </section>
-              ) : detail.state === 'merged' ? (
-                <section className="rounded-large border border-muted bg-default px-3 py-2.5 text-body-small text-muted">
-                  Merged{detail.mergedBy ? ` by ${detail.mergedBy.login}` : ''} {detail.mergedAt ? `on ${formatDate(detail.mergedAt)}` : ''}.
-                </section>
-              ) : detail.state === 'closed' ? (
-                <section className="rounded-large border border-muted bg-default px-3 py-2.5 text-body-small text-muted">
-                  This pull request is closed.
                 </section>
               ) : null}
 

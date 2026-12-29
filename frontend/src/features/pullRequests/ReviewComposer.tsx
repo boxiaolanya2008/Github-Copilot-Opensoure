@@ -45,13 +45,7 @@ export function ReviewComposer({ pullRequest }: ReviewComposerProps) {
     }
   };
 
-  if (closed) {
-    return (
-      <div className="rounded-large border border-muted bg-default px-3 py-2.5 text-body-small text-muted">
-        {pullRequest.state === 'merged' ? 'This pull request has been merged.' : 'This pull request is closed.'}
-      </div>
-    );
-  }
+  if (closed) return null;
 
   return (
     <form onSubmit={submit} className="overflow-hidden rounded-large border border-muted bg-default">
@@ -65,22 +59,26 @@ export function ReviewComposer({ pullRequest }: ReviewComposerProps) {
           className="w-full resize-y rounded-medium border border-muted bg-default px-3 py-2 text-body-ui text-default outline-none placeholder:text-muted focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
         />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-muted px-3 py-2">
-        <label className="flex min-w-0 flex-1 items-center gap-2 text-body-small text-muted">
-          <span className="shrink-0">Review decision</span>
-          <select
-            value={verdict}
-            onChange={(event) => setVerdict(event.target.value as PullRequestReviewVerdict)}
-            aria-label="Review decision"
-            className="h-7 min-w-0 rounded-medium border border-muted bg-muted px-2 text-body-small text-default outline-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
-          >
-            {VERDICT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+      <fieldset className="flex flex-col gap-2 border-t border-muted px-3 py-2">
+        <legend className="text-body-small text-muted">Review decision</legend>
+        {VERDICT_OPTIONS.map((option) => (
+          <label key={option.value} className="flex items-start gap-2 text-body-ui text-default">
+            <input
+              type="radio"
+              name="review-verdict"
+              value={option.value}
+              checked={verdict === option.value}
+              onChange={() => setVerdict(option.value)}
+              className="mt-1"
+            />
+            <span className="flex min-w-0 flex-col">
+              <span className="font-medium">{option.label}</span>
+              <span className="text-body-small text-muted">{option.description}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="flex items-center justify-end gap-2 border-t border-muted px-3 py-2">
         <Button variant="primary" size="small" type="submit" disabled={pending}>
           Submit review
         </Button>

@@ -20,13 +20,13 @@ const MERGE_METHODS: Array<{ value: PullRequestMergeMethod; label: string }> = [
 ];
 
 const BLOCKER_MESSAGES: Record<string, string> = {
-  merge_conflicts: 'This branch has conflicts that must be resolved.',
+  merge_conflicts: 'Resolve conflicts',
   required_checks_failed: 'Some required checks are failing.',
-  required_checks_pending: 'Checks are running.',
+  required_checks_pending: "Some required checks haven't passed yet.",
   changes_requested: 'Changes were requested in review.',
   missing_approvals: 'More approvals are required.',
   unresolved_review_comments: 'Some review comments are unresolved.',
-  draft: 'Draft pull requests cannot be merged.',
+  draft: 'Draft must be marked ready for review',
 };
 
 export function MergeDialog({ pullRequest, onClose }: MergeDialogProps) {
