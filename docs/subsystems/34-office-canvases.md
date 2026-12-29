@@ -35,7 +35,7 @@
 | `gistsCanvasState.ts` | localStorage key `gists-canvas-state`；`normalizeGistsCanvasState`、`loadGistsCanvasState`、`saveGistsCanvasState`、`DEFAULT_GISTS_CANVAS_STATE`（`explorerOpen:true`、`sortOrder:'updated'`）。 |
 | `gistsModel.ts` | `gistTitle`、`gistFileCountLabel`、`sortGists`、`buildGistTree`（按 `/` 建目录树）、`filesInFolder`、`toDraftFiles`/`toGistFiles`、`validateGistDraft`（空列表/空文件名/重名/空内容）、`hasUnsavedGistChanges`、`draftFilesChanged`、`isMarkdownFilename`、`gistWebUrl`、删除确认文案生成器。 |
 | `gistsApi.ts` | 通过 `wsInvoke` 调用后端 `gists_list`/`gists_get`/`gists_create`/`gists_update`/`gists_delete`（`backend/src/commands/gists.ts` 走 GitHub REST `/gists`），错误码 `github_unauthorized` 识别与错误消息提取。 |
-| `GistsCanvas.tsx` | 画布组件：侧栏（New gist、排序、gist 列表含展开文件、复制链接/删除）、加载/未登录（`Sign in to GitHub to continue`）/错误三态、空态、创建/编辑模式（描述、可见性、文件名、内容、新建/重命名/删除文件与文件夹、复制内容、Attach to prompt 回调、Open on GitHub、Delete gist）、资源浏览器树、`Contents of …` textarea（Tab 插入两空格）、900ms 防抖自动保存到 GitHub Gists API（PATCH 仅发送变更/重命名/删除文件）、状态 `Edited/Saving.../Saved/Not saved`、错误条 `Retry save`、`Creating...`。状态恢复自 `gists-canvas-state`。 |
+| `GistsCanvas.tsx` | 画布组件：侧栏（New gist、排序、gist 列表含展开文件、复制链接/删除）、加载/未登录（`Sign in to GitHub to continue`）/错误三态、空态、创建/编辑模式（描述、可见性、文件名、内容、新建/重命名/删除文件与文件夹、复制内容、Attach to prompt 回调、Open on GitHub、Delete gist）、资源浏览器树、`Contents of …` textarea（Tab 插入两空格）、1200ms 防抖自动保存到 GitHub Gists API（PATCH 仅发送变更/重命名/删除文件）、状态 `Edited/Saving.../Saved/Not saved`、错误条 `Retry save`、`Creating...`。状态恢复自 `gists-canvas-state`。 |
 | `README.md` | 模块说明。 |
 
 ### `frontend/src/features/invertocat/`

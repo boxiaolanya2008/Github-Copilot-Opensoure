@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CloseIcon } from './SecurityIcons';
 
 export interface ReorderViewItem {
@@ -33,7 +33,9 @@ function ArrowDownIcon() {
 
 export function ReorderViewsDialog({ open, onOpenChange, views, itemType = 'views', onReorder, finalFocus }: ReorderViewsDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const [announcement, setAnnouncement] = useState('');
   const label = itemType === 'views' ? 'Views' : itemType === 'dashboards' ? 'Dashboards' : 'Tabs';
+  const canReorder = views.length >= 2;
 
   useEffect(() => {
     if (!open) return;
@@ -58,7 +60,9 @@ export function ReorderViewsDialog({ open, onOpenChange, views, itemType = 'view
   const move = (index: number, delta: number) => {
     const next = index + delta;
     if (next < 0 || next >= views.length) return;
+    const moved = views[index];
     onReorder(index, next);
+    if (moved) setAnnouncement(`${moved.name} moved to position ${next + 1} of ${views.length}.`);
     requestAnimationFrame(() => {
       const buttons = dialogRef.current?.querySelectorAll<HTMLButtonElement>(`[data-reorder-row="${CSS.escape(views[next]?.id ?? '')}"] button`);
       if (!buttons) return;
@@ -92,8 +96,11 @@ export function ReorderViewsDialog({ open, onOpenChange, views, itemType = 'view
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-2">
           <p className="sr-only" aria-live="polite">
-            {label}
+            {announcement || label}
           </p>
+          {!canReorder ? (
+            <p className="m-0 px-2 py-1 text-body-small text-muted">At least two {itemType} are required to reorder</p>
+          ) : null}
           <ul role="list" aria-label={label} className="m-0 flex list-none flex-col gap-0.5 p-0">
             {views.map((view, index) => (
               <li
@@ -101,7 +108,7 @@ export function ReorderViewsDialog({ open, onOpenChange, views, itemType = 'view
                 data-reorder-row={view.id}
                 className="relative flex min-h-9 shrink-0 items-center gap-2 rounded-medium border border-transparent px-2 py-1 text-body-ui text-default hover:bg-muted"
               >
-                <span className="min-w-0 flex-1 truncate">{view.name}</span>
+                <span data-view-name="" className="min-w-0 flex-1 truncate">{view.name}</span>
                 <span className="flex shrink-0 items-center gap-0.5">
                   <button
                     type="button"

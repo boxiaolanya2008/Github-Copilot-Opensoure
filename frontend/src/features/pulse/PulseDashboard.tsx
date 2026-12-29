@@ -167,6 +167,7 @@ export function PulseDashboard({ owner, repo }: PulseDashboardProps) {
       setRenamingId(null);
       setRenameDraft('');
       if (!nextName) return;
+      setAnnouncement(`Dashboard renamed to ${nextName}.`);
       setViews((current) => {
         if (!current) return current;
         if (current.some((view) => view.id !== viewId && view.name === nextName)) return current;
@@ -192,12 +193,15 @@ export function PulseDashboard({ owner, repo }: PulseDashboardProps) {
     (view: PulseView) => {
       setMenu(null);
       if (!views) return;
-      const name = uniquePulseViewName(`${view.name} (copy)`, views.map((item) => item.name));
+      const name = uniquePulseViewName(`${view.name} copy`, views.map((item) => item.name));
       const clonedWidgets = view.widgets.map((widget) => createPulseWidget(widget.kind));
       const created = createPulseView(name, clonedWidgets);
       setViews([...views, created]);
       setRequestedViewId(created.id);
       writePulseViewParam(created.id);
+      setRenamingId(created.id);
+      setRenameDraft(created.name);
+      setAnnouncement('View duplicated. Enter a name for the new view.');
     },
     [views],
   );

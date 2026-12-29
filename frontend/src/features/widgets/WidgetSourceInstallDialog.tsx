@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent, type RefObject } from 'react';
+import { useEffect, useState, type FormEvent, type RefObject } from 'react';
 import { SPACE_COMMANDS, type WidgetSourceRef, type WidgetSourceServer } from '@shared/domain/spaces';
 import { Button, Dialog, Input, Select } from '@/components/ui';
 import { wsInvoke } from '@/protocol/client';
@@ -38,7 +38,7 @@ export function WidgetSourceInstallDialog({ source, onClose, onInstalled, finalF
   const [auth, setAuth] = useState<AuthMode>(server.config.auth === false ? 'none' : 'oauth');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const formId = useId();
+  const formId = `dashboard-mcp-install-${server.name}`;
   const nameFieldId = `mcp-name-${server.name}`;
 
   useEffect(() => {
@@ -90,7 +90,7 @@ export function WidgetSourceInstallDialog({ source, onClose, onInstalled, finalF
         </>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form id={formId} name={`Add ${server.label}`} onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1">
           <label htmlFor={nameFieldId} className="text-body-ui font-semibold text-default">
             Name

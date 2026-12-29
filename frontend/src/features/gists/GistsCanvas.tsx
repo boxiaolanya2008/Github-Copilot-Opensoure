@@ -34,7 +34,7 @@ interface DraftState {
   activeFileKey: string;
 }
 
-const AUTOSAVE_DELAY_MS = 900;
+const AUTOSAVE_DELAY_MS = 1200;
 
 const ICON_BUTTON_CLASS =
   'flex h-7 w-7 shrink-0 items-center justify-center rounded-medium border border-transparent text-default outline-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-default disabled:cursor-not-allowed disabled:opacity-50';
