@@ -1,9 +1,10 @@
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { RepositoryActivityChart } from '@/features/activity/RepositoryActivityChart';
 import { formatRelativeTime, formatTimestampTitle } from '@/features/activity/formatRelativeTime';
 import { IssueIcon, PullRequestIcon } from '@/features/activity/ActivityKindIcon';
-import { buildActivityChartPoints, demoActivityWeeks, type RepositoryActivityState } from '@/features/activity/activityData';
+import type { ActivityChartPoint } from '@/features/activity/activityData';
+import { GithubSignInPrompt, GITHUB_SIGN_IN_MESSAGE } from '@/features/activity/GithubSignInPrompt';
 import type { PulseListItem } from './pulseData';
 
 export interface PulseWidgetCardProps {
@@ -60,82 +61,90 @@ export interface PulseListWidgetProps {
 
 export function PulseListWidget({ widgetId, kind, items, owner, repo }: PulseListWidgetProps) {
   const title = kind === 'issues' ? 'Issues' : 'Pull requests';
+  const emptyLabel = kind === 'issues' ? 'No issues in this period.' : 'No pull requests in this period.';
   return (
     <PulseWidgetCard widgetId={widgetId} title={title} className="min-h-60">
-      <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-y-auto p-0" aria-label={title}>
-        {items.map((item) => {
-          const label = stateLabel(kind, item.state);
-          const closed = label === 'Closed' || label === 'Merged';
-          return (
-            <li key={item.id} className="mx-3">
-              <Link
-                to={itemHref(kind, item, owner, repo)}
-                aria-label={`${title === 'Issues' ? 'Issue' : 'Pull request'} ${item.title}`}
-                className="group/item relative flex min-w-0 items-start gap-3 rounded-medium px-2 py-2 text-default no-underline hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
-              >
-                <span className={`mt-0.5 flex size-4 shrink-0 items-center justify-center ${closed ? 'text-done' : 'text-muted'}`}>
-                  {kind === 'issues' ? <IssueIcon size={16} /> : <PullRequestIcon size={16} />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block min-w-0 truncate text-body-ui font-medium text-default">{item.title}</span>
-                  <span className="mt-0.5 flex max-w-full flex-wrap items-center gap-1 text-body-small text-muted">
-                    <span>#{item.number}</span>
-                    {item.repoFullName ? (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{item.repoFullName}</span>
-                      </>
-                    ) : null}
-                    {item.authorLogin ? (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>{item.authorLogin}</span>
-                      </>
-                    ) : null}
-                    <span aria-hidden="true">·</span>
-                    <span>{label}</span>
+      {items.length === 0 ? (
+        <p className="m-0 px-3 py-2 text-body-small text-muted">{emptyLabel}</p>
+      ) : (
+        <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-y-auto p-0" aria-label={title}>
+          {items.map((item) => {
+            const label = stateLabel(kind, item.state);
+            const closed = label === 'Closed' || label === 'Merged';
+            return (
+              <li key={item.id} className="mx-3">
+                <Link
+                  to={itemHref(kind, item, owner, repo)}
+                  aria-label={`${title === 'Issues' ? 'Issue' : 'Pull request'} ${item.title}`}
+                  className="group/item relative flex min-w-0 items-start gap-3 rounded-medium px-2 py-2 text-default no-underline hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                >
+                  <span className={`mt-0.5 flex size-4 shrink-0 items-center justify-center ${closed ? 'text-done' : 'text-muted'}`}>
+                    {kind === 'issues' ? <IssueIcon size={16} /> : <PullRequestIcon size={16} />}
                   </span>
-                </span>
-                {item.updatedAt ? (
-                  <time className="shrink-0 text-caption text-muted" dateTime={item.updatedAt} title={formatTimestampTitle(item.updatedAt)}>
-                    {formatRelativeTime(item.updatedAt)}
-                  </time>
-                ) : null}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+                  <span className="min-w-0 flex-1">
+                    <span className="block min-w-0 truncate text-body-ui font-medium text-default">{item.title}</span>
+                    <span className="mt-0.5 flex max-w-full flex-wrap items-center gap-1 text-body-small text-muted">
+                      <span>#{item.number}</span>
+                      {item.repoFullName ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{item.repoFullName}</span>
+                        </>
+                      ) : null}
+                      {item.authorLogin ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>{item.authorLogin}</span>
+                        </>
+                      ) : null}
+                      <span aria-hidden="true">·</span>
+                      <span>{label}</span>
+                    </span>
+                  </span>
+                  {item.updatedAt ? (
+                    <time className="shrink-0 text-caption text-muted" dateTime={item.updatedAt} title={formatTimestampTitle(item.updatedAt)}>
+                      {formatRelativeTime(item.updatedAt)}
+                    </time>
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </PulseWidgetCard>
   );
 }
 
 export interface PulseActivityWidgetProps {
   widgetId: string;
-  activity: RepositoryActivityState | null;
-  nowSeconds: number;
+  points: ActivityChartPoint[];
+  total: number;
+  loading?: boolean;
+  error?: string;
+  reason?: string;
+  signedIn?: boolean;
 }
 
-export function PulseActivityWidget({ widgetId, activity, nowSeconds }: PulseActivityWidgetProps) {
-  const points = useMemo(() => {
-    const weeks = activity && activity.status === 'ready' ? activity.weeks : demoActivityWeeks();
-    return buildActivityChartPoints(weeks, nowSeconds);
-  }, [activity, nowSeconds]);
-  const total = useMemo(() => points.reduce((sum, point) => sum + point.value, 0), [points]);
+export function PulseActivityWidget({ widgetId, points, total, loading = false, error, reason, signedIn = true }: PulseActivityWidgetProps) {
   return (
     <PulseWidgetCard widgetId={widgetId} title="Repository activity" className="min-h-[200px]">
       <div className="min-h-0 flex-1 px-3 pt-1">
-        {activity?.status === 'processing' ? (
+        {loading ? (
           <div className="space-y-2" aria-busy="true">
             <div className="h-20 animate-pulse rounded-large bg-neutral-muted motion-reduce:animate-none" />
-            <p className="m-0 text-body-small text-muted">Commit activity is being calculated.</p>
+            <p className="m-0 text-body-small text-muted">Loading repository activity…</p>
           </div>
-        ) : activity?.status === 'error' ? (
+        ) : error ? (
           <p className="m-0 break-words text-muted" role="alert" data-selectable="true">
-            {activity.error}
+            {error}
           </p>
+        ) : !signedIn ? (
+          <GithubSignInPrompt compact message={reason ?? GITHUB_SIGN_IN_MESSAGE} />
         ) : total === 0 ? (
-          <p className="m-0 text-muted">No activity in the past 6 months.</p>
+          <p className="m-0 break-words text-muted" role={reason ? 'alert' : undefined} data-selectable={reason ? 'true' : undefined}>
+            {reason ?? 'No activity in the past 6 months.'}
+          </p>
         ) : (
           <RepositoryActivityChart points={points} total={total} showTitle={false} />
         )}
@@ -143,4 +152,3 @@ export function PulseActivityWidget({ widgetId, activity, nowSeconds }: PulseAct
     </PulseWidgetCard>
   );
 }
-

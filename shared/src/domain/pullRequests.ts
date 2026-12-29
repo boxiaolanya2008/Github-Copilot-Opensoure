@@ -183,6 +183,7 @@ export interface PullRequestDetail extends PullRequestSummary {
   baseSha: string;
   tour?: PullRequestTour | null;
   viewerCanUpdate: boolean;
+  viewerLogin?: string;
 }
 
 export interface PullRequestListResponse {
@@ -243,6 +244,7 @@ export const PULL_REQUEST_COMMANDS = {
   originalMerge: 'merge_pull_request_by_ref',
   originalReview: 'submit_pr_review',
   originalComment: 'add_pr_review_comment',
+  createIssueComment: 'create_issue_comment',
   originalClose: 'close_pull_request',
   originalReopen: 'reopen_pull_request',
 } as const;

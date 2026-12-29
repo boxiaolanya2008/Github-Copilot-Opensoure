@@ -49,6 +49,8 @@ export interface IssueListParams {
   account_id?: string;
   include_closed?: boolean;
   request_id?: string;
+  page?: number;
+  per_page?: number;
 }
 
 export interface IssueListResult {
@@ -160,17 +162,21 @@ export interface InboxRespondResult {
 
 export const WORK_ITEM_COMMANDS = {
   listInboxIssues: 'list_inbox_issues',
+  listIssues: 'list_issues',
   getIssue: 'get_issue',
   createIssue: 'create_issue',
+  updateIssue: 'update_issue',
   updateIssueTitle: 'update_issue_title',
   updateIssueBody: 'update_issue_body',
   setIssueLabels: 'set_issue_labels',
+  updateIssueLabels: 'update_issue_labels',
   setIssueAssignees: 'set_issue_assignees',
   closeIssue: 'close_issue',
   reopenIssue: 'reopen_issue',
   createIssueComment: 'create_issue_comment',
   deleteIssueComment: 'delete_issue_comment',
   getRepoAssignees: 'get_repo_assignees',
+  listRepoLabels: 'list_repo_labels',
   myWorkList: 'my_work_list',
   inboxList: 'inbox_list',
   inboxRespond: 'inbox_respond',
@@ -181,8 +187,6 @@ export const WORK_ITEM_COMMANDS = {
   issuesUpdate: 'issues_update',
   issuesClose: 'issues_close',
 } as const;
-
-export const DEFAULT_VIEWER_LOGIN = 'octocat';
 
 export const INBOX_KIND_LABELS: Record<InboxItemKind, string> = {
   approval: 'Approval needed',
@@ -217,11 +221,16 @@ export interface IssueQueryFilter {
   order: SortDirection;
 }
 
-function resolveHandle(value: string, viewerLogin: string): string {
-  return value.toLowerCase() === '@me' || value.toLowerCase() === 'me' ? viewerLogin.toLowerCase() : value.toLowerCase();
+function resolveHandle(value: string, viewerLogin: string): string | undefined {
+  const lower = value.toLowerCase();
+  if (lower === '@me' || lower === 'me') {
+    const login = viewerLogin.trim().toLowerCase();
+    return login || undefined;
+  }
+  return lower;
 }
 
-export function parseIssueQuery(query: string, viewerLogin: string = DEFAULT_VIEWER_LOGIN): IssueQueryFilter {
+export function parseIssueQuery(query: string, viewerLogin: string = ''): IssueQueryFilter {
   const filter: IssueQueryFilter = { state: 'open', labels: [], text: '', sort: 'updated', order: 'desc' };
   const tokens = query.trim().split(/\s+/).filter(Boolean);
   const textTokens: string[] = [];
@@ -243,15 +252,21 @@ export function parseIssueQuery(query: string, viewerLogin: string = DEFAULT_VIE
         else if (value === 'issue') filter.state = filter.state;
         else textTokens.push(token);
         break;
-      case 'assignee':
-        filter.assignee = resolveHandle(rawValue, viewerLogin);
+      case 'assignee': {
+        const handle = resolveHandle(rawValue, viewerLogin);
+        if (handle) filter.assignee = handle;
         break;
-      case 'author':
-        filter.author = resolveHandle(rawValue, viewerLogin);
+      }
+      case 'author': {
+        const handle = resolveHandle(rawValue, viewerLogin);
+        if (handle) filter.author = handle;
         break;
-      case 'mentions':
-        filter.mentions = resolveHandle(rawValue, viewerLogin);
+      }
+      case 'mentions': {
+        const handle = resolveHandle(rawValue, viewerLogin);
+        if (handle) filter.mentions = handle;
         break;
+      }
       case 'label':
         if (rawValue) filter.labels.push(rawValue);
         break;
@@ -304,7 +319,7 @@ export function sortIssues<T extends IssueSummary>(issues: T[], sort: IssueSortF
   });
 }
 
-export function filterAndSortIssues<T extends IssueSummary & { body?: string }>(issues: T[], query: string, viewerLogin: string = DEFAULT_VIEWER_LOGIN): T[] {
+export function filterAndSortIssues<T extends IssueSummary & { body?: string }>(issues: T[], query: string, viewerLogin: string = ''): T[] {
   const filter = parseIssueQuery(query, viewerLogin);
   return sortIssues(issues.filter((issue) => matchesIssueFilter(issue, filter)), filter.sort, filter.order);
 }

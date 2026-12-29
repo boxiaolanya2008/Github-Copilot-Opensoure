@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { formatRelativeTime, formatTimestampTitle } from '@/features/activity/formatRelativeTime';
+import { GithubSignInPrompt, GITHUB_SIGN_IN_MESSAGE } from '@/features/activity/GithubSignInPrompt';
 import { FilterSelect } from './FilterSelect';
 import { AlertSourceIcon, RefreshIcon, ShieldAlertIcon } from './SecurityIcons';
 import { loadSecurityAlerts } from './securityData';
@@ -153,6 +154,8 @@ export function SecurityAlertsWidget({ view, owner, repo }: SecurityAlertsWidget
   const [rows, setRows] = useState<SecurityAlertRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState(true);
+  const [reason, setReason] = useState<string | null>(null);
   const [truncated, setTruncated] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
 
@@ -162,9 +165,12 @@ export function SecurityAlertsWidget({ view, owner, repo }: SecurityAlertsWidget
     setSeverityFilter('all');
     setLoading(true);
     setError(null);
-    void loadSecurityAlerts(owner, repo, view.source ?? 'all', controller.signal).then((result) => {
+    setReason(null);
+    void loadSecurityAlerts(owner, repo, controller.signal).then((result) => {
       if (controller.signal.aborted) return;
       setRows(result.rows);
+      setSignedIn(result.signedIn);
+      setReason(result.reason ?? null);
       setError(result.error ?? null);
       setTruncated(result.truncated === true);
       setLoading(false);
@@ -265,6 +271,17 @@ export function SecurityAlertsWidget({ view, owner, repo }: SecurityAlertsWidget
           </div>
         ) : null}
 
+        {!loading && !signedIn ? (
+          <div className="mx-3 flex min-h-40 flex-1 items-center">
+            <GithubSignInPrompt
+              compact
+              className="w-full"
+              message={reason ?? GITHUB_SIGN_IN_MESSAGE}
+              description="Connect your GitHub account to load security alerts for your repositories."
+            />
+          </div>
+        ) : null}
+
         {error ? (
           <div
             role="alert"
@@ -288,7 +305,7 @@ export function SecurityAlertsWidget({ view, owner, repo }: SecurityAlertsWidget
           <p className="mx-3 m-0 text-caption text-muted">Some alerts aren&apos;t shown because a repository page limit was reached.</p>
         ) : null}
 
-        {!loading && !error && filteredRows.length === 0 ? (
+        {!loading && !error && signedIn && filteredRows.length === 0 ? (
           <div className="group flex w-full flex-col items-center justify-center border border-default text-center text-muted rounded-large min-h-60 py-8 px-8">
             <div className="flex w-full max-w-2xl flex-col items-center justify-center">
               <div className="mb-3 text-muted" aria-hidden="true">

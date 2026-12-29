@@ -2,6 +2,27 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.0.0] - 2026-12-29 — 真实功能补全（30 功能成员 + 5 清理/验证成员）
+
+### Added / Changed
+- **GitHub 登录与账户**：真实 PAT 校验与 OAuth Device Flow（`account_sign_in` / `account_start_login` / `account_poll_login` / `refresh_github_account_auth` 等），token 仅存本地 SQLite 且不回传前端；Onboarding、AddAccountDialog、账户切换、设置页 GitHub 分区全部真实可用。
+- **真实 GitHub REST 客户端**（`backend/src/github/client.ts`）：PAT/企业主机/ETag 缓存/401·404·限流错误码，支持 `GITHUB_API_BASE_URL` 覆盖用于离线验证；删除全部演示数据。
+- **真实 GitHub 数据**：仓库/代码浏览、Pull Requests（列表/详情/评审/评论/合并/GraphQL 线程与草稿）、Issues（列表/详情/创建/评论/标签/指派人）、My Work / Inbox（通知、review-requested、assigned）、Activity / Security / Pulse、通知、Gists、全局搜索（本地 + GitHub search API）。
+- **LLM 提供商与 API Key**：设置 → Model providers 填 OpenAI 兼容 / Anthropic 的 baseUrl + API key、拉取模型、Test connection、选择 Active model；无 key 时明确提示不产生假回复；apiKey 列表打码。
+- **真实流式聊天与会话**：OpenAI 兼容 / Anthropic SSE 流式，`session_event`（delta / tool_call / tool_result / status / error），取消、重试、持久化；会话 CRUD/重命名/归档/分叉。
+- **Agent 工具调用**（`backend/src/agent/tools.ts`）：read_file / write_file / list_dir / search_files / run_command / git_status / git_diff，限定工作区内执行并防路径越界；对话中渲染工具卡片。
+- **真实工作区**：打开本地目录或 clone GitHub 仓库、文件树/读写/搜索、真实 git（status/diff/commit/discard/branch）、真实 shell 终端（PowerShell/cmd/bash 进程）、DiffViewer、文件查看/编辑器接真实文件。
+- **工作区选择器**：Composer / NewSessionPage 三视图选择器（已有工作区 / Open folder / GitHub 仓库）。
+- **右侧边栏**：ChatDetailPage 与 WorkspaceView 的 Toggle panel，Tabs：Files / Changes / Terminal / Context，宽度可拖拽并持久化。
+- **其余真实化**：设置页（8+ 分区、敏感键拒绝、代理凭据）、首页/最近页、扩展/MCP/技能/连接器配置管理、工作流步骤真实执行（prompt 调 LLM、run_command 在 workspace 执行）、画布 9 种可编辑类型与空间/小组件持久化、语音（Web Speech API，无假转写）、诊断/健康/年度回顾、flags/遥测（默认关闭，门控写入本地）、命令面板真实命令、i18n 保留真实使用中的原文案。
+- **删除虚拟数据**：移除 `shared/src/mock/**`、`backend/src/seed.ts` 种子、`backend/src/github/demo-data.ts` 以及各 feature 的假数据/假兜底/硬编码示例；首次启动空库，未登录/未配置显示真实空态或引导。
+
+### Verification
+- `npm run typecheck` 0 错误；`npm run build` 成功；`npm test` 7 文件 73 tests 通过；`node scripts/verify-backend.mjs` 30/30 PASS（假 GitHub + 假 LLM SSE）；`node tools/css-verify.mjs --list` 23/23 PASS（CSS 基线标签 `css-baseline`）。
+- 功能验证报告：`docs/VERIFY-AUTH-API.md`（36/36）、`docs/VERIFY-CHAT-WORKSPACE.md`（36/36）、`docs/VERIFY-UI.md`（15/15 路由、16/16 交互）、`docs/VERIFICATION.md`。
+- 前端清理审计：`docs/CLEANUP-FRONTEND.md`（53/53 条收敛）；后端清理：`docs/CLEANUP.md`。
+- 契约文档：`docs/RUNTIME-SPEC.md`。
+
 ## [2.1.0] - 2026-12-29 — 设置弹窗化 + 原版 CSS 可读性重写
 
 ### Changed

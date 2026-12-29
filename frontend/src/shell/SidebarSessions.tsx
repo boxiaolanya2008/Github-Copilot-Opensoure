@@ -45,18 +45,24 @@ interface SessionFolder {
   rows: SessionRecordState[];
 }
 
-function repositoryNameFor(sectionId: string, fallbackLabel: string, repositoryNames: Record<string, string>): string {
+function groupLabelFor(
+  sectionId: string,
+  fallbackLabel: string,
+  repositoryNames: Record<string, string>,
+  workspaceNames: Record<string, string>,
+): string {
   if (!sectionId.startsWith('repository:')) return fallbackLabel;
-  const repositoryKey = sectionId.slice('repository:'.length);
-  if (repositoryKey === NO_REPOSITORY_LABEL) return NO_REPOSITORY_LABEL;
-  return repositoryNames[repositoryKey] ?? repositoryKey;
+  const groupKey = sectionId.slice('repository:'.length);
+  if (groupKey === NO_REPOSITORY_LABEL) return NO_REPOSITORY_LABEL;
+  return workspaceNames[groupKey] ?? repositoryNames[groupKey] ?? groupKey;
 }
 
 export interface SidebarSessionsProps {
   repositoryNames: Record<string, string>;
+  workspaceNames: Record<string, string>;
 }
 
-export function SidebarSessions({ repositoryNames }: SidebarSessionsProps) {
+export function SidebarSessions({ repositoryNames, workspaceNames }: SidebarSessionsProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const sessions = useSessionStore((state) => state.sessions);
@@ -69,7 +75,7 @@ export function SidebarSessions({ repositoryNames }: SidebarSessionsProps) {
   const environmentFilters = useSessionStore((state) => state.environmentFilters);
   const sourceFilters = useSessionStore((state) => state.sourceFilters);
   const expandedGroups = useSidebarStore((state) => state.expandedGroups);
-  const [headerExpanded, setHeaderExpanded] = useState(true);
+  const headerExpanded = useSidebarStore((state) => state.sessionsExpanded);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -116,12 +122,12 @@ export function SidebarSessions({ repositoryNames }: SidebarSessionsProps) {
     for (const section of projection.sections) {
       result.push({
         id: section.id,
-        name: repositoryNameFor(section.id, section.label, repositoryNames),
+        name: groupLabelFor(section.id, section.label, repositoryNames, workspaceNames),
         rows: section.rows as SessionRecordState[],
       });
     }
     return result;
-  }, [sessions, viewMode, sortMode, filters, repositoryNames]);
+  }, [sessions, viewMode, sortMode, filters, repositoryNames, workspaceNames]);
 
   const totalRows = folders.reduce((count, folder) => count + folder.rows.length, 0);
 
@@ -236,7 +242,7 @@ export function SidebarSessions({ repositoryNames }: SidebarSessionsProps) {
                     type="button"
                     aria-expanded={headerExpanded}
                     className={SECTION_DISCLOSURE_BUTTON_CLASS}
-                    onClick={() => setHeaderExpanded((value) => !value)}
+                    onClick={() => sidebarActions.setSessionsExpanded(!headerExpanded)}
                   >
                     <span className="truncate">Sessions</span>
                     <ChevronDownIcon size={12} className={SECTION_DISCLOSURE_CHEVRON_CLASS} />

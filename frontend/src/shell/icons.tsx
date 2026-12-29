@@ -202,6 +202,15 @@ export function SlidersIcon(props: IconProps) {
   );
 }
 
+export function UserRoundIcon(props: IconProps) {
+  return (
+    <LucideIcon {...props} className={['lucide lucide-user-round', props.className].filter(Boolean).join(' ')}>
+      <circle cx="12" cy="8" r="5" />
+      <path d="M20 21a8 8 0 0 0-16 0" />
+    </LucideIcon>
+  );
+}
+
 export function SidebarPanelIcon({ collapsed, ...props }: IconProps & { collapsed?: boolean }) {
   return (
     <svg

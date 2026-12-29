@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  CANVAS_GALLERY_ROUTE_PATH,
   CANVAS_ERROR_MESSAGES,
   CANVAS_MENU_LABELS,
   appCanvasHeadingId,
@@ -16,6 +17,7 @@ import { canvasActions, useCanvasInstance } from '@/stores/canvasStore';
 import { CanvasLoadingOverlay } from './CanvasLoadingOverlay';
 import { Button } from '@/components/ui';
 import { ExtensionCanvasView } from './ExtensionCanvasView';
+import { CanvasSurface } from './CanvasEditors';
 
 export interface AppCanvasViewProps {
   instanceId: string;
@@ -31,16 +33,6 @@ interface TitleMenuItem {
   danger?: boolean;
 }
 
-const CANVAS_ICON_BY_ID: Record<string, string> = {
-  browser: '/canvas-icons/browser.png',
-  terminal: '/canvas-icons/terminal.png',
-  gists: '/canvas-icons/gists.png',
-  editor: '/canvas-icons/editor.png',
-  word: '/canvas-icons/word.svg',
-  excel: '/canvas-icons/excel.svg',
-  powerpoint: '/canvas-icons/powerpoint.svg',
-};
-
 function BackIcon() {
   return (
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
@@ -53,30 +45,6 @@ function WindowIcon() {
   return (
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
       <path d="M4.75 3.5a.25.25 0 0 0-.25.25v9.5c0 .138.112.25.25.25h6.5a.25.25 0 0 0 .25-.25v-9.5a.25.25 0 0 0-.25-.25h-6.5ZM3 3.75C3 2.784 3.784 2 4.75 2h6.5c.966 0 1.75.784 1.75 1.75v9.5A1.75 1.75 0 0 1 11.25 15h-6.5A1.75 1.75 0 0 1 3 13.25v-9.5Z" />
-    </svg>
-  );
-}
-
-function ReloadIcon() {
-  return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-      <path d="M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z" />
-    </svg>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-      <path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z" />
-    </svg>
-  );
-}
-
-function SparkleIcon() {
-  return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-      <path d="M8 0a.75.75 0 0 1 .75.75v3a.75.75 0 0 1-1.5 0v-3A.75.75 0 0 1 8 0Zm0 11.5a.75.75 0 0 1 .75.75v3a.75.75 0 0 1-1.5 0v-3a.75.75 0 0 1 .75-.75ZM0 8a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3A.75.75 0 0 1 0 8Zm11.5 0a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 0 1.5h-3a.75.75 0 0 1-.75-.75Z" />
     </svg>
   );
 }
@@ -161,21 +129,9 @@ function CanvasTitleMenu({
 }
 
 function BuiltinCanvasSurface({ canvas }: { canvas: CanvasInstance }) {
-  const artwork = resolveBuiltinArtwork({ scope: 'builtin', canvasId: canvas.canvasId });
-  const icon = artwork?.icon ?? CANVAS_ICON_BY_ID[canvas.canvasId];
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-default" data-builtin-canvas={canvas.canvasId}>
-      {canvas.url ? (
-        <iframe key={`${canvas.url}\n${canvas.reloadRevision ?? 0}`} title={canvas.title} src={canvas.url} className="h-full w-full border-0" />
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-          {icon ? <img src={icon} alt="" draggable={false} className="size-12 shrink-0 object-contain" /> : null}
-          <p className="max-w-lg text-title-small font-semibold text-default">{canvas.title}</p>
-          <p className="max-w-lg text-body-ui text-muted" data-selectable="true">
-            {canvas.title}
-          </p>
-        </div>
-      )}
+      <CanvasSurface canvas={canvas} />
     </div>
   );
 }
@@ -185,7 +141,7 @@ export function AppCanvasView({ instanceId, isVisible = true, mode = 'route', ho
   const instance = useCanvasInstance(instanceId);
   const [loading, setLoading] = useState(true);
 
-  const title = instance?.title ?? 'App canvas';
+  const title = instance?.title ?? 'Canvas';
   const label = canvasLoadingLabel(title, 'loading');
   const embedded = mode === 'embedded';
   const isWindow = mode === 'window';
@@ -193,11 +149,17 @@ export function AppCanvasView({ instanceId, isVisible = true, mode = 'route', ho
 
   useEffect(() => {
     if (!instance) {
-      setLoading(false);
+      setLoading(true);
       return;
     }
-    setLoading(instance.status === 'opening' || !instance.url);
+    setLoading(instance.status === 'opening');
   }, [instance]);
+
+  useEffect(() => {
+    if (!instanceId) return;
+    if (instance) return;
+    void canvasActions.loadInstance(instanceId);
+  }, [instanceId, instance]);
 
   if (!instance) {
     const missing = (
@@ -205,7 +167,14 @@ export function AppCanvasView({ instanceId, isVisible = true, mode = 'route', ho
         <p className="max-w-lg text-body-ui text-muted" data-selectable="true">
           {CANVAS_ERROR_MESSAGES.notOpen}
         </p>
-        <Button size="small" onClick={() => navigate('/')}>Close window</Button>
+        <div className="flex gap-2">
+          <Button size="small" onClick={() => navigate(CANVAS_GALLERY_ROUTE_PATH)}>
+            {CANVAS_MENU_LABELS.openCanvasList}
+          </Button>
+          <Button size="small" onClick={() => navigate('/')}>
+            Back to app
+          </Button>
+        </div>
       </div>
     );
     return <div className={`flex h-full min-w-0 flex-col overflow-hidden ${isWindow ? '' : 'relative'}`} data-testid={testId}>{missing}</div>;
@@ -213,7 +182,7 @@ export function AppCanvasView({ instanceId, isVisible = true, mode = 'route', ho
 
   const builtin = instance.scope === 'builtin' || (isBuiltinCanvasId(instance.canvasId) && instance.extensionId === 'builtin');
   const artwork = resolveBuiltinArtwork({ scope: 'builtin', canvasId: instance.canvasId });
-  const iconSrc = builtin ? artwork?.icon ?? CANVAS_ICON_BY_ID[instance.canvasId] : undefined;
+  const iconSrc = builtin ? artwork?.icon : undefined;
   const titleIcon = iconSrc ? (
     <img src={iconSrc} alt="" draggable={false} className="size-4 shrink-0 rounded-small object-contain" />
   ) : (
@@ -225,7 +194,7 @@ export function AppCanvasView({ instanceId, isVisible = true, mode = 'route', ho
   const closeCanvas = () => {
     void canvasActions.closeCanvas(instance.instanceId);
     if (isWindow) window.close();
-    else navigate('/');
+    else navigate(CANVAS_GALLERY_ROUTE_PATH);
   };
 
   const restartCanvas = () => {
@@ -244,6 +213,7 @@ export function AppCanvasView({ instanceId, isVisible = true, mode = 'route', ho
             navigate(appCanvasPath(instance.instanceId));
           },
         },
+        { label: CANVAS_MENU_LABELS.openCanvasList, onSelect: () => navigate(CANVAS_GALLERY_ROUTE_PATH) },
         { label: CANVAS_MENU_LABELS.startNewSession, onSelect: () => navigate('/new') },
         { label: CANVAS_MENU_LABELS.reloadCanvas, onSelect: restartCanvas },
         { label: CANVAS_MENU_LABELS.customize, onSelect: () => navigate('/settings') },
@@ -257,6 +227,7 @@ export function AppCanvasView({ instanceId, isVisible = true, mode = 'route', ho
             if (!opened) navigate(target);
           },
         },
+        { label: CANVAS_MENU_LABELS.openCanvasList, onSelect: () => navigate(CANVAS_GALLERY_ROUTE_PATH) },
         { label: CANVAS_MENU_LABELS.startNewSession, onSelect: () => navigate('/new') },
         { label: CANVAS_MENU_LABELS.restart, onSelect: restartCanvas },
         { label: CANVAS_MENU_LABELS.customize, onSelect: () => navigate('/settings') },
@@ -271,8 +242,23 @@ export function AppCanvasView({ instanceId, isVisible = true, mode = 'route', ho
 
   const titleBlock = (
     <div className="flex min-w-0 flex-1 items-center gap-2" data-tauri-drag-region="">
+      {isWindow ? (
+        <button
+          type="button"
+          aria-label={CANVAS_MENU_LABELS.backToMainWindow}
+          onClick={() => navigate(appCanvasPath(instance.instanceId))}
+          className="inline-flex size-6 shrink-0 items-center justify-center rounded-small text-muted hover:bg-muted hover:text-default"
+        >
+          <BackIcon />
+        </button>
+      ) : null}
       {hostHeader || isWindow ? titleIcon : null}
       <CanvasTitleMenu instanceId={instance.instanceId} title={title} icon={titleIcon} items={menuItems} />
+      {isWindow ? (
+        <span className="inline-flex size-6 shrink-0 items-center justify-center text-muted" aria-hidden="true">
+          <WindowIcon />
+        </span>
+      ) : null}
     </div>
   );
 
@@ -292,19 +278,15 @@ export function AppCanvasView({ instanceId, isVisible = true, mode = 'route', ho
     </header>
   ) : null;
 
-  const unavailableMessage =
-    instance.error ??
-    (instance.status === 'unavailable' ? CANVAS_ERROR_MESSAGES.unavailable : null);
-
-  const showSurface = !loading && !builtin && instance.status !== 'unavailable' && unavailableMessage === null;
-  const showBuiltin = !loading && builtin && instance.status !== 'unavailable';
+  const unavailableMessage = instance.error ?? (instance.status === 'unavailable' ? CANVAS_ERROR_MESSAGES.unavailable : null);
+  const showContent = !loading && !unavailableMessage && instance.status !== 'closing' && instance.status !== 'unavailable';
 
   return (
     <div className="flex h-full min-w-0 flex-col overflow-hidden" data-testid={testId}>
       {header}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-default">
-        {showBuiltin ? <BuiltinCanvasSurface canvas={instance} /> : null}
-        {showSurface ? (
+        {showContent && builtin ? <BuiltinCanvasSurface canvas={instance} /> : null}
+        {showContent && !builtin ? (
           <ExtensionCanvasView
             canvas={instance}
             isVisible={isVisible}
@@ -312,13 +294,15 @@ export function AppCanvasView({ instanceId, isVisible = true, mode = 'route', ho
             onRetry={restartCanvas}
           />
         ) : null}
-        {!showSurface && !showBuiltin ? (
+        {!showContent ? (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
             <p className="max-w-lg text-body-ui text-muted" data-selectable="true">
-              {unavailableMessage ?? (instance.status === 'closing' ? 'Closing canvas…' : CANVAS_ERROR_MESSAGES.unavailable)}
+              {unavailableMessage ?? (instance.status === 'closing' ? CANVAS_ERROR_MESSAGES.closing : CANVAS_ERROR_MESSAGES.unavailable)}
             </p>
             <div className="flex flex-wrap justify-center gap-2">
-              <Button size="small" onClick={restartCanvas}>Try again</Button>
+              <Button size="small" onClick={() => navigate(CANVAS_GALLERY_ROUTE_PATH)}>
+                {CANVAS_MENU_LABELS.openCanvasList}
+              </Button>
             </div>
           </div>
         ) : null}

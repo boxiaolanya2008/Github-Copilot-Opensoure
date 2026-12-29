@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DEMO_POWERPOINT_ARTIFACT } from './demoData';
+import { createBlankArtifact } from './blankArtifact';
+import { loadOfficeDocument, saveOfficeDocument } from './officeDocumentStorage';
 import type { PowerPointArtifact, PptxDeck, PptxShape, PptxSlide } from './types';
 
 export interface PptxSlideCanvasProps {
@@ -69,8 +70,10 @@ export function PptxSlideCanvas({
   onLoadingChange,
   onDeckChange,
 }: PptxSlideCanvasProps) {
-  const source = artifact ?? DEMO_POWERPOINT_ARTIFACT;
-  const [deck, setDeck] = useState<PptxDeck>(() => cloneDeck(source.deck));
+  const source = artifact ?? createBlankArtifact('powerpoint');
+  const [deck, setDeck] = useState<PptxDeck>(() =>
+    cloneDeck(loadOfficeDocument<PptxDeck>('powerpoint', source.deck.id) ?? source.deck),
+  );
   const [slideIndex, setSlideIndex] = useState(0);
   const [selectedShapeId, setSelectedShapeId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState<{ shapeId: string; draft: string } | null>(null);
@@ -78,6 +81,7 @@ export function PptxSlideCanvas({
   const [redoStack, setRedoStack] = useState<PptxDeck[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const stageRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -86,15 +90,21 @@ export function PptxSlideCanvas({
   const sourceKey = `${source.id}:${artifactVersion ?? source.metadata.version ?? 0}:${contentBase64 ? contentBase64.length : 0}`;
 
   useEffect(() => {
-    setDeck(cloneDeck(source.deck));
+    setDeck(cloneDeck(loadOfficeDocument<PptxDeck>('powerpoint', source.deck.id) ?? source.deck));
     setSlideIndex(0);
     setSelectedShapeId(null);
     setEditingText(null);
     setUndoStack([]);
     setRedoStack([]);
     setError(null);
+    setSaveError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceKey]);
+
+  useEffect(() => {
+    if (deck.slides.length === 0) return;
+    saveOfficeDocument('powerpoint', deck.id, deck);
+  }, [deck]);
 
   useEffect(() => {
     onLoadingChange?.(loading);
@@ -119,10 +129,9 @@ export function PptxSlideCanvas({
       setRedoStack([]);
       deckRef.current = next;
       setDeck(next);
-      setSaving(true);
-      setError(null);
+      setSaving(false);
+      setSaveError(saveOfficeDocument('powerpoint', next.id, next) ? null : 'Could not save this presentation.');
       onDeckChange?.(next);
-      window.setTimeout(() => setSaving(false), 160);
     },
     [onDeckChange, readOnly],
   );
@@ -325,9 +334,9 @@ export function PptxSlideCanvas({
     );
     setUndoStack((stack) => [...stack.slice(-49), previous]);
     setRedoStack([]);
-    setSaving(true);
+    setSaving(false);
+    setSaveError(saveOfficeDocument('powerpoint', finalDeck.id, finalDeck) ? null : 'Could not save this presentation.');
     onDeckChange?.(finalDeck);
-    window.setTimeout(() => setSaving(false), 160);
   }, [onDeckChange]);
 
   const handleKeyDown = useCallback(
@@ -734,9 +743,9 @@ export function PptxSlideCanvas({
                 Saving…
               </span>
             ) : null}
-            {error ? (
+            {error || saveError ? (
               <span className="text-danger" role="alert">
-                {error}
+                {error ?? saveError}
               </span>
             ) : null}
             {readOnly ? null : (

@@ -1,31 +1,17 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  DEFAULT_SPACE_ID,
-  DEFAULT_SPACE_NAME,
   MAX_DASHBOARD_NAME_LENGTH,
   NEW_DASHBOARD_NAME,
-  SPACE_COMMANDS,
-  createBuiltinWidget,
-  createCustomWidget,
-  createRecordWidget,
-  createSpaceLayout,
-  defaultSpaceRecord,
-  findWidget,
-  widgetCatalog,
   widgetDisplayName,
   widgetIdsOf,
   type SpaceCatalogEntry,
-  type SpaceGetResponse,
   type SpaceRecord,
   type SpaceWidget,
   type SpaceWidgetCatalog,
   type SpaceWidgetDatasets,
-  type SpacesListResponse,
-  type SpacesReorderResponse,
-  type SpacesSaveResponse,
 } from '@shared/domain/spaces';
-import { wsInvoke } from '@/protocol/client';
+import { spacesActions, spacesStore, useSpacesStore } from '@/stores/spacesStore';
 import { WidgetCard, WidgetPalette } from '@/features/widgets';
 import { Button, IconButton, Spinner } from '@/components/ui';
 
@@ -59,83 +45,6 @@ function ChevronRightIcon() {
       <path d="M4.22 2.22a.75.75 0 0 1 1.06 0l3.5 3.25a.75.75 0 0 1 0 1.06l-3.5 3.25a.75.75 0 1 1-1.06-1.06L7.19 6 4.22 3.28a.75.75 0 0 1 0-1.06Z" />
     </svg>
   );
-}
-
-function makeId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `space-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
-
-function uniqueWidgetId(base: string, existing: Iterable<string>): string {
-  const taken = new Set(existing);
-  if (!taken.has(base)) return base;
-  let suffix = 2;
-  while (taken.has(`${base}-${suffix}`)) suffix += 1;
-  return `${base}-${suffix}`;
-}
-
-function replaceWidget(space: SpaceRecord, updated: SpaceWidget): SpaceRecord {
-  return {
-    ...space,
-    widgets: space.widgets.map((widget) => (widget.id === updated.id && updated.type === 'widget' ? updated : widget)),
-    builtinWidgets: space.builtinWidgets.map((widget) => (widget.id === updated.id && updated.type === 'builtin' ? updated : widget)),
-    customWidgets: space.customWidgets.map((widget) => (widget.id === updated.id && updated.type === 'custom' ? updated : widget)),
-  };
-}
-
-function renameSpaceWidget(space: SpaceRecord, widgetId: string, name: string): SpaceRecord {
-  const widget = findWidget(space, widgetId);
-  if (!widget) return space;
-  if (widget.type === 'widget') {
-    return replaceWidget(space, { ...widget, view: { ...widget.view, name } });
-  }
-  return replaceWidget(space, { ...widget, name });
-}
-
-function removeSpaceWidget(space: SpaceRecord, widgetId: string): SpaceRecord {
-  const widgets = space.widgets.filter((widget) => widget.id !== widgetId);
-  const builtinWidgets = space.builtinWidgets.filter((widget) => widget.id !== widgetId);
-  const customWidgets = space.customWidgets.filter((widget) => widget.id !== widgetId);
-  const layout = createSpaceLayout([...widgets, ...builtinWidgets, ...customWidgets], space.layout);
-  return { ...space, widgets, builtinWidgets, customWidgets, layout };
-}
-
-function addSpaceWidget(space: SpaceRecord, widget: SpaceWidget): SpaceRecord {
-  const widgets = widget.type === 'widget' ? [...space.widgets, widget] : space.widgets;
-  const builtinWidgets = widget.type === 'builtin' ? [...space.builtinWidgets, widget] : space.builtinWidgets;
-  const customWidgets = widget.type === 'custom' ? [...space.customWidgets, widget] : space.customWidgets;
-  const layout = createSpaceLayout([...widgets, ...builtinWidgets, ...customWidgets], space.layout);
-  return { ...space, widgets, builtinWidgets, customWidgets, layout };
-}
-
-function cloneSpaceWidget(widget: SpaceWidget, id: string): SpaceWidget {
-  if (widget.type === 'widget') return { ...widget, id, view: { ...widget.view, id } };
-  return { ...widget, id };
-}
-
-function cloneSpaceForDuplicate(source: SpaceRecord, id: string, name: string): SpaceRecord {
-  const suffix = id.slice(0, 6);
-  const sourceWidgets: SpaceWidget[] = [...source.widgets, ...source.builtinWidgets, ...source.customWidgets];
-  const idMap = new Map(sourceWidgets.map((widget) => [widget.id, `${widget.id}-${suffix}`]));
-  const remap = (widget: SpaceWidget): SpaceWidget => cloneSpaceWidget(widget, idMap.get(widget.id) ?? `${widget.id}-${suffix}`);
-  const widgets = source.widgets.map((widget) => remap(widget)) as SpaceRecord['widgets'];
-  const builtinWidgets = source.builtinWidgets.map((widget) => remap(widget)) as SpaceRecord['builtinWidgets'];
-  const customWidgets = source.customWidgets.map((widget) => remap(widget)) as SpaceRecord['customWidgets'];
-  const columns = source.layout.columns.map((column) => column.map((entry) => idMap.get(entry) ?? entry));
-  const sizes = Object.fromEntries(Object.entries(source.layout.sizes).map(([key, value]) => [idMap.get(key) ?? key, value]));
-  const weights = Object.fromEntries(Object.entries(source.layout.weights).map(([key, value]) => [idMap.get(key) ?? key, value]));
-  return {
-    id,
-    name,
-    widgets,
-    builtinWidgets,
-    customWidgets,
-    layout: createSpaceLayout([...widgets, ...builtinWidgets, ...customWidgets], {
-      columns,
-      columnWidths: [...source.layout.columnWidths],
-      sizes,
-      weights,
-    }),
-  };
 }
 
 interface TabContextMenuState {
@@ -184,6 +93,10 @@ function DashboardTabs({
       inputRef.current?.select();
     });
   }, [editingSpaceId, spaces]);
+
+  useEffect(() => {
+    if (spaces.length <= 1 && reorderMode) setReorderMode(false);
+  }, [spaces.length, reorderMode]);
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -445,10 +358,26 @@ interface SpaceContentProps {
   spaces: { id: string; name: string }[];
   onSaveSpace: (space: SpaceRecord) => void;
   onAddWidget: (entry: SpaceCatalogEntry) => void;
+  onRenameWidget: (widgetId: string, name: string) => void;
+  onUpdateWidget: (widget: SpaceWidget) => void;
+  onDuplicateWidget: (widgetId: string) => void;
+  onDeleteWidget: (widgetId: string) => void;
   onMoveWidget: (widgetId: string, toSpaceId: string) => void;
 }
 
-function SpaceContent({ space, datasets, catalog, spaces, onSaveSpace, onAddWidget, onMoveWidget }: SpaceContentProps) {
+function SpaceContent({
+  space,
+  datasets,
+  catalog,
+  spaces,
+  onSaveSpace,
+  onAddWidget,
+  onRenameWidget,
+  onUpdateWidget,
+  onDuplicateWidget,
+  onDeleteWidget,
+  onMoveWidget,
+}: SpaceContentProps) {
   const [moveTarget, setMoveTarget] = useState<SpaceWidget | null>(null);
   const widgetMap = useMemo(() => {
     const map = new Map<string, SpaceWidget>();
@@ -471,8 +400,6 @@ function SpaceContent({ space, datasets, catalog, spaces, onSaveSpace, onAddWidg
   const hasWidgets = allIds.length > 0;
   const columnWidths = space.layout.columnWidths;
 
-  const persist = (next: SpaceRecord) => onSaveSpace(next);
-
   const resizeColumns = (columnIndex: number, delta: number) => {
     const widths = space.layout.columnWidths.length === space.layout.columns.length
       ? [...space.layout.columnWidths]
@@ -483,29 +410,10 @@ function SpaceContent({ space, datasets, catalog, spaces, onSaveSpace, onAddWidg
     const nextWidth = Math.max(0.15, Math.min(total - 0.15, widths[columnIndex] + delta * 0.15));
     widths[columnIndex] = nextWidth;
     widths[target] = total - nextWidth;
-    persist({ ...space, layout: { ...space.layout, columnWidths: widths } });
+    onSaveSpace({ ...space, layout: { ...space.layout, columnWidths: widths } });
   };
 
-  const handleRename = (widget: SpaceWidget, name: string) => {
-    persist(renameSpaceWidget(space, widget.id, name));
-  };
-
-  const handleChange = (widget: SpaceWidget, updated: SpaceWidget) => {
-    persist(replaceWidget(space, updated));
-  };
-
-  const handleDuplicate = (widget: SpaceWidget) => {
-    const id = uniqueWidgetId(`${widget.id}-copy`, allIds);
-    persist(addSpaceWidget(space, cloneSpaceWidget(widget, id)));
-  };
-
-  const handleDelete = (widget: SpaceWidget) => {
-    persist(removeSpaceWidget(space, widget.id));
-  };
-
-  const addButton = (
-    <WidgetPalette catalog={catalog} onAdd={onAddWidget} align="end" />
-  );
+  const addButton = <WidgetPalette catalog={catalog} onAdd={onAddWidget} align="end" />;
 
   return (
     <div data-space-view="" role="tabpanel" aria-label={space.name} className="flex h-full min-h-0 flex-col">
@@ -546,12 +454,12 @@ function SpaceContent({ space, datasets, catalog, spaces, onSaveSpace, onAddWidg
                                 widget={widget}
                                 data={datasets[widget.id]}
                                 menuActions={{
-                                  onRename: (name) => handleRename(widget, name),
-                                  onDuplicate: () => handleDuplicate(widget),
+                                  onRename: (name) => onRenameWidget(widget.id, name),
+                                  onDuplicate: () => onDuplicateWidget(widget.id),
                                   onMoveTo: spaces.length > 1 ? () => setMoveTarget(widget) : undefined,
-                                  onDelete: () => handleDelete(widget),
+                                  onDelete: () => onDeleteWidget(widget.id),
                                 }}
-                                onChange={(updated) => handleChange(widget, updated)}
+                                onChange={(updated) => onUpdateWidget(updated)}
                               />
                             </div>
                           </li>
@@ -597,7 +505,7 @@ function SpaceContent({ space, datasets, catalog, spaces, onSaveSpace, onAddWidg
                   <WidgetsIcon />
                 </span>
                 <p className="m-0 text-title-small font-semibold text-default">Build your space</p>
-                <p className="m-0">Track issues, pull requests and any data from your connected sources.</p>
+                <p className="m-0">Add notes, tasks, links, a clock, GitHub lists or recent activity.</p>
                 <div className="mt-2">
                   <WidgetPalette catalog={catalog} onAdd={onAddWidget} align="center" />
                 </div>
@@ -626,184 +534,73 @@ export default function SpacesPage() {
   const params = useParams<{ spaceId?: string }>();
   const navigate = useNavigate();
 
-  const [spaces, setSpaces] = useState<{ id: string; name: string }[]>([]);
-  const [lastSpaceId, setLastSpaceId] = useState<string | null>(null);
-  const [catalog, setCatalog] = useState<SpaceWidgetCatalog>(() => widgetCatalog());
-  const [activeSpace, setActiveSpace] = useState<SpaceRecord | null>(null);
-  const [datasets, setDatasets] = useState<SpaceWidgetDatasets>({});
-  const [loading, setLoading] = useState(true);
-  const [spaceLoading, setSpaceLoading] = useState(false);
+  const spaces = useSpacesStore((state) => state.spaces);
+  const lastSpaceId = useSpacesStore((state) => state.lastSpaceId);
+  const catalog = useSpacesStore((state) => state.catalog);
+  const activeSpace = useSpacesStore((state) => state.activeSpace);
+  const datasets = useSpacesStore((state) => state.datasets);
+  const initialized = useSpacesStore((state) => state.initialized);
+  const loadingList = useSpacesStore((state) => state.loadingList);
+  const loadingSpace = useSpacesStore((state) => state.loadingSpace);
+  const error = useSpacesStore((state) => state.error);
   const [editingSpaceId, setEditingSpaceId] = useState<string | null>(null);
-  const activeIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const [list, widgetCatalogResult] = await Promise.all([
-          wsInvoke<SpacesListResponse>(SPACE_COMMANDS.listSpaces, {}),
-          wsInvoke<SpaceWidgetCatalog>(SPACE_COMMANDS.widgetsCatalog, {}),
-        ]);
-        if (cancelled) return;
-        setSpaces(list.spaces.length > 0 ? list.spaces : [{ id: DEFAULT_SPACE_ID, name: DEFAULT_SPACE_NAME }]);
-        setLastSpaceId(list.lastSpaceId);
-        if (widgetCatalogResult?.entries) setCatalog(widgetCatalogResult);
-      } catch {
-        if (cancelled) return;
-        setSpaces([{ id: DEFAULT_SPACE_ID, name: DEFAULT_SPACE_NAME }]);
-        setLastSpaceId(DEFAULT_SPACE_ID);
-        setCatalog(widgetCatalog());
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    if (!spacesStore.getState().initialized) void spacesActions.init();
   }, []);
 
-  const routeSpace = params.spaceId ? spaces.find((space) => space.id === params.spaceId) : undefined;
-  const activeSpaceId = params.spaceId ?? lastSpaceId ?? spaces[0]?.id;
-  activeIdRef.current = activeSpaceId ?? null;
+  const resolvedSpaceId = params.spaceId ?? lastSpaceId ?? spaces[0]?.id ?? null;
 
   useEffect(() => {
-    if (!routeSpace && params.spaceId && !loading) {
+    if (!initialized) return;
+    if (params.spaceId && !loadingList && !spaces.some((space) => space.id === params.spaceId)) {
       navigate('/spaces', { replace: true });
     }
-  }, [routeSpace, params.spaceId, loading, navigate]);
+  }, [initialized, loadingList, params.spaceId, spaces, navigate]);
 
   useEffect(() => {
-    if (!activeSpaceId) return;
-    if (lastSpaceId !== activeSpaceId) setLastSpaceId(activeSpaceId);
-    let cancelled = false;
-    setSpaceLoading(true);
-    void (async () => {
-      try {
-        const response = await wsInvoke<SpaceGetResponse>(SPACE_COMMANDS.getSpace, { spaceId: activeSpaceId });
-        if (cancelled) return;
-        setActiveSpace(response.space);
-        setDatasets(response.datasets ?? {});
-      } catch {
-        if (cancelled) return;
-        if (activeSpaceId === DEFAULT_SPACE_ID) {
-          setActiveSpace(defaultSpaceRecord());
-          setDatasets({});
-        } else {
-          setActiveSpace(null);
-          setDatasets({});
-        }
-      } finally {
-        if (!cancelled) setSpaceLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeSpaceId]);
-
-  const saveSpace = useCallback((next: SpaceRecord) => {
-    setActiveSpace(next);
-    void (async () => {
-      try {
-        const response = await wsInvoke<SpacesSaveResponse>(SPACE_COMMANDS.saveSpace, { spaceId: next.id, space: next });
-        if (activeIdRef.current !== response.space.id) return;
-        setActiveSpace(response.space);
-        setDatasets(response.datasets ?? {});
-      } catch {
-        // Local state remains the source of truth while the transport is unavailable.
-      }
-    })();
-  }, []);
+    if (!resolvedSpaceId) return;
+    const state = spacesStore.getState();
+    if (state.activeSpaceId === resolvedSpaceId && state.activeSpace?.id === resolvedSpaceId) return;
+    void spacesActions.openSpace(resolvedSpaceId);
+  }, [resolvedSpaceId]);
 
   const selectSpace = (spaceId: string) => {
-    setLastSpaceId(spaceId);
     navigate(`/spaces/${encodeURIComponent(spaceId)}`);
   };
 
   const createDashboard = () => {
     void (async () => {
-      let created: SpaceRecord;
       try {
-        const response = await wsInvoke<SpacesSaveResponse>(SPACE_COMMANDS.createSpace, { name: NEW_DASHBOARD_NAME });
-        created = response.space;
-      } catch {
-        created = { id: makeId(), name: NEW_DASHBOARD_NAME, widgets: [], builtinWidgets: [], customWidgets: [], layout: { columns: [[], [], []], columnWidths: [1, 1, 1], sizes: {}, weights: {} } };
+        const created = await spacesActions.createSpace(NEW_DASHBOARD_NAME);
+        setEditingSpaceId(created.id);
+        navigate(`/spaces/${encodeURIComponent(created.id)}`);
+      } catch (err) {
+        spacesActions.setError(err instanceof Error ? err.message : 'Could not create a dashboard.');
       }
-      setSpaces((current) => [...current, { id: created.id, name: created.name }]);
+    })();
+  };
+
+  const renameDashboard = (spaceId: string, name: string) => {
+    void spacesActions.renameSpace(spaceId, name);
+  };
+
+  const duplicateDashboard = (spaceId: string) => {
+    void (async () => {
+      const created = await spacesActions.duplicateSpace(spaceId);
+      if (!created) return;
       setEditingSpaceId(created.id);
       navigate(`/spaces/${encodeURIComponent(created.id)}`);
     })();
   };
 
-  const renameDashboard = (spaceId: string, name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    setSpaces((current) => current.map((space) => (space.id === spaceId ? { ...space, name: trimmed } : space)));
-    if (activeSpace?.id === spaceId) setActiveSpace({ ...activeSpace, name: trimmed });
-    void (async () => {
-      try {
-        const response = await wsInvoke<SpacesSaveResponse>(SPACE_COMMANDS.updateSpace, { spaceId, name: trimmed });
-        if (activeIdRef.current === spaceId) {
-          setActiveSpace(response.space);
-          setDatasets(response.datasets ?? {});
-        }
-      } catch {
-        // Optimistic rename stays in the client.
-      }
-    })();
-  };
-
-  const duplicateDashboard = (spaceId: string) => {
-    void (async () => {
-      let source: SpaceRecord | null = activeSpace?.id === spaceId ? activeSpace : null;
-      if (!source) {
-        try {
-          const response = await wsInvoke<SpaceGetResponse>(SPACE_COMMANDS.getSpace, { spaceId });
-          source = response.space;
-        } catch {
-          source = null;
-        }
-      }
-      const sourceName = spaces.find((space) => space.id === spaceId)?.name ?? DEFAULT_SPACE_NAME;
-      const copyName = `${Array.from(sourceName).slice(0, 70).join('')} copy`;
-      let createdId = makeId();
-      let created: SpaceRecord | null = null;
-      try {
-        const response = await wsInvoke<SpacesSaveResponse>(SPACE_COMMANDS.createSpace, { name: copyName });
-        createdId = response.space.id;
-        created = source ? cloneSpaceForDuplicate(source, createdId, copyName) : null;
-        if (created) {
-          const saved = await wsInvoke<SpacesSaveResponse>(SPACE_COMMANDS.saveSpace, { spaceId: createdId, space: created });
-          created = saved.space;
-        }
-      } catch {
-        created = source ? cloneSpaceForDuplicate(source, createdId, copyName) : null;
-      }
-      setSpaces((current) => [...current, { id: createdId, name: copyName }]);
-      setEditingSpaceId(createdId);
-      navigate(`/spaces/${encodeURIComponent(createdId)}`);
-    })();
-  };
-
   const deleteDashboard = (spaceId: string) => {
-    const remaining = spaces.filter((space) => space.id !== spaceId);
-    setSpaces(remaining);
-    if (activeSpaceId === spaceId) {
-      const next = remaining[0]?.id;
-      setLastSpaceId(next ?? null);
-      navigate(next ? `/spaces/${encodeURIComponent(next)}` : '/spaces');
-    }
     void (async () => {
-      try {
-        const response = await wsInvoke<{ deleted: boolean; lastSpaceId: string | null; spaces: { id: string; name: string }[] }>(
-          SPACE_COMMANDS.deleteSpace,
-          { spaceId },
-        );
-        if (Array.isArray(response.spaces)) setSpaces(response.spaces);
-        setLastSpaceId(response.lastSpaceId ?? null);
-      } catch {
-        // Local removal stays effective.
-      }
+      const wasActive = resolvedSpaceId === spaceId;
+      const result = await spacesActions.deleteSpace(spaceId);
+      if (!result || !wasActive) return;
+      const next = result.lastSpaceId ?? result.spaces[0]?.id;
+      navigate(next ? `/spaces/${encodeURIComponent(next)}` : '/spaces');
     })();
   };
 
@@ -812,48 +609,10 @@ export default function SpacesPage() {
     const next = [...spaces];
     const [moved] = next.splice(from, 1);
     next.splice(to, 0, moved);
-    setSpaces(next);
-    void (async () => {
-      try {
-        const response = await wsInvoke<SpacesReorderResponse>(SPACE_COMMANDS.reorderSpaces, { ids: next.map((space) => space.id) });
-        if (Array.isArray(response.spaces)) setSpaces(response.spaces);
-      } catch {
-        // The local order stays effective until the next reorder succeeds.
-      }
-    })();
+    void spacesActions.reorderSpaces(next.map((space) => space.id));
   };
 
-  const addWidget = (entry: SpaceCatalogEntry) => {
-    if (!activeSpace) return;
-    const existing = widgetIdsOf(activeSpace);
-    const id = uniqueWidgetId(entry.id, existing);
-    let widget: SpaceWidget | null = null;
-    if (entry.family === 'record') widget = createRecordWidget(entry, id);
-    else if (entry.family === 'builtin') widget = createBuiltinWidget(entry, id);
-    else widget = createCustomWidget(entry, id);
-    if (!widget) return;
-    saveSpace(addSpaceWidget(activeSpace, widget));
-  };
-
-  const moveWidget = (widgetId: string, toSpaceId: string) => {
-    if (!activeSpace || toSpaceId === activeSpace.id) return;
-    const widget = findWidget(activeSpace, widgetId);
-    if (!widget) return;
-    const sourceNext = removeSpaceWidget(activeSpace, widgetId);
-    saveSpace(sourceNext);
-    void (async () => {
-      try {
-        const targetResponse = await wsInvoke<SpaceGetResponse>(SPACE_COMMANDS.getSpace, { spaceId: toSpaceId });
-        if (findWidget(targetResponse.space, widgetId)) return;
-        const targetNext = addSpaceWidget(targetResponse.space, widget);
-        await wsInvoke<SpacesSaveResponse>(SPACE_COMMANDS.saveSpace, { spaceId: toSpaceId, space: targetNext });
-      } catch {
-        // Moving is best-effort when the target dashboard cannot be loaded.
-      }
-    })();
-  };
-
-  if (loading) {
+  if (!initialized) {
     return (
       <div className="flex flex-1 items-center justify-center gap-2 p-8">
         <Spinner size="small" />
@@ -864,32 +623,51 @@ export default function SpacesPage() {
 
   return (
     <div className="@container relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
-      <div
-        data-tauri-drag-region=""
-        data-content-leading-inset=""
-        data-space-tabs-caption-offset=""
-        className="absolute top-2 right-64 left-[var(--content-leading-inset)] z-raised flex h-8 min-w-0 items-center justify-start @max-[40rem]:static @max-[40rem]:shrink-0"
-      >
-        <div data-space-tabs-caption-padding="" className="min-w-0 max-w-full">
-          <DashboardTabs
-            spaces={spaces}
-            activeId={activeSpaceId}
-            editingSpaceId={editingSpaceId}
-            onEditingChange={setEditingSpaceId}
-            onSelect={selectSpace}
-            onNew={createDashboard}
-            onRename={renameDashboard}
-            onDuplicate={duplicateDashboard}
-            onDelete={deleteDashboard}
-            onReorder={reorderDashboards}
-          />
+      {spaces.length > 0 ? (
+        <div
+          data-tauri-drag-region=""
+          data-content-leading-inset=""
+          data-space-tabs-caption-offset=""
+          className="absolute top-2 right-64 left-[var(--content-leading-inset)] z-raised flex h-8 min-w-0 items-center justify-start @max-[40rem]:static @max-[40rem]:shrink-0"
+        >
+          <div data-space-tabs-caption-padding="" className="min-w-0 max-w-full">
+            <DashboardTabs
+              spaces={spaces}
+              activeId={resolvedSpaceId ?? undefined}
+              editingSpaceId={editingSpaceId}
+              onEditingChange={setEditingSpaceId}
+              onSelect={selectSpace}
+              onNew={createDashboard}
+              onRename={renameDashboard}
+              onDuplicate={duplicateDashboard}
+              onDelete={deleteDashboard}
+              onReorder={reorderDashboards}
+            />
+          </div>
         </div>
-      </div>
-      {spaceLoading && !activeSpace ? (
+      ) : null}
+      {error ? (
+        <div
+          role="alert"
+          className="absolute top-12 right-4 left-4 z-raised flex items-center justify-between gap-2 rounded-medium border border-default surface-floating px-3 py-2 text-body-small text-danger"
+        >
+          <span>{error}</span>
+          <button type="button" onClick={() => spacesActions.setError(null)} className="shrink-0 rounded-small px-1.5 text-muted hover:text-default">
+            ×
+          </button>
+        </div>
+      ) : null}
+      {spaces.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 pt-16">
+          <h1 className="m-0 text-title-small">No dashboards yet</h1>
+          <p className="m-0 text-body-ui text-muted">Create a dashboard to collect notes, tasks, links and GitHub items.</p>
+          <Button size="medium" onClick={createDashboard}>New dashboard</Button>
+        </div>
+      ) : resolvedSpaceId && activeSpace?.id !== resolvedSpaceId && loadingSpace ? (
         <div className="flex flex-1 items-center justify-center gap-2 p-8">
-        <Spinner size="small" />
-        <span className="text-body-ui text-muted">Loading Dashboards...</span>
-      </div>
+          <Spinner size="small" />
+          <span className="text-body-ui text-muted">Loading Dashboards...</span>
+        </div>
       ) : activeSpace ? (
         <SpaceContent
           key={activeSpace.id}
@@ -897,13 +675,18 @@ export default function SpacesPage() {
           datasets={datasets}
           catalog={catalog}
           spaces={spaces}
-          onSaveSpace={saveSpace}
-          onAddWidget={addWidget}
-          onMoveWidget={moveWidget}
+          onSaveSpace={(next) => void spacesActions.saveActiveSpace(next)}
+          onAddWidget={(entry) => void spacesActions.addWidget(entry)}
+          onRenameWidget={(widgetId, name) => void spacesActions.renameWidget(widgetId, name)}
+          onUpdateWidget={(widget) => void spacesActions.updateWidget(widget)}
+          onDuplicateWidget={(widgetId) => void spacesActions.duplicateWidget(widgetId)}
+          onDeleteWidget={(widgetId) => void spacesActions.removeWidget(widgetId)}
+          onMoveWidget={(widgetId, toSpaceId) => void spacesActions.moveWidget(widgetId, toSpaceId)}
         />
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 pt-16">
-          <h1 className="text-title-small">No dashboards yet</h1>
+          <h1 className="m-0 text-title-small">Dashboard unavailable</h1>
+          <p className="m-0 text-body-ui text-muted">This dashboard could not be opened.</p>
           <Button size="medium" onClick={createDashboard}>New dashboard</Button>
         </div>
       )}

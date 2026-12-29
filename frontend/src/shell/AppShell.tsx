@@ -92,12 +92,8 @@ export function AppShell({ children }: AppShellProps) {
 
   const activeWorkspaceTitle = useMemo(() => {
     if (!workspaceId) return null;
-    for (const group of sidebarData.groups) {
-      const match = group.workspaces.find((workspace) => workspace.id === workspaceId);
-      if (match) return match.title;
-    }
-    return null;
-  }, [sidebarData.groups, workspaceId]);
+    return sidebarData.workspaceTitles[workspaceId] ?? null;
+  }, [sidebarData.workspaceTitles, workspaceId]);
 
   const handleRun = useCallback(() => {
     if (!workspaceId) return;
@@ -135,7 +131,12 @@ export function AppShell({ children }: AppShellProps) {
                 data-app-sidebar-reveal=""
                 className="col-start-1 row-start-1 h-full min-w-0"
               >
-                <Sidebar projects={sidebarData.projects} user={sidebarData.user} repositoryNames={sidebarData.repositoryNames} />
+                <Sidebar
+                  projects={sidebarData.projects}
+                  user={sidebarData.user}
+                  repositoryNames={sidebarData.repositoryNames}
+                  workspaceNames={sidebarData.workspaceTitles}
+                />
               </div>
               <main
                 className="col-start-2 row-start-1 z-0 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"

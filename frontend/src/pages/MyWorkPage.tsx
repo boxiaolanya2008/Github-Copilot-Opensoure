@@ -1,46 +1,42 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { issueHtmlUrl, type IssueSummary } from '@shared/domain/workItems';
-import { useStore } from '@/lib/store';
-import { CreateIssueDialog } from '@/features/workItems/CreateIssueDialog';
-import { IssueListView, issueSelectionKey } from '@/features/workItems/IssueListView';
-import { loadRepositoryNames, loadWorkViews, workItemsStore } from '@/features/workItems/workItemsStore';
+import { useSearchParams } from 'react-router-dom';
+import {
+  filterAndSortMyWorkItems,
+  myWorkGroupLabel,
+  parseMyWorkQuery,
+  type MyWorkGroup,
+  type MyWorkItem,
+} from '@shared/domain/inbox';
+import { SearchInput } from '@/components/ui';
+import { GitHubSignInPrompt } from '@/features/myWork/GitHubSignInPrompt';
+import { MyWorkList } from '@/features/myWork/MyWorkList';
 import { WorkViewTabs } from '@/features/myWork/WorkViewTabs';
+import { errorText } from '@/features/myWork/format';
+import { useMyWork } from '@/features/myWork/useMyWork';
 import { useMyWorkViews } from '@/features/myWork/myWorkViews';
 
 export default function MyWorkPage() {
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { status, signedIn, login, items, counts, errors, message, error, reload, markNotificationRead } = useMyWork();
   const { views, createView } = useMyWorkViews();
-  const issues = useStore(workItemsStore, (state) => state.issues);
-  const counts = useStore(workItemsStore, (state) => state.counts);
-  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
-  const [actionsOpen, setActionsOpen] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [repositories, setRepositories] = useState<string[]>([]);
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    void loadWorkViews();
-    void loadRepositoryNames().then(setRepositories);
-  }, []);
+  const [search, setSearch] = useState('');
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const viewParam = searchParams.get('view');
   const activeView = views.find((view) => view.id === viewParam) ?? views[0];
-  const query = activeView?.query ?? 'state:open';
+  const baseQuery = activeView?.query ?? '';
+  const effectiveQuery = [baseQuery, search.trim()].filter(Boolean).join(' ');
+  const grouped = parseMyWorkQuery(effectiveQuery, login).group === null;
+
+  const filteredItems = useMemo(
+    () => filterAndSortMyWorkItems(items, effectiveQuery, login),
+    [items, effectiveQuery, login],
+  );
 
   useEffect(() => {
-    setSelectedKeys(new Set());
-    setActionsOpen(false);
+    setActionError(null);
   }, [activeView?.id]);
-
-  const selectedIssues = useMemo(() => {
-    const byKey = new Map<string, IssueSummary>();
-    for (const issue of issues) byKey.set(issueSelectionKey(issue), issue);
-    return [...selectedKeys].map((key) => byKey.get(key)).filter((issue): issue is IssueSummary => Boolean(issue));
-  }, [issues, selectedKeys]);
-
-  const detailPathFor = (issue: IssueSummary) => `/issues/${issue.number}?repo=${encodeURIComponent(issue.repoFullName)}`;
 
   const selectView = (viewId: string) => {
     const next = new URLSearchParams(searchParams);
@@ -48,30 +44,29 @@ export default function MyWorkPage() {
     setSearchParams(next, { replace: true });
   };
 
-  const copyLinks = async () => {
-    const links = selectedIssues.map((issue) => issueHtmlUrl(issue.owner, issue.repo, issue.number)).join('\n');
-    if (!links) return;
+  const handleMarkRead = async (item: MyWorkItem) => {
+    if (busyItemId) return;
+    setBusyItemId(item.id);
+    setActionError(null);
     try {
-      await navigator.clipboard.writeText(links);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setCopied(false);
+      await markNotificationRead(item);
+    } catch (err) {
+      setActionError(errorText(err));
+    } finally {
+      setBusyItemId(null);
     }
-    setActionsOpen(false);
   };
 
-  const selectedCount = selectedKeys.size;
+  const groupErrors = Object.entries(errors) as Array<[MyWorkGroup, string]>;
+  const loading = status === 'loading' && items.length === 0;
 
   return (
     <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 px-3 py-1">
         <h1 className="min-w-0 flex-1 truncate text-body-ui font-medium text-default">My work</h1>
-        {counts ? (
+        {status === 'ready' && signedIn ? (
           <span className="hidden shrink-0 items-center gap-2 text-caption text-muted @2xl:flex">
-            <span>{counts.open} open</span>
-            <span aria-hidden="true">·</span>
-            <span>{counts.closed} closed</span>
+            <span>{counts.total} items</span>
             <span aria-hidden="true">·</span>
             <span>{counts.unread} unread</span>
           </span>
@@ -79,107 +74,84 @@ export default function MyWorkPage() {
         <div className="flex shrink-0 items-center justify-end gap-1">
           <button
             type="button"
-            className="inline-flex h-7 shrink-0 items-center rounded-medium border border-default bg-default px-2.5 text-body-ui font-medium text-default hover:bg-control-transparent-hover"
-            onClick={() => setDialogOpen(true)}
+            disabled={status === 'loading'}
+            className="inline-flex h-7 shrink-0 items-center rounded-medium border border-default bg-default px-2.5 text-body-ui font-medium text-default hover:bg-control-transparent-hover disabled:opacity-50"
+            onClick={() => void reload()}
           >
-            New issue
+            Refresh
           </button>
         </div>
       </div>
 
-      {views.length > 0 ? (
-        <>
-          <WorkViewTabs
-            views={views}
-            activeViewId={activeView?.id ?? null}
-            onSelect={(view) => selectView(view.id)}
-            activeQuery={query}
-            onCreateView={(name, viewQuery) => {
-              const created = createView(name, viewQuery);
-              selectView(created.id);
-            }}
+      <WorkViewTabs
+        views={views}
+        activeViewId={activeView?.id ?? null}
+        onSelect={(view) => selectView(view.id)}
+        activeQuery={effectiveQuery}
+        onCreateView={(name, query) => {
+          const created = createView(name, query || baseQuery);
+          selectView(created.id);
+        }}
+        trailing={
+          <SearchInput
+            value={search}
+            aria-label="Search my work"
+            placeholder="Search my work…"
+            className="w-56"
+            onClear={() => setSearch('')}
+            onChange={(event) => setSearch(event.target.value)}
           />
-          <IssueListView query={query} viewName={activeView?.name} selectedKeys={selectedKeys} onSelectionChange={setSelectedKeys} detailPathFor={detailPathFor} />
-        </>
-      ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8">
-          <p className="text-body-ui text-default">No views yet</p>
+        }
+      />
+
+      {loading ? (
+        <div className="flex flex-1 items-center justify-center py-8 text-body-ui text-muted" role="status">
+          Loading…
+        </div>
+      ) : status === 'error' ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 py-10 text-center">
+          <p className="text-body-ui font-medium text-default">Couldn&apos;t load items</p>
+          {error ? <p className="max-w-md text-body-small text-muted">{error}</p> : null}
           <button
             type="button"
-            className="inline-flex h-7 items-center rounded-medium border border-default bg-default px-2.5 text-body-ui font-medium text-default hover:bg-control-transparent-hover"
-            onClick={() => {
-              const created = createView('New view', 'state:open');
-              selectView(created.id);
-            }}
+            className="mt-1 inline-flex h-7 items-center rounded-medium border border-default bg-default px-2.5 text-body-ui font-medium text-default hover:bg-control-transparent-hover"
+            onClick={() => void reload()}
           >
-            New view
+            Try again
           </button>
         </div>
-      )}
-
-      {selectedCount > 0 ? (
-        <div className="pointer-events-none absolute bottom-6 left-1/2 z-50 -translate-x-1/2">
-          <div
-            role="group"
-            aria-label="Selection actions"
-            className="pointer-events-auto relative flex items-center gap-3 rounded-large border border-default surface-floating py-1.5 pr-1.5 pl-4 shadow-floating-medium"
-          >
-            <span className="whitespace-nowrap text-body-ui text-default">
-              {selectedCount} {selectedCount === 1 ? 'item' : 'items'} selected
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={actionsOpen}
-                className="inline-flex h-7 items-center rounded-medium bg-accent-emphasis px-2.5 text-body-ui font-medium text-on-emphasis"
-                onClick={() => setActionsOpen((open) => !open)}
-              >
-                Actions
-              </button>
-              <button
-                type="button"
-                className="inline-flex h-7 items-center rounded-medium px-2.5 text-body-ui font-medium text-default hover:bg-control-transparent-hover"
-                onClick={() => {
-                  setSelectedKeys(new Set());
-                  setActionsOpen(false);
-                }}
-              >
-                Clear
-              </button>
+      ) : !signedIn ? (
+        <GitHubSignInPrompt message={message} />
+      ) : (
+        <>
+          {groupErrors.length > 0 ? (
+            <div role="alert" className="mx-3 mt-2 flex flex-col gap-1 rounded-medium border border-default bg-default p-2 text-body-small text-danger">
+              {groupErrors.map(([group, groupMessage]) => (
+                <p key={group}>
+                  {myWorkGroupLabel(group)}: {groupMessage}
+                </p>
+              ))}
             </div>
-            {actionsOpen ? (
-              <div
-                role="menu"
-                className="absolute bottom-full left-0 mb-1 min-w-44 rounded-medium border border-default surface-floating py-1 shadow-floating-medium"
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="flex w-full items-center px-2 py-1.5 text-left text-body-ui text-default hover:bg-control-transparent-hover"
-                  onClick={() => void copyLinks()}
-                >
-                  Copy link
-                </button>
-              </div>
-            ) : null}
-            {copied ? (
-              <span role="status" className="whitespace-nowrap text-caption text-muted">
-                Copied
-              </span>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      <CreateIssueDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        repositories={repositories}
-        onCreated={(issue, repository) => {
-          navigate(`/issues/${issue.number}?repo=${encodeURIComponent(repository)}`);
-        }}
-      />
+          ) : null}
+          {actionError ? (
+            <p role="alert" className="mx-3 mt-2 text-body-small text-danger">
+              {actionError}
+            </p>
+          ) : null}
+          {filteredItems.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-1 px-4 py-10 text-center">
+              <p className="text-body-ui font-medium text-default">Nothing here</p>
+              <p className="text-body-small text-muted">
+                {items.length === 0
+                  ? 'No assigned issues, review requests, or open pull requests.'
+                  : 'No items match this filter.'}
+              </p>
+            </div>
+          ) : (
+            <MyWorkList items={filteredItems} grouped={grouped} onMarkRead={(item) => void handleMarkRead(item)} markingItemId={busyItemId} />
+          )}
+        </>
+      )}
     </div>
   );
 }

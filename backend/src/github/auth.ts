@@ -1,0 +1,479 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { deleteRecord, listRecords, readKv, upsertRecord } from '../db';
+import { DEFAULT_ACCOUNT_HOST, accountAvatarUrl, type Account } from '../../../shared/src/domain/accounts';
+
+export const ACCOUNTS_COLLECTION = 'accounts';
+const SETTINGS_VALUES_KEY = 'settings:values';
+const DEVICE_FLOW_SCOPES = 'repo read:user user:email read:org notifications';
+const GITHUB_API_VERSION = '2022-11-28';
+const USER_AGENT = 'CopilotDesktopReconstruction';
+
+export class GithubAuthError extends Error {
+  readonly code: string;
+  readonly status: number | undefined;
+
+  constructor(message: string, code: string, status?: number) {
+    super(message);
+    this.name = 'GithubAuthError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export interface StoredAccount {
+  id: string;
+  kind: 'github';
+  login: string;
+  name: string;
+  avatarUrl: string;
+  host: string;
+  email?: string;
+  token: string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+  isCurrentAppToken?: boolean;
+}
+
+export interface GithubIdentity {
+  login: string;
+  name: string;
+  avatarUrl: string;
+  email?: string;
+}
+
+export interface DeviceCodeGrant {
+  deviceCode: string;
+  userCode: string;
+  verificationUri: string;
+  expiresIn: number;
+  interval: number;
+}
+
+export type DeviceTokenPollResult =
+  | { status: 'pending'; interval?: number }
+  | { status: 'authorized'; token: string; scope?: string }
+  | { status: 'expired'; message: string }
+  | { status: 'error'; message: string };
+
+export function normalizeGithubHost(raw: unknown): string {
+  if (typeof raw !== 'string') return DEFAULT_ACCOUNT_HOST;
+  let value = raw.trim().toLowerCase();
+  value = value.replace(/^[a-z][a-z0-9+.-]*:\/\//, '');
+  value = value.replace(/[/?#].*$/, '');
+  return value.length > 0 ? value : DEFAULT_ACCOUNT_HOST;
+}
+
+export function githubApiBase(host: string): string {
+  if (host === 'github.com' || host === 'api.github.com') {
+    const override = process.env.GITHUB_API_BASE_URL?.trim();
+    return (override && override.length > 0 ? override : 'https://api.github.com').replace(/\/+$/, '');
+  }
+  if (host.endsWith('.ghe.com')) return `https://api.${host}`;
+  return `https://${host}/api/v3`;
+}
+
+export function githubWebBase(host: string): string {
+  if (host === 'github.com' || host === 'api.github.com') {
+    const override = process.env.GITHUB_WEB_BASE_URL?.trim();
+    return (override && override.length > 0 ? override : 'https://github.com').replace(/\/+$/, '');
+  }
+  return `https://${host}`;
+}
+
+function readSettingsValues(db: DatabaseSync): Record<string, unknown> {
+  const stored = readKv<Record<string, unknown> | null>(db, SETTINGS_VALUES_KEY, null);
+  if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return {};
+  return stored;
+}
+
+export function getOAuthClientId(db: DatabaseSync): string | null {
+  const fromEnv = process.env.GITHUB_OAUTH_CLIENT_ID?.trim();
+  if (fromEnv) return fromEnv;
+  const fromSettings = readSettingsValues(db)['github.oauthClientId'];
+  if (typeof fromSettings === 'string' && fromSettings.trim().length > 0) return fromSettings.trim();
+  return null;
+}
+
+function parseJsonBody(text: string): unknown {
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function describeGithubFailure(status: number, data: unknown, headers: Headers, host: string): GithubAuthError {
+  const body = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
+  const detail = typeof body.message === 'string' && body.message.length > 0 ? body.message : '';
+  if (status === 401) {
+    return new GithubAuthError(
+      'GitHub rejected the token (401 Unauthorized). Check that it is valid, not expired, and has the required scopes.',
+      'github_unauthorized',
+      status,
+    );
+  }
+  const remaining = headers.get('x-ratelimit-remaining');
+  const retryAfter = headers.get('retry-after');
+  if (status === 429 || (status === 403 && remaining === '0')) {
+    const reset = headers.get('x-ratelimit-reset');
+    const resetSeconds = reset ? Number(reset) : NaN;
+    const retryHint = Number.isFinite(resetSeconds)
+      ? ` Try again at ${new Date(resetSeconds * 1000).toISOString()}.`
+      : retryAfter
+        ? ` Try again in ${retryAfter} seconds.`
+        : '';
+    return new GithubAuthError(`GitHub rate limit exceeded for ${host}.${retryHint}`, 'github_rate_limited', status);
+  }
+  if (status === 403) {
+    return new GithubAuthError(
+      detail ? `GitHub denied access (403 Forbidden): ${detail}` : 'GitHub denied access (403 Forbidden). Check token scopes and organization permissions.',
+      'github_forbidden',
+      status,
+    );
+  }
+  if (status === 404) {
+    return new GithubAuthError(detail ? `GitHub resource not found (404): ${detail}` : 'GitHub resource not found (404).', 'github_not_found', status);
+  }
+  if (status === 422) {
+    return new GithubAuthError(detail ? `GitHub rejected the request (422): ${detail}` : 'GitHub rejected the request (422 Unprocessable Entity).', 'github_error', status);
+  }
+  return new GithubAuthError(detail ? `GitHub request failed (${status}): ${detail}` : `GitHub request failed (${status}).`, 'github_error', status);
+}
+
+async function githubFetch(
+  url: string,
+  init: RequestInit,
+  options: { host: string; allowStatus?: number[] },
+): Promise<{ status: number; data: unknown; headers: Headers }> {
+  let response: Response;
+  try {
+    response = await fetch(url, init);
+  } catch (caught) {
+    const message = caught instanceof Error ? caught.message : String(caught);
+    throw new GithubAuthError(`Could not reach GitHub (${options.host}): ${message}`, 'github_network_error');
+  }
+  const text = await response.text();
+  const data = parseJsonBody(text);
+  if (!response.ok && !(options.allowStatus ?? []).includes(response.status)) {
+    throw describeGithubFailure(response.status, data, response.headers, options.host);
+  }
+  return { status: response.status, data, headers: response.headers };
+}
+
+function githubJsonHeaders(token?: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': USER_AGENT,
+    'X-GitHub-Api-Version': GITHUB_API_VERSION,
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
+function coerceIdentity(data: unknown, host: string, fallbackEmail?: string): GithubIdentity {
+  const user = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
+  const login = typeof user.login === 'string' ? user.login.trim() : '';
+  if (!login) {
+    throw new GithubAuthError('GitHub did not return a user for this token.', 'github_error');
+  }
+  const rawName = typeof user.name === 'string' ? user.name.trim() : '';
+  const avatar = typeof user.avatar_url === 'string' && user.avatar_url.length > 0 ? user.avatar_url : accountAvatarUrl(login, host, 64);
+  const email = typeof user.email === 'string' && user.email.trim().length > 0 ? user.email.trim() : fallbackEmail;
+  return { login, name: rawName || login, avatarUrl: avatar, email };
+}
+
+async function fetchPrimaryEmail(host: string, token: string): Promise<string | undefined> {
+  try {
+    const { data } = await githubFetch(
+      `${githubApiBase(host)}/user/emails?per_page=100`,
+      { method: 'GET', headers: githubJsonHeaders(token) },
+      { host, allowStatus: [403, 404] },
+    );
+    if (!Array.isArray(data)) return undefined;
+    const emails = data.filter((entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null);
+    const primary = emails.find((entry) => entry.primary === true && typeof entry.email === 'string');
+    if (primary && typeof primary.email === 'string') return primary.email;
+    const verified = emails.find((entry) => entry.verified === true && typeof entry.email === 'string');
+    return verified && typeof verified.email === 'string' ? verified.email : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function githubApiRequest(host: string, token: string, path: string): Promise<unknown> {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const { data } = await githubFetch(
+    `${githubApiBase(host)}${normalizedPath}`,
+    { method: 'GET', headers: githubJsonHeaders(token) },
+    { host },
+  );
+  return data;
+}
+
+export async function verifyGithubToken(host: string, token: string): Promise<GithubIdentity> {
+  const { data } = await githubFetch(
+    `${githubApiBase(host)}/user`,
+    { method: 'GET', headers: githubJsonHeaders(token) },
+    { host },
+  );
+  const email = await fetchPrimaryEmail(host, token);
+  return coerceIdentity(data, host, email);
+}
+
+export async function startDeviceAuthorization(db: DatabaseSync, host: string): Promise<DeviceCodeGrant> {
+  const clientId = getOAuthClientId(db);
+  if (!clientId) {
+    throw new GithubAuthError(
+      'GitHub OAuth device flow is not configured. Set the github.oauthClientId setting or GITHUB_OAUTH_CLIENT_ID, or sign in with a personal access token instead.',
+      'github_oauth_not_configured',
+    );
+  }
+  const body = new URLSearchParams({ client_id: clientId, scope: DEVICE_FLOW_SCOPES });
+  const { data } = await githubFetch(
+    `${githubWebBase(host)}/login/device/code`,
+    {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': USER_AGENT },
+      body: body.toString(),
+    },
+    { host, allowStatus: [400, 422] },
+  );
+  const payload = typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : {};
+  if (typeof payload.error === 'string') {
+    const description = typeof payload.error_description === 'string' ? payload.error_description : payload.error;
+    throw new GithubAuthError(`GitHub device flow could not start: ${description}`, 'github_oauth_error');
+  }
+  const deviceCode = typeof payload.device_code === 'string' ? payload.device_code : '';
+  const userCode = typeof payload.user_code === 'string' ? payload.user_code : '';
+  const verificationUri = typeof payload.verification_uri === 'string' ? payload.verification_uri : '';
+  if (!deviceCode || !userCode || !verificationUri) {
+    throw new GithubAuthError('GitHub returned an incomplete device authorization response.', 'github_oauth_error');
+  }
+  const expiresIn = typeof payload.expires_in === 'number' && payload.expires_in > 0 ? payload.expires_in : 900;
+  const interval = typeof payload.interval === 'number' && payload.interval > 0 ? payload.interval : 5;
+  return { deviceCode, userCode, verificationUri, expiresIn, interval };
+}
+
+export async function pollDeviceAccessToken(db: DatabaseSync, host: string, deviceCode: string): Promise<DeviceTokenPollResult> {
+  const clientId = getOAuthClientId(db);
+  if (!clientId) {
+    return {
+      status: 'error',
+      message: 'GitHub OAuth device flow is not configured. Set the github.oauthClientId setting or GITHUB_OAUTH_CLIENT_ID.',
+    };
+  }
+  const body = new URLSearchParams({
+    client_id: clientId,
+    device_code: deviceCode,
+    grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
+  });
+  let response: Response;
+  try {
+    response = await fetch(`${githubWebBase(host)}/login/oauth/access_token`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': USER_AGENT },
+      body: body.toString(),
+    });
+  } catch (caught) {
+    const message = caught instanceof Error ? caught.message : String(caught);
+    return { status: 'error', message: `Could not reach GitHub (${host}): ${message}` };
+  }
+  const text = await response.text();
+  const parsed = parseJsonBody(text);
+  const payload = typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
+  const accessToken = typeof payload.access_token === 'string' ? payload.access_token : '';
+  if (accessToken) {
+    return { status: 'authorized', token: accessToken, scope: typeof payload.scope === 'string' ? payload.scope : undefined };
+  }
+  const error = typeof payload.error === 'string' ? payload.error : '';
+  const description = typeof payload.error_description === 'string' ? payload.error_description : '';
+  if (error === 'authorization_pending') return { status: 'pending' };
+  if (error === 'slow_down') {
+    const interval = typeof payload.interval === 'number' && payload.interval > 0 ? payload.interval : undefined;
+    return { status: 'pending', interval };
+  }
+  if (error === 'expired_token') {
+    return { status: 'expired', message: 'The device code expired. Start sign-in again to get a new code.' };
+  }
+  if (error === 'access_denied') {
+    return { status: 'error', message: 'GitHub authorization was denied. Try again and approve the request in your browser.' };
+  }
+  if (error === 'device_flow_disabled') {
+    return { status: 'error', message: 'Device flow is disabled for this GitHub OAuth app. Sign in with a personal access token instead.' };
+  }
+  if (error) {
+    return { status: 'error', message: description || `GitHub authorization failed: ${error}` };
+  }
+  if (!response.ok) {
+    return { status: 'error', message: description || `GitHub authorization failed (${response.status}).` };
+  }
+  return { status: 'error', message: 'GitHub returned an unexpected token response.' };
+}
+
+function isStoredAccount(value: unknown): value is StoredAccount {
+  if (typeof value !== 'object' || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.id === 'string' &&
+    record.kind === 'github' &&
+    typeof record.login === 'string' &&
+    record.login.length > 0 &&
+    typeof record.host === 'string' &&
+    typeof record.token === 'string' &&
+    record.token.length > 0
+  );
+}
+
+export function loadStoredAccounts(db: DatabaseSync): StoredAccount[] {
+  const rows = listRecords<unknown>(db, ACCOUNTS_COLLECTION);
+  const accounts: StoredAccount[] = [];
+  for (const row of rows) {
+    if (isStoredAccount(row)) {
+      accounts.push({
+        ...row,
+        name: typeof row.name === 'string' && row.name.length > 0 ? row.name : row.login,
+        avatarUrl: typeof row.avatarUrl === 'string' ? row.avatarUrl : accountAvatarUrl(row.login, row.host, 64),
+        isDefault: row.isDefault === true,
+      });
+      continue;
+    }
+    const legacyId = typeof row === 'object' && row !== null ? (row as Record<string, unknown>).id : undefined;
+    if (typeof legacyId === 'string' && legacyId.length > 0) deleteRecord(db, ACCOUNTS_COLLECTION, legacyId);
+  }
+  return accounts.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+function saveStoredAccount(db: DatabaseSync, account: StoredAccount): void {
+  upsertRecord(db, ACCOUNTS_COLLECTION, account.id, account);
+}
+
+function ensureSingleDefault(db: DatabaseSync, accounts: StoredAccount[]): StoredAccount[] {
+  if (accounts.length === 0) return accounts;
+  const defaultIndex = accounts.findIndex((account) => account.isDefault);
+  if (defaultIndex < 0) {
+    const next = accounts.map((account, index) => (index === 0 ? { ...account, isDefault: true } : account));
+    saveStoredAccount(db, next[0]);
+    return next;
+  }
+  let changed = false;
+  const next = accounts.map((account, index) => {
+    if (account.isDefault && index !== defaultIndex) {
+      changed = true;
+      const updated = { ...account, isDefault: false };
+      saveStoredAccount(db, updated);
+      return updated;
+    }
+    return account;
+  });
+  return changed ? next : accounts;
+}
+
+export function toPublicAccount(record: StoredAccount): Account {
+  const { token: _token, ...rest } = record;
+  return { ...rest, hasToken: record.token.trim().length > 0 };
+}
+
+export function publicAccounts(db: DatabaseSync): Account[] {
+  return loadStoredAccounts(db).map(toPublicAccount);
+}
+
+export function findStoredAccount(db: DatabaseSync, accountId: string): StoredAccount | undefined {
+  return loadStoredAccounts(db).find((account) => account.id === accountId);
+}
+
+export function getActiveStoredAccount(db: DatabaseSync): StoredAccount | undefined {
+  const accounts = loadStoredAccounts(db);
+  return accounts.find((account) => account.isDefault) ?? accounts[0];
+}
+
+export function upsertAccountFromIdentity(
+  db: DatabaseSync,
+  rawHost: string,
+  token: string,
+  identity: GithubIdentity,
+): StoredAccount {
+  const host = normalizeGithubHost(rawHost);
+  const accounts = loadStoredAccounts(db);
+  const now = new Date().toISOString();
+  const existingIndex = accounts.findIndex(
+    (account) => account.host.toLowerCase() === host && account.login.toLowerCase() === identity.login.toLowerCase(),
+  );
+  let record: StoredAccount;
+  if (existingIndex >= 0) {
+    record = {
+      ...accounts[existingIndex],
+      login: identity.login,
+      name: identity.name,
+      avatarUrl: identity.avatarUrl,
+      email: identity.email ?? accounts[existingIndex].email,
+      token,
+      updatedAt: now,
+    };
+    accounts[existingIndex] = record;
+  } else {
+    record = {
+      id: `acct_${randomUUID()}`,
+      kind: 'github',
+      login: identity.login,
+      name: identity.name,
+      avatarUrl: identity.avatarUrl,
+      host,
+      email: identity.email,
+      token,
+      isDefault: accounts.length === 0,
+      createdAt: now,
+      updatedAt: now,
+      isCurrentAppToken: true,
+    };
+    accounts.push(record);
+  }
+  saveStoredAccount(db, record);
+  ensureSingleDefault(db, accounts);
+  return record;
+}
+
+export function setDefaultStoredAccount(db: DatabaseSync, accountId: string): StoredAccount[] {
+  const accounts = loadStoredAccounts(db);
+  const target = accounts.find((account) => account.id === accountId);
+  if (!target) {
+    const error = new Error(`Account not found: ${accountId}`) as Error & { code?: string };
+    error.code = 'not_found';
+    throw error;
+  }
+  const next = accounts.map((account) => {
+    const isDefault = account.id === accountId;
+    if (account.isDefault === isDefault) return account;
+    const updated = { ...account, isDefault };
+    saveStoredAccount(db, updated);
+    return updated;
+  });
+  return next;
+}
+
+export function removeStoredAccount(db: DatabaseSync, accountId: string): { found: boolean; remaining: StoredAccount[] } {
+  const accounts = loadStoredAccounts(db);
+  if (!accounts.some((account) => account.id === accountId)) return { found: false, remaining: accounts };
+  deleteRecord(db, ACCOUNTS_COLLECTION, accountId);
+  const remaining = accounts.filter((account) => account.id !== accountId);
+  return { found: true, remaining: ensureSingleDefault(db, remaining) };
+}
+
+export function clearStoredAccounts(db: DatabaseSync): void {
+  for (const account of loadStoredAccounts(db)) deleteRecord(db, ACCOUNTS_COLLECTION, account.id);
+}
+
+export function updateStoredAccountProfile(db: DatabaseSync, account: StoredAccount, identity: GithubIdentity): StoredAccount {
+  const updated: StoredAccount = {
+    ...account,
+    login: identity.login,
+    name: identity.name,
+    avatarUrl: identity.avatarUrl,
+    email: identity.email ?? account.email,
+    updatedAt: new Date().toISOString(),
+  };
+  saveStoredAccount(db, updated);
+  return updated;
+}

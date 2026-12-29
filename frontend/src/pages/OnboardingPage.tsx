@@ -2,8 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { wsInvoke } from '@/protocol/client';
-import { accountStore, bindAccountEvents, requestAccountsList, requestAccountLogin, requestCancelLogin, useAccountStore } from '@/stores/accountStore';
-import { AccountDeviceCodeView } from '@/features/auth/AccountDeviceCodeView';
+import {
+  accountStore,
+  bindAccountEvents,
+  requestAccountsList,
+  requestCancelLogin,
+  requestLogoutGithub,
+  useAccountStore,
+} from '@/stores/accountStore';
+import { SignIn } from '@/features/auth/SignIn';
 import { Button } from '@/features/auth/Button';
 import { ArrowUpRightIcon, CheckIcon, FolderIcon, SpinnerIcon } from '@/features/auth/icons';
 import { InvalidProtocolError, InvalidUrlError, isGitHubComAddress, validateEnterpriseCloudUrl } from '@/features/auth/enterpriseUrl';
@@ -23,15 +30,8 @@ type OnboardingStep =
 
 const VALID_STEPS: OnboardingStep[] = ['welcome', 'enterprise', 'authorize', 'repositories', 'health-check', 'missing-features'];
 
-const SAMPLE_REPOSITORIES = [
-  { fullName: 'github-samples/hello-world', description: 'A sample repository to get started with GitHub Copilot.', language: 'TypeScript' },
-  { fullName: 'github-samples/todo-app', description: 'A small web application for trying out agent sessions.', language: 'JavaScript' },
-  { fullName: 'github-samples/notes', description: 'A simple workspace for exploring Copilot.', language: 'Markdown' },
-];
-
-function resolveInitialStep(queryStep: string | null, accountsLoaded: boolean, accounts: Account[]): OnboardingStep {
+function resolveInitialStep(queryStep: string | null): OnboardingStep {
   if (queryStep && (VALID_STEPS as string[]).includes(queryStep)) return queryStep as OnboardingStep;
-  if (accountsLoaded && accounts.length > 0) return 'welcome';
   return 'welcome';
 }
 
@@ -39,14 +39,7 @@ export default function OnboardingPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const accounts = useAccountStore((state) => state.accounts);
-  const accountsLoaded = useAccountStore((state) => state.accountsLoaded);
-  const isAuthenticated = useAccountStore((state) => state.isAuthenticated);
-  const user = useAccountStore((state) => state.user);
-  const userCode = useAccountStore((state) => state.userCode);
-  const verificationUri = useAccountStore((state) => state.verificationUri);
-  const authError = useAccountStore((state) => state.authError);
-  const isAuthenticating = useAccountStore((state) => state.isAuthenticating);
-  const [step, setStep] = useState<OnboardingStep>(() => resolveInitialStep(searchParams.get('step'), accountsLoaded, accounts));
+  const [step, setStep] = useState<OnboardingStep>(() => resolveInitialStep(searchParams.get('step')));
   const [headlineRevealed, setHeadlineRevealed] = useState(false);
   const [authorized, setAuthorized] = useState(false);
   const [pendingHost, setPendingHost] = useState<string | null>(null);
@@ -58,17 +51,9 @@ export default function OnboardingPage() {
     return unbind;
   }, []);
 
-  useEffect(() => {
-    if (isAuthenticated && !isAuthenticating) setAuthorized(true);
-  }, [isAuthenticated, isAuthenticating]);
-
-  const finishOnboarding = useCallback(
-    (replace = false) => {
-      setStep('complete');
-      void replace;
-    },
-    [],
-  );
+  const finishOnboarding = useCallback(() => {
+    setStep('complete');
+  }, []);
 
   useEffect(() => {
     if (step !== 'complete') return;
@@ -79,22 +64,14 @@ export default function OnboardingPage() {
     return () => clearTimeout(timer);
   }, [step, navigate]);
 
-  const goTo = useCallback((next: OnboardingStep, replace = false) => {
-    previousStepRef.current = step;
-    setStep(next);
-    void replace;
-  }, [step]);
-
-  const beginSignIn = useCallback(async (kind: string, host?: string) => {
-    setAuthorized(false);
-    accountStore.getState().clearAuthFlow();
-    accountStore.getState().startAccountAuthenticating(undefined, null);
-    try {
-      await requestAccountLogin(kind, host);
-    } catch (error) {
-      accountStore.getState().setAuthError(error instanceof Error ? error.message : String(error));
-    }
-  }, []);
+  const goTo = useCallback(
+    (next: OnboardingStep, replace = false) => {
+      previousStepRef.current = step;
+      setStep(next);
+      void replace;
+    },
+    [step],
+  );
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -108,7 +85,9 @@ export default function OnboardingPage() {
       if ((event.metaKey || event.ctrlKey) && event.key === 'd') {
         event.preventDefault();
         event.stopImmediatePropagation();
-        void beginSignIn('github').then(() => setStep('authorize'));
+        setPendingHost(null);
+        setAuthorized(false);
+        setStep('authorize');
         return;
       }
       if ((event.metaKey || event.ctrlKey) && event.key === 'e') {
@@ -119,7 +98,7 @@ export default function OnboardingPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [navigate, beginSignIn]);
+  }, [navigate]);
 
   const cancelSignIn = () => {
     void requestCancelLogin().catch(() => {});
@@ -162,20 +141,19 @@ export default function OnboardingPage() {
             {step === 'welcome' && (
               <WelcomeStep
                 account={githubAccount}
-                onContinue={() => {
-                  accountStore.getState().clearAuthFlow();
-                  goTo('repositories');
-                }}
                 onContinueAsUser={() => {
                   accountStore.getState().clearAuthFlow();
                   goTo('repositories');
                 }}
+                onSignIn={() => {
+                  accountStore.getState().clearAuthFlow();
+                  setPendingHost(null);
+                  setAuthorized(false);
+                  goTo('authorize');
+                }}
                 onEnterpriseSignIn={() => goTo('enterprise')}
                 onHeadlineRevealed={() => setHeadlineRevealed(true)}
                 headlineRevealed={headlineRevealed}
-                onStartSignIn={(kind) => {
-                  void beginSignIn(kind).then(() => goTo('authorize'));
-                }}
               />
             )}
             {step === 'enterprise' && (
@@ -184,37 +162,39 @@ export default function OnboardingPage() {
                 onHeadlineRevealed={() => setHeadlineRevealed(true)}
                 onStartDeviceAuth={(host) => {
                   setPendingHost(host);
-                  void beginSignIn('github', host).then(() => goTo('authorize'));
+                  setAuthorized(false);
+                  goTo('authorize');
                 }}
               />
             )}
             {step === 'authorize' && (
               <AuthorizeStep
-                deviceCode={userCode ?? undefined}
-                verificationUri={verificationUri ?? undefined}
+                host={pendingHost ?? undefined}
                 hostLabel={pendingHost ?? 'GitHub.com'}
-                error={authError}
+                isSignedIn={Boolean(githubAccount)}
                 authorized={authorized}
                 onCancel={cancelSignIn}
                 onContinue={() => {
                   accountStore.getState().clearAuthFlow();
                   goTo('repositories');
                 }}
-                onRetry={() => {
-                  void beginSignIn('github', pendingHost ?? undefined);
-                }}
-                onOpenBrowser={() => {
-                  if (verificationUri) window.open(verificationUri, '_blank', 'noopener,noreferrer');
+                onSignedIn={() => {
+                  setAuthorized(true);
+                  accountStore.getState().clearAuthFlow();
+                  goTo('repositories');
                 }}
               />
             )}
             {step === 'repositories' && (
               <RepositoriesStep
+                isSignedIn={Boolean(githubAccount)}
                 onContinue={() => finishOnboarding()}
                 onSkip={() => finishOnboarding()}
                 onRunHealthCheck={() => goTo('health-check')}
                 onUseDifferentAccount={() => {
-                  void beginSignIn('github').then(() => goTo('authorize'));
+                  setPendingHost(null);
+                  setAuthorized(false);
+                  goTo('authorize');
                 }}
                 onHeadlineRevealed={() => setHeadlineRevealed(true)}
               />
@@ -226,17 +206,15 @@ export default function OnboardingPage() {
                 }}
                 onContinue={() => finishOnboarding()}
                 onHeadlineRevealed={() => setHeadlineRevealed(true)}
-                hasGitHubAccount={Boolean(githubAccount)}
               />
             )}
             {step === 'missing-features' && (
               <MissingFeaturesStep
                 onOpenSettings={() => navigate('/settings')}
                 onSignOut={() => {
-                  void wsInvoke(ACCOUNT_COMMANDS.logoutGithub, {}, { queueIfDisconnected: false }).then(() => {
-                    accountStore.getState().reset();
-                    setStep('welcome');
-                  });
+                  void requestLogoutGithub()
+                    .catch(() => {})
+                    .finally(() => setStep('welcome'));
                 }}
                 onHeadlineRevealed={() => setHeadlineRevealed(true)}
               />
@@ -253,18 +231,16 @@ const BUTTON_MOBILE_CLASS =
 
 function WelcomeStep({
   account,
-  onContinue,
   onContinueAsUser,
+  onSignIn,
   onEnterpriseSignIn,
-  onStartSignIn,
   onHeadlineRevealed,
   headlineRevealed,
 }: {
   account: Account | undefined;
-  onContinue: () => void;
   onContinueAsUser: () => void;
+  onSignIn: () => void;
   onEnterpriseSignIn: () => void;
-  onStartSignIn: (kind: string) => void;
   onHeadlineRevealed: () => void;
   headlineRevealed: boolean;
 }) {
@@ -275,8 +251,8 @@ function WelcomeStep({
   ];
   const isSignedIn = Boolean(account);
   const note = isSignedIn
-    ? 'Signing in with a different account opens your default browser.'
-    : 'Sign-in opens your default browser.';
+    ? 'Signing in with a different account uses a device code or personal access token.'
+    : 'Sign in with a device code in your browser or a personal access token.';
 
   return (
     <div className="flex flex-col gap-4 md:gap-6 max-w-[654px]">
@@ -307,9 +283,9 @@ function WelcomeStep({
               <Button
                 variant="default"
                 size="large"
-                onClick={onContinue}
+                onClick={onSignIn}
                 className={BUTTON_MOBILE_CLASS}
-                aria-label={`Use a different account, Mod + d. Opens in a new browser tab.`}
+                aria-label="Use a different account, Mod + d."
                 aria-describedby={descriptionId}
                 trailingVisual={<ArrowUpRightIcon size={16} />}
               >
@@ -332,9 +308,9 @@ function WelcomeStep({
             <Button
               variant="primary"
               size="large"
-              onClick={() => onStartSignIn('github')}
+              onClick={onSignIn}
               className={BUTTON_MOBILE_CLASS}
-              aria-label="Sign in to GitHub. Opens in a new browser tab."
+              aria-label="Sign in to GitHub"
               aria-describedby={descriptionId}
               trailingVisual={<ArrowUpRightIcon size={16} />}
             >
@@ -352,7 +328,7 @@ function WelcomeStep({
           </div>
         )}
         <p id={descriptionId} className="text-body-ui text-muted">
-          {note} Authorize the app there, then return here to continue.
+          {note}
         </p>
       </div>
     </div>
@@ -475,29 +451,25 @@ function EnterpriseStep({
 }
 
 function AuthorizeStep({
-  deviceCode,
-  verificationUri,
+  host,
   hostLabel,
-  error,
+  isSignedIn,
   authorized,
   onCancel,
   onContinue,
-  onRetry,
-  onOpenBrowser,
+  onSignedIn,
 }: {
-  deviceCode: string | undefined;
-  verificationUri: string | undefined;
+  host: string | undefined;
   hostLabel: string;
-  error: string | null;
+  isSignedIn: boolean;
   authorized: boolean;
   onCancel: () => void;
   onContinue: () => void;
-  onRetry: () => void;
-  onOpenBrowser: () => void;
+  onSignedIn: () => void;
 }) {
   const headlineSegments = [
-    { text: 'Sign-in opens your default browser.', className: 'text-default font-medium' },
-    { text: ' Authorize the app there, then return here to continue.', className: 'text-muted' },
+    { text: 'Sign in to GitHub.', className: 'text-default font-medium' },
+    { text: ` Authorize for ${hostLabel} with a device code or a personal access token.`, className: 'text-muted' },
   ];
   return (
     <div className="flex flex-col gap-5">
@@ -509,45 +481,59 @@ function AuthorizeStep({
           {headlineSegments}
         </WordReveal>
       </p>
-      {error ? (
-        <div role="alert" className="rounded-medium border border-danger px-3 py-2 text-body-small text-danger">
-          <p data-selectable="true">Authorization error: {error}</p>
-          <Button variant="primary" size="small" onClick={onRetry}>
-            Try again
-          </Button>
-        </div>
-      ) : (
-        <AccountDeviceCodeView
-          deviceCode={deviceCode}
-          verificationUri={verificationUri}
-          hostLabel={hostLabel}
-          onRetry={onRetry}
-        />
-      )}
+      <SignIn host={host} onSignedIn={onSignedIn} />
       <div className="flex items-center gap-2">
-        <Button variant="primary" size="large" onClick={onContinue} disabled={!authorized}>
+        <Button variant="primary" size="large" onClick={onContinue} disabled={!(authorized || isSignedIn)}>
           Continue
         </Button>
         <Button variant="default" size="large" onClick={onCancel}>
           Cancel
         </Button>
-        {verificationUri && (
-          <Button variant="invisible" size="large" onClick={onOpenBrowser}>
-            Open browser
-          </Button>
-        )}
       </div>
     </div>
   );
 }
 
+interface RepositoryRow {
+  fullName: string;
+  description: string;
+  language: string;
+  isPrivate: boolean;
+}
+
+function parseRepositoryRows(result: unknown): RepositoryRow[] {
+  const list = Array.isArray(result)
+    ? result
+    : typeof result === 'object' && result !== null && Array.isArray((result as Record<string, unknown>).repositories)
+      ? ((result as Record<string, unknown>).repositories as unknown[])
+      : [];
+  const rows: RepositoryRow[] = [];
+  for (const item of list) {
+    if (typeof item !== 'object' || item === null) continue;
+    const raw = item as Record<string, unknown>;
+    const name = typeof raw.name === 'string' ? raw.name : '';
+    const owner = typeof raw.owner === 'string' ? raw.owner : '';
+    const fullName = typeof raw.fullName === 'string' ? raw.fullName : owner && name ? `${owner}/${name}` : name;
+    if (!fullName) continue;
+    rows.push({
+      fullName,
+      description: typeof raw.description === 'string' ? raw.description : '',
+      language: typeof raw.language === 'string' ? raw.language : '',
+      isPrivate: raw.isPrivate === true,
+    });
+  }
+  return rows;
+}
+
 function RepositoriesStep({
+  isSignedIn,
   onContinue,
   onSkip,
   onRunHealthCheck,
   onUseDifferentAccount,
   onHeadlineRevealed,
 }: {
+  isSignedIn: boolean;
   onContinue: () => void;
   onSkip: () => void;
   onRunHealthCheck: () => void;
@@ -555,11 +541,26 @@ function RepositoriesStep({
   onHeadlineRevealed: () => void;
 }) {
   const [cloneLocation, setCloneLocation] = useState('~/Copilot');
-  const [selectedSamples, setSelectedSamples] = useState<Set<string>>(() => new Set());
+  const [repositories, setRepositories] = useState<RepositoryRow[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [showSamples, setShowSamples] = useState(true);
-  const [locating, setLocating] = useState(false);
+  const [loadingRepos, setLoadingRepos] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+
+  const loadRepositories = useCallback(async () => {
+    setLoadingRepos(true);
+    setError(null);
+    try {
+      const result = await wsInvoke<unknown>('list_repositories', {}, { queueIfDisconnected: false });
+      setRepositories(parseRepositoryRows(result));
+    } catch (caught) {
+      setRepositories([]);
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setLoadingRepos(false);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -575,12 +576,16 @@ function RepositoriesStep({
   }, []);
 
   useEffect(() => {
+    void loadRepositories();
+  }, [loadRepositories]);
+
+  useEffect(() => {
     const timer = setTimeout(onHeadlineRevealed, 900);
     return () => clearTimeout(timer);
   }, [onHeadlineRevealed]);
 
-  const toggleSample = (fullName: string) => {
-    setSelectedSamples((current) => {
+  const toggleRepository = (fullName: string) => {
+    setSelected((current) => {
       const next = new Set(current);
       if (next.has(fullName)) next.delete(fullName);
       else next.add(fullName);
@@ -605,12 +610,15 @@ function RepositoriesStep({
     { text: ' Clone new or select already cloned repositories.', className: 'text-muted' },
   ];
 
-  const resultAnnouncement =
-    SAMPLE_REPOSITORIES.length === 0
-      ? 'No repository suggestions shown.'
-      : SAMPLE_REPOSITORIES.length === 1
-        ? 'Sample repositories available.'
-        : `${SAMPLE_REPOSITORIES.length} sample repositories`;
+  const resultAnnouncement = loadingRepos
+    ? 'Loading repositories…'
+    : error
+      ? 'Could not load repositories.'
+      : repositories.length === 0
+        ? 'No repositories found.'
+        : repositories.length === 1
+          ? '1 repository available.'
+          : `${repositories.length} repositories available.`;
 
   return (
     <div className="grid gap-8 md:grid-cols-2">
@@ -629,45 +637,61 @@ function RepositoriesStep({
             Change
           </Button>
         </div>
-        {showSamples && (
-          <div className="flex flex-col gap-2 opacity-0 animate-onboarding-cta-reveal [animation-delay:200ms]">
-            <div className="text-body-small text-muted">
-              <span>{resultAnnouncement}</span>
+        <div className="flex flex-col gap-2 opacity-0 animate-onboarding-cta-reveal [animation-delay:200ms]">
+          <div className="text-body-small text-muted">
+            <span>{resultAnnouncement}</span>
+          </div>
+          {loadingRepos && (
+            <div className="flex items-center gap-2 text-body-small text-muted">
+              <SpinnerIcon size={16} className="shrink-0" />
+              <span>Loading repositories from GitHub…</span>
             </div>
-            <ul role="list" className="flex flex-col gap-1">
-              {SAMPLE_REPOSITORIES.map((repo) => {
-                const checked = selectedSamples.has(repo.fullName);
+          )}
+          {!loadingRepos && error && (
+            <div role="alert" className="flex items-center gap-2 text-body-small text-danger">
+              <span data-selectable="true">{error}</span>
+              <button type="button" onClick={() => void loadRepositories()} className="show-underlines-target cursor-pointer hover:underline">
+                Retry
+              </button>
+            </div>
+          )}
+          {!loadingRepos && !error && repositories.length === 0 && (
+            <div className="rounded-medium border border-muted px-3 py-3 text-body-small text-muted">
+              {isSignedIn
+                ? 'No repositories were returned for your GitHub account.'
+                : 'Sign in to GitHub to load your repositories.'}
+            </div>
+          )}
+          {!loadingRepos && !error && repositories.length > 0 && (
+            <ul role="list" className="flex max-h-[320px] flex-col gap-1 overflow-y-auto">
+              {repositories.map((repo) => {
+                const checked = selected.has(repo.fullName);
                 return (
                   <li key={repo.fullName}>
                     <button
                       type="button"
                       role="checkbox"
                       aria-checked={checked}
-                      onClick={() => toggleSample(repo.fullName)}
+                      onClick={() => toggleRepository(repo.fullName)}
                       className="flex w-full items-start gap-2.5 rounded-medium border border-muted px-3 py-2 text-left hover:bg-neutral-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
                     >
                       <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-small border border-default">
                         {checked && <CheckIcon size={12} />}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-body-ui font-medium text-default">{repo.fullName}</span>
-                        <span className="block text-body-small text-muted">{repo.description}</span>
+                        <span className="block truncate text-body-ui font-medium text-default">
+                          {repo.fullName}
+                          {repo.isPrivate ? ' · Private' : ''}
+                        </span>
+                        {repo.description && <span className="block text-body-small text-muted">{repo.description}</span>}
                       </span>
                     </button>
                   </li>
                 );
               })}
             </ul>
-          </div>
-        )}
-        {error && (
-          <div role="alert" className="flex items-center gap-2 text-body-small text-danger">
-            <span>{error}</span>
-            <button type="button" onClick={() => setError(null)} className="show-underlines-target cursor-pointer hover:underline">
-              Retry
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       <div className="min-w-0 flex flex-col gap-6 lg:gap-8 lg:pt-2 md:col-start-1 md:row-start-1">
         <p
@@ -681,12 +705,15 @@ function RepositoriesStep({
         <div className="flex flex-col gap-3">
           <button
             type="button"
-            onClick={() => setPickerOpen((open) => !open)}
+            onClick={() => {
+              setPickerOpen((open) => !open);
+              if (!pickerOpen) void loadRepositories();
+            }}
             className="flex w-full items-center justify-between gap-3 rounded-medium border border-default px-4 py-3 text-left hover:bg-neutral-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
           >
             <span>
               <span className="block text-body-ui font-medium text-default">Browse GitHub...</span>
-              <span className="block text-body-small text-muted">Start with an example, or find your own repository on GitHub.</span>
+              <span className="block text-body-small text-muted">Find your own repositories on GitHub.</span>
             </span>
             <ArrowUpRightIcon size={16} />
           </button>
@@ -694,15 +721,6 @@ function RepositoriesStep({
             <div className="rounded-medium border border-muted p-3 text-body-small text-muted">
               <p>{resultAnnouncement}</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                {!showSamples && (
-                  <button
-                    type="button"
-                    onClick={() => setShowSamples(true)}
-                    className="show-underlines-target cursor-pointer text-default hover:underline"
-                  >
-                    Show sample repositories
-                  </button>
-                )}
                 <span>·</span>
                 <button
                   type="button"
@@ -741,32 +759,42 @@ function HealthCheckStep({
   onBack,
   onContinue,
   onHeadlineRevealed,
-  hasGitHubAccount,
 }: {
   onBack: () => void;
   onContinue: () => void;
   onHeadlineRevealed: () => void;
-  hasGitHubAccount: boolean;
 }) {
+  const accounts = useAccountStore((state) => state.accounts);
   const [checking, setChecking] = useState(true);
   const [checked, setChecked] = useState(false);
+  const [checkError, setCheckError] = useState<string | null>(null);
   const headlineSegments = [
     { text: 'Running a quick', className: 'text-default font-medium' },
     { text: ' health check.', className: 'text-muted' },
   ];
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setChecking(false);
+  const runCheck = useCallback(async () => {
+    setChecking(true);
+    setCheckError(null);
+    try {
+      await requestAccountsList();
       setChecked(true);
-    }, 600);
-    return () => clearTimeout(timer);
+    } catch (caught) {
+      setCheckError(caught instanceof Error ? caught.message : String(caught));
+      setChecked(true);
+    } finally {
+      setChecking(false);
+    }
   }, []);
 
+  useEffect(() => {
+    void runCheck();
+  }, [runCheck]);
+
+  const defaultAccount = pickDefaultGitHubAccount(accounts);
   const rows = [
-    { label: 'GitHub auth', value: hasGitHubAccount ? 'Signed in' : 'Not signed in' },
-    { label: 'Copilot Runtime', value: 'Running' },
-    { label: 'Version', value: 'Unknown version' },
+    { label: 'GitHub auth', value: defaultAccount ? `Signed in as @${defaultAccount.login}` : 'Not signed in' },
+    { label: 'Backend connection', value: checkError ? `Error: ${checkError}` : 'Connected' },
   ];
 
   return (
@@ -782,7 +810,7 @@ function HealthCheckStep({
       {checking ? (
         <div className="flex items-center gap-2 text-muted text-body-small">
           <SpinnerIcon size={16} className="shrink-0" />
-          <span>Running a quick health check.</span>
+          <span>Checking GitHub authorization and backend connection.</span>
         </div>
       ) : (
         <>
@@ -794,7 +822,8 @@ function HealthCheckStep({
               </div>
             ))}
           </dl>
-          {!hasGitHubAccount && <p className="text-body-small text-attention">Some health checks need attention.</p>}
+          {!defaultAccount && <p className="text-body-small text-attention">Sign in to GitHub to enable repositories, pull requests, and issues.</p>}
+          {checkError && <p className="text-body-small text-danger">Could not reach the backend: {checkError}</p>}
         </>
       )}
       <div className="flex flex-wrap items-center gap-2">
@@ -804,18 +833,7 @@ function HealthCheckStep({
         <Button variant="default" size="large" onClick={onBack}>
           Back
         </Button>
-        <Button
-          variant="invisible"
-          size="large"
-          onClick={() => {
-            setChecking(true);
-            setChecked(false);
-            setTimeout(() => {
-              setChecking(false);
-              setChecked(true);
-            }, 600);
-          }}
-        >
+        <Button variant="invisible" size="large" onClick={() => void runCheck()}>
           {checked ? 'Check again' : 'Run health check'}
         </Button>
       </div>

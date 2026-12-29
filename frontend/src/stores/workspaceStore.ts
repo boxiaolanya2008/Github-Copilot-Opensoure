@@ -8,13 +8,18 @@ import {
   WORKSPACE_RIGHT_PANEL_MIN_RATIO,
   WORKSPACE_TAB_LABELS,
   isArchivedWorkspace,
-  type WorkspaceChangedFile,
+  type WorkspaceBranchInfo,
+  type WorkspaceChangesResult,
   type WorkspaceChangesSnapshot,
-  type WorkspaceDiskUsage,
+  type WorkspaceCommitResult,
+  type WorkspaceLayout,
+  type WorkspaceListFilesResult,
+  type WorkspacePickDirectoryResult,
+  type WorkspaceReadFileResult,
+  type WorkspaceSearchResult,
   type WorkspaceSummary,
   type WorkspaceTab,
   type WorkspaceTabKind,
-  type WorkspaceType,
 } from '@shared/domain/workspaces';
 
 export type WorkspaceLifecycleFilter = 'all' | 'active' | 'archived';
@@ -30,10 +35,8 @@ export interface WorkspaceState {
   activeTabByWorkspace: Record<string, string>;
   isRightPanelOpen: boolean;
   splitRatio: number;
-  changesByWorkspace: Record<string, WorkspaceChangesSnapshot>;
-  filePathsByWorkspace: Record<string, string[]>;
-  directoriesByWorkspace: Record<string, string[]>;
-  diskUsageByWorkspace: Record<string, WorkspaceDiskUsage>;
+  changesByWorkspace: Record<string, WorkspaceChangesSnapshot | undefined>;
+  isGitByWorkspace: Record<string, boolean>;
   hoverPreviewWorkspaceId: string | null;
   searchQuery: string;
   lifecycleFilter: WorkspaceLifecycleFilter;
@@ -52,9 +55,7 @@ const initialState: WorkspaceState = {
   isRightPanelOpen: true,
   splitRatio: WORKSPACE_DEFAULT_SPLIT_RATIO,
   changesByWorkspace: {},
-  filePathsByWorkspace: {},
-  directoriesByWorkspace: {},
-  diskUsageByWorkspace: {},
+  isGitByWorkspace: {},
   hoverPreviewWorkspaceId: null,
   searchQuery: '',
   lifecycleFilter: 'all',
@@ -63,8 +64,13 @@ const initialState: WorkspaceState = {
 
 export const workspaceStore = createStore<WorkspaceState>(initialState, 'workspaceStore');
 
+export function workspaceErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) return error.message;
+  return 'Try again.';
+}
+
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Try again.';
+  return workspaceErrorMessage(error);
 }
 
 function createTab(kind: WorkspaceTabKind): WorkspaceTab {
@@ -72,15 +78,14 @@ function createTab(kind: WorkspaceTabKind): WorkspaceTab {
     id: kind,
     kind,
     label: WORKSPACE_TAB_LABELS[kind],
-    closeable: kind !== 'chat' && kind !== 'changes' && kind !== 'pr',
-    pinned: kind === 'chat' || kind === 'changes' || kind === 'pr',
+    closeable: kind !== 'files' && kind !== 'changes' && kind !== 'terminal',
+    pinned: true,
   };
 }
 
 export function createDefaultTabs(workspace: WorkspaceSummary): WorkspaceTab[] {
-  const tabs: WorkspaceTab[] = [createTab('changes'), createTab('terminal')];
+  const tabs: WorkspaceTab[] = [createTab('files'), createTab('changes'), createTab('terminal')];
   if (workspace.pullRequest) tabs.push(createTab('pr'));
-  tabs.push(createTab('files'));
   return tabs;
 }
 
@@ -96,12 +101,14 @@ function upsertWorkspace(state: WorkspaceState, workspace: WorkspaceSummary): Pa
 function removeWorkspace(state: WorkspaceState, workspaceId: string): Partial<WorkspaceState> {
   const workspacesById = { ...state.workspacesById };
   delete workspacesById[workspaceId];
-  const { [workspaceId]: _removed, ...rest } = state.activeTabByWorkspace;
+  const { [workspaceId]: _activeTab, ...restTabs } = state.activeTabByWorkspace;
+  const { [workspaceId]: _changes, ...restChanges } = state.changesByWorkspace;
   return {
     workspacesById,
     workspaceOrder: state.workspaceOrder.filter((id) => id !== workspaceId),
     activeWorkspaceId: state.activeWorkspaceId === workspaceId ? null : state.activeWorkspaceId,
-    activeTabByWorkspace: rest,
+    activeTabByWorkspace: restTabs,
+    changesByWorkspace: restChanges,
   };
 }
 
@@ -111,8 +118,25 @@ function ensureTabs(state: WorkspaceState, workspace: WorkspaceSummary): Partial
   const tabs = createDefaultTabs(workspace);
   return {
     tabsByWorkspace: { ...state.tabsByWorkspace, [workspace.id]: tabs },
-    activeTabByWorkspace: { ...state.activeTabByWorkspace, [workspace.id]: tabs[0]?.id ?? 'changes' },
+    activeTabByWorkspace: { ...state.activeTabByWorkspace, [workspace.id]: tabs[0]?.id ?? 'files' },
   };
+}
+
+function layoutForWorkspace(workspaceId: string): WorkspaceLayout {
+  const state = workspaceStore.getState();
+  return {
+    tabs: state.tabsByWorkspace[workspaceId] ?? [],
+    activeTabId: state.activeTabByWorkspace[workspaceId] ?? null,
+    splitRatio: state.splitRatio,
+    isRightPanelOpen: state.isRightPanelOpen,
+  };
+}
+
+function persistLayout(workspaceId: string): void {
+  if (!workspaceStore.getState().workspacesById[workspaceId]) return;
+  void wsInvoke(WORKSPACE_COMMANDS.saveLayout, { workspace_id: workspaceId, layout: layoutForWorkspace(workspaceId) }).catch(() => {
+    // Layout persistence is best effort; the workspace stays usable without it.
+  });
 }
 
 export async function loadWorkspaces(): Promise<void> {
@@ -137,12 +161,42 @@ export async function loadWorkspaces(): Promise<void> {
 
 export async function refreshWorkspace(workspaceId: string): Promise<void> {
   try {
-    const result = await wsInvoke<{ workspace?: WorkspaceSummary }>(WORKSPACE_COMMANDS.getWorkspace, { workspace_id: workspaceId });
+    const result = await wsInvoke<{ workspace?: WorkspaceSummary }>(WORKSPACE_COMMANDS.get, { id: workspaceId });
     if (!result?.workspace) return;
     workspaceStore.setState((state) => upsertWorkspace(state, result.workspace as WorkspaceSummary));
   } catch (error) {
     workspaceStore.setState({ error: errorMessage(error) });
   }
+}
+
+export async function openLocalWorkspace(path: string, name?: string): Promise<WorkspaceSummary | null> {
+  try {
+    const result = await wsInvoke<{ workspace?: WorkspaceSummary }>(WORKSPACE_COMMANDS.open, name ? { path, name } : { path });
+    if (!result?.workspace) return null;
+    workspaceStore.setState((state) => ({ ...upsertWorkspace(state, result.workspace as WorkspaceSummary), error: null }));
+    return result.workspace;
+  } catch (error) {
+    workspaceStore.setState({ error: errorMessage(error) });
+    return null;
+  }
+}
+
+export async function openGithubWorkspace(repoFullName: string, branch?: string): Promise<WorkspaceSummary | null> {
+  try {
+    const params: Record<string, unknown> = { repoFullName };
+    if (branch && branch.trim().length > 0) params.branch = branch.trim();
+    const result = await wsInvoke<{ workspace?: WorkspaceSummary }>(WORKSPACE_COMMANDS.open, params, { timeoutMs: 16 * 60 * 1000 });
+    if (!result?.workspace) return null;
+    workspaceStore.setState((state) => ({ ...upsertWorkspace(state, result.workspace as WorkspaceSummary), error: null }));
+    return result.workspace;
+  } catch (error) {
+    workspaceStore.setState({ error: errorMessage(error) });
+    return null;
+  }
+}
+
+export async function pickDirectory(path?: string): Promise<WorkspacePickDirectoryResult> {
+  return wsInvoke<WorkspacePickDirectoryResult>(WORKSPACE_COMMANDS.pickDirectory, path ? { path } : {});
 }
 
 export async function openWorkspace(workspaceId: string, tabKind?: WorkspaceTabKind): Promise<void> {
@@ -152,31 +206,49 @@ export async function openWorkspace(workspaceId: string, tabKind?: WorkspaceTabK
   const workspace = workspaceStore.getState().workspacesById[workspaceId];
   if (!workspace) return;
   workspaceStore.setState((current) => ensureTabs(current, workspace));
+  if (!workspaceStore.getState().tabsByWorkspace[workspaceId]?.length) {
+    workspaceStore.setState((current) => ensureTabs(current, workspace));
+  }
+  try {
+    const layout = await wsInvoke<{ layout?: WorkspaceLayout | null }>(WORKSPACE_COMMANDS.getLayout, { workspace_id: workspaceId });
+    const stored = layout?.layout;
+    if (stored) {
+      workspaceStore.setState((current) => {
+        const tabs = Array.isArray(stored.tabs) && stored.tabs.length > 0 ? stored.tabs : current.tabsByWorkspace[workspaceId] ?? createDefaultTabs(workspace);
+        const activeTabId =
+          typeof stored.activeTabId === 'string' && tabs.some((tab) => tab.id === stored.activeTabId)
+            ? stored.activeTabId
+            : tabs[0]?.id ?? 'files';
+        return {
+          tabsByWorkspace: { ...current.tabsByWorkspace, [workspaceId]: tabs },
+          activeTabByWorkspace: { ...current.activeTabByWorkspace, [workspaceId]: activeTabId },
+          splitRatio: typeof stored.splitRatio === 'number' ? stored.splitRatio : current.splitRatio,
+          isRightPanelOpen: typeof stored.isRightPanelOpen === 'boolean' ? stored.isRightPanelOpen : current.isRightPanelOpen,
+        };
+      });
+    }
+  } catch {
+    // No stored layout or layout command unavailable: default tabs stay in place.
+  }
   if (tabKind) openTab(workspaceId, tabKind);
-  void loadWorkspaceChanges(workspaceId);
-  void loadWorkspaceFiles(workspaceId);
+  if (workspace.isGit) void loadWorkspaceChanges(workspaceId);
 }
 
 export async function createWorkspace(params: {
+  path?: string;
+  repoFullName?: string;
+  branch?: string;
   name?: string;
-  repository_id?: string | null;
-  workspace_type?: WorkspaceType;
-  base_branch?: string | null;
 }): Promise<WorkspaceSummary | null> {
-  try {
-    const result = await wsInvoke<{ workspace?: WorkspaceSummary }>(WORKSPACE_COMMANDS.createWorkspace, { ...params });
-    if (!result?.workspace) return null;
-    workspaceStore.setState((state) => upsertWorkspace(state, result.workspace as WorkspaceSummary));
-    return result.workspace;
-  } catch (error) {
-    workspaceStore.setState({ error: errorMessage(error) });
-    return null;
-  }
+  if (params.path) return openLocalWorkspace(params.path, params.name);
+  if (params.repoFullName) return openGithubWorkspace(params.repoFullName, params.branch);
+  return null;
 }
 
-export async function archiveWorkspace(workspaceId: string, deleteWorktree = false): Promise<boolean> {
+export async function archiveWorkspace(workspaceId: string): Promise<boolean> {
   try {
-    await wsInvoke(WORKSPACE_COMMANDS.archiveWorkspace, { workspace_id: workspaceId, delete_worktree: deleteWorktree });
+    const result = await wsInvoke<{ workspace?: WorkspaceSummary }>(WORKSPACE_COMMANDS.archive, { id: workspaceId });
+    if (result?.workspace) workspaceStore.setState((state) => upsertWorkspace(state, result.workspace as WorkspaceSummary));
     return true;
   } catch (error) {
     workspaceStore.setState({ error: errorMessage(error) });
@@ -186,7 +258,8 @@ export async function archiveWorkspace(workspaceId: string, deleteWorktree = fal
 
 export async function restoreWorkspace(workspaceId: string): Promise<boolean> {
   try {
-    await wsInvoke(WORKSPACE_COMMANDS.restoreWorkspace, { workspace_id: workspaceId });
+    const result = await wsInvoke<{ workspace?: WorkspaceSummary }>(WORKSPACE_COMMANDS.restoreWorkspace, { workspace_id: workspaceId });
+    if (result?.workspace) workspaceStore.setState((state) => upsertWorkspace(state, result.workspace as WorkspaceSummary));
     return true;
   } catch (error) {
     workspaceStore.setState({ error: errorMessage(error) });
@@ -196,7 +269,7 @@ export async function restoreWorkspace(workspaceId: string): Promise<boolean> {
 
 export async function deleteWorkspace(workspaceId: string): Promise<boolean> {
   try {
-    await wsInvoke(WORKSPACE_COMMANDS.deleteWorkspace, { workspace_id: workspaceId, force_remote_delete: true });
+    await wsInvoke(WORKSPACE_COMMANDS.remove, { id: workspaceId });
     workspaceStore.setState((state) => removeWorkspace(state, workspaceId));
     return true;
   } catch (error) {
@@ -207,7 +280,8 @@ export async function deleteWorkspace(workspaceId: string): Promise<boolean> {
 
 export async function renameWorkspace(workspaceId: string, name: string): Promise<boolean> {
   try {
-    await wsInvoke(WORKSPACE_COMMANDS.renameWorkspace, { workspace_id: workspaceId, name });
+    const result = await wsInvoke<{ workspace?: WorkspaceSummary }>(WORKSPACE_COMMANDS.renameWorkspace, { workspace_id: workspaceId, name });
+    if (result?.workspace) workspaceStore.setState((state) => upsertWorkspace(state, result.workspace as WorkspaceSummary));
     return true;
   } catch (error) {
     workspaceStore.setState({ error: errorMessage(error) });
@@ -217,7 +291,8 @@ export async function renameWorkspace(workspaceId: string, name: string): Promis
 
 export async function renameWorkspaceBranch(workspaceId: string, name: string): Promise<boolean> {
   try {
-    await wsInvoke(WORKSPACE_COMMANDS.renameWorkspaceBranch, { workspace_id: workspaceId, name });
+    const result = await wsInvoke<{ workspace?: WorkspaceSummary }>(WORKSPACE_COMMANDS.renameWorkspaceBranch, { workspace_id: workspaceId, name });
+    if (result?.workspace) workspaceStore.setState((state) => upsertWorkspace(state, result.workspace as WorkspaceSummary));
     return true;
   } catch (error) {
     workspaceStore.setState({ error: errorMessage(error) });
@@ -227,7 +302,12 @@ export async function renameWorkspaceBranch(workspaceId: string, name: string): 
 
 export async function setComparisonBase(workspaceId: string, baseBranch: string): Promise<boolean> {
   try {
-    await wsInvoke(WORKSPACE_COMMANDS.setWorkspaceComparisonBase, { workspace_id: workspaceId, base_branch: baseBranch });
+    const result = await wsInvoke<{ workspace?: WorkspaceSummary }>(WORKSPACE_COMMANDS.setWorkspaceComparisonBase, {
+      workspace_id: workspaceId,
+      base_branch: baseBranch,
+    });
+    if (result?.workspace) workspaceStore.setState((state) => upsertWorkspace(state, result.workspace as WorkspaceSummary));
+    void loadWorkspaceChanges(workspaceId);
     return true;
   } catch (error) {
     workspaceStore.setState({ error: errorMessage(error) });
@@ -238,6 +318,8 @@ export async function setComparisonBase(workspaceId: string, baseBranch: string)
 export async function setWorkspacePinned(workspaceId: string, pinned: boolean): Promise<boolean> {
   try {
     await wsInvoke(WORKSPACE_COMMANDS.setWorkspacePinned, { workspace_id: workspaceId, pinned });
+    const existing = workspaceStore.getState().workspacesById[workspaceId];
+    if (existing) workspaceStore.setState((state) => upsertWorkspace(state, { ...existing, pinned }));
     return true;
   } catch (error) {
     workspaceStore.setState({ error: errorMessage(error) });
@@ -245,100 +327,110 @@ export async function setWorkspacePinned(workspaceId: string, pinned: boolean): 
   }
 }
 
-function normalizeGitFileStatus(status: unknown): WorkspaceChangedFile['status'] {
-  switch (status) {
-    case 'added':
-    case 'deleted':
-    case 'renamed':
-    case 'untracked':
-    case 'copied':
-      return status;
-    default:
-      return 'modified';
-  }
-}
-
-function normalizeChangesSnapshot(workspaceId: string, result: Record<string, unknown>): WorkspaceChangesSnapshot | null {
-  const resultOk = (result.result as { Ok?: Record<string, unknown> } | undefined)?.Ok;
-  const payload = resultOk ?? result;
-  const raw = payload.changes;
-  const workspace = workspaceStore.getState().workspacesById[workspaceId];
-
-  if (Array.isArray(raw)) {
-    const files: WorkspaceChangedFile[] = raw.map((entry) => {
-      const file = entry as { path?: unknown; oldPath?: unknown; status?: unknown; additions?: unknown; deletions?: unknown };
-      return {
-        path: typeof file.path === 'string' ? file.path : '',
-        oldPath: typeof file.oldPath === 'string' ? file.oldPath : null,
-        status: normalizeGitFileStatus(file.status),
-        insertions: typeof file.additions === 'number' ? file.additions : 0,
-        deletions: typeof file.deletions === 'number' ? file.deletions : 0,
-      };
-    });
-    const stats = (payload.stats as { insertions?: unknown; deletions?: unknown } | undefined) ?? {};
-    return {
-      workspaceId,
-      branch: workspace?.branch ?? '',
-      baseBranch: typeof payload.baseBranch === 'string' ? payload.baseBranch : workspace?.baseBranch ?? '',
-      files,
-      insertions:
-        typeof stats.insertions === 'number' ? stats.insertions : files.reduce((total, file) => total + file.insertions, 0),
-      deletions:
-        typeof stats.deletions === 'number' ? stats.deletions : files.reduce((total, file) => total + file.deletions, 0),
-      updatedAt: new Date().toISOString(),
-    };
-  }
-
-  if (raw && typeof raw === 'object' && Array.isArray((raw as WorkspaceChangesSnapshot).files)) {
-    return raw as WorkspaceChangesSnapshot;
-  }
-  return null;
-}
-
 export async function loadWorkspaceChanges(workspaceId: string): Promise<void> {
   try {
-    const result = await wsInvoke<Record<string, unknown>>(WORKSPACE_COMMANDS.getWorkspaceChanges, {
-      workspace_id: workspaceId,
-    });
+    const result = await wsInvoke<WorkspaceChangesResult>(WORKSPACE_COMMANDS.getChanges, { id: workspaceId });
     if (!result) return;
-    const snapshot = normalizeChangesSnapshot(workspaceId, result);
-    if (!snapshot) return;
+    const isGit = result.isGit !== false;
+    const snapshot = result.changes ?? null;
     workspaceStore.setState((state) => ({
-      changesByWorkspace: { ...state.changesByWorkspace, [workspaceId]: snapshot },
+      changesByWorkspace: { ...state.changesByWorkspace, [workspaceId]: snapshot ?? undefined },
+      isGitByWorkspace: { ...state.isGitByWorkspace, [workspaceId]: isGit },
     }));
   } catch {
-    return;
+    workspaceStore.setState((state) => ({
+      isGitByWorkspace: { ...state.isGitByWorkspace, [workspaceId]: false },
+    }));
   }
 }
 
-export async function loadWorkspaceFiles(workspaceId: string): Promise<void> {
+export async function loadFileDiff(workspaceId: string, path: string, status?: string): Promise<string> {
+  const result = await wsInvoke<{ diff?: string }>(WORKSPACE_COMMANDS.fileDiff, { id: workspaceId, path, ...(status ? { status } : {}) });
+  return result?.diff ?? '';
+}
+
+export async function listWorkspaceDirectory(workspaceId: string, path = ''): Promise<WorkspaceListFilesResult> {
+  return wsInvoke<WorkspaceListFilesResult>(WORKSPACE_COMMANDS.listFiles, { id: workspaceId, path });
+}
+
+export async function readWorkspaceFile(workspaceId: string, path: string): Promise<WorkspaceReadFileResult> {
+  return wsInvoke<WorkspaceReadFileResult>(WORKSPACE_COMMANDS.readFile, { id: workspaceId, path });
+}
+
+export async function writeWorkspaceFile(workspaceId: string, path: string, content: string): Promise<{ path: string; size: number }> {
+  return wsInvoke<{ path: string; size: number }>(WORKSPACE_COMMANDS.writeFile, { id: workspaceId, path, content });
+}
+
+export async function deleteWorkspaceFile(workspaceId: string, path: string): Promise<void> {
+  await wsInvoke(WORKSPACE_COMMANDS.deleteFile, { id: workspaceId, path });
+}
+
+export async function mkdirWorkspace(workspaceId: string, path: string): Promise<void> {
+  await wsInvoke(WORKSPACE_COMMANDS.mkdir, { id: workspaceId, path });
+}
+
+export async function searchWorkspaceFiles(workspaceId: string, query: string): Promise<WorkspaceSearchResult> {
+  return wsInvoke<WorkspaceSearchResult>(WORKSPACE_COMMANDS.searchFiles, { id: workspaceId, query });
+}
+
+export async function listBranches(workspaceId: string): Promise<WorkspaceBranchInfo[]> {
+  const result = await wsInvoke<{ branches?: WorkspaceBranchInfo[] }>(WORKSPACE_COMMANDS.listBranches, { id: workspaceId });
+  return Array.isArray(result?.branches) ? result.branches : [];
+}
+
+export async function checkoutBranch(workspaceId: string, branch: string): Promise<boolean> {
   try {
-    const result = await wsInvoke<{ paths?: string[]; directories?: string[] }>(WORKSPACE_COMMANDS.listWorkspaceFilePaths, {
-      workspace_id: workspaceId,
+    const result = await wsInvoke<{ workspace?: WorkspaceSummary; branch?: string }>(WORKSPACE_COMMANDS.checkoutBranch, {
+      id: workspaceId,
+      branch,
     });
-    workspaceStore.setState((state) => ({
-      filePathsByWorkspace: { ...state.filePathsByWorkspace, [workspaceId]: result?.paths ?? [] },
-      directoriesByWorkspace: { ...state.directoriesByWorkspace, [workspaceId]: result?.directories ?? [] },
-    }));
-  } catch {
-    return;
+    if (result?.workspace) workspaceStore.setState((state) => upsertWorkspace(state, result.workspace as WorkspaceSummary));
+    void loadWorkspaceChanges(workspaceId);
+    return true;
+  } catch (error) {
+    workspaceStore.setState({ error: errorMessage(error) });
+    return false;
   }
 }
 
-export async function loadDiskUsage(workspaceIds: string[]): Promise<void> {
-  if (workspaceIds.length === 0) return;
+export async function createWorkspaceBranch(workspaceId: string, name: string): Promise<boolean> {
   try {
-    const result = await wsInvoke<{ usage?: WorkspaceDiskUsage[] }>(WORKSPACE_COMMANDS.getWorkspaceDiskUsage, {
-      workspace_ids: workspaceIds,
+    const result = await wsInvoke<{ workspace?: WorkspaceSummary; branch?: string }>(WORKSPACE_COMMANDS.createBranch, {
+      id: workspaceId,
+      name,
     });
-    const usage = result?.usage ?? [];
-    workspaceStore.setState((state) => {
-      const diskUsageByWorkspace = { ...state.diskUsageByWorkspace };
-      for (const entry of usage) diskUsageByWorkspace[entry.workspaceId] = entry;
-      return { diskUsageByWorkspace };
+    if (result?.workspace) workspaceStore.setState((state) => upsertWorkspace(state, result.workspace as WorkspaceSummary));
+    void loadWorkspaceChanges(workspaceId);
+    return true;
+  } catch (error) {
+    workspaceStore.setState({ error: errorMessage(error) });
+    return false;
+  }
+}
+
+export async function commitWorkspace(workspaceId: string, message: string, paths?: string[]): Promise<WorkspaceCommitResult | null> {
+  try {
+    const result = await wsInvoke<WorkspaceCommitResult>(WORKSPACE_COMMANDS.commit, {
+      id: workspaceId,
+      message,
+      ...(paths && paths.length > 0 ? { paths } : {}),
     });
-  } catch {
-    return;
+    void loadWorkspaceChanges(workspaceId);
+    return result;
+  } catch (error) {
+    workspaceStore.setState({ error: errorMessage(error) });
+    return null;
+  }
+}
+
+export async function discardWorkspaceFile(workspaceId: string, path: string): Promise<boolean> {
+  try {
+    await wsInvoke(WORKSPACE_COMMANDS.discardFile, { id: workspaceId, path });
+    void loadWorkspaceChanges(workspaceId);
+    return true;
+  } catch (error) {
+    workspaceStore.setState({ error: errorMessage(error) });
+    return false;
   }
 }
 
@@ -375,13 +467,16 @@ export function openTab(workspaceId: string, kind: WorkspaceTabKind): void {
       isRightPanelOpen: true,
     };
   });
+  persistLayout(workspaceId);
 }
 
 export function closeTab(workspaceId: string, tabId: string): void {
+  let changed = false;
   workspaceStore.setState((state) => {
     const tabs = state.tabsByWorkspace[workspaceId] ?? [];
     const target = tabs.find((tab) => tab.id === tabId);
     if (!target || !target.closeable) return {};
+    changed = true;
     const index = tabs.indexOf(target);
     const nextTabs = tabs.filter((tab) => tab.id !== tabId);
     const activeTabId = state.activeTabByWorkspace[workspaceId];
@@ -392,12 +487,14 @@ export function closeTab(workspaceId: string, tabId: string): void {
       activeTabByWorkspace: { ...state.activeTabByWorkspace, [workspaceId]: nextActive },
     };
   });
+  if (changed) persistLayout(workspaceId);
 }
 
 export function setActiveTab(workspaceId: string, tabId: string): void {
   workspaceStore.setState((state) => ({
     activeTabByWorkspace: { ...state.activeTabByWorkspace, [workspaceId]: tabId },
   }));
+  persistLayout(workspaceId);
 }
 
 export function setAgentView(workspaceId: string, view: 'conversation' | 'changes'): void {
@@ -460,7 +557,7 @@ export function selectWorkspaceList(state: WorkspaceState): WorkspaceSummary[] {
       if (state.lifecycleFilter === 'active' && isArchivedWorkspace(workspace)) return false;
       if (state.lifecycleFilter === 'archived' && !isArchivedWorkspace(workspace)) return false;
       if (!query) return true;
-      return [workspace.name, workspace.branch, workspace.repositoryFullName, workspace.displayPath]
+      return [workspace.name, workspace.branch, workspace.repositoryFullName, workspace.path ?? workspace.displayPath]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
     });

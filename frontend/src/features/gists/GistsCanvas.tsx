@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { DEMO_GISTS } from './demoGists';
+import { createGist, deleteGist as deleteGistRequest, gistErrorMessage, isGistAuthError, listGists, updateGist } from './gistsApi';
 import { loadGistsCanvasState, saveGistsCanvasState } from './gistsCanvasState';
 import {
   buildGistTree,
@@ -12,11 +12,9 @@ import {
   gistFolderDeleteMessage,
   gistTitle,
   gistWebUrl,
-  hasUnsavedGistChanges,
   nextUntitledFilename,
   sortGists,
   toDraftFiles,
-  toGistFiles,
   validateGistDraft,
 } from './gistsModel';
 import type { GistDraftFile, GistSortOrder, GistSummary, GistTreeNode, GistsCanvasProps, GistsCanvasState } from './types';
@@ -24,6 +22,8 @@ import type { GistDraftFile, GistSortOrder, GistSummary, GistTreeNode, GistsCanv
 type GistView = { kind: 'empty' } | { kind: 'create'; key: string } | { kind: 'edit'; gistId: string; filename?: string };
 
 type SaveStatus = 'idle' | 'editing' | 'saving' | 'saved' | 'error';
+
+type GistsLoadState = 'loading' | 'ready' | 'signed-out' | 'error';
 
 interface DraftState {
   key: string;
@@ -85,6 +85,32 @@ function formatUpdated(iso: string): string {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+function buildGistFilePatch(existing: GistSummary, files: GistDraftFile[]): Record<string, { content?: string; filename?: string } | null> {
+  const existingByName = new Map(existing.files.map((file) => [file.filename, file]));
+  const patch: Record<string, { content?: string; filename?: string } | null> = {};
+  const claimed = new Set<string>();
+  for (const file of files) {
+    const newName = file.filename.trim();
+    const originalName = (file.originalFilename ?? newName).trim();
+    const original = existingByName.get(originalName);
+    if (original && !claimed.has(originalName)) {
+      claimed.add(originalName);
+      if (originalName !== newName) {
+        patch[originalName] = { filename: newName };
+        patch[newName] = { content: file.content };
+      } else if (original.content !== file.content) {
+        patch[newName] = { content: file.content };
+      }
+    } else {
+      patch[newName] = { content: file.content };
+    }
+  }
+  for (const old of existing.files) {
+    if (!claimed.has(old.filename)) patch[old.filename] = null;
+  }
+  return patch;
+}
+
 export function GistsCanvas({
   openGistId,
   initialFilename,
@@ -95,12 +121,14 @@ export function GistsCanvas({
   onGistDeleted,
 }: GistsCanvasProps) {
   const [persisted] = useState<GistsCanvasState>(() => loadGistsCanvasState());
-  const [gists, setGistsState] = useState<GistSummary[]>(() => (initialGists ?? DEMO_GISTS).map(cloneGist));
+  const [gists, setGistsState] = useState<GistSummary[]>(() => (initialGists ?? []).map(cloneGist));
   const gistsRef = useRef(gists);
   const setGists = useCallback((next: GistSummary[]) => {
     gistsRef.current = next;
     setGistsState(next);
   }, []);
+  const [loadState, setLoadState] = useState<GistsLoadState>(() => (initialGists ? 'ready' : 'loading'));
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [view, setView] = useState<GistView>(() => {
     const candidateId = openGistId ?? persisted.openGist?.id;
@@ -136,16 +164,49 @@ export function GistsCanvas({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const saveTimerRef = useRef<number | null>(null);
-  const statusTimerRef = useRef<number | null>(null);
   const newGistKeyRef = useRef(0);
 
   useEffect(
     () => () => {
       if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
-      if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
     },
     [],
   );
+
+  const reloadGists = useCallback(async () => {
+    if (initialGists) {
+      setLoadState('ready');
+      return;
+    }
+    setLoadState('loading');
+    setLoadError(null);
+    try {
+      const list = await listGists();
+      setGists(list.map(cloneGist));
+      setLoadState('ready');
+      const remembered = persisted.openGist;
+      if (remembered) {
+        const target = list.find((item) => item.id === remembered.id);
+        if (target) {
+          const nextDraft = buildEditDraft(target, remembered.filename);
+          setDraft(nextDraft);
+          setView({
+            kind: 'edit',
+            gistId: target.id,
+            filename: nextDraft.files.find((file) => file.key === nextDraft.activeFileKey)?.filename,
+          });
+          setExpandedGists(new Set([target.id]));
+        }
+      }
+    } catch (err) {
+      setLoadError(gistErrorMessage(err));
+      setLoadState(isGistAuthError(err) ? 'signed-out' : 'error');
+    }
+  }, [initialGists, persisted.openGist, setDraft, setGists]);
+
+  useEffect(() => {
+    if (!initialGists) void reloadGists();
+  }, [initialGists, reloadGists]);
 
   useEffect(() => {
     saveGistsCanvasState({
@@ -166,80 +227,76 @@ export function GistsCanvas({
     window.setTimeout(() => setStatusMessage((current) => (current === message ? null : current)), 2600);
   }, []);
 
-  const persistNow = useCallback((): boolean => {
+  const persistNow = useCallback(async (): Promise<boolean> => {
     const current = draftRef.current;
     if (!current) return false;
-    if (current.gistId !== null) {
-      const existing = gistsRef.current.find((item) => item.id === current.gistId);
-      if (!existing) return false;
-      if (
-        !hasUnsavedGistChanges(existing, current.files, current.description) &&
-        existing.public === current.isPublic
-      ) {
-        return true;
-      }
-    }
     const validation = validateGistDraft(current.files);
     if (validation) {
       setStatus('error');
       setError(validation.message);
       return false;
     }
-    if (statusTimerRef.current !== null) window.clearTimeout(statusTimerRef.current);
-    setError(null);
-    setStatus('saving');
     const normalizedFiles = current.files.map((file) => ({
       ...file,
       filename: file.filename.trim(),
       originalFilename: file.filename.trim(),
       originalContent: file.content,
     }));
-    let createdId: string | null = null;
-    if (current.gistId === null) {
-      const now = new Date().toISOString();
-      const created: GistSummary = {
-        id: `gist-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        description: current.description.trim() || null,
-        public: current.isPublic,
-        owner: 'you',
-        files: toGistFiles(normalizedFiles),
-        createdAt: now,
-        updatedAt: now,
-        htmlUrl: `https://gist.github.com/${current.files[0] ? encodeURIComponent(current.files[0].filename.trim()) : 'gist'}`,
-      };
-      createdId = created.id;
-      setGists([created, ...gistsRef.current]);
-      onGistChange?.(created);
-    } else {
+    setError(null);
+    if (current.gistId !== null) {
       const existing = gistsRef.current.find((item) => item.id === current.gistId);
       if (!existing) return false;
-      const updated: GistSummary = {
-        ...existing,
-        description: current.description.trim() || null,
-        public: current.isPublic,
-        files: toGistFiles(normalizedFiles),
-        updatedAt: new Date().toISOString(),
+      const filePatch = buildGistFilePatch(existing, current.files);
+      const description = current.description.trim();
+      const descriptionChanged = (existing.description ?? '') !== description;
+      if (!descriptionChanged && Object.keys(filePatch).length === 0) {
+        setDraft({ ...current, files: normalizedFiles });
+        return true;
+      }
+      setStatus('saving');
+      try {
+        const updated = await updateGist({ id: existing.id, description, files: filePatch });
+        const merged = cloneGist(updated);
+        setGists(gistsRef.current.map((item) => (item.id === merged.id ? merged : item)));
+        onGistChange?.(merged);
+        setDraft({ ...current, files: normalizedFiles, description: merged.description ?? '', isPublic: merged.public });
+        setStatus('saved');
+        return true;
+      } catch (err) {
+        setStatus('error');
+        setError(gistErrorMessage(err));
+        return false;
+      }
+    }
+    setStatus('saving');
+    try {
+      const created = await createGist({
+        description: current.description.trim(),
+        isPublic: current.isPublic,
+        files: normalizedFiles.map((file) => ({ filename: file.filename, content: file.content })),
+      });
+      const createdGist = cloneGist(created);
+      setGists([createdGist, ...gistsRef.current]);
+      onGistChange?.(createdGist);
+      const nextDraft: DraftState = {
+        ...current,
+        gistId: createdGist.id,
+        key: createdGist.id,
+        description: createdGist.description ?? '',
+        isPublic: createdGist.public,
+        files: normalizedFiles,
       };
-      setGists(gistsRef.current.map((item) => (item.id === updated.id ? updated : item)));
-      onGistChange?.(updated);
-    }
-    const nextDraft: DraftState = {
-      ...current,
-      gistId: createdId ?? current.gistId,
-      key: createdId ?? current.key,
-      files: normalizedFiles,
-    };
-    setDraft(nextDraft);
-    if (createdId) {
+      setDraft(nextDraft);
       const active = normalizedFiles.find((file) => file.key === nextDraft.activeFileKey) ?? normalizedFiles[0];
-      setView({ kind: 'edit', gistId: createdId, filename: active?.filename });
-      setExpandedGists((current) => new Set(current).add(createdId));
-    }
-    statusTimerRef.current = window.setTimeout(() => {
-      statusTimerRef.current = null;
+      setView({ kind: 'edit', gistId: createdGist.id, filename: active?.filename });
+      setExpandedGists((state) => new Set(state).add(createdGist.id));
       setStatus('saved');
-    }, 180);
-    return true;
+      return true;
+    } catch (err) {
+      setStatus('error');
+      setError(gistErrorMessage(err));
+      return false;
+    }
   }, [onGistChange, setDraft, setGists]);
 
   const scheduleAutosave = useCallback(() => {
@@ -247,11 +304,11 @@ export function GistsCanvas({
     if (saveTimerRef.current !== null) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(() => {
       saveTimerRef.current = null;
-      persistNow();
+      void persistNow();
     }, AUTOSAVE_DELAY_MS);
   }, [persistNow]);
 
-  const flushPending = useCallback((): boolean => {
+  const flushPending = useCallback(async (): Promise<boolean> => {
     if (saveTimerRef.current !== null) {
       window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
@@ -261,7 +318,7 @@ export function GistsCanvas({
   }, [persistNow]);
 
   const openGist = useCallback(
-    (gistId: string, filename?: string) => {
+    async (gistId: string, filename?: string) => {
       if (view.kind === 'edit' && view.gistId === gistId) {
         const target = gistsRef.current.find((item) => item.id === gistId);
         if (target && filename) {
@@ -274,7 +331,7 @@ export function GistsCanvas({
           }
         }
       }
-      if (!flushPending()) return;
+      if (!(await flushPending())) return;
       const target = gistsRef.current.find((item) => item.id === gistId);
       if (!target) return;
       const nextDraft = buildEditDraft(target, filename);
@@ -289,8 +346,8 @@ export function GistsCanvas({
     [flushPending, setDraft, view],
   );
 
-  const startCreate = useCallback(() => {
-    if (!flushPending()) return;
+  const startCreate = useCallback(async () => {
+    if (!(await flushPending())) return;
     newGistKeyRef.current += 1;
     const key = `create-${Date.now()}-${newGistKeyRef.current}`;
     setDraft(buildCreateDraft(key));
@@ -436,13 +493,19 @@ export function GistsCanvas({
   );
 
   const deleteGist = useCallback(
-    (gistId: string) => {
+    async (gistId: string) => {
       const target = gistsRef.current.find((item) => item.id === gistId);
       if (!target) return;
       if (!window.confirm(gistDeleteMessage(gistTitle(target), target.files.length))) return;
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
+      }
+      try {
+        await deleteGistRequest(gistId);
+      } catch (err) {
+        setError(gistErrorMessage(err));
+        return;
       }
       setGists(gistsRef.current.filter((item) => item.id !== gistId));
       if (view.kind === 'edit' && view.gistId === gistId) {
@@ -631,7 +694,34 @@ export function GistsCanvas({
         </div>
       </aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {view.kind === 'empty' || !draft ? (
+        {loadState !== 'ready' ? (
+          <>
+            <div className="flex h-10 shrink-0 items-center gap-1 border-b border-muted px-2">{sidebarToggle}</div>
+            <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+              {loadState === 'loading' ? (
+                <p className="text-body-small text-muted">Loading gists…</p>
+              ) : loadState === 'signed-out' ? (
+                <>
+                  <p className="text-body-ui font-semibold text-default">Sign in to GitHub to continue</p>
+                  <p className="max-w-md text-body-small text-muted">
+                    Connect your GitHub account in Settings to view, create, and edit your gists.
+                  </p>
+                  <button type="button" className={TEXT_BUTTON_CLASS} onClick={() => void reloadGists()}>
+                    Retry
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="text-body-ui font-semibold text-default">Couldn&apos;t load gists</p>
+                  <p className="max-w-md text-body-small text-muted">{loadError ?? 'GitHub request failed.'}</p>
+                  <button type="button" className={TEXT_BUTTON_CLASS} onClick={() => void reloadGists()}>
+                    Retry
+                  </button>
+                </>
+              )}
+            </div>
+          </>
+        ) : view.kind === 'empty' || !draft ? (
           <>
             <div className="flex h-10 shrink-0 items-center gap-1 border-b border-muted px-2">{sidebarToggle}</div>
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">

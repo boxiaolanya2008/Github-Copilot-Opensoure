@@ -265,10 +265,12 @@ function environmentGroupOf(session: SessionRecord): { id: string; label: string
 function repositoryGroupOf(
   session: SessionRecord,
   repositoryNames: Record<string, string> = {},
+  workspaceNames: Record<string, string> = {},
 ): { id: string; label: string } {
   const key = session.repositoryId ?? session.workspaceId;
   if (!key) return { id: NO_REPOSITORY_LABEL, label: NO_REPOSITORY_LABEL };
-  const label = repositoryNames[key] ?? (session.repositoryId ? session.repositoryId : key);
+  const primary = session.repositoryId ? repositoryNames[key] : workspaceNames[key];
+  const label = primary ?? workspaceNames[key] ?? repositoryNames[key] ?? key;
   return { id: key, label };
 }
 
@@ -296,6 +298,7 @@ export function projectSessions(
   sortMode: SessionSortMode,
   filters: SessionFilterState,
   repositoryNames: Record<string, string> = {},
+  workspaceNames: Record<string, string> = {},
 ): SessionProjection {
   const visible = filterSessions(
     sessions.filter(isSessionVisible),
@@ -313,7 +316,10 @@ export function projectSessions(
     case 'flat':
       return { pinned, sections: automatic.length > 0 ? [{ id: 'sessions', label: SESSIONS_SECTION_LABEL, rows: automatic }] : [] };
     case 'grouped':
-      return { pinned, sections: groupBy(automatic, (session) => repositoryGroupOf(session, repositoryNames), 'repository') };
+      return {
+        pinned,
+        sections: groupBy(automatic, (session) => repositoryGroupOf(session, repositoryNames, workspaceNames), 'repository'),
+      };
     case 'state':
       return { pinned, sections: groupBy(automatic, stateGroupOf, 'state') };
     case 'environment':

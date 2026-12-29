@@ -13,6 +13,7 @@ export interface RepositoryStoreState {
   loaded: boolean;
   loading: boolean;
   error: string | null;
+  errorCode: string | null;
   repositories: RepositorySummary[];
 }
 
@@ -20,8 +21,21 @@ export const repositoryStore = createStore<RepositoryStoreState>({
   loaded: false,
   loading: false,
   error: null,
+  errorCode: null,
   repositories: [],
 });
+
+export function isGithubAuthError(message: string | null | undefined, code?: string | null): boolean {
+  return code === 'github_unauthorized' || (typeof message === 'string' && /sign in to github/i.test(message));
+}
+
+function errorCodeOf(error: unknown): string | null {
+  if (error && typeof error === 'object' && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string') return code;
+  }
+  return null;
+}
 
 let inFlightLoad: Promise<RepositorySummary[]> | null = null;
 
@@ -98,17 +112,17 @@ export async function loadRepositories(force = false): Promise<RepositorySummary
   const state = repositoryStore.getState();
   if (!force && state.loaded && !state.error) return state.repositories;
   if (inFlightLoad) return inFlightLoad;
-  repositoryStore.setState({ loading: true, error: null });
+  repositoryStore.setState({ loading: true, error: null, errorCode: null });
   const request = wsInvoke<unknown>(REPOSITORY_COMMANDS.list)
     .then((result) => {
       const repositories = normalizeList(result)
         .map(normalizeRepositorySummary)
         .filter((item): item is RepositorySummary => item !== null);
-      repositoryStore.setState({ repositories, loaded: true, loading: false, error: null });
+      repositoryStore.setState({ repositories, loaded: true, loading: false, error: null, errorCode: null });
       return repositories;
     })
     .catch((error) => {
-      repositoryStore.setState({ loading: false, error: errorMessage(error) });
+      repositoryStore.setState({ loading: false, error: errorMessage(error), errorCode: errorCodeOf(error) });
       return repositoryStore.getState().repositories;
     })
     .finally(() => {

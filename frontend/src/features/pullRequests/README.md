@@ -1,11 +1,12 @@
 # Pull Requests feature
 
-Reconstructed Pull Requests domain UI for the Copilot desktop app.
+Pull Requests domain UI for the Copilot desktop app, backed by real GitHub data through `backend/src/commands/pullRequests.ts`.
 
 - `api.ts` — WebSocket command wrappers (`wsInvoke`) for list, detail, create, update, merge, review and comment commands.
-- `store.ts` — shared `pullRequestsStore` with list/detail state, broadcasts bridge and detail cache.
-- `PullRequestListView.tsx` — list view with presets, state tabs, search, checks pills and create dialog.
-- `PullRequestDetailView.tsx` — detail view with header actions, Overview/Files/Tour tabs, timeline, checks, merge box and sidebar.
+- `store.ts` — `pullRequestsStore` with list/detail state, error codes, detail cache and broadcasts bridge.
+- `SignInPrompt.tsx` — signed-out guidance (`Connect your GitHub account` / `Sign in to GitHub to continue.`) that opens Settings → Account.
+- `PullRequestListView.tsx` — list view with search, state tabs, presets, checks pills, three states (signed-out / empty / error with rate-limit hint) and create dialog.
+- `PullRequestDetailView.tsx` — detail view with header actions (edit title/body, draft toggle, close/reopen), Overview/Files/Tour tabs, timeline, checks, merge box and sidebar.
 - `MergeDialog.tsx`, `ReviewComposer.tsx`, `PullRequestCommentThread.tsx`, `PullRequestSidebar.tsx`, `PullRequestFiles.tsx` — detail subviews.
 - `ChecksPill.tsx`, `PullRequestStatusIcon.tsx`, `icons.tsx` — original checks pill / PR state icon primitives.
 

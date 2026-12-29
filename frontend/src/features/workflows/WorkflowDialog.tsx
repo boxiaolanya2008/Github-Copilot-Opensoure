@@ -1,31 +1,27 @@
 import { useEffect, useState } from 'react';
-import type { CloudWorkflow, Workflow } from '@shared/domain/workflows';
+import { effectiveWorkflowSteps, workflowStepKindLabel, type Workflow, type WorkflowStepKind } from '@shared/domain/workflows';
 import { cx } from '@/lib/utils';
-import { createWorkflow, removeCloudWorkflow, removeWorkflow, updateCloudWorkflowById, updateWorkflowById } from './workflowStore';
+import { listWorkspaceOptions, type WorkspaceOption } from './workflowApi';
+import { createWorkflow, removeWorkflow, updateWorkflowById } from './workflowStore';
 
-export interface WorkflowDialogDraft {
-  name?: string;
-  prompt?: string;
-  description?: string;
-  interval?: 'manual' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'cron';
-  schedule_day?: number;
-  schedule_hour?: number;
-  schedule_minute?: number;
-  cron?: string;
-  runInCloud?: boolean;
-  requireWriteAccess?: boolean;
-  repository?: { owner: string; name: string } | null;
+type IntervalValue = 'manual' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'cron';
+
+interface StepDraft {
+  kind: WorkflowStepKind;
+  title: string;
+  prompt: string;
+  command: string;
+  cwd: string;
 }
 
 interface WorkflowDialogProps {
   open: boolean;
-  editing?: Workflow | CloudWorkflow | null;
-  initial?: WorkflowDialogDraft;
+  editing?: Workflow | null;
   onClose: () => void;
   onDeleted?: () => void;
 }
 
-const INTERVAL_OPTIONS: Array<{ value: NonNullable<WorkflowDialogDraft['interval']>; label: string }> = [
+const INTERVAL_OPTIONS: Array<{ value: IntervalValue; label: string }> = [
   { value: 'manual', label: 'Manual' },
   { value: 'hourly', label: 'Hourly' },
   { value: 'daily', label: 'Daily' },
@@ -36,34 +32,43 @@ const INTERVAL_OPTIONS: Array<{ value: NonNullable<WorkflowDialogDraft['interval
 
 const DAY_OPTIONS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-function isCloudEditing(editing: Workflow | CloudWorkflow | null | undefined): editing is CloudWorkflow {
-  return Boolean(editing && 'currentRevisionId' in editing && !('source' in editing));
+function editingInterval(workflow: Workflow | null | undefined): IntervalValue {
+  if (!workflow) return 'manual';
+  const trigger = workflow.triggers.find((t) => t.kind === 'scheduled');
+  if (!trigger?.cron) return 'manual';
+  if (trigger.label === 'Daily') return 'daily';
+  if (trigger.label === 'Weekly') return 'weekly';
+  if (trigger.label === 'Hourly') return 'hourly';
+  if (trigger.label === 'Monthly') return 'monthly';
+  return 'cron';
 }
 
-function editingInterval(editing: Workflow | CloudWorkflow | null | undefined): NonNullable<WorkflowDialogDraft['interval']> {
-  if (!editing) return 'manual';
-  if ('source' in editing) {
-    const trigger = editing.triggers.find((t) => t.kind === 'scheduled');
-    if (!trigger?.cron) return 'manual';
-    if (trigger.label === 'Daily') return 'daily';
-    if (trigger.label === 'Weekly') return 'weekly';
-    if (trigger.label === 'Hourly') return 'hourly';
-    if (trigger.label === 'Monthly') return 'monthly';
-    return 'cron';
-  }
-  const trigger = editing.triggers.find((t) => t.event === 'schedule');
-  if (!trigger?.cron) return editing.triggers.length > 0 ? 'manual' : 'manual';
-  return 'daily';
+function emptyStep(kind: WorkflowStepKind = 'prompt'): StepDraft {
+  return { kind, title: '', prompt: '', command: '', cwd: '' };
 }
 
-export function WorkflowDialog({ open, editing, initial, onClose, onDeleted }: WorkflowDialogProps) {
+function stepsFromWorkflow(workflow: Workflow | null | undefined): StepDraft[] {
+  if (!workflow) return [emptyStep()];
+  const steps = effectiveWorkflowSteps(workflow);
+  if (steps.length === 0) return [emptyStep()];
+  return steps.map((step) => ({
+    kind: step.kind,
+    title: step.title ?? '',
+    prompt: step.prompt ?? '',
+    command: step.command ?? '',
+    cwd: step.cwd ?? '',
+  }));
+}
+
+export function WorkflowDialog({ open, editing, onClose, onDeleted }: WorkflowDialogProps) {
   const [name, setName] = useState('');
-  const [prompt, setPrompt] = useState('');
-  const [interval, setInterval] = useState<NonNullable<WorkflowDialogDraft['interval']>>('manual');
+  const [steps, setSteps] = useState<StepDraft[]>([emptyStep()]);
+  const [workspaceId, setWorkspaceId] = useState('');
+  const [workspaces, setWorkspaces] = useState<WorkspaceOption[]>([]);
+  const [interval, setInterval] = useState<IntervalValue>('manual');
   const [scheduleDay, setScheduleDay] = useState(1);
   const [scheduleHour, setScheduleHour] = useState(9);
   const [cron, setCron] = useState('');
-  const [runInCloud, setRunInCloud] = useState(false);
   const [requireWriteAccess, setRequireWriteAccess] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -71,28 +76,54 @@ export function WorkflowDialog({ open, editing, initial, onClose, onDeleted }: W
 
   useEffect(() => {
     if (!open) return;
-    setName(editing?.name ?? initial?.name ?? '');
-    setPrompt(editing?.prompt ?? initial?.prompt ?? '');
-    setInterval(initial?.interval ?? editingInterval(editing));
-    setScheduleDay(initial?.schedule_day ?? 1);
-    setScheduleHour(initial?.schedule_hour ?? 9);
-    setCron(initial?.cron ?? '');
-    setRunInCloud(false);
-    setRequireWriteAccess(editing?.requireActorWritePermission ?? initial?.requireWriteAccess ?? false);
+    setName(editing?.name ?? '');
+    setSteps(stepsFromWorkflow(editing));
+    setWorkspaceId(editing?.workspaceId ?? '');
+    setInterval(editingInterval(editing));
+    setScheduleDay(1);
+    setScheduleHour(9);
+    setCron(editing?.triggers.find((t) => t.kind === 'scheduled')?.cron ?? '');
+    setRequireWriteAccess(editing?.requireActorWritePermission ?? false);
     setConfirmingDelete(false);
     setError(null);
-  }, [open, editing, initial]);
+    listWorkspaceOptions()
+      .then(setWorkspaces)
+      .catch(() => setWorkspaces([]));
+  }, [open, editing]);
 
   if (!open) return null;
 
   const isEdit = Boolean(editing);
-  const isCloud = isCloudEditing(editing);
-  const canSave = name.trim().length > 0 && prompt.trim().length > 0 && !saving;
+  const stepsValid = steps.length > 0 && steps.every((step) => (step.kind === 'prompt' ? step.prompt.trim().length > 0 : step.command.trim().length > 0));
+  const canSave = name.trim().length > 0 && stepsValid && !saving;
+
+  const updateStep = (index: number, patch: Partial<StepDraft>) => {
+    setSteps((current) => current.map((step, i) => (i === index ? { ...step, ...patch } : step)));
+  };
+
+  const removeStep = (index: number) => {
+    setSteps((current) => current.filter((_, i) => i !== index));
+  };
 
   const handleSave = async () => {
     if (!canSave) return;
+    if (steps.some((step) => step.kind === 'run_command') && !workspaceId) {
+      setError('Choose a workspace to run commands in.');
+      return;
+    }
     setSaving(true);
     setError(null);
+    const payloadSteps = steps.map((step) => {
+      const base: Record<string, unknown> = { kind: step.kind };
+      if (step.title.trim()) base.title = step.title.trim();
+      if (step.kind === 'prompt') base.prompt = step.prompt;
+      else {
+        base.command = step.command;
+        if (step.cwd.trim()) base.cwd = step.cwd.trim();
+      }
+      return base;
+    });
+    const firstPrompt = steps.find((step) => step.kind === 'prompt')?.prompt ?? '';
     const triggerParams = {
       interval,
       schedule_day: scheduleDay,
@@ -100,27 +131,21 @@ export function WorkflowDialog({ open, editing, initial, onClose, onDeleted }: W
       cron: interval === 'cron' ? cron : undefined,
     };
     try {
-      if (editing && isCloud) {
-        await updateCloudWorkflowById(editing.id, {
-          name: name.trim(),
-          prompt,
-          require_actor_write_permission: requireWriteAccess,
-        });
-      } else if (editing) {
+      if (editing) {
         await updateWorkflowById(editing.id, {
           name: name.trim(),
-          prompt,
+          prompt: firstPrompt,
+          steps: payloadSteps,
+          workspace_id: workspaceId || null,
           ...triggerParams,
           require_actor_write_permission: requireWriteAccess,
         });
       } else {
-        const repository = initial?.repository ?? { owner: 'octocat', name: 'github-app' };
         await createWorkflow({
           name: name.trim(),
-          prompt,
-          description: initial?.description,
-          run_in_cloud: runInCloud,
-          repository,
+          prompt: firstPrompt,
+          steps: payloadSteps,
+          workspace_id: workspaceId || null,
           ...triggerParams,
           require_actor_write_permission: requireWriteAccess,
         });
@@ -138,8 +163,7 @@ export function WorkflowDialog({ open, editing, initial, onClose, onDeleted }: W
     setSaving(true);
     setError(null);
     try {
-      if (isCloud) await removeCloudWorkflow(editing.id);
-      else await removeWorkflow(editing.id);
+      await removeWorkflow(editing.id);
       setConfirmingDelete(false);
       onDeleted?.();
       onClose();
@@ -149,6 +173,8 @@ export function WorkflowDialog({ open, editing, initial, onClose, onDeleted }: W
       setSaving(false);
     }
   };
+
+  const knownWorkspace = workspaces.some((workspace) => workspace.id === workspaceId);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 p-4">
@@ -175,26 +201,103 @@ export function WorkflowDialog({ open, editing, initial, onClose, onDeleted }: W
               disabled={saving}
             />
           </label>
+
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-body-ui font-medium text-default">Steps</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  className="rounded-medium border border-default px-2 py-1 text-body-small text-default hover:bg-muted"
+                  onClick={() => setSteps((current) => [...current, emptyStep('prompt')])}
+                  disabled={saving || steps.length >= 20}
+                >
+                  Add prompt
+                </button>
+                <button
+                  type="button"
+                  className="rounded-medium border border-default px-2 py-1 text-body-small text-default hover:bg-muted"
+                  onClick={() => setSteps((current) => [...current, emptyStep('run_command')])}
+                  disabled={saving || steps.length >= 20}
+                >
+                  Add command
+                </button>
+              </div>
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              {steps.map((step, index) => (
+                <div key={index} className="flex min-w-0 flex-col gap-2 rounded-medium border border-muted p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-body-small font-medium text-muted">
+                      {index + 1}. {workflowStepKindLabel(step.kind)}
+                    </span>
+                    <button
+                      type="button"
+                      className="rounded-medium px-2 py-0.5 text-body-small text-danger hover:bg-muted"
+                      onClick={() => removeStep(index)}
+                      disabled={saving || steps.length <= 1}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  {step.kind === 'prompt' ? (
+                    <textarea
+                      className="min-h-20 rounded-medium border border-default bg-default px-3 py-2 text-body-ui text-default"
+                      placeholder="Describe what this step should do."
+                      value={step.prompt}
+                      onChange={(event) => updateStep(index, { prompt: event.target.value })}
+                      disabled={saving}
+                    />
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      <input
+                        className="rounded-medium border border-default bg-default px-3 py-2 font-mono text-body-ui text-default"
+                        placeholder="e.g., npm test"
+                        value={step.command}
+                        onChange={(event) => updateStep(index, { command: event.target.value })}
+                        disabled={saving}
+                      />
+                      <input
+                        className="rounded-medium border border-default bg-default px-3 py-1.5 text-body-small text-default"
+                        placeholder="Working directory inside the workspace (optional)"
+                        value={step.cwd}
+                        onChange={(event) => updateStep(index, { cwd: event.target.value })}
+                        disabled={saving}
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
           <label className="flex min-w-0 flex-col gap-1.5">
-            <span className="text-body-ui font-medium text-default">Instructions for each run</span>
-            <textarea
-              className="min-h-24 rounded-medium border border-default bg-default px-3 py-2 text-body-ui text-default"
-              placeholder="Describe what this automation should do."
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
+            <span className="text-body-ui font-medium text-default">Workspace</span>
+            <select
+              className="w-full max-w-full rounded-medium border border-default bg-default px-3 py-2 text-body-ui text-default"
+              value={workspaceId}
+              onChange={(event) => setWorkspaceId(event.target.value)}
               disabled={saving}
-            />
+            >
+              <option value="">No workspace</option>
+              {workspaceId && !knownWorkspace ? <option value={workspaceId}>Missing workspace</option> : null}
+              {workspaces.map((workspace) => (
+                <option key={workspace.id} value={workspace.id}>
+                  {workspace.name || workspace.displayPath || workspace.id}
+                </option>
+              ))}
+            </select>
+            <span className="text-body-small text-muted">Command steps run in this workspace folder.</span>
           </label>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-body-ui font-medium text-default" htmlFor="workflow-interval">
-              Interval
-            </label>
+
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-body-ui font-medium text-default">Interval</span>
             <select
               id="workflow-interval"
               className="w-48 max-w-full rounded-medium border border-default bg-default px-3 py-2 text-body-ui text-default"
               value={interval}
-              onChange={(event) => setInterval(event.target.value as NonNullable<WorkflowDialogDraft['interval']>)}
-              disabled={saving || isCloud}
+              onChange={(event) => setInterval(event.target.value as IntervalValue)}
+              disabled={saving}
             >
               {INTERVAL_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -202,7 +305,7 @@ export function WorkflowDialog({ open, editing, initial, onClose, onDeleted }: W
                 </option>
               ))}
             </select>
-          </div>
+          </label>
           {interval === 'weekly' ? (
             <div className="flex flex-wrap gap-3">
               <label className="flex min-w-0 flex-col gap-1.5">
@@ -211,7 +314,7 @@ export function WorkflowDialog({ open, editing, initial, onClose, onDeleted }: W
                   className="w-48 max-w-full rounded-medium border border-default bg-default px-3 py-2 text-body-ui text-default"
                   value={scheduleDay}
                   onChange={(event) => setScheduleDay(Number(event.target.value))}
-                  disabled={saving || isCloud}
+                  disabled={saving}
                 >
                   {DAY_OPTIONS.map((day, index) => (
                     <option key={day} value={index}>
@@ -226,7 +329,7 @@ export function WorkflowDialog({ open, editing, initial, onClose, onDeleted }: W
                   className="w-48 max-w-full rounded-medium border border-default bg-default px-3 py-2 text-body-ui text-default"
                   value={scheduleHour}
                   onChange={(event) => setScheduleHour(Number(event.target.value))}
-                  disabled={saving || isCloud}
+                  disabled={saving}
                 >
                   {Array.from({ length: 24 }, (_, hour) => (
                     <option key={hour} value={hour}>
@@ -244,7 +347,7 @@ export function WorkflowDialog({ open, editing, initial, onClose, onDeleted }: W
                 className="w-48 max-w-full rounded-medium border border-default bg-default px-3 py-2 text-body-ui text-default"
                 value={scheduleHour}
                 onChange={(event) => setScheduleHour(Number(event.target.value))}
-                disabled={saving || isCloud}
+                disabled={saving}
               >
                 {Array.from({ length: 24 }, (_, hour) => (
                   <option key={hour} value={hour}>
@@ -262,17 +365,8 @@ export function WorkflowDialog({ open, editing, initial, onClose, onDeleted }: W
                 placeholder="0 9 * * *"
                 value={cron}
                 onChange={(event) => setCron(event.target.value)}
-                disabled={saving || isCloud}
+                disabled={saving}
               />
-            </label>
-          ) : null}
-          {!isEdit ? (
-            <label className="flex min-w-0 items-start gap-2 text-body-ui text-default">
-              <input type="checkbox" checked={runInCloud} onChange={(event) => setRunInCloud(event.target.checked)} disabled={saving} />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="font-medium">Run in the cloud</span>
-                <span className="text-body-small text-muted">Run even when your computer is off, triggered by events or on a schedule.</span>
-              </span>
             </label>
           ) : null}
           <label className="flex min-w-0 items-start gap-2 text-body-ui text-default">

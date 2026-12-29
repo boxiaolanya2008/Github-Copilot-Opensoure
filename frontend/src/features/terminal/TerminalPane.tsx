@@ -19,6 +19,7 @@ import {
   clampTerminalRows,
   isTerminalExitEvent,
   isTerminalOutputEvent,
+  terminalEventSessionId,
 } from '@shared/domain/terminal';
 import {
   TerminalBuffer,
@@ -29,6 +30,7 @@ import {
 } from './terminalBuffer';
 import { resolveTerminalFontFamily, useTerminalSettings } from './terminalSettingsStore';
 import {
+  decodeTerminalOutputData,
   killTerminalSession,
   resizeTerminalSession,
   spawnTerminalSession,
@@ -165,6 +167,7 @@ export function TerminalPane({
   const [snapshot, setSnapshot] = useState<TerminalSnapshot>(() => bufferRef.current!.snapshot());
   const [spawning, setSpawning] = useState(true);
   const [failure, setFailure] = useState<TerminalFailure | null>(null);
+  const [writeError, setWriteError] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -188,6 +191,7 @@ export function TerminalPane({
     buffer.reset();
     setSnapshot(buffer.snapshot());
     setFailure(null);
+    setWriteError(null);
     setSpawning(true);
     exitedRef.current = false;
     aliveRef.current = false;
@@ -207,13 +211,13 @@ export function TerminalPane({
     const unsubscribe = onServerEvent((event) => {
       const ptyId = ptyIdRef.current;
       if (!ptyId) return;
+      if (terminalEventSessionId(event) !== ptyId) return;
       if (isTerminalOutputEvent(event)) {
-        if (event.ptyId !== ptyId) return;
-        buffer.write(event.data);
+        buffer.write(decodeTerminalOutputData(event));
         setSnapshot(buffer.snapshot());
         return;
       }
-      if (isTerminalExitEvent(event) && event.ptyId === ptyId) {
+      if (isTerminalExitEvent(event)) {
         handleExit(event.exitCode);
       }
     });
@@ -240,6 +244,15 @@ export function TerminalPane({
         setSpawning(false);
         callbacksRef.current.onSessionStart?.();
         void resizeTerminalSession(result.ptyId, colsRef.current, rowsRef.current).catch(() => {});
+        void subscribeTerminalSession(result.ptyId)
+          .then((replay) => {
+            if (cancelled || ptyIdRef.current !== result.ptyId) return;
+            buffer.reset();
+            buffer.write(replay.data);
+            setSnapshot(buffer.snapshot());
+            if (!replay.alive || replay.exitCode !== null) handleExit(replay.exitCode);
+          })
+          .catch(() => {});
         if (shouldAutoFocusRef.current) containerRef.current?.focus();
       })
       .catch((error: unknown) => {
@@ -273,7 +286,7 @@ export function TerminalPane({
           buffer.reset();
           buffer.write(result.data);
           setSnapshot(buffer.snapshot());
-          if (result.exitCode !== null) handleExitRef.current(result.exitCode);
+          if (!result.alive || result.exitCode !== null) handleExitRef.current(result.exitCode);
         })
         .catch(() => {});
     });
@@ -308,7 +321,10 @@ export function TerminalPane({
   const sendInput = (data: string) => {
     const ptyId = ptyIdRef.current;
     if (!ptyId || !aliveRef.current || readOnly) return;
-    void writeTerminalSession(ptyId, data).catch(() => {});
+    void writeTerminalSession(ptyId, data).then(
+      () => setWriteError(null),
+      (error: unknown) => setWriteError(error instanceof Error ? error.message : String(error)),
+    );
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -379,6 +395,15 @@ export function TerminalPane({
         >
           {spawning ? (
             <div className="flex h-full items-center justify-center">Setting up session…</div>
+          ) : null}
+          {writeError ? (
+            <div
+              role="alert"
+              data-selectable="true"
+              style={{ color: 'var(--terminal-ansi-red, #f06b73)', marginBottom: 4 }}
+            >
+              {writeError}
+            </div>
           ) : null}
           <div
             className="xterm allow-transparency"

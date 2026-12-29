@@ -26,7 +26,7 @@ export const DIAGNOSTICS_COMMANDS = {
 } as const;
 
 export const APP_PRODUCT_NAME = 'GitHub Copilot';
-export const APP_VERSION = '1.8.0';
+export const APP_VERSION = '0.2.0';
 export const YEAR_IN_REVIEW_CAMPAIGN_ID = 'year-in-review-2026-v1';
 export const YEAR_IN_REVIEW_YEAR = 2026;
 
@@ -49,6 +49,11 @@ export interface HealthRuntimeInfo {
   uptime_seconds: number;
   websocket_port: number;
   log_file?: string;
+  node_version?: string;
+  websocket_connections?: number;
+  memory_rss_bytes?: number;
+  memory_total_bytes?: number;
+  started_at?: string;
 }
 
 export interface HealthAuthInfo {
@@ -122,6 +127,11 @@ export interface HealthSchemaDiagnosticsInfo {
   not_verified: string[];
 }
 
+export interface HealthDatabaseTableInfo {
+  name: string;
+  rows: number;
+}
+
 export interface HealthDatabaseInfo {
   schema_version: number | null;
   latest_supported_schema_version: number;
@@ -129,6 +139,11 @@ export interface HealthDatabaseInfo {
   schema_version_error?: string;
   startup_index_repair?: HealthIndexRepairInfo;
   schema_diagnostics?: HealthSchemaDiagnosticsInfo;
+  status?: 'ok' | 'error';
+  error?: string;
+  journal_mode?: string;
+  size_bytes?: number;
+  tables?: HealthDatabaseTableInfo[];
 }
 
 export interface HealthPluginMissingInfo {
@@ -137,6 +152,19 @@ export interface HealthPluginMissingInfo {
   path: string;
   enabled: boolean;
   reinstallSource?: string;
+}
+
+export interface HealthProviderConfigInfo {
+  total: number;
+  enabled: number;
+  with_api_key: number;
+}
+
+export interface HealthGithubInfo {
+  signed_in: boolean;
+  login?: string;
+  host?: string;
+  account_count: number;
 }
 
 export interface HealthCheckResponse {
@@ -154,6 +182,8 @@ export interface HealthCheckResponse {
   websocket_port: number;
   plugins?: { missing: HealthPluginMissingInfo[] };
   telemetry_debug_file?: string | null;
+  providers?: HealthProviderConfigInfo;
+  github?: HealthGithubInfo;
 }
 
 export interface AppLogFileInfo {
@@ -569,9 +599,20 @@ export interface YearInReviewDeepestConversation {
   turns: number;
 }
 
+export interface YearInReviewGithubStats {
+  status: 'ok' | 'signed_out' | 'error';
+  login?: string;
+  pull_requests: number;
+  issues: number;
+  commits: number;
+  message?: string;
+}
+
 export interface YearInReviewReview {
   year: number;
   sessions: number;
+  message_count: number;
+  workspace_count: number;
   days_with_sessions: number;
   longest_streak: number;
   repository_count: number;
@@ -581,6 +622,7 @@ export interface YearInReviewReview {
   favorite_hour: YearInReviewFavoriteTime | null;
   favorite_weekday: YearInReviewFavoriteTime | null;
   deepest_conversation: YearInReviewDeepestConversation;
+  github: YearInReviewGithubStats;
 }
 
 export interface YearInReviewUser {
@@ -601,6 +643,24 @@ export interface ProductUpdateCampaign {
 export interface ProductUpdatesResponse {
   updates: ProductUpdateCampaign[];
   checkedAt: string;
+  appVersion?: string;
+  notice?: string;
+}
+
+export interface UpdatesCheckResponse {
+  checkedAt: string;
+  currentVersion: string;
+  configured: boolean;
+  available: boolean;
+  latestVersion: string | null;
+  updateAvailable: boolean;
+  releaseName?: string | null;
+  releaseUrl?: string | null;
+  releaseNotes?: string | null;
+  publishedAt?: string | null;
+  message?: string;
+  error?: string;
+  updates: ProductUpdateCampaign[];
 }
 
 export const HEALTH_CHECK_SUMMARY_LABELS = [

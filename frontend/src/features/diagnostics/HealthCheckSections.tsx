@@ -4,6 +4,7 @@ import {
   filterLogLines,
   formatByteSize,
   formatCopilotSourceLabel,
+  formatDateTime,
   formatDurationSeconds,
   isToolVersionMismatch,
   normalizeGitResolutionSource,
@@ -129,6 +130,20 @@ export function HealthOverviewSection({
     });
   }
   rows.push(...pluginRows(health));
+  if (health.runtime?.node_version) rows.push({ label: 'Node.js', value: health.runtime.node_version });
+  if (health.providers) {
+    rows.push({
+      label: 'Model providers',
+      status: health.providers.with_api_key > 0 ? 'ok' : 'warning',
+      value:
+        health.providers.total === 0
+          ? 'Not configured'
+          : `${health.providers.with_api_key} configured of ${health.providers.total} saved`,
+    });
+  }
+  if (health.runtime?.websocket_connections !== undefined) {
+    rows.push({ label: 'WebSocket connections', value: health.runtime.websocket_connections });
+  }
   rows.push({ label: 'WebSocket port', value: health.websocket_port });
 
   const ok = health.ok && (health.plugins?.missing.length ?? 0) === 0;
@@ -190,6 +205,14 @@ export function HealthApplicationSection({
       { label: 'Uptime', value: formatDurationSeconds(health.runtime.uptime_seconds) },
       { label: 'WebSocket port', value: health.runtime.websocket_port },
     );
+    if (health.runtime.node_version) runtimeRows.push({ label: 'Node.js', value: health.runtime.node_version });
+    if (health.runtime.websocket_connections !== undefined) {
+      runtimeRows.push({ label: 'WebSocket connections', value: health.runtime.websocket_connections });
+    }
+    if (health.runtime.memory_rss_bytes !== undefined) {
+      runtimeRows.push({ label: 'Memory (RSS)', value: formatByteSize(health.runtime.memory_rss_bytes) });
+    }
+    if (health.runtime.started_at) runtimeRows.push({ label: 'Started', value: formatDateTime(health.runtime.started_at) });
     if (health.runtime.log_file) {
       runtimeRows.push({
         label: 'Log file',
@@ -565,6 +588,11 @@ export function HealthDatabaseSection({ health }: { health: HealthCheckResponse 
       copyLabel: 'Copy path, database file',
     });
   }
+  if (database.journal_mode) rows.push({ label: 'Journal mode', value: database.journal_mode });
+  if (database.size_bytes !== undefined) rows.push({ label: 'Size', value: formatByteSize(database.size_bytes) });
+  for (const table of database.tables ?? []) {
+    rows.push({ label: `Table ${table.name}`, value: `${table.rows.toLocaleString()} rows`, mono: true });
+  }
   const repairText = repair ? (REPAIR_STATUS_TEXT[repair.status]?.(repair) ?? 'Unavailable') : 'Unavailable';
   const repairStatus: HealthCheckStatus = !repair || repair.status === 'failed' || repair.skipped.length > 0 ? 'warning' : 'ok';
   rows.push({ label: 'Startup index repair', value: repairText, status: repairStatus });
@@ -589,6 +617,12 @@ export function HealthDatabaseSection({ health }: { health: HealthCheckResponse 
         <HealthNote severity="error">
           <p className="font-medium">Couldn&apos;t read schema version</p>
           <p className="mt-0.5 text-muted">{database.schema_version_error}</p>
+        </HealthNote>
+      ) : null}
+      {database.error && !database.schema_version_error ? (
+        <HealthNote severity="error">
+          <p className="font-medium">Database check failed</p>
+          <p className="mt-0.5 text-muted">{database.error}</p>
         </HealthNote>
       ) : null}
       <HealthRows rows={rows} className="mt-5" />

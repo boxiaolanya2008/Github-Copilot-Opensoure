@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { DEMO_WORD_ARTIFACT } from './demoData';
+import { createBlankArtifact } from './blankArtifact';
+import { loadOfficeDocument, saveOfficeDocument } from './officeDocumentStorage';
 import {
   DOCX_PAGE_STYLE,
   FONT_FAMILIES,
@@ -72,8 +73,10 @@ export function WordEditor({
   onLoadingChange,
   onDocumentChange,
 }: WordEditorProps) {
-  const source = artifact ?? DEMO_WORD_ARTIFACT;
-  const [doc, setDoc] = useState<WordDocument>(() => cloneDocument(source.document));
+  const source = artifact ?? createBlankArtifact('word');
+  const [doc, setDoc] = useState<WordDocument>(() =>
+    cloneDocument(loadOfficeDocument<WordDocument>('word', source.document.id) ?? source.document),
+  );
   const [focusedBlockId, setFocusedBlockId] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -82,16 +85,20 @@ export function WordEditor({
   const [colorOpen, setColorOpen] = useState(false);
   const docRef = useRef(doc);
   docRef.current = doc;
-  const saveTimer = useRef<number | null>(null);
   const sourceKey = `${source.id}:${file?.metadata?.version ?? source.metadata.version ?? 0}`;
 
   useEffect(() => {
-    setDoc(cloneDocument(source.document));
+    setDoc(cloneDocument(loadOfficeDocument<WordDocument>('word', source.document.id) ?? source.document));
     setFocusedBlockId(null);
     setDirty(false);
     setSaveError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceKey]);
+
+  useEffect(() => {
+    if (!doc.blocks.length) return;
+    saveOfficeDocument('word', doc.id, doc);
+  }, [doc]);
 
   useEffect(() => {
     onLoadingChange?.(loading);
@@ -102,13 +109,6 @@ export function WordEditor({
     const frame = requestAnimationFrame(() => setLoading(false));
     return () => cancelAnimationFrame(frame);
   }, [loading, sourceKey]);
-
-  useEffect(
-    () => () => {
-      if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
-    },
-    [],
-  );
 
   const focusedParagraph = useMemo(() => {
     const target = doc.blocks.find((block) => block.id === focusedBlockId);
@@ -121,14 +121,9 @@ export function WordEditor({
       docRef.current = next;
       setDoc(next);
       setDirty(true);
-      setSaving(true);
-      setSaveError(null);
+      setSaving(false);
+      setSaveError(saveOfficeDocument('word', next.id, next) ? null : 'Could not save this document.');
       onDocumentChange?.(next);
-      if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
-      saveTimer.current = window.setTimeout(() => {
-        saveTimer.current = null;
-        setSaving(false);
-      }, 220);
     },
     [onDocumentChange],
   );

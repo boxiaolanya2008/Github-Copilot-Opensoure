@@ -2,10 +2,9 @@ import { createStore, useStore } from '@/lib/store';
 import { wsInvoke } from '@/protocol/client';
 import {
   CANVAS_COMMANDS,
-  BUILTIN_CANVAS_ARTWORK,
-  BUILTIN_CANVAS_IDS,
-  BUILTIN_CANVAS_LABELS,
   type CanvasCloseResult,
+  type CanvasDeleteResult,
+  type CanvasGetResult,
   type CanvasInstance,
   type CanvasListResult,
   type CanvasOpenRequest,
@@ -15,64 +14,47 @@ import {
   type CanvasSaveStateResult,
 } from '@shared/domain/canvases';
 
-const FALLBACK_REGISTRY: CanvasRegistryEntry[] = BUILTIN_CANVAS_IDS.map((canvasId) => ({
-  extensionId: 'builtin',
-  canvasId,
-  displayName: BUILTIN_CANVAS_LABELS[canvasId],
-  description: `${BUILTIN_CANVAS_LABELS[canvasId]} canvas`,
-  scope: 'builtin',
-  icon: BUILTIN_CANVAS_ARTWORK[canvasId].icon,
-  enabled: true,
-  builtin: true,
-}));
-
 export interface CanvasStoreState {
   instances: Record<string, CanvasInstance>;
   instanceOrder: string[];
   registry: CanvasRegistryEntry[];
   hydrated: boolean;
   registryLoaded: boolean;
+  loading: boolean;
+  error: string | null;
 }
 
 function createInitialState(): CanvasStoreState {
   return {
     instances: {},
     instanceOrder: [],
-    registry: FALLBACK_REGISTRY,
+    registry: [],
     hydrated: false,
     registryLoaded: false,
+    loading: false,
+    error: null,
   };
 }
 
-function makeInstanceId(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `canvas-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
 }
 
-function localInstanceFromRequest(request: CanvasOpenRequest): CanvasInstance {
-  const now = new Date().toISOString();
+function withInstance(state: CanvasStoreState, instance: CanvasInstance): Partial<CanvasStoreState> {
   return {
-    instanceId: makeInstanceId(),
-    canvasId: request.canvasId,
-    extensionId: request.extensionId ?? 'app:canvas',
-    scope: request.scope ?? 'app',
-    presentation: request.presentation ?? 'route',
-    lifetime: request.lifetime ?? 'persistent',
-    title: request.title ?? request.canvasId,
-    url: request.url,
-    ownerId: request.ownerId,
-    sessionId: request.sessionId,
-    projectId: request.projectId,
-    hostId: request.hostId,
-    inWindow: request.inWindow,
-    status: request.url ? 'ready' : 'unavailable',
-    generation: 1,
-    reloadRevision: 0,
-    createdAt: now,
-    updatedAt: now,
+    instances: { ...state.instances, [instance.instanceId]: instance },
+    instanceOrder: state.instanceOrder.includes(instance.instanceId)
+      ? state.instanceOrder
+      : [...state.instanceOrder, instance.instanceId],
   };
 }
 
-export const canvasStore = createStore<CanvasStoreState>(createInitialState());
+function withoutInstance(state: CanvasStoreState, instanceId: string): Partial<CanvasStoreState> {
+  const { [instanceId]: _removed, ...instances } = state.instances;
+  return { instances, instanceOrder: state.instanceOrder.filter((id) => id !== instanceId) };
+}
+
+export const canvasStore = createStore<CanvasStoreState>(createInitialState(), 'canvas');
 
 export const canvasActions = {
   hydrate(): void {
@@ -85,55 +67,91 @@ export const canvasActions = {
     try {
       const snapshot = await wsInvoke<CanvasRegistrySnapshot>(CANVAS_COMMANDS.registry, {});
       const entries = Array.isArray(snapshot?.entries) ? snapshot.entries : [];
-      if (entries.length > 0) canvasStore.setState({ registry: entries, registryLoaded: true });
+      canvasStore.setState({ registry: entries, registryLoaded: true, error: null });
       return entries;
-    } catch {
+    } catch (error) {
+      canvasStore.setState({ error: errorMessage(error, 'Could not load canvas types.') });
       return canvasStore.getState().registry;
     }
   },
 
   async refreshInstances(): Promise<CanvasInstance[]> {
+    canvasStore.setState({ loading: true });
     try {
       const result = await wsInvoke<CanvasListResult>(CANVAS_COMMANDS.list, {});
       const instances = Array.isArray(result?.instances) ? result.instances : [];
-      const merged: Record<string, CanvasInstance> = {};
-      for (const instance of instances) merged[instance.instanceId] = instance;
-      for (const [id, instance] of Object.entries(canvasStore.getState().instances)) {
-        if (!merged[id] && instance.url && instance.scope !== 'builtin') merged[id] = instance;
+      const map: Record<string, CanvasInstance> = {};
+      const order: string[] = [];
+      for (const instance of instances) {
+        map[instance.instanceId] = instance;
+        order.push(instance.instanceId);
       }
-      canvasStore.setState({ instances: merged, instanceOrder: Object.keys(merged) });
-      return Object.values(merged);
-    } catch {
+      canvasStore.setState({ instances: map, instanceOrder: order, error: null });
+      return instances;
+    } catch (error) {
+      canvasStore.setState({ error: errorMessage(error, 'Could not load open canvases.') });
       return Object.values(canvasStore.getState().instances);
+    } finally {
+      canvasStore.setState({ loading: false });
+    }
+  },
+
+  async loadInstance(instanceId: string): Promise<CanvasInstance | null> {
+    const existing = canvasStore.getState().instances[instanceId];
+    if (existing) return existing;
+    try {
+      const result = await wsInvoke<CanvasGetResult>(CANVAS_COMMANDS.get, { instanceId });
+      const instance = result.instance;
+      canvasStore.setState((state) => withInstance(state, instance));
+      return instance;
+    } catch (error) {
+      canvasStore.setState({ error: errorMessage(error, 'This canvas is no longer available.') });
+      return null;
     }
   },
 
   async openCanvas(request: CanvasOpenRequest): Promise<CanvasInstance> {
-    let instance: CanvasInstance;
     try {
       const result = await wsInvoke<CanvasOpenResult>(CANVAS_COMMANDS.open, { ...request });
-      instance = result.instance;
-    } catch {
-      instance = localInstanceFromRequest(request);
+      const instance = result.instance;
+      canvasStore.setState((state) => ({ ...withInstance(state, instance), error: null }));
+      return instance;
+    } catch (error) {
+      const message = errorMessage(error, 'Could not open this canvas.');
+      canvasStore.setState({ error: message });
+      throw new Error(message);
     }
-    canvasStore.setState((state) => ({
-      instances: { ...state.instances, [instance.instanceId]: instance },
-      instanceOrder: state.instanceOrder.includes(instance.instanceId) ? state.instanceOrder : [...state.instanceOrder, instance.instanceId],
-    }));
-    return instance;
   },
 
   async closeCanvas(instanceId: string): Promise<void> {
-    const instance = canvasStore.getState().instances[instanceId];
-    canvasStore.setState((state) => {
-      const { [instanceId]: _removed, ...instances } = state.instances;
-      return { instances, instanceOrder: state.instanceOrder.filter((id) => id !== instanceId) };
-    });
-    if (!instance) return;
     try {
       await wsInvoke<CanvasCloseResult>(CANVAS_COMMANDS.close, { instanceId });
-    } catch {
-      // The local instance is already closed; backend bookkeeping is best-effort.
+      canvasStore.setState((state) => withoutInstance(state, instanceId));
+    } catch (error) {
+      canvasStore.setState({ error: errorMessage(error, 'Could not close this canvas.') });
+    }
+  },
+
+  async deleteCanvas(instanceId: string): Promise<void> {
+    try {
+      await wsInvoke<CanvasDeleteResult>(CANVAS_COMMANDS.delete, { instanceId });
+      canvasStore.setState((state) => withoutInstance(state, instanceId));
+    } catch (error) {
+      canvasStore.setState({ error: errorMessage(error, 'Could not delete this canvas.') });
+    }
+  },
+
+  async updateCanvasTitle(instanceId: string, title: string): Promise<void> {
+    const current = canvasStore.getState().instances[instanceId];
+    if (!current) return;
+    canvasStore.setState((state) => ({
+      instances: { ...state.instances, [instanceId]: { ...current, title, updatedAt: new Date().toISOString() } },
+    }));
+    try {
+      const result = await wsInvoke<CanvasGetResult>(CANVAS_COMMANDS.update, { instanceId, title });
+      canvasStore.setState((state) => ({ ...withInstance(state, result.instance), error: null }));
+    } catch (error) {
+      canvasStore.setState({ error: errorMessage(error, 'Could not rename this canvas.') });
     }
   },
 
@@ -151,11 +169,17 @@ export const canvasActions = {
   },
 
   async saveCanvasState(instanceId: string, state: Record<string, unknown> | null): Promise<void> {
-    canvasActions.updateInstance(instanceId, { state: state ?? undefined });
+    const current = canvasStore.getState().instances[instanceId];
+    if (current) {
+      const next: CanvasInstance = { ...current, updatedAt: new Date().toISOString() };
+      if (state === null) delete next.state;
+      else next.state = state;
+      canvasStore.setState((snapshot) => ({ instances: { ...snapshot.instances, [instanceId]: next } }));
+    }
     try {
       await wsInvoke<CanvasSaveStateResult>(CANVAS_COMMANDS.saveState, { instanceId, state });
-    } catch {
-      // Local state stays saved in the client store.
+    } catch (error) {
+      canvasStore.setState({ error: errorMessage(error, 'Could not save this canvas.') });
     }
   },
 };

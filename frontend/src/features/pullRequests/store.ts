@@ -8,6 +8,7 @@ export interface PullRequestsState {
   total: number;
   listLoading: boolean;
   listError: string | null;
+  listErrorCode: string | null;
   listLoaded: boolean;
   filterState: 'open' | 'closed' | 'merged' | 'all';
   query: string;
@@ -16,6 +17,7 @@ export interface PullRequestsState {
   details: Record<string, PullRequestDetail>;
   detailLoading: boolean;
   detailError: string | null;
+  detailErrorCode: string | null;
   operationError: string | null;
   pendingAction: string | null;
   notice: string | null;
@@ -26,6 +28,7 @@ const initialState: PullRequestsState = {
   total: 0,
   listLoading: false,
   listError: null,
+  listErrorCode: null,
   listLoaded: false,
   filterState: 'open',
   query: '',
@@ -34,6 +37,7 @@ const initialState: PullRequestsState = {
   details: {},
   detailLoading: false,
   detailError: null,
+  detailErrorCode: null,
   operationError: null,
   pendingAction: null,
   notice: null,
@@ -54,6 +58,14 @@ export function errorMessage(error: unknown): string {
   return 'Something went wrong. Please try again.';
 }
 
+export function errorCode(error: unknown): string | null {
+  if (error && typeof error === 'object' && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string' && code.length > 0) return code;
+  }
+  return null;
+}
+
 export async function loadPullRequests(patch?: Partial<Pick<PullRequestsState, 'filterState' | 'query' | 'owner' | 'repo'>>): Promise<void> {
   const current = pullRequestsStore.getState();
   const next = { ...current, ...patch };
@@ -61,6 +73,7 @@ export async function loadPullRequests(patch?: Partial<Pick<PullRequestsState, '
     ...patch,
     listLoading: true,
     listError: null,
+    listErrorCode: null,
   });
   try {
     const response = await api.listPullRequests({
@@ -73,10 +86,17 @@ export async function loadPullRequests(patch?: Partial<Pick<PullRequestsState, '
       items: response.items,
       total: response.total,
       listLoading: false,
+      listError: null,
+      listErrorCode: null,
       listLoaded: true,
     });
   } catch (error) {
-    pullRequestsStore.setState({ listLoading: false, listError: errorMessage(error), listLoaded: true });
+    pullRequestsStore.setState({
+      listLoading: false,
+      listError: errorMessage(error),
+      listErrorCode: errorCode(error),
+      listLoaded: true,
+    });
   }
 }
 
@@ -102,6 +122,7 @@ export async function loadPullRequestDetail(ref: PullRequestRef): Promise<PullRe
   pullRequestsStore.setState((state) => ({
     detailLoading: true,
     detailError: null,
+    detailErrorCode: null,
     pendingAction: state.pendingAction,
   }));
   try {
@@ -110,10 +131,11 @@ export async function loadPullRequestDetail(ref: PullRequestRef): Promise<PullRe
       details: { ...state.details, [key]: detail },
       detailLoading: false,
       detailError: null,
+      detailErrorCode: null,
     }));
     return detail;
   } catch (error) {
-    pullRequestsStore.setState({ detailLoading: false, detailError: errorMessage(error) });
+    pullRequestsStore.setState({ detailLoading: false, detailError: errorMessage(error), detailErrorCode: errorCode(error) });
     return null;
   }
 }

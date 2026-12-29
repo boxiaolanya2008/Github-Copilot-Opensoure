@@ -1,12 +1,14 @@
+import { useEffect, useState } from 'react';
+import { requestAccountsList, useAccountStore } from '@/stores/accountStore';
 import { updateSetting, useSetting } from '@/stores/settingsStore';
+import { AccountSettingsSection } from '@/features/auth';
+import { ModelProvidersSettings } from '@/features/modelProviders';
 import { SettingsSection } from '../SettingsSection';
 import { SettingsRow } from '../SettingsRow';
-import { SettingsSelect, SettingsSwitch } from '../SettingsControls';
+import { InlineBanner, SettingsSelect, SettingsSwitch } from '../SettingsControls';
 import { sectionMeta } from '../meta';
 
-const BOOLEAN_OPTIONS = [
-  { value: 'default', label: 'Default' },
-];
+const VOICE_DEVICE_OPTIONS = [{ value: 'default', label: 'System default' }];
 
 const VOICE_LANGUAGE_OPTIONS = [
   { value: 'auto', label: 'Auto' },
@@ -41,12 +43,7 @@ export function ComputerUseSettingsView() {
 }
 
 export function ModelProvidersSettingsView() {
-  return (
-    <div className="space-y-9">
-      <SettingsSection meta={sectionMeta('model-providers-providers')} />
-      <SettingsSection meta={sectionMeta('model-providers-models')} />
-    </div>
-  );
+  return <ModelProvidersSettings />;
 }
 
 export function CloudProjectsSettingsView() {
@@ -91,7 +88,7 @@ export function VoiceModeSettingsView() {
                 label="Input device"
                 value={inputDevice}
                 describedBy={descriptionId}
-                options={BOOLEAN_OPTIONS}
+                options={VOICE_DEVICE_OPTIONS}
                 onChange={(value) => void updateSetting('voice.inputDevice', value)}
               />
             )}
@@ -136,11 +133,37 @@ export function VoiceModeSettingsView() {
 }
 
 export function AccountSettingsView() {
+  const accountsLoaded = useAccountStore((state) => state.accountsLoaded);
+  const accounts = useAccountStore((state) => state.accounts);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (accountsLoaded) return;
+    let active = true;
+    requestAccountsList().catch((cause) => {
+      if (active) setLoadError(cause instanceof Error ? cause.message : 'Could not load accounts.');
+    });
+    return () => {
+      active = false;
+    };
+  }, [accountsLoaded]);
+
   return (
     <div className="space-y-9">
-      <SettingsSection meta={sectionMeta('account-github-com')} />
-      <SettingsSection meta={sectionMeta('account-github-enterprise')} />
-      <SettingsSection meta={sectionMeta('account-github-enterprise-server')} />
+      {loadError && <InlineBanner tone="error">{loadError}</InlineBanner>}
+      {!accountsLoaded && !loadError && <p className="text-body-ui text-muted">Loading accounts…</p>}
+      {accountsLoaded && (
+        <SettingsSection meta={sectionMeta('account-github-com')}>
+          <div className="mt-4">
+            <AccountSettingsSection />
+          </div>
+        </SettingsSection>
+      )}
+      {accountsLoaded && accounts.length === 0 && (
+        <p className="text-body-small text-muted">
+          Sign in from Accounts above or use the GitHub tab to connect with a personal access token.
+        </p>
+      )}
     </div>
   );
 }

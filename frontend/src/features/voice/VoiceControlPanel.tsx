@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { cx } from '@/lib/utils';
-import type { VoiceShortcut } from '@shared/domain/voice';
+import { VOICE_UNSUPPORTED_COPY, type VoiceShortcut } from '@shared/domain/voice';
 import {
   clearVoiceControlLine,
   hydrateVoiceStore,
@@ -11,9 +11,12 @@ import {
 import {
   appendVoiceControlTrace,
   createSpeechRecognizer,
+  createVoiceAudioLevelMonitor,
+  isSpeechRecognitionSupported,
   startVoiceTranscriptionSession,
   stopVoiceTranscriptionSession,
   transcribeVoiceText,
+  type VoiceAudioLevelMonitor,
   type VoiceSpeechRecognizer,
 } from './voiceService';
 
@@ -164,6 +167,7 @@ export function VoiceControlPanel({ className }: VoiceControlPanelProps) {
   const sessionIdRef = useRef<string | null>(null);
   const sessionStartedAtRef = useRef<number | null>(null);
   const recognizerRef = useRef<VoiceSpeechRecognizer | null>(null);
+  const levelMonitorRef = useRef<VoiceAudioLevelMonitor | null>(null);
   const pendingConfirmRef = useRef<PendingConfirm | null>(null);
   const lastFinalTextRef = useRef('');
   const handledRef = useRef(false);
@@ -192,6 +196,9 @@ export function VoiceControlPanel({ className }: VoiceControlPanelProps) {
     clearTimer('closing');
     recognizerRef.current?.abort();
     recognizerRef.current = null;
+    levelMonitorRef.current?.stop();
+    levelMonitorRef.current = null;
+    voiceStore.setState({ inputLevel: { rms: 0, peak: 0 } });
     const sessionId = sessionIdRef.current;
     sessionIdRef.current = null;
     if (sessionId) void stopVoiceTranscriptionSession(sessionId).catch(() => undefined);
@@ -250,9 +257,16 @@ export function VoiceControlPanel({ className }: VoiceControlPanelProps) {
     });
   };
 
+  const recordTranscript = (text: string) => {
+    const sessionId = sessionIdRef.current;
+    const durationMs = sessionStartedAtRef.current ? Date.now() - sessionStartedAtRef.current : 0;
+    void transcribeVoiceText({ sessionId, text, durationMs }).catch(() => undefined);
+  };
+
   const handleTranscript = async (rawText: string) => {
     const text = rawText.replace(/\s+/gu, ' ').trim();
     if (!text) return;
+    recordTranscript(text);
     const normalized = text.toLowerCase();
     const pending = pendingConfirmRef.current;
     if (pending) {
@@ -310,6 +324,15 @@ export function VoiceControlPanel({ className }: VoiceControlPanelProps) {
     sessionStartedAtRef.current = Date.now();
     setVoiceControlLine({ kind: 'listening', message: 'Listening for commands', announce: false }, { visible: true });
 
+    if (!isSpeechRecognitionSupported()) {
+      finishWithLine({ kind: 'refused', message: VOICE_UNSUPPORTED_COPY, announce: true }, {
+        transcript: '',
+        endedBy: 'refused',
+        waitMs: 0,
+      });
+      return;
+    }
+
     try {
       const session = await startVoiceTranscriptionSession({
         modelAlias: current.model ?? undefined,
@@ -330,6 +353,20 @@ export function VoiceControlPanel({ className }: VoiceControlPanelProps) {
         waitMs: 0,
       });
       return;
+    }
+
+    try {
+      const monitor = await createVoiceAudioLevelMonitor(current.inputDevice, (rms, peak) => {
+        if (!listeningRef.current) return;
+        voiceStore.setState({ inputLevel: { rms, peak } });
+      });
+      if (!listeningRef.current) {
+        monitor?.stop();
+        return;
+      }
+      levelMonitorRef.current = monitor;
+    } catch {
+      levelMonitorRef.current = null;
     }
 
     const recognizer = createSpeechRecognizer(current.dictationLanguage);
@@ -392,15 +429,11 @@ export function VoiceControlPanel({ className }: VoiceControlPanelProps) {
       return;
     }
     if (handledRef.current) return;
-    const sessionId = sessionIdRef.current;
-    const durationMs = sessionStartedAtRef.current ? Date.now() - sessionStartedAtRef.current : 0;
-    void transcribeVoiceText({ sessionId, text: '', durationMs }).finally(() => {
-      if (!listeningRef.current) return;
-      finishWithLine({ kind: 'stopped', message: 'Stopped listening', announce: true }, {
-        transcript: '',
-        endedBy: 'released',
-        waitMs: 0,
-      });
+    if (!listeningRef.current) return;
+    finishWithLine({ kind: 'stopped', message: 'Stopped listening', announce: true }, {
+      transcript: '',
+      endedBy: 'released',
+      waitMs: 0,
     });
   };
 
@@ -461,6 +494,8 @@ export function VoiceControlPanel({ className }: VoiceControlPanelProps) {
       clearTimer('hide');
       recognizerRef.current?.abort();
       recognizerRef.current = null;
+      levelMonitorRef.current?.stop();
+      levelMonitorRef.current = null;
       const sessionId = sessionIdRef.current;
       sessionIdRef.current = null;
       if (sessionId) void stopVoiceTranscriptionSession(sessionId).catch(() => undefined);
@@ -485,7 +520,7 @@ export function VoiceControlPanel({ className }: VoiceControlPanelProps) {
         : controlLine.kind === 'listening' || controlLine.kind === 'session'
           ? 'listening'
           : 'off';
-  const level = Math.min(1, Math.max(0, inputLevel.rms > 0 ? inputLevel.rms * 2 : listening ? 0.6 : 0.25));
+  const level = Math.min(1, Math.max(0, inputLevel.rms * 6));
   const rootStyle = {
     '--voice-closing-ms': `${CLOSING_TIMEOUT_MS}ms`,
     transform: 'translate(50vw, calc(100vh - 24px))',

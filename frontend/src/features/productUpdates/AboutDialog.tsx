@@ -1,4 +1,11 @@
-import { APP_PRODUCT_NAME, APP_VERSION } from '@shared/domain/diagnostics';
+import { useEffect, useState } from 'react';
+import {
+  APP_PRODUCT_NAME,
+  APP_VERSION,
+  DIAGNOSTICS_COMMANDS,
+  type HealthCheckResponse,
+} from '@shared/domain/diagnostics';
+import { wsInvoke } from '@/protocol/client';
 import { CloseIcon } from '../diagnostics/icons';
 import { UiButton } from '../diagnostics/ui';
 
@@ -15,12 +22,39 @@ export function AboutDialog({
   open,
   onOpenChange,
   onOpenLicenseNotices,
-  version = APP_VERSION,
+  version,
   isDeveloperBuild = false,
   prNumber = null,
 }: AboutDialogProps) {
+  const [fetchedVersion, setFetchedVersion] = useState<string | null>(null);
+  const [loadingVersion, setLoadingVersion] = useState(false);
+
+  useEffect(() => {
+    if (!open || version !== undefined) return;
+    let cancelled = false;
+    setLoadingVersion(true);
+    wsInvoke<HealthCheckResponse>(DIAGNOSTICS_COMMANDS.getHealthcheck)
+      .then((health) => {
+        if (!cancelled) setFetchedVersion(health?.app?.version ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setFetchedVersion(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingVersion(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, version]);
+
   if (!open) return null;
-  const versionText = version ? `Version ${version}` : 'Version unavailable';
+  const resolvedVersion = version !== undefined ? version : fetchedVersion ?? APP_VERSION;
+  const versionText = loadingVersion && !resolvedVersion
+    ? 'Checking version…'
+    : resolvedVersion
+      ? `Version ${resolvedVersion}`
+      : 'Version unavailable';
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center" role="dialog" aria-modal="true" aria-label="About GitHub Copilot">
       <div className="absolute inset-0 bg-black/40" onClick={() => onOpenChange(false)} aria-hidden="true" />

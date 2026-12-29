@@ -1,9 +1,5 @@
 export { ExperimentsSettings, default as ExperimentsSettingsView } from './ExperimentsSettings';
 export type { ExperimentsSettingsProps } from './ExperimentsSettings';
-export { ExpFlagsSettings } from './ExpFlagsSettings';
-export type { ExpFlagsSettingsProps } from './ExpFlagsSettings';
-export { ExperimentAudienceLabel, ExperimentAudienceBadge } from './ExperimentAudienceLabel';
-export type { ExperimentAudienceLabelProps } from './ExperimentAudienceLabel';
 export {
   FeatureHighlightBanner,
   HomeFeatureHighlight,

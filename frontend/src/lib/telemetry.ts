@@ -17,10 +17,7 @@ import {
 } from '@shared/domain/flags';
 import { wsInvoke } from '@/protocol/client';
 
-const LOCAL_BUFFER_LIMIT = 200;
 const TRACK_TIMEOUT_MS = 5000;
-const localEvents: TelemetryEvent[] = [];
-let localSequence = 0;
 
 function normalizeProperties(properties: Record<string, unknown> | undefined): Record<string, unknown> {
   if (!properties) return {};
@@ -33,20 +30,12 @@ function normalizeProperties(properties: Record<string, unknown> | undefined): R
 
 export function track(input: TelemetryEventInput): TelemetryEvent | null {
   if (!input || typeof input.name !== 'string' || input.name.length === 0) return null;
-  const event: TelemetryEvent = {
-    id: `local-${Date.now().toString(36)}-${(localSequence += 1)}`,
-    name: input.name,
-    properties: normalizeProperties(input.properties),
-    timestamp: new Date().toISOString(),
-  };
-  localEvents.push(event);
-  if (localEvents.length > LOCAL_BUFFER_LIMIT) localEvents.splice(0, localEvents.length - LOCAL_BUFFER_LIMIT);
   void wsInvoke<TelemetryTrackResult>(
     TELEMETRY_COMMANDS.track,
-    { name: event.name, properties: event.properties, timestamp: event.timestamp },
+    { name: input.name, properties: normalizeProperties(input.properties) },
     { queueIfDisconnected: true, timeoutMs: TRACK_TIMEOUT_MS },
   ).catch(() => {});
-  return event;
+  return null;
 }
 
 export function trackSettingChanged(
@@ -62,14 +51,6 @@ export function trackSettingChanged(
 
 export function trackPageView(routePattern: string): TelemetryEvent | null {
   return track({ name: TELEMETRY_EVENTS.pageViewed, properties: { route_pattern: routePattern } });
-}
-
-export function getLocalTelemetryEvents(): TelemetryEvent[] {
-  return [...localEvents];
-}
-
-export function clearLocalTelemetryEvents(): void {
-  localEvents.length = 0;
 }
 
 export async function loadRecentTelemetry(params: TelemetryRecentParams = {}): Promise<TelemetryEvent[]> {

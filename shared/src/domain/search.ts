@@ -124,104 +124,116 @@ export function splitHighlightSegments(text: string, query: string): HighlightSe
   return segments.length > 0 ? segments : [{ text, match: false }];
 }
 
-export type SearchGroupId = 'recent' | 'sessions' | 'repositories' | 'pull-requests' | 'issues';
+export const GLOBAL_SEARCH_COMMAND = 'search_all';
 
-export const SEARCH_GROUP_LABELS: Record<SearchGroupId, string> = {
-  recent: 'Recent',
+export const GLOBAL_SEARCH_SCOPES = [
+  'all',
+  'sessions',
+  'workspaces',
+  'repositories',
+  'pull-requests',
+  'issues',
+  'code',
+] as const;
+
+export type GlobalSearchScope = (typeof GLOBAL_SEARCH_SCOPES)[number];
+
+export const GLOBAL_SEARCH_GROUP_TYPES = [
+  'sessions',
+  'workspaces',
+  'repositories',
+  'pull-requests',
+  'issues',
+  'code',
+] as const;
+
+export type GlobalSearchGroupType = (typeof GLOBAL_SEARCH_GROUP_TYPES)[number];
+
+export type GlobalSearchResultType =
+  | 'session'
+  | 'workspace'
+  | 'repository'
+  | 'pull-request'
+  | 'issue'
+  | 'code';
+
+export const GLOBAL_SEARCH_GROUP_LABELS: Record<GlobalSearchGroupType, string> = {
   sessions: 'Sessions',
+  workspaces: 'Workspaces',
   repositories: 'Repositories',
   'pull-requests': 'Pull requests',
   issues: 'Issues',
+  code: 'Code',
 };
 
-export interface SearchableItem {
+export type SearchGroupId = 'recent' | GlobalSearchGroupType;
+
+export const SEARCH_GROUP_LABELS: Record<SearchGroupId, string> = {
+  recent: 'Recent',
+  ...GLOBAL_SEARCH_GROUP_LABELS,
+};
+
+const RESULT_GROUP: Record<GlobalSearchResultType, GlobalSearchGroupType> = {
+  session: 'sessions',
+  workspace: 'workspaces',
+  repository: 'repositories',
+  'pull-request': 'pull-requests',
+  issue: 'issues',
+  code: 'code',
+};
+
+export interface GlobalSearchResultItem {
+  type: GlobalSearchResultType;
   id: string;
-  kind: RecentItemKind;
-  group: Exclude<SearchGroupId, 'recent'>;
   title: string;
-  subtitle?: string;
-  description?: string;
-  href: string;
-  updatedAtMs: number;
-  keywords: string[];
+  subtitle: string;
+  url?: string;
+  repo?: string;
+  route?: string;
+  updatedAt?: string;
 }
 
-export interface SearchResultItem extends SearchableItem {
-  score: number;
-}
-
-export interface SearchGroup {
-  id: SearchGroupId;
+export interface GlobalSearchGroup {
+  type: GlobalSearchGroupType;
   label: string;
-  items: SearchResultItem[];
+  results: GlobalSearchResultItem[];
 }
 
-function tokenize(query: string): string[] {
-  return query
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
+export interface SearchAllParams {
+  query: string;
+  scope?: GlobalSearchScope;
 }
 
-export function searchQueryTokens(query: string): string[] {
-  return tokenize(query);
+export interface SearchAllResponse {
+  query: string;
+  scope: GlobalSearchScope;
+  githubConnected: boolean;
+  results: GlobalSearchResultItem[];
+  groups: GlobalSearchGroup[];
+  errors: string[];
 }
 
-function scoreField(field: string, token: string): number {
-  const value = field.toLowerCase();
-  if (!value) return 0;
-  const index = value.indexOf(token);
-  if (index === -1) return 0;
-  let score = index === 0 ? 12 : 8;
-  const boundary = index > 0 && /[\s/_-]/.test(value[index - 1]);
-  if (boundary) score += 3;
-  if (value === token) score += 6;
-  return score;
+export function isGlobalSearchScope(value: unknown): value is GlobalSearchScope {
+  return typeof value === 'string' && (GLOBAL_SEARCH_SCOPES as readonly string[]).includes(value);
 }
 
-export function scoreSearchItem(item: SearchableItem, tokens: string[]): number {
-  let total = 0;
-  for (const token of tokens) {
-    let tokenScore = 0;
-    tokenScore = Math.max(tokenScore, scoreField(item.title, token) * 3);
-    if (item.subtitle) tokenScore = Math.max(tokenScore, scoreField(item.subtitle, token) * 2);
-    if (item.description) tokenScore = Math.max(tokenScore, scoreField(item.description, token));
-    for (const keyword of item.keywords) {
-      tokenScore = Math.max(tokenScore, scoreField(keyword, token));
-    }
-    if (tokenScore === 0) return 0;
-    total += tokenScore;
+export function groupSearchResults(
+  results: GlobalSearchResultItem[],
+  order: readonly GlobalSearchGroupType[] = GLOBAL_SEARCH_GROUP_TYPES,
+): GlobalSearchGroup[] {
+  const buckets = new Map<GlobalSearchGroupType, GlobalSearchResultItem[]>();
+  for (const item of results) {
+    const group = RESULT_GROUP[item.type];
+    const bucket = buckets.get(group);
+    if (bucket) bucket.push(item);
+    else buckets.set(group, [item]);
   }
-  return total;
-}
-
-const GROUP_ORDER: Array<Exclude<SearchGroupId, 'recent'>> = ['sessions', 'repositories', 'pull-requests', 'issues'];
-
-export function buildSearchGroups(query: string, items: SearchableItem[]): SearchGroup[] {
-  const tokens = tokenize(query);
-  if (tokens.length === 0) return [];
-  const grouped = new Map<Exclude<SearchGroupId, 'recent'>, SearchResultItem[]>();
-  for (const item of items) {
-    const score = scoreSearchItem(item, tokens);
-    if (score <= 0) continue;
-    const bucket = grouped.get(item.group);
-    const result: SearchResultItem = { ...item, score };
-    if (bucket) bucket.push(result);
-    else grouped.set(item.group, [result]);
-  }
-  const groups: SearchGroup[] = [];
-  for (const id of GROUP_ORDER) {
-    const bucket = grouped.get(id);
-    if (!bucket || bucket.length === 0) continue;
-    bucket.sort((a, b) => b.score - a.score || b.updatedAtMs - a.updatedAtMs);
-    groups.push({ id, label: SEARCH_GROUP_LABELS[id], items: bucket });
+  const groups: GlobalSearchGroup[] = [];
+  for (const type of order) {
+    const bucket = buckets.get(type);
+    if (bucket && bucket.length > 0) groups.push({ type, label: GLOBAL_SEARCH_GROUP_LABELS[type], results: bucket });
   }
   return groups;
-}
-
-export function countSearchResults(groups: SearchGroup[]): number {
-  return groups.reduce((sum, group) => sum + group.items.length, 0);
 }
 
 export interface HomeChecklistItemDefinition {

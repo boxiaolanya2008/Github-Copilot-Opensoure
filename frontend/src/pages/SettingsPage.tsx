@@ -19,6 +19,7 @@ import { SessionsSettingsView } from '@/features/settings/views/SessionsSettings
 import { NetworkSettingsView } from '@/features/settings/views/NetworkSettingsView';
 import { ExperimentalSettingsView } from '@/features/settings/views/ExperimentalSettingsView';
 import { DevelopersSettingsView } from '@/features/settings/views/DevelopersSettingsView';
+import { GitHubSettingsView } from '@/features/settings/views/GitHubSettingsView';
 import {
   AccountSettingsView,
   CloudProjectsSettingsView,
@@ -81,6 +82,8 @@ function renderTabView(tab: string) {
       return <VoiceModeSettingsView />;
     case 'account':
       return <AccountSettingsView />;
+    case 'github':
+      return <GitHubSettingsView />;
     case 'experimental':
       return <ExperimentalSettingsView />;
     case 'developers':

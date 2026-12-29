@@ -12,18 +12,21 @@
 | `SettingsSection.tsx` | `SettingsSection`（`<section data-section-id>`） |
 | `SettingsIcons.tsx` | 标签与控件内联 SVG 图标（`SettingsTabIcon` 映射） |
 | `meta.ts` | `sectionMeta(id)`：读取 `SETTINGS_SECTION_META` |
-| `views/GeneralSettingsView.tsx` | General：About、更新、存储位置、主题、启动/托盘、确认框跳过、声音、Streamer Mode、Getting started、Wallpaper |
-| `views/NotificationsSettingsView.tsx` | Notifications：9 个桌面通知 reason |
-| `views/SessionsSettingsView.tsx` | Sessions：默认模型、Verbosity、CLI 会话、工具权限、Agent merge、Memory、生命周期等 |
+| `views/GeneralSettingsView.tsx` | General：About（`version` 命令显示真实版本；Check for updates 如实提示本构建无自动更新）、更新渠道、存储位置、主题、托盘/启动、确认弹窗跳过、声音、Streamer Mode、Getting started、Wallpaper（`appearance.theme.image`） |
+| `views/NotificationsSettingsView.tsx` | Notifications：9 个桌面通知 reason（`notifications.github.reasons`） |
+| `views/SessionsSettingsView.tsx` | Sessions：默认模型、Verbosity、CLI 会话、工具权限、Agent merge、Memory、生命周期等，全部写入设置 |
 | `views/ThemesSettingsView.tsx` | Themes：Mode、Palettes、High contrast、Terminal appearance |
 | `views/AccessibilitySettingsView.tsx` | Accessibility：Display / Notifications / Announcements / Keyboard / Transcript |
-| `views/NetworkSettingsView.tsx` | Network：Proxy sign-in 与 diagnostics 说明 |
-| `views/ExperimentalSettingsView.tsx` | Experimental：实验筛选与空态 |
-| `views/DevelopersSettingsView.tsx` | Debug tools：调试开关、Copilot quota / Previews 标题 |
-| `views/OtherSettingsViews.tsx` | Computer Use、Model providers、Cloud Projects、Voice dictation、Accounts |
+| `views/NetworkSettingsView.tsx` | Network：Proxy sign-in（`get_proxy_credential` 读取已存摘要，保存/删除不回传密码）与 Network diagnostics（WebSocket 真实连接状态） |
+| `views/ExperimentalSettingsView.tsx` | Experimental：渲染 `features/experiments` 的 `ExperimentsSettings`（真实本地 feature flags：搜索/分组/开关/重置） |
+| `views/DevelopersSettingsView.tsx` | Debug tools：调试开关（`developers.debug.*` 持久化）、`telemetry.enabled` 遥测开关（默认关闭）、Copilot quota / Previews 标题 |
+| `views/OtherSettingsViews.tsx` | Computer Use；Model providers（直接渲染 `features/modelProviders` 导出的 `ModelProvidersSettings`，含 Providers/Models 两个分区）；Cloud Projects；Voice dictation；Accounts（嵌入 `features/auth` 的 `AccountSettingsSection`，未加载时调用 `list_accounts`） |
+| `views/GitHubSettingsView.tsx` | GitHub：OAuth client ID（`github.oauthClientId`）与 PAT 登录（`account_sign_in({ host, token })`，成功后刷新账户列表；token 只提交给后端不写入设置） |
 
 ## 约定
 
 - 文案与类名保持原版英文与 `styles/original/` 中已有工具类，不新增主题令牌。
 - 分区元数据与默认值来自 `@shared/domain/settings`；读写与事件同步走 `@/stores/settingsStore`。
+- 敏感键（含 `apiKey`/`token`/`secret`/`password`/`credential`/`authorization`）不得写入设置：共享层 `coerceSettingValue` 拒绝，后端返回 `sensitive_setting_key`；API key 由 Model providers 的专用命令管理，GitHub token 由账户命令管理。
+- 页面不保留任何演示/模拟数据；无数据时显示真实空态或配置引导。
 - 详细契约、弹窗/滚轮实现与验证记录见 `docs/subsystems/06-settings.md`。

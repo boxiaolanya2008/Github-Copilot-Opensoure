@@ -122,12 +122,15 @@ export function MessageBubble({
   }
 
   if (role === 'assistant') {
+    const effectiveStatus = status ?? (streaming ? 'streaming' : 'complete');
+    const failed = effectiveStatus === 'error' || effectiveStatus === 'failed';
+    const interrupted = effectiveStatus === 'interrupted' || effectiveStatus === 'cancelled';
     return (
       <div
         className={className ?? 'group/message flex w-full justify-start'}
         data-testid="conversation-message-row"
         data-role="assistant"
-        data-status={status ?? (streaming ? 'streaming' : 'complete')}
+        data-status={effectiveStatus}
         data-entities="row"
       >
         <div className="group/reasoning-activity relative min-w-0 flex-1 flex flex-col gap-2">
@@ -137,9 +140,20 @@ export function MessageBubble({
             data-markdown-compact=""
             data-markdown-breakout=""
             data-selectable="true"
-            className="py-2"
+            className={`py-2 ${failed ? 'text-danger' : ''}`.trim()}
           >
-            <MarkdownLite text={content} className={MARKDOWN_ROOT_CLASS} streaming={streaming} />
+            {streaming && content.length === 0 ? (
+              <p className="text-body-ui leading-body-ui text-muted" data-testid="assistant-message-pending">
+                Working…
+              </p>
+            ) : (
+              <MarkdownLite text={content} className={MARKDOWN_ROOT_CLASS} streaming={streaming} />
+            )}
+            {interrupted && content.length > 0 ? (
+              <p className="mt-1 text-caption text-muted" data-testid="assistant-message-interrupted">
+                Response stopped
+              </p>
+            ) : null}
           </div>
           {createdAt ? (
             <div data-testid="assistant-message-actions" className="mt-1 flex items-center gap-1">

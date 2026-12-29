@@ -223,6 +223,9 @@ export function RepositoryCommitsView({ repository, reference, path = '' }: Repo
             </p>
           ) : null}
         </div>
+        <Button size="small" variant="invisible" aria-label="Refresh commits" onClick={retry}>
+          Refresh
+        </Button>
       </div>
 
       {state.status === 'loading' ? (

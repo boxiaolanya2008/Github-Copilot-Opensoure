@@ -1,14 +1,10 @@
 import { wsInvoke } from '@/protocol/client';
-import { WsCommandError } from '@shared/protocol';
 import {
   VOICE_ALIAS_RPC,
-  VOICE_DEFAULT_INPUT_DEVICES,
-  VOICE_DEFAULT_MODELS,
+  VOICE_DEFAULT_INPUT_DEVICE_ID,
   VOICE_DICTATION_LANGUAGES,
   VOICE_RPC,
   VOICE_SETTINGS_KEYS,
-  isMultilingualVoiceModelAlias,
-  selectVoiceModel,
   voiceModelToLanguageCode,
   type DispatchAction,
   type DispatchContext,
@@ -16,7 +12,6 @@ import {
   type DispatchVoiceLease,
   type DispatchVoiceSession,
   type VoiceControlDecideResult,
-  type VoiceControlReply,
   type VoiceControlRequest,
   type VoiceDeviceTestResult,
   type VoiceHistoryEntry,
@@ -29,173 +24,328 @@ import {
   type VoiceTranscribeResult,
 } from '@shared/domain/voice';
 
-const FALLBACK_TIMEOUT_MS = 4000;
+const VOICE_RPC_TIMEOUT_MS = 6000;
+const MICROPHONE_TEST_DURATION_MS = 1500;
 
-async function invokeOrFallback<T>(
-  command: string,
-  params: Record<string, unknown>,
-  fallback: () => T,
-  timeoutMs = FALLBACK_TIMEOUT_MS,
-): Promise<T> {
-  try {
-    return await wsInvoke<T>(command, params, { timeoutMs });
-  } catch (err) {
-    if (err instanceof WsCommandError) throw err;
-    return fallback();
-  }
+export type MicrophonePermissionState = 'granted' | 'denied' | 'prompt' | 'unknown' | 'unavailable';
+
+export interface VoiceTestLevel {
+  rms: number;
+  peak: number;
+  percent: number;
 }
 
-let localModels: VoiceModel[] = VOICE_DEFAULT_MODELS.map((model) => ({ ...model }));
-let localSessionCounter = 0;
-const localSessions = new Map<string, { modelAlias: string; language: string; inputDeviceId: string; startedAt: string }>();
-let localHistory: VoiceHistoryEntry[] = [];
-let localLease: DispatchVoiceLease = { leaseId: null, owner: null, active: false, expiresAt: null };
+export interface VoiceDeviceTestOptions {
+  durationMs?: number;
+  onLevel?: (level: VoiceTestLevel) => void;
+}
 
-function nextLocalSessionId(): string {
-  localSessionCounter += 1;
-  return `voice-local-${localSessionCounter}`;
+type AudioContextConstructor = new () => AudioContext;
+
+function audioContextConstructor(): AudioContextConstructor | null {
+  if (typeof window === 'undefined') return null;
+  const scope = window as unknown as {
+    AudioContext?: AudioContextConstructor;
+    webkitAudioContext?: AudioContextConstructor;
+  };
+  const ctor = scope.AudioContext ?? scope.webkitAudioContext;
+  return typeof ctor === 'function' ? ctor : null;
+}
+
+function audioConstraintsFor(inputDeviceId: string): MediaTrackConstraints | boolean {
+  if (!inputDeviceId || inputDeviceId === VOICE_DEFAULT_INPUT_DEVICE_ID) return true;
+  return { deviceId: { exact: inputDeviceId } };
+}
+
+export function microphoneErrorMessage(error: unknown): string {
+  if (typeof error === 'object' && error !== null) {
+    const name = (error as { name?: string }).name;
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      return 'Microphone access was denied. Allow microphone access for this site in your browser, then try again.';
+    }
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+      return 'No microphone was found for the selected input device.';
+    }
+    if (name === 'NotReadableError') {
+      return 'The microphone is busy or cannot be read by this browser.';
+    }
+    if (name === 'AbortError') {
+      return 'The microphone request was aborted.';
+    }
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return typeof error === 'string' && error ? error : 'Could not access the microphone.';
 }
 
 export async function fetchVoiceSupported(): Promise<boolean> {
-  return invokeOrFallback<boolean>(VOICE_RPC.isSupported, {}, () => true, 2500);
+  return isSpeechRecognitionSupported();
 }
 
 export async function fetchVoiceModels(): Promise<VoiceModel[]> {
-  return invokeOrFallback<VoiceModel[]>(VOICE_RPC.listModels, {}, () => localModels.map((model) => ({ ...model })));
+  return wsInvoke<VoiceModel[]>(VOICE_RPC.listModels, {}, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }
 
 export async function downloadVoiceModel(modelId: string): Promise<{ modelId: string; isDownloaded: boolean }> {
-  return invokeOrFallback(
-    VOICE_RPC.downloadModel,
-    { modelId },
-    () => {
-      const target = selectVoiceModel(localModels, modelId);
-      if (!target) throw new Error('That voice model is not in the catalog.');
-      localModels = localModels.map((model) =>
-        model.id === target.id ? { ...model, isDownloaded: true, isLoaded: true } : model,
-      );
-      return { modelId: target.id, isDownloaded: true };
-    },
-  );
+  return wsInvoke(VOICE_RPC.downloadModel, { modelId }, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }
 
 export async function deleteVoiceModel(modelId: string): Promise<{ modelId: string; isDownloaded: boolean }> {
-  return invokeOrFallback(
-    VOICE_RPC.deleteModel,
-    { modelId },
-    () => {
-      const target = selectVoiceModel(localModels, modelId);
-      if (!target) throw new Error('That voice model is not in the catalog.');
-      localModels = localModels.map((model) =>
-        model.id === target.id ? { ...model, isDownloaded: false, isLoaded: false } : model,
-      );
-      return { modelId: target.id, isDownloaded: false };
-    },
-  );
+  return wsInvoke(VOICE_RPC.deleteModel, { modelId }, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }
 
 export async function listVoiceInputDevices(): Promise<VoiceInputDevice[]> {
-  return invokeOrFallback<VoiceInputDevice[]>(VOICE_RPC.listInputDevices, {}, () =>
-    VOICE_DEFAULT_INPUT_DEVICES.map((device) => ({ ...device })),
-  );
+  const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+  if (!mediaDevices || typeof mediaDevices.enumerateDevices !== 'function') return [];
+  const devices = await mediaDevices.enumerateDevices();
+  const audioInputs = devices.filter((device) => device.kind === 'audioinput');
+  const result: VoiceInputDevice[] = [{ id: VOICE_DEFAULT_INPUT_DEVICE_ID, label: 'System default', isDefault: true }];
+  const seen = new Set<string>([VOICE_DEFAULT_INPUT_DEVICE_ID]);
+  audioInputs.forEach((device, index) => {
+    const id = device.deviceId || `microphone-${index + 1}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    result.push({ id, label: device.label || `Microphone ${index + 1}`, isDefault: false });
+  });
+  return result;
 }
 
-export async function testVoiceInputDevice(inputDeviceId: string): Promise<VoiceDeviceTestResult> {
-  return invokeOrFallback(
-    VOICE_RPC.testInputDevice,
-    { inputDeviceId },
-    () => {
-      const device = VOICE_DEFAULT_INPUT_DEVICES.find((candidate) => candidate.id === inputDeviceId) ?? VOICE_DEFAULT_INPUT_DEVICES[0];
-      return {
-        inputDeviceId: device.id,
-        inputDeviceLabel: device.label,
-        sampleRate: 16000,
-        channels: 1,
-        sampleFormat: 's16le',
-        samples: 16000,
-        rms: 0.112,
-        peak: 0.418,
-        signalDetected: true,
-        audioDataUrl: '',
-      };
-    },
-  );
-}
-
-export async function fetchVoiceLanguages(): Promise<string[]> {
-  return invokeOrFallback<string[]>(VOICE_RPC.listLanguages, {}, () =>
-    VOICE_DICTATION_LANGUAGES.map((language) => language.value),
-  );
-}
-
-export async function getVoiceMicrophoneStatus(): Promise<string> {
-  return invokeOrFallback<string>(VOICE_RPC.microphoneStatus, {}, () => 'granted', 2500);
-}
-
-export async function requestVoiceMicrophoneAccess(): Promise<string> {
-  return invokeOrFallback<string>(VOICE_RPC.requestMicrophoneAccess, {}, () => 'granted', 2500);
-}
-
-export async function openVoiceMicrophonePreferences(): Promise<{ ok: boolean }> {
-  return invokeOrFallback(VOICE_RPC.openMicrophonePreferences, {}, () => ({ ok: true }), 2500);
-}
-
-export async function startVoiceTranscriptionSession(params: VoiceSessionStartParams): Promise<VoiceSessionStartResult> {
-  const payload: Record<string, unknown> = {
-    ...params,
-    pauseMedia: params.pauseMedia ?? false,
-    ...(isMultilingualVoiceModelAlias(params.modelAlias ?? '') && params.language ? { language: params.language } : {}),
-  };
-  return invokeOrFallback(VOICE_RPC.startSession, payload, () => {
-    const model = selectVoiceModel(localModels, params.modelAlias) ?? localModels.find((candidate) => candidate.isDownloaded) ?? localModels[0];
-    if (!model || !model.isDownloaded) throw new Error('Download a voice model before starting transcription.');
-    const sessionId = nextLocalSessionId();
-    const startedAt = new Date().toISOString();
-    const language = params.language ?? 'auto';
-    const inputDeviceId = params.inputDeviceId ?? 'default';
-    localSessions.set(sessionId, { modelAlias: model.alias, language, inputDeviceId, startedAt });
-    return { sessionId, modelAlias: model.alias, language, inputDeviceId, owner: params.owner ?? 'composer', startedAt };
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read the recorded audio.'));
+    reader.readAsDataURL(blob);
   });
 }
 
-export async function stopVoiceTranscriptionSession(sessionId: string): Promise<{ sessionId: string; stopped: boolean }> {
-  return invokeOrFallback(
-    VOICE_RPC.stopSession,
-    { sessionId },
-    () => {
-      localSessions.delete(sessionId);
-      return { sessionId, stopped: true };
+export async function testVoiceInputDevice(
+  inputDeviceId: string,
+  options: VoiceDeviceTestOptions = {},
+): Promise<VoiceDeviceTestResult> {
+  const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+  if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
+    throw new Error('Recording from a microphone is not supported in this browser.');
+  }
+  let stream: MediaStream;
+  try {
+    stream = await mediaDevices.getUserMedia({ audio: audioConstraintsFor(inputDeviceId), video: false });
+  } catch (err) {
+    throw new Error(microphoneErrorMessage(err));
+  }
+  const track = stream.getAudioTracks()[0] ?? null;
+  const resolvedDeviceId = track?.getSettings().deviceId || inputDeviceId || VOICE_DEFAULT_INPUT_DEVICE_ID;
+  const resolvedLabel = track?.label || 'Microphone';
+  const AudioContextCtor = audioContextConstructor();
+  let context: AudioContext | null = null;
+  let analyser: AnalyserNode | null = null;
+  let source: MediaStreamAudioSourceNode | null = null;
+  let chunks: Blob[] = [];
+  let recorder: MediaRecorder | null = null;
+  try {
+    if (AudioContextCtor) {
+      context = new AudioContextCtor();
+      analyser = context.createAnalyser();
+      analyser.fftSize = 2048;
+      source = context.createMediaStreamSource(stream);
+      source.connect(analyser);
+    }
+    if (typeof MediaRecorder !== 'undefined') {
+      try {
+        recorder = new MediaRecorder(stream);
+        recorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) chunks.push(event.data);
+        };
+        recorder.start();
+      } catch {
+        recorder = null;
+      }
+    }
+    let maxRms = 0;
+    let maxPeak = 0;
+    let samples = 0;
+    const durationMs = options.durationMs ?? MICROPHONE_TEST_DURATION_MS;
+    const startedAt = Date.now();
+    const buffer = analyser ? new Float32Array(analyser.fftSize) : null;
+    while (Date.now() - startedAt < durationMs) {
+      if (analyser && buffer) {
+        analyser.getFloatTimeDomainData(buffer);
+        let sumSquares = 0;
+        let localPeak = 0;
+        for (let index = 0; index < buffer.length; index += 1) {
+          const value = buffer[index];
+          sumSquares += value * value;
+          const magnitude = Math.abs(value);
+          if (magnitude > localPeak) localPeak = magnitude;
+        }
+        const rms = Math.sqrt(sumSquares / buffer.length);
+        samples += buffer.length;
+        if (rms > maxRms) maxRms = rms;
+        if (localPeak > maxPeak) maxPeak = localPeak;
+        options.onLevel?.({ rms, peak: localPeak, percent: Math.min(100, Math.round(rms * 400)) });
+      }
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    let audioDataUrl = '';
+    if (recorder && recorder.state !== 'inactive') {
+      const activeRecorder = recorder;
+      await new Promise<void>((resolve) => {
+        activeRecorder.addEventListener('stop', () => resolve(), { once: true });
+        activeRecorder.addEventListener('error', () => resolve(), { once: true });
+        try {
+          activeRecorder.stop();
+        } catch {
+          resolve();
+        }
+      });
+      if (chunks.length > 0) {
+        try {
+          audioDataUrl = await blobToDataUrl(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }));
+        } catch {
+          audioDataUrl = '';
+        }
+      }
+    }
+    const settings = track?.getSettings();
+    return {
+      inputDeviceId: resolvedDeviceId,
+      inputDeviceLabel: resolvedLabel,
+      sampleRate: context?.sampleRate ?? 48000,
+      channels: settings?.channelCount ?? 1,
+      sampleFormat: 'f32',
+      samples,
+      rms: maxRms,
+      peak: maxPeak,
+      signalDetected: maxPeak > 0.01,
+      audioDataUrl,
+    };
+  } finally {
+    stream.getTracks().forEach((mediaTrack) => mediaTrack.stop());
+    source?.disconnect();
+    if (context && context.state !== 'closed') {
+      await context.close().catch(() => undefined);
+    }
+    chunks = [];
+    recorder = null;
+  }
+}
+
+export async function fetchVoiceLanguages(): Promise<string[]> {
+  try {
+    const languages = await wsInvoke<string[]>(VOICE_RPC.listLanguages, {}, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
+    if (Array.isArray(languages) && languages.length > 0) return languages;
+  } catch {
+    // Backend unreachable: the language list is a static BCP-47 catalog used by the browser recognizer.
+  }
+  return VOICE_DICTATION_LANGUAGES.map((language) => language.value);
+}
+
+export async function getVoiceMicrophoneStatus(): Promise<MicrophonePermissionState> {
+  if (typeof navigator === 'undefined') return 'unavailable';
+  if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') return 'unavailable';
+  if (!navigator.permissions || typeof navigator.permissions.query !== 'function') return 'unknown';
+  try {
+    const status = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+    if (status.state === 'granted' || status.state === 'denied' || status.state === 'prompt') return status.state;
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+export async function requestVoiceMicrophoneAccess(): Promise<MicrophonePermissionState> {
+  const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+  if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function') {
+    throw new Error('Microphone access is not supported in this browser.');
+  }
+  try {
+    const stream = await mediaDevices.getUserMedia({ audio: true, video: false });
+    stream.getTracks().forEach((track) => track.stop());
+    return 'granted';
+  } catch (err) {
+    throw new Error(microphoneErrorMessage(err));
+  }
+}
+
+export async function openVoiceMicrophonePreferences(): Promise<{ ok: boolean; message: string }> {
+  return {
+    ok: false,
+    message:
+      'Microphone permissions are managed by your browser. Use the site permissions icon in the address bar to change them.',
+  };
+}
+
+export interface VoiceAudioLevelMonitor {
+  stop: () => void;
+}
+
+export async function createVoiceAudioLevelMonitor(
+  inputDeviceId: string,
+  onLevel: (rms: number, peak: number) => void,
+): Promise<VoiceAudioLevelMonitor | null> {
+  const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+  const AudioContextCtor = audioContextConstructor();
+  if (!mediaDevices || typeof mediaDevices.getUserMedia !== 'function' || !AudioContextCtor) return null;
+  let stream: MediaStream;
+  try {
+    stream = await mediaDevices.getUserMedia({ audio: audioConstraintsFor(inputDeviceId), video: false });
+  } catch {
+    return null;
+  }
+  const context = new AudioContextCtor();
+  const source = context.createMediaStreamSource(stream);
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 1024;
+  source.connect(analyser);
+  const buffer = new Float32Array(analyser.fftSize);
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const tick = () => {
+    if (stopped) return;
+    analyser.getFloatTimeDomainData(buffer);
+    let sumSquares = 0;
+    let peak = 0;
+    for (let index = 0; index < buffer.length; index += 1) {
+      const value = buffer[index];
+      sumSquares += value * value;
+      const magnitude = Math.abs(value);
+      if (magnitude > peak) peak = magnitude;
+    }
+    onLevel(Math.sqrt(sumSquares / buffer.length), peak);
+    timer = setTimeout(tick, 80);
+  };
+  tick();
+  return {
+    stop: () => {
+      if (stopped) return;
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      source.disconnect();
+      stream.getTracks().forEach((track) => track.stop());
+      void context.close().catch(() => undefined);
     },
-  );
+  };
+}
+
+export async function startVoiceTranscriptionSession(params: VoiceSessionStartParams): Promise<VoiceSessionStartResult> {
+  const payload: Record<string, unknown> = { ...params };
+  delete payload.pauseMedia;
+  return wsInvoke(VOICE_RPC.startSession, payload, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
+}
+
+export async function stopVoiceTranscriptionSession(sessionId: string): Promise<{ sessionId: string; stopped: boolean }> {
+  return wsInvoke(VOICE_RPC.stopSession, { sessionId }, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }
 
 export async function transcribeVoiceText(params: VoiceTranscribeParams): Promise<VoiceTranscribeResult> {
-  return invokeOrFallback(
-    VOICE_ALIAS_RPC.transcribe,
-    { ...params },
-    () => {
-      const session = params.sessionId ? localSessions.get(params.sessionId) : undefined;
-      return {
-        text: (params.text ?? '').replace(/\s+/g, ' ').trim(),
-        isFinal: true,
-        modelAlias: session?.modelAlias ?? localModels.find((model) => model.isDownloaded)?.alias ?? null,
-        language: session?.language ?? 'auto',
-      };
-    },
-  );
+  return wsInvoke(VOICE_ALIAS_RPC.transcribe, { ...params }, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }
 
 export async function fetchVoiceHistory(): Promise<VoiceHistoryEntry[]> {
-  return invokeOrFallback<VoiceHistoryEntry[]>(VOICE_ALIAS_RPC.history, {}, () => localHistory.map((entry) => ({ ...entry })));
+  return wsInvoke<VoiceHistoryEntry[]>(VOICE_ALIAS_RPC.history, {}, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }
 
-export async function saveVoiceSettings(patch: Partial<VoiceSettingsSnapshot>): Promise<{ settings: VoiceSettingsSnapshot } | null> {
-  try {
-    return await wsInvoke<{ settings: VoiceSettingsSnapshot }>('set_voice_settings', { ...patch }, { timeoutMs: 2000 });
-  } catch (err) {
-    if (err instanceof WsCommandError) throw err;
-    return null;
-  }
+export async function saveVoiceSettings(patch: Partial<VoiceSettingsSnapshot>): Promise<{ settings: VoiceSettingsSnapshot }> {
+  return wsInvoke<{ settings: VoiceSettingsSnapshot }>('set_voice_settings', { ...patch }, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }
 
 export function voiceSettingsSyncPayload(settings: VoiceSettingsSnapshot): Record<string, unknown> {
@@ -212,66 +362,15 @@ export function voiceSettingsSyncPayload(settings: VoiceSettingsSnapshot): Recor
 export const VOICE_SETTING_NAMES = VOICE_SETTINGS_KEYS;
 
 export async function decideVoiceControl(request: VoiceControlRequest): Promise<VoiceControlDecideResult> {
-  return invokeOrFallback(
-    VOICE_RPC.controlDecide,
-    { request },
-    (): VoiceControlDecideResult => ({
-      kind: 'none',
-      model: 'local-dispatch',
-      reply: {
-        kind: 'none',
-        ms: 0,
-        failure: request.transcript.trim() ? 'no-candidates' : 'empty-transcript',
-      },
-    }),
-  );
+  return wsInvoke<VoiceControlDecideResult>(VOICE_RPC.controlDecide, { request }, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }
 
 export async function warmVoiceControlDecide(): Promise<void> {
-  try {
-    await wsInvoke(VOICE_RPC.controlWarmDecide, {}, { timeoutMs: 1500 });
-  } catch {
-    return;
-  }
+  await wsInvoke(VOICE_RPC.controlWarmDecide, {}, { timeoutMs: VOICE_RPC_TIMEOUT_MS }).catch(() => undefined);
 }
 
 export async function appendVoiceControlTrace(line: unknown): Promise<void> {
-  try {
-    await wsInvoke(VOICE_RPC.controlAppendTrace, { line: JSON.stringify(line) }, { timeoutMs: 1500 });
-  } catch {
-    return;
-  }
-}
-
-function localDecide(text: string, context: DispatchContext): DispatchAction {
-  const trimmed = text.trim();
-  if (/^(?:please\s+)?(?:stop|stop dispatch)[.!]?$/iu.test(trimmed)) return { tool: 'stop' };
-  if (/^(?:what(?:'s| is| s)?\s+running|digest|live digest)[?.!]?$/iu.test(trimmed)) return { tool: 'get_digest' };
-  const retarget = /^(?:please\s+)?(?:switch|retarget)\s+to\s+(.+?)[.!]?$/iu.exec(trimmed);
-  if (retarget) {
-    const label = retarget[1].trim().toLowerCase();
-    const matches = context.coordinators.filter((coordinator) => coordinator.label.trim().toLowerCase() === label);
-    if (matches.length === 1) return { tool: 'retarget', coordinator: matches[0].id };
-  }
-  const open = /^open\s+(.+?)[.!]?$/iu.exec(trimmed);
-  if (open) {
-    const label = open[1].trim().toLowerCase();
-    const session = context.sessions.find((candidate) => candidate.label.trim().toLowerCase() === label);
-    if (session) return { tool: 'open', id: session.id, label: session.label };
-  }
-  const answer = /^choose\s+(.+?)(?:\s+for\s+(.+?))?[.!]?$/iu.exec(trimmed);
-  if (answer) {
-    const choice = answer[1].trim().toLowerCase().replace(/^["'\u201c\u201d]+|["'\u201c\u201d]+$/g, '');
-    const option = context.answerable.find((candidate) => candidate.choice.trim().toLowerCase() === choice);
-    if (option) {
-      return {
-        tool: 'answer_pending',
-        sessionId: option.sessionId,
-        option: { sessionId: option.sessionId, choice: option.choice, displayChoice: option.choice, question: '' },
-      };
-    }
-  }
-  return { tool: 'send_to_coordinator', text: trimmed };
+  await wsInvoke(VOICE_RPC.controlAppendTrace, { line: JSON.stringify(line) }, { timeoutMs: 1500 }).catch(() => undefined);
 }
 
 export async function decideDispatch(params: DispatchDecideParams): Promise<DispatchAction> {
@@ -279,70 +378,31 @@ export async function decideDispatch(params: DispatchDecideParams): Promise<Disp
   if (!text.trim() || new TextEncoder().encode(text).byteLength > 4096) {
     throw new Error('Enter a nonempty Dispatch message of at most 4 KiB.');
   }
-  return invokeOrFallback(VOICE_RPC.dispatchDecide, { ...params }, () =>
-    localDecide(text, params.context),
-  );
-}
-
-export async function sendDispatchToCoordinator(coordinatorId: string, text: string): Promise<{ ok: boolean }> {
-  return invokeOrFallback(VOICE_RPC.dispatchSendToCoordinator, { coordinatorId, text }, () => ({ ok: true }));
+  return wsInvoke<DispatchAction>(VOICE_RPC.dispatchDecide, { ...params }, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }
 
 export async function fetchDispatchVoiceLease(): Promise<DispatchVoiceLease> {
-  return invokeOrFallback(
-    VOICE_RPC.dispatchVoiceLeaseStatus,
-    {},
-    () => ({ ...localLease }),
-  );
+  return wsInvoke<DispatchVoiceLease>(VOICE_RPC.dispatchVoiceLeaseStatus, {}, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }
 
 export async function claimDispatchVoiceMicrophone(): Promise<DispatchVoiceLease & { granted?: boolean }> {
-  return invokeOrFallback(
-    VOICE_RPC.dispatchVoiceClaim,
-    {},
-    () => {
-      localLease = {
-        leaseId: `dispatch-lease-local-${Date.now()}`,
-        owner: 'dispatch',
-        active: true,
-        expiresAt: new Date(Date.now() + 60_000).toISOString(),
-      };
-      return { ...localLease, granted: true };
-    },
-  );
+  return wsInvoke<DispatchVoiceLease & { granted?: boolean }>(VOICE_RPC.dispatchVoiceClaim, {}, { timeoutMs: VOICE_RPC_TIMEOUT_MS });
 }
 
 export async function releaseDispatchVoiceMicrophone(leaseId?: string | null): Promise<{ released: boolean }> {
-  return invokeOrFallback(
+  return wsInvoke<{ released: boolean }>(
     VOICE_RPC.dispatchVoiceRelease,
     leaseId ? { leaseId } : {},
-    () => {
-      localLease = { leaseId: null, owner: null, active: false, expiresAt: null };
-      return { released: true };
-    },
+    { timeoutMs: VOICE_RPC_TIMEOUT_MS },
   );
 }
 
 export async function createDispatchVoiceSession(providerId: string, modelId: string): Promise<DispatchVoiceSession> {
-  return invokeOrFallback(
+  return wsInvoke<DispatchVoiceSession>(
     VOICE_RPC.dispatchVoiceCreateSession,
     { providerId, modelId },
-    () => ({
-      sessionId: `dispatch-voice-local-${Date.now()}`,
-      providerId,
-      modelId,
-      createdAt: new Date().toISOString(),
-    }),
+    { timeoutMs: VOICE_RPC_TIMEOUT_MS },
   );
-}
-
-export function localVoiceControlReply(request: VoiceControlRequest): VoiceControlReply {
-  return {
-    kind: 'none',
-    ms: 0,
-    model: 'local-dispatch',
-    failure: request.transcript.trim() ? 'no-candidates' : 'empty-transcript',
-  };
 }
 
 export interface BrowserSpeechRecognitionAlternativeLike {
@@ -413,13 +473,15 @@ export function createSpeechRecognizer(language: string): VoiceSpeechRecognizer 
   recognition.interimResults = true;
   recognition.maxAlternatives = 1;
   let finalText = '';
+  let reportedFinal = false;
   const recognizer: VoiceSpeechRecognizer = {
     start: () => {
       finalText = '';
+      reportedFinal = false;
       try {
         recognition.start();
       } catch (err) {
-        recognizer.onError?.(err instanceof Error ? err.message : String(err));
+        recognizer.onError?.(speechRecognitionErrorMessage(err));
       }
     },
     stop: () => {
@@ -446,19 +508,47 @@ export function createSpeechRecognizer(language: string): VoiceSpeechRecognizer 
       else interim += text;
     }
     if (interim) recognizer.onPartial?.(interim);
-    if (finalText.trim()) recognizer.onFinal?.(finalText.trim());
+    if (finalText.trim()) {
+      reportedFinal = true;
+      recognizer.onFinal?.(finalText.trim());
+    }
   };
   recognition.onerror = (event) => {
-    recognizer.onError?.(event.message || event.error);
+    recognizer.onError?.(speechRecognitionErrorMessage({ error: event.error, message: event.message }));
   };
   recognition.onend = () => {
-    if (finalText.trim()) recognizer.onFinal?.(finalText.trim());
+    if (finalText.trim() && !reportedFinal) recognizer.onFinal?.(finalText.trim());
     recognizer.onEnd?.();
   };
   return recognizer;
 }
 
 export function speechRecognitionErrorMessage(error: unknown): string {
+  const record = typeof error === 'object' && error !== null ? (error as Record<string, unknown>) : null;
+  const code =
+    typeof error === 'string'
+      ? error
+      : record && typeof record.error === 'string'
+        ? record.error
+        : '';
+  switch (code) {
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'Microphone access was denied. Allow microphone access for this site in your browser, then try again.';
+    case 'no-speech':
+      return 'No speech was detected. Try speaking again.';
+    case 'audio-capture':
+      return 'No microphone was found. Connect a microphone and try again.';
+    case 'network':
+      return 'The speech recognition service could not be reached. Check your network connection.';
+    case 'language-not-supported':
+      return 'The selected dictation language is not supported by this browser.';
+    case 'aborted':
+      return 'Speech recognition was stopped.';
+    default:
+      break;
+  }
+  if (record && typeof record.message === 'string' && record.message) return record.message;
   if (error instanceof Error && error.message) return error.message;
-  return typeof error === 'string' ? error : 'Could not start voice transcription.';
+  return typeof error === 'string' && error ? error : 'Could not start voice transcription.';
 }

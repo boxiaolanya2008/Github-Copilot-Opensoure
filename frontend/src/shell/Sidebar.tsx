@@ -26,9 +26,10 @@ export interface SidebarProps {
   projects: SidebarProjectRow[];
   user: SidebarUser;
   repositoryNames: Record<string, string>;
+  workspaceNames: Record<string, string>;
 }
 
-export function Sidebar({ projects, user, repositoryNames }: SidebarProps) {
+export function Sidebar({ projects, user, repositoryNames, workspaceNames }: SidebarProps) {
   const collapsed = useSidebarStore((state) => state.collapsed);
   const width = useSidebarStore((state) => state.width);
   const resizing = useSidebarStore((state) => state.resizing);
@@ -171,7 +172,7 @@ export function Sidebar({ projects, user, repositoryNames }: SidebarProps) {
                   <SidebarNav onEditSidebar={() => undefined} />
                   <div>
                     <SidebarProjects projects={projects} />
-                    <SidebarSessions repositoryNames={repositoryNames} />
+                    <SidebarSessions repositoryNames={repositoryNames} workspaceNames={workspaceNames} />
                   </div>
                 </div>
               </div>

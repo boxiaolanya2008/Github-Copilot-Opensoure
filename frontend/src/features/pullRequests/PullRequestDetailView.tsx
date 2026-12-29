@@ -16,6 +16,7 @@ import { PullRequestFiles } from './PullRequestFiles';
 import { PullRequestSidebar } from './PullRequestSidebar';
 import { PullRequestStatusIcon } from './PullRequestStatusIcon';
 import { ReviewComposer } from './ReviewComposer';
+import { SignInPrompt } from './SignInPrompt';
 import {
   closePullRequest,
   convertPullRequestToDraft,
@@ -222,6 +223,30 @@ export function PullRequestDetailView() {
   };
 
   if (!ref || notFound) {
+    if (state.listErrorCode === 'github_unauthorized') {
+      return <SignInPrompt onRetry={() => void loadPullRequests({ filterState: 'all', query: '', owner: '', repo: '' })} />;
+    }
+    if (state.listError) {
+      return (
+        <div className="flex h-full flex-col items-center justify-center gap-3 px-6">
+          <p className="max-w-full text-center text-body-small text-muted" data-selectable="true">
+            {state.listError}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void loadPullRequests({ filterState: 'all', query: '', owner: '', repo: '' })}
+              className="h-7 rounded-medium border border-muted px-3 text-body-small text-default hover:bg-muted"
+            >
+              Retry
+            </button>
+            <Link to="/pulls" className="h-7 rounded-medium border border-muted px-3 text-body-small leading-7 text-default hover:bg-muted">
+              Back to inbox
+            </Link>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 px-6">
         <p className="text-body-medium font-medium text-default">No pull request</p>
@@ -237,10 +262,13 @@ export function PullRequestDetailView() {
 
   if (!detail) {
     if (state.detailError) {
+      if (state.detailErrorCode === 'github_unauthorized') {
+        return <SignInPrompt onRetry={() => void loadPullRequestDetail(ref)} />;
+      }
       return (
         <div className="flex h-full flex-col items-center justify-center gap-3 px-6">
           <p className="max-w-full text-center text-body-small text-muted" data-selectable="true">
-            We couldn't load this pull request. Please try again.
+            {state.detailError}
           </p>
           <div className="flex items-center gap-2">
             <button
@@ -532,7 +560,7 @@ export function PullRequestDetailView() {
               {sortedComments.length > 0 ? (
                 <div className="flex flex-col gap-2">
                   {sortedComments.map((comment) => (
-                    <PullRequestCommentThread key={comment.id} pullRequestRef={ref} comment={comment} viewerLogin="you" />
+                    <PullRequestCommentThread key={comment.id} pullRequestRef={ref} comment={comment} viewerLogin={detail.viewerLogin ?? ''} />
                   ))}
                 </div>
               ) : null}
@@ -591,7 +619,7 @@ export function PullRequestDetailView() {
                 </section>
               ) : detail.state === 'merged' ? (
                 <section className="rounded-large border border-muted bg-default px-3 py-2.5 text-body-small text-muted">
-                  Merged by {detail.mergedBy?.login ?? 'you'} {detail.mergedAt ? `on ${formatDate(detail.mergedAt)}` : ''}.
+                  Merged{detail.mergedBy ? ` by ${detail.mergedBy.login}` : ''} {detail.mergedAt ? `on ${formatDate(detail.mergedAt)}` : ''}.
                 </section>
               ) : detail.state === 'closed' ? (
                 <section className="rounded-large border border-muted bg-default px-3 py-2.5 text-body-small text-muted">

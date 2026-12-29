@@ -3,6 +3,7 @@ import { cx } from '@/lib/utils';
 import {
   VOICE_AUTO_LANGUAGE,
   VOICE_DICTATION_LANGUAGES,
+  VOICE_NO_MODELS_COPY,
   VOICE_UNSUPPORTED_COPY,
   dictationLanguageLabel,
   formatVoiceModelSize,
@@ -15,6 +16,8 @@ import {
   downloadAndSelectVoiceModel,
   hydrateVoiceStore,
   refreshVoiceDevices,
+  refreshVoiceMicrophoneStatus,
+  refreshVoiceModels,
   setVoiceDictationLanguage,
   setVoiceInputDevice,
   setVoiceModelAlias,
@@ -22,14 +25,15 @@ import {
   setVoiceRecordingMode,
   useVoiceStore,
 } from '@/stores/voiceStore';
-import { openVoiceMicrophonePreferences, testVoiceInputDevice } from './voiceService';
+import {
+  microphoneErrorMessage,
+  openVoiceMicrophonePreferences,
+  requestVoiceMicrophoneAccess,
+  testVoiceInputDevice,
+} from './voiceService';
 import { VoiceShortcutEditor } from './VoiceShortcutEditor';
 
-const WINDOWS_MICROPHONE_SUPPORT_URL =
-  'https://support.microsoft.com/en-us/windows/turn-on-app-permissions-for-your-microphone-in-windows-94991183-f69d-b4cf-4679-c98ca45f577a';
-
 const MICROPHONE_PERMISSIONS_TITLE = 'Microphone permissions';
-const MICROPHONE_PERMISSIONS_DESCRIPTION = 'Allow desktop apps to access your microphone in Settings. ';
 
 interface VoiceSectionHeaderProps {
   title: string;
@@ -139,15 +143,19 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
   const devicesError = useVoiceStore((state) => state.devicesError);
   const languages = useVoiceStore((state) => state.languages);
   const recording = useVoiceStore((state) => state.recording);
+  const microphoneStatus = useVoiceStore((state) => state.microphoneStatus);
+  const settingsError = useVoiceStore((state) => state.settingsError);
 
   const [testState, setTestState] = useState<'idle' | 'testing' | 'complete' | 'error'>('idle');
   const [testResult, setTestResult] = useState<VoiceDeviceTestResult | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
   const [testingStartedAt, setTestingStartedAt] = useState<number | null>(null);
   const [testElapsed, setTestElapsed] = useState(0);
-  const [meterPulse, setMeterPulse] = useState(0);
+  const [liveTestPercent, setLiveTestPercent] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [testMessage, setTestMessage] = useState<string | null>(null);
+  const [permissionMessage, setPermissionMessage] = useState<string | null>(null);
+  const [modelActionError, setModelActionError] = useState<string | null>(null);
   const playbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const testRunId = useRef(0);
 
@@ -161,7 +169,6 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
     const startedAt = testingStartedAt ?? Date.now();
     const tick = setInterval(() => {
       setTestElapsed(Math.max(0, (Date.now() - startedAt) / 1000));
-      setMeterPulse((Date.now() / 40) % 100);
     }, 100);
     return () => clearInterval(tick);
   }, [testState, testingStartedAt]);
@@ -203,19 +210,23 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
 
   const selectModel = (model: VoiceModel) => {
     if (modelsDisabledReason) return;
+    setModelActionError(null);
     if (model.isDownloaded) {
       setVoiceModelAlias(model.alias);
       return;
     }
-    void downloadAndSelectVoiceModel(model.id).then((ok) => {
-      if (ok) onAnnounce?.(`${voiceModelDisplayName(model)} is ready for dictation.`);
+    void downloadAndSelectVoiceModel(model.id).then((error) => {
+      if (error) setModelActionError(error);
+      else onAnnounce?.(`${voiceModelDisplayName(model)} is ready for dictation.`);
     });
   };
 
   const removeModel = (model: VoiceModel) => {
     if (modelsDisabledReason) return;
-    void deleteAndRefreshVoiceModel(model.id).then((ok) => {
-      if (ok) onAnnounce?.(`${voiceModelDisplayName(model)} deleted.`);
+    setModelActionError(null);
+    void deleteAndRefreshVoiceModel(model.id).then((error) => {
+      if (error) setModelActionError(error);
+      else onAnnounce?.(`${voiceModelDisplayName(model)} deleted.`);
     });
   };
 
@@ -227,23 +238,36 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
     setTestMessage(null);
     setTestError(null);
     setTestResult(null);
+    setLiveTestPercent(0);
     setTestState('testing');
     setTestElapsed(0);
     setTestingStartedAt(Date.now());
     const runId = (testRunId.current += 1);
     try {
-      const [result] = await Promise.all([
-        testVoiceInputDevice(settings.inputDevice),
-        new Promise((resolve) => setTimeout(resolve, 1200)),
-      ]);
+      const result = await testVoiceInputDevice(settings.inputDevice, {
+        onLevel: (level) => {
+          if (testRunId.current === runId) setLiveTestPercent(level.percent);
+        },
+      });
       if (testRunId.current !== runId) return;
       setTestResult(result);
       setTestState('complete');
     } catch (err) {
       if (testRunId.current !== runId) return;
-      setTestError(err instanceof Error ? err.message : String(err));
+      setTestError(microphoneErrorMessage(err));
       setTestState('error');
     }
+  };
+
+  const requestPermission = async () => {
+    setPermissionMessage(null);
+    try {
+      await requestVoiceMicrophoneAccess();
+    } catch (err) {
+      setPermissionMessage(microphoneErrorMessage(err));
+    }
+    await refreshVoiceMicrophoneStatus();
+    await refreshVoiceDevices();
   };
 
   const togglePlayback = () => {
@@ -266,12 +290,12 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
   };
 
   const openPreferences = async () => {
-    setTestMessage(null);
+    setPermissionMessage(null);
     try {
-      await openVoiceMicrophonePreferences();
+      const result = await openVoiceMicrophonePreferences();
+      setPermissionMessage(result.message);
     } catch (err) {
-      setTestError(err instanceof Error ? err.message : String(err));
-      setTestMessage(`Could not open preferences. ${err instanceof Error ? err.message : String(err)}`);
+      setPermissionMessage(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -299,10 +323,25 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
 
   const testPercent =
     testState === 'testing'
-      ? 20 + (meterPulse % 70)
+      ? liveTestPercent
       : testState === 'complete' && testResult
         ? Math.min(100, Math.round(testResult.rms * 400))
         : 0;
+
+  const permissionDescription = (() => {
+    switch (microphoneStatus) {
+      case 'granted':
+        return 'Microphone access is granted for this browser session.';
+      case 'denied':
+        return 'Microphone access is blocked. Allow microphone access for this site in your browser settings, then try again.';
+      case 'prompt':
+        return 'This browser will ask for microphone access the first time you record.';
+      case 'unavailable':
+        return 'This browser does not expose microphone capture (navigator.mediaDevices).';
+      default:
+        return 'Microphone access is controlled by your browser.';
+    }
+  })();
 
   const testDescription = (() => {
     if (testState === 'testing') return 'Listening to your microphone…';
@@ -337,11 +376,23 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
           <p className="mt-2 text-body-ui text-muted">Checking model availability...</p>
         ) : null}
         {modelsStatus === 'error' ? (
-          <p className="mt-2 text-body-small text-danger">{modelsError ?? ''}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <p className="text-body-small text-danger">{modelsError ?? 'Voice models could not be loaded.'}</p>
+            <button
+              type="button"
+              className="inline-flex items-center rounded-small border border-muted px-2.5 py-1 text-body-small font-medium text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+              onClick={() => void refreshVoiceModels()}
+            >
+              Retry
+            </button>
+          </div>
         ) : null}
         {modelsStatus === 'ready' && prioritizedModels.length === 0 ? (
-          <p className="mt-2 text-body-ui text-muted">
-            No supported Voice dictation models are available in the Foundry Local catalog.
+          <p className="mt-2 text-body-ui text-muted">{VOICE_NO_MODELS_COPY}</p>
+        ) : null}
+        {modelActionError ? (
+          <p className="mt-2 text-body-small text-danger" role="alert">
+            {modelActionError}
           </p>
         ) : null}
         {prioritizedModels.length > 0 ? (
@@ -461,7 +512,7 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
             <select
               aria-label={`Input device, ${currentDeviceLabel}`}
               value={currentDevice?.id ?? settings.inputDevice}
-              disabled={devicesStatus === 'loading'}
+              disabled={devicesStatus === 'loading' || devices.length === 0}
               onChange={(event) => setVoiceInputDevice(event.target.value)}
               className="flex max-w-48 items-center gap-1.5 truncate rounded-medium border border-muted bg-default px-2.5 py-1 text-caption font-medium text-default transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
             >
@@ -477,10 +528,27 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
           <p className="mt-2 text-body-small text-muted">Detecting input devices…</p>
         ) : null}
         {devicesStatus === 'error' ? (
-          <p className="mt-2 text-body-small text-danger">{devicesError ?? 'Audio input devices could not be loaded.'}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <p className="text-body-small text-danger">{devicesError ?? 'Audio input devices could not be loaded.'}</p>
+            <button
+              type="button"
+              className="inline-flex items-center rounded-small border border-muted px-2.5 py-1 text-body-small font-medium text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+              onClick={() => void refreshVoiceDevices()}
+            >
+              Retry
+            </button>
+          </div>
         ) : null}
-        {devicesStatus === 'ready' && devices.length <= 1 ? (
+        {devicesStatus === 'ready' && devices.length === 0 ? (
+          <p className="mt-2 text-body-small text-muted">No microphones were found in this browser.</p>
+        ) : null}
+        {devicesStatus === 'ready' && devices.length === 1 ? (
           <p className="mt-2 text-body-small text-muted">Voice dictation will use the system default microphone.</p>
+        ) : null}
+        {settingsError ? (
+          <p className="mt-2 text-body-small text-danger" role="alert">
+            {settingsError}
+          </p>
         ) : null}
         <div className="mt-2 flex flex-col gap-5">
           <VoiceSettingsRow
@@ -488,26 +556,30 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
             title={MICROPHONE_PERMISSIONS_TITLE}
             description={
               <>
-                <span>{MICROPHONE_PERMISSIONS_DESCRIPTION}</span>
-                <button
-                  type="button"
-                  aria-label="Learn more about microphone permissions. Opens in a new browser tab."
-                  className="show-underlines-target cursor-pointer text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-                  onClick={() => window.open(WINDOWS_MICROPHONE_SUPPORT_URL, '_blank', 'noopener,noreferrer')}
-                >
-                  Learn more
-                </button>
+                <span>{permissionDescription}</span>
+                {permissionMessage ? <span className="mt-0.5 block text-muted">{permissionMessage}</span> : null}
               </>
             }
           >
-            <button
-              type="button"
-              aria-label={`Open preferences, ${MICROPHONE_PERMISSIONS_TITLE.toLowerCase()}`}
-              className="inline-flex items-center rounded-small border border-muted px-2.5 py-1 text-body-small font-medium text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-              onClick={() => void openPreferences()}
-            >
-              Open preferences
-            </button>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {microphoneStatus !== 'granted' ? (
+                <button
+                  type="button"
+                  className="inline-flex items-center rounded-small border border-muted px-2.5 py-1 text-body-small font-medium text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                  onClick={() => void requestPermission()}
+                >
+                  Request access
+                </button>
+              ) : null}
+              <button
+                type="button"
+                aria-label={`Open preferences, ${MICROPHONE_PERMISSIONS_TITLE.toLowerCase()}`}
+                className="inline-flex items-center rounded-small border border-muted px-2.5 py-1 text-body-small font-medium text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                onClick={() => void openPreferences()}
+              >
+                Open preferences
+              </button>
+            </div>
           </VoiceSettingsRow>
 
           <VoiceSettingsRow
@@ -544,9 +616,6 @@ export function VoiceSettingsSection({ onAnnounce }: VoiceSettingsSectionProps) 
                 ) : null}
               </div>
               {testMessage ? <p className="mt-0.5 text-body-small text-danger">{testMessage}</p> : null}
-              {testState === 'error' && testError ? (
-                <p className="mt-0.5 text-body-small text-danger">{`Recording playback unavailable. ${testError}`}</p>
-              ) : null}
             </div>
           </VoiceSettingsRow>
         </div>

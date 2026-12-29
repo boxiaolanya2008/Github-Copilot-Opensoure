@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { DEMO_WORD_ARTIFACT } from './demoData';
+import { createBlankArtifact } from './blankArtifact';
+import { loadOfficeDocument, saveOfficeDocument } from './officeDocumentStorage';
 import {
   DOCX_PAGE_STYLE,
   PARAGRAPH_STYLES,
@@ -67,26 +68,34 @@ export function DocxEditableCanvas({
   onLoadingChange,
   onDocumentChange,
 }: DocxEditableCanvasProps) {
-  const source = artifact ?? DEMO_WORD_ARTIFACT;
-  const [doc, setDoc] = useState<WordDocument>(() => cloneDocument(source.document));
+  const source = artifact ?? createBlankArtifact('word');
+  const [doc, setDoc] = useState<WordDocument>(() =>
+    cloneDocument(loadOfficeDocument<WordDocument>('word', source.document.id) ?? source.document),
+  );
   const [focusedBlockId, setFocusedBlockId] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(true);
   const [headerFooterOpen, setHeaderFooterOpen] = useState(false);
-  const [headerDraft, setHeaderDraft] = useState(source.document.headerFooter?.header ?? '');
-  const [footerDraft, setFooterDraft] = useState(source.document.headerFooter?.footer ?? '');
+  const [headerDraft, setHeaderDraft] = useState(doc.headerFooter?.header ?? '');
+  const [footerDraft, setFooterDraft] = useState(doc.headerFooter?.footer ?? '');
   const documentRef = useRef(doc);
   documentRef.current = doc;
   const sourceKey = `${source.id}:${file?.metadata?.version ?? source.metadata.version ?? 0}`;
 
   useEffect(() => {
-    setDoc(cloneDocument(source.document));
-    setHeaderDraft(source.document.headerFooter?.header ?? '');
-    setFooterDraft(source.document.headerFooter?.footer ?? '');
+    const next = cloneDocument(loadOfficeDocument<WordDocument>('word', source.document.id) ?? source.document);
+    setDoc(next);
+    setHeaderDraft(next.headerFooter?.header ?? '');
+    setFooterDraft(next.headerFooter?.footer ?? '');
     setFocusedBlockId(null);
     setDirty(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceKey]);
+
+  useEffect(() => {
+    if (!doc.blocks.length) return;
+    saveOfficeDocument('word', doc.id, doc);
+  }, [doc]);
 
   useEffect(() => {
     onLoadingChange?.(loading);
@@ -110,6 +119,7 @@ export function DocxEditableCanvas({
       documentRef.current = next;
       setDoc(next);
       setDirty(true);
+      saveOfficeDocument('word', next.id, next);
       onDocumentChange?.(next);
     },
     [onDocumentChange],

@@ -6,24 +6,25 @@
 
 | 文件 | 说明 |
 |---|---|
-| `shared/src/domain/settings.ts` | 设置键默认值 `SETTING_DEFAULTS`、类型 `SettingValue`/`SettingsMap`/`SettingsSnapshot`、主题解析 `resolveTheme` + `THEME_PALETTES`、通知理由 `NOTIFICATION_REASONS`、时长选项 `TOAST_DURATION_OPTIONS`、标签元数据 `SETTINGS_TABS`、分区元数据 `SETTINGS_SECTION_META`、RPC 常量 `SETTINGS_RPC`/`PROXY_RPC` |
-| `backend/src/commands/settings.ts` | `registerCommands(registry, { db, broadcast })`：`get_settings` / `update_setting` / `reset_setting` / `save_proxy_credential` / `delete_proxy_credential`，SQLite `kv` 持久化 |
-| `frontend/src/stores/settingsStore.ts` | 设置状态 store：`loadSettings`、`getSettingValue`/`getSetting`、`updateSetting`、`resetSetting`、`startSettingsEventSync`、`applyThemeToDocument`、`useSetting`、`useSettingsState` |
+| `shared/src/domain/settings.ts` | 设置键默认值 `SETTING_DEFAULTS`、类型 `SettingValue`/`SettingsMap`/`SettingsSnapshot`、值校验/类型转换 `coerceSettingValue`、敏感键判定 `isSensitiveSettingKey`、主题解析 `resolveTheme` + `THEME_PALETTES`、通知理由 `NOTIFICATION_REASONS`、时长选项 `TOAST_DURATION_OPTIONS`、标签元数据 `SETTINGS_TABS`、分区元数据 `SETTINGS_SECTION_META`、RPC 常量 `SETTINGS_RPC`/`PROXY_RPC` |
+| `backend/src/commands/settings.ts` | `registerCommands(registry, { db, broadcast })`：`get_settings` / `update_setting` / `reset_setting` / `get_proxy_credential` / `save_proxy_credential` / `delete_proxy_credential`，SQLite `kv` 持久化，写入前校验/转换并按需拒绝敏感键，读取时过滤敏感/无效键 |
+| `frontend/src/stores/settingsStore.ts` | 设置状态 store：`loadSettings`、`getSettingValue`/`getSetting`、`updateSetting`（先经 `coerceSettingValue` 校验）、`resetSetting`、`startSettingsEventSync`、`applyThemeToDocument`、`useSetting`、`useSettingsState` |
 | `frontend/src/features/settings/SettingsRow.tsx` | 原版 `SettingsHeader` 与 `SettingsRow`（`data-settings-header` / `data-settings-row` / `data-subsetting-id`） |
 | `frontend/src/features/settings/SettingsSection.tsx` | 原版 `SettingsSection`（`<section data-section-id>`） |
 | `frontend/src/features/settings/SettingsControls.tsx` | `SettingsSwitch`（原版 `_track_corq5_1` / `_thumb_corq5_2` 开关结构）、`SettingsSegmentedControl`、`SettingsSelect`、`SettingsButton`、`SettingsTextInput`、`SettingsTextArea`、`SettingsSlider`、`InlineBanner` |
 | `frontend/src/features/settings/SettingsIcons.tsx` | 标签与控件的内联 SVG 图标（`SettingsTabIcon` 映射） |
 | `frontend/src/features/settings/SettingsSidebar.tsx` | 左侧设置导航：当前账户头像/名称按钮（点击切到 `account` 分区）、`Search settings…` 搜索框、`Skip to settings content`、标签列表（图标/文案/徽标）、按标签/关键字/分区标题过滤 |
 | `frontend/src/features/settings/meta.ts` | `sectionMeta(id)`：从 `SETTINGS_SECTION_META` 取分区元数据 |
-| `frontend/src/features/settings/views/GeneralSettingsView.tsx` | General：About 卡片、自动更新/渠道、存储位置、当前主题、启动/托盘/关窗托盘、跳过删除确认、查找位置、声音、Streamer Mode、Getting started checklist、Wallpaper |
+| `frontend/src/features/settings/views/GeneralSettingsView.tsx` | General：About 卡片（`version` 命令读取真实版本；Check for updates 重新查询版本并如实提示本构建无自动更新）、自动更新/渠道、存储位置、当前主题、启动（`general.launchAtLogin`）/托盘/关窗托盘、跳过删除确认、查找位置、声音、Streamer Mode、Getting started checklist（`general.onboardingChecklist`）、Wallpaper（`appearance.theme.image`） |
+| `frontend/src/features/settings/views/GitHubSettingsView.tsx` | GitHub：OAuth client ID（`github.oauthClientId`）与 PAT 登录（`account_sign_in({ host, token })`，无 token 回显；成功后经 `list_accounts` 刷新账户并显示当前登录状态） |
 | `frontend/src/features/settings/views/NotificationsSettingsView.tsx` | Notifications：9 个桌面通知 reason 开关 |
 | `frontend/src/features/settings/views/ThemesSettingsView.tsx` | Themes：Mode、Palettes（GitHub / GitHub Dimmed 卡片）、High contrast、Terminal appearance（mode/font/WebGL） |
 | `frontend/src/features/settings/views/AccessibilitySettingsView.tsx` | Accessibility：Display / Notifications / Announcements / Keyboard / Conversation transcript |
 | `frontend/src/features/settings/views/SessionsSettingsView.tsx` | Sessions：默认模型、Manage sessions、Verbosity、CLI 会话、Default agent、Instructions、水印、Tool permissions、Agent assessment、Agent merge byline、Commit attribution、Memory、Remote access、Branch prefix、Worktree location、确认弹窗跳过、Session cleanup |
-| `frontend/src/features/settings/views/NetworkSettingsView.tsx` | Network：Proxy sign-in（保存/删除/编辑）、Network diagnostics 说明 |
-| `frontend/src/features/settings/views/ExperimentalSettingsView.tsx` | Experimental：`Filter … experiments…` 与空态 `No experiments found` |
-| `frontend/src/features/settings/views/DevelopersSettingsView.tsx` | Debug tools：React Scan 等 13 个调试开关 + Copilot quota / Previews 标题 |
-| `frontend/src/features/settings/views/OtherSettingsViews.tsx` | Computer Use、Model providers、Cloud Projects、Voice dictation、Accounts 的元数据分区与少量开关 |
+| `frontend/src/features/settings/views/NetworkSettingsView.tsx` | Network：Proxy sign-in（加载时 `get_proxy_credential` 读取摘要；保存/删除/编辑）、Network diagnostics（`getSocketStatus`/`onSocketStatus` 真实 WebSocket 状态） |
+| `frontend/src/features/settings/views/ExperimentalSettingsView.tsx` | Experimental：直接渲染 feat-28 的 `ExperimentsSettings`（读取后端真实本地 flags：`flags_evaluate`/`flags_set`，FEATURE_FLAGS 分组/搜索/开关/重置默认/加载/错误/空态，section id `experimental-experiments`） |
+| `frontend/src/features/settings/views/DevelopersSettingsView.tsx` | Debug tools：13 个调试开关（`developers.debug.*` 持久化）+ 遥测开关（`telemetry.enabled`，默认 false，控制后端 `telemetry_track` 是否写入本地 records events）+ Copilot quota / Previews 标题 |
+| `frontend/src/features/settings/views/OtherSettingsViews.tsx` | Computer Use；Model providers（直接渲染 feat-07 的 `ModelProvidersSettings`，其自带 Providers/Models 两个分区）；Cloud Projects；Voice dictation；Accounts（嵌入 `features/auth` 的 `AccountSettingsSection`，未加载时调用 `list_accounts`） |
 | `frontend/src/pages/SettingsPage.tsx` | 设置弹窗：通过 `createPortal` 挂到 `document.body` 的 `data-settings-layer` + `data-settings-backdrop` + `data-settings-dialog-root` 壳层（`data-settings-content-root` / `data-settings-topbar` / `data-settings-scroll`）、标签内容路由、错误提示、关闭按钮、滚轮转发与键盘滚动、body 滚动锁、tab 记忆 |
 | `frontend/src/features/settings/README.md` | 设置前端功能模块说明 |
 | `docs/research/06-settings.md` | 原版 chunk 调研记录 |
@@ -37,10 +38,15 @@
 | `get_settings`（`SETTINGS_RPC.getSettings`） | — | `SettingsSnapshot { values, settings, revision }`：默认值 + 已存覆盖值 | 同时兼容 redo-05 `appStore.normalizeSettingsResponse` 读取 `settings` 字段 |
 | `update_setting`（`SETTINGS_RPC.updateSetting`） | `{ key: string, value: SettingValue }` | `{ key, value, revision }` | 写入 `kv["settings:values"]`，递增 `settings:revision`，广播 `setting_changed` |
 | `reset_setting`（`SETTINGS_RPC.resetSetting`） | `{ key: string }` | `{ key, value: 默认值, revision }` | 从覆盖表删除键，广播 `setting_reset` |
+| `get_proxy_credential`（`PROXY_RPC.get`） | — | `{ proxy, username, browser } \| null`（不含密码） | 读取已存代理摘要 |
 | `save_proxy_credential`（`PROXY_RPC.save`） | `{ proxy, username, password, browser }` | `{ proxy, username, browser }`（不回传密码） | 存 `kv["settings:proxy_credential"]` |
 | `delete_proxy_credential`（`PROXY_RPC.remove`） | — | `{ removed: true }` | 删除代理凭据 |
 
-校验：键必须匹配 `^[A-Za-z][A-Za-z0-9._-]{0,199}$`（错误码 `invalid_setting_key`）；值必须可 JSON 序列化（`invalid_setting_value`）；代理凭据要求三项非空（`invalid_proxy_credential`）。
+校验与类型转换（`coerceSettingValue`，前后端共用）：
+- 键必须匹配 `^[A-Za-z][A-Za-z0-9._-]{0,199}$`（`invalid_setting_key`）；敏感键（匹配 `apiKey|token|secret|password|passwd|credential|authorization`，大小写不敏感）一律拒绝（`sensitive_setting_key`），设置中不存任何密钥；读取时即使 `kv["settings:values"]` 混入敏感键或非法值也会被丢弃。
+- 已知默认值为 boolean 的键：接受 boolean 或 `'true'`/`'false'`；number 的键：接受 number 或数字字符串（`appearance.zoom` 限制 0.5–4，`notifications.sound.volume` 限制 0–1）；string 的键：仅接受 string，枚举键（主题、模式、渠道、verbosity、权限、reduceMotion 等）校验取值；`null` 默认值的可空键按 `appearance.theme.image`/`terminal.fontFamily`(string)、`terminal.webgl`(boolean)、`sessions.defaultAgent`(string)、`sessions.lifecycle.*`(number) 校验类型；`notifications.github.reasons` 仅保留合法 reason 并去重排序；`accessibility.announcements` 按 `ANNOUNCEMENT_KEYS` 归一化。
+- 未知键（如 `developers.debug.*`、`onboarding.completed`）仅接受 string/number/boolean/null 原始值。失败返回 `invalid_setting_value`。
+- 代理凭据要求三项非空（`invalid_proxy_credential`）。
 
 ### 服务端事件
 
@@ -100,11 +106,14 @@
 
 ## 验证
 
-- `npx tsc --noEmit -p frontend`：0 错。
+- 后端 settings 命令冒烟（临时内存 SQLite，`registerCommands` + `registry.dispatch`，33 项断言全部通过）：默认值与 revision、number/string 强转、reasons 去重排序、announcements 归一化、`github.oauthClientId` 与未知 boolean 键、可空键 null、敏感键拒绝（`sensitive_setting_key`）、非法键/布尔/范围/枚举/可空类型（`invalid_setting_key`/`invalid_setting_value`）、reset 恢复默认、被污染 kv 中的敏感键读取时剔除、广播 `setting_changed`/`setting_reset`、代理凭据保存/读取/删除与密码不回传。
+- `npx tsc --noEmit -p shared|backend|frontend`：本子系统文件 0 错（其他成员并行改动产生的错误除外）。
+- `npx tsc --noEmit -p frontend`：0 错（历史记录，见 fix-settings）。
 - 无头 Edge（CDP，1600×1000）自动化 20/20 通过：直接访问 `/settings` 弹出 920×760 居中弹窗（portal 到 body、`z-dialog`=50、固定层）、遮罩半透明、滚动容器 `overflow-y: auto`（scrollHeight 1845 / clientHeight 718）、html/body 滚动锁定、底层页面仍渲染、左列账户头显示 `The Octocat`；滚轮位于左列/右列/遮罩均可滚动内容（scrollTop 分别为 320/300/260）；`PageDown` 610px、`ArrowDown` 40px、`ArrowUp` 归零；切到 Themes 后滚动归零并写入 `copilot:settings:active-tab=themes`；`copilot:open-settings-tab` 可切回 General；`Escape` 从直接访问 `/settings` 关闭到 `/` 并恢复 body overflow；`/chats` 点击 `data-command="app.settings.open"` 齿轮打开弹窗且底层 chats 内容保留，点击遮罩与 X 按钮均关闭并回到 `/chats`。
 - 本地临时验证截图（未入库）：`over-chats.png`（弹窗叠在 `/chats` 之上）与 `scrolled.png`（滚轮滚动后）。
 - 初验时 `App-qt0aIhk0.part1.css`/`part8.css` 拆分边界花括号不平衡导致 Vite `Unclosed block`，采用仓外拼接 CSS 的临时 harness 跑通；待 css 成员修复后已在真实前端 dev server（`node scripts/dev.mjs` + 后端 7801，Vite 5174）上复跑同一套 CDP 检查，20/20 通过。
 
 ## 当前限制
 
-- 详见 [research/06-settings.md](../research/06-settings.md) 第 6 节：实验列表/模型供应商/账户/云项目/Managed settings 等未接入真实数据；存储位置使用 `prompt` 而非原生对话框；代理凭据明文存 SQLite；搜索仅过滤侧栏标签，未实现设置项搜索结果列表。
+- 实验列表为空（构建未注册实验项）；云项目（connection/autonomy/inbox/environments/connectors）分区仅展示原版标题，无实际云项目后端；存储位置使用 `prompt` 输入而非原生目录对话框；代理凭据以明文存于本地 SQLite（密码不回传，仅 `get_proxy_credential` 返回摘要）；搜索仅过滤侧栏标签，未实现设置项结果列表。
+- 桌面系统能力（开机启动、系统托盘、更新检查）在 Web 运行方式下仅作为持久化偏好保存，不操作系统级设置；About 卡片对更新检查如实提示不可用。

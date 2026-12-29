@@ -1,18 +1,23 @@
-import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import type { CommandContext, CommandRegistry } from '../registry';
+import type { CommandContext, CommandHandler, CommandRegistry } from '../registry';
+import { getGithubClient, type GithubClient } from '../github/client';
 import {
-  pullRequestMergeBlockers,
+  DOTCOM_HOST,
+  GithubApiError,
+  buildGraphqlUrl,
+  type GithubQuery,
+} from '../../../shared/src/domain/github';
+import {
   summarizePullRequestChecks,
   type PullRequestAuthor,
   type PullRequestCheck,
+  type PullRequestCheckState,
   type PullRequestComment,
   type PullRequestCommit,
   type PullRequestDetail,
   type PullRequestFile,
+  type PullRequestFileStatus,
   type PullRequestLabel,
-  type PullRequestListParams,
-  type PullRequestListResponse,
   type PullRequestMergeMethod,
   type PullRequestReview,
   type PullRequestReviewState,
@@ -21,306 +26,490 @@ import {
   type PullRequestSummary,
 } from '../../../shared/src/domain/pullRequests';
 
-const COLLECTION = 'pull_requests';
-const VIEWER: PullRequestAuthor = { login: 'you', name: 'You', avatarUrl: '' };
-const DEFAULT_BODY = 'Implemented by Copilot on desktop.';
+type RawRecord = Record<string, unknown>;
 
-function commandError(message: string, code: string): Error & { code: string } {
-  const error = new Error(message) as Error & { code: string };
+const UNKNOWN_AUTHOR: PullRequestAuthor = { login: 'ghost', avatarUrl: '' };
+const MAX_PER_PAGE = 100;
+const DEFAULT_PER_PAGE = 50;
+const REVIEW_STATES: ReadonlySet<string> = new Set(['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED', 'PENDING']);
+const CHECK_CONCLUSIONS: Record<string, PullRequestCheckState> = {
+  success: 'SUCCESS',
+  failure: 'FAILURE',
+  neutral: 'NEUTRAL',
+  cancelled: 'CANCELLED',
+  skipped: 'SKIPPED',
+  timed_out: 'ERROR',
+  action_required: 'ACTION_REQUIRED',
+  startup_failure: 'FAILURE',
+  stale: 'SKIPPED',
+};
+const STATUS_CONTEXT_STATES: Record<string, PullRequestCheckState> = {
+  success: 'SUCCESS',
+  failure: 'FAILURE',
+  error: 'ERROR',
+  pending: 'PENDING',
+  expected: 'EXPECTED',
+};
+
+function commandError(message: string, code: string): Error & { code: string; data: null } {
+  const error = new Error(message) as Error & { code: string; data: null };
   error.code = code;
+  error.data = null;
   return error;
 }
-
-function recordId(owner: string, repo: string, number: number): string {
-  return `${owner}/${repo}#${number}`;
-}
-
-type RawRecord = Record<string, unknown>;
 
 function asRecord(value: unknown): RawRecord | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as RawRecord) : null;
 }
 
-function asString(value: unknown): string | undefined {
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function str(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
 }
 
-function asNumber(value: unknown, fallback = 0): number {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric : fallback;
+function rawStr(value: unknown): string {
+  return typeof value === 'string' ? value : '';
 }
 
-function loadRepoLookup(db: DatabaseSync): Map<string, string> {
-  const lookup = new Map<string, string>();
-  const rows = db.prepare(`SELECT id, data FROM records WHERE collection = ?`).all('repositories') as Array<{ id: string; data: string }>;
-  for (const row of rows) {
-    try {
-      const data = asRecord(JSON.parse(row.data));
-      if (!data) continue;
-      const fullName =
-        asString(data.fullName) ??
-        asString(data.full_name) ??
-        (asString(data.owner) && asString(data.name) ? `${asString(data.owner)}/${asString(data.name)}` : undefined);
-      if (!fullName) continue;
-      lookup.set(row.id, fullName);
-      const id = asString(data.id);
-      if (id) lookup.set(id, fullName);
-    } catch {
-      // ignore malformed repository rows
+function num(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) ? numeric : undefined;
+}
+
+function idString(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.trim().length > 0) return value.trim();
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return undefined;
+}
+
+function repoPath(owner: string, repo: string): string {
+  return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+}
+
+async function optional<T>(loader: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await loader();
+  } catch (error) {
+    if (error instanceof GithubApiError && error.code === 'github_unauthorized') throw error;
+    return fallback;
+  }
+}
+
+function parseScopedRepo(params: RawRecord): { owner: string; repo: string } | null {
+  const full = str(params.repo_full_name) ?? str(params.repoFullName) ?? str(params.repository);
+  if (full?.includes('/')) {
+    const [owner, repo] = full.split('/');
+    if (owner && repo) return { owner, repo };
+  }
+  let owner = str(params.owner);
+  let repo = str(params.repo);
+  if (!owner && repo?.includes('/')) {
+    const [splitOwner, splitRepo] = repo.split('/');
+    if (splitOwner && splitRepo) {
+      owner = splitOwner;
+      repo = splitRepo;
     }
   }
-  return lookup;
+  if (owner && repo) return { owner, repo };
+  if (!owner && !repo) return null;
+  throw commandError('Repository owner and name are required.', 'bad_request');
 }
 
-function normalizeCheck(raw: unknown, index: number): PullRequestCheck | null {
-  const record = asRecord(raw);
-  if (!record) {
-    const name = asString(raw);
-    return name ? { id: `check-${index}-${name}`, name, state: 'SUCCESS' } : null;
+function parseRef(params: RawRecord): { owner: string; repo: string; number: number } {
+  const id = str(params.id);
+  if (id && id.includes('#') && id.includes('/')) {
+    const [repoPart, numberPart] = id.split('#');
+    const [owner, repo] = repoPart.split('/');
+    const parsedNumber = Number(numberPart);
+    if (owner && repo && Number.isInteger(parsedNumber) && parsedNumber > 0) {
+      return { owner, repo, number: parsedNumber };
+    }
   }
-  const name = asString(record.name) ?? asString(record.context) ?? `check-${index + 1}`;
-  const source = (asString(record.state) ?? asString(record.conclusion) ?? asString(record.status) ?? '').toLowerCase();
-  const map: Record<string, PullRequestCheck['state']> = {
-    success: 'SUCCESS',
-    passed: 'SUCCESS',
-    completed: 'SUCCESS',
-    failure: 'FAILURE',
-    failed: 'FAILURE',
-    error: 'ERROR',
-    timed_out: 'ERROR',
-    pending: 'PENDING',
-    in_progress: 'PENDING',
-    queued: 'PENDING',
-    expected: 'EXPECTED',
-    action_required: 'ACTION_REQUIRED',
-    neutral: 'NEUTRAL',
-    skipped: 'SKIPPED',
-    cancelled: 'SKIPPED',
-    canceled: 'SKIPPED',
-  };
-  const description = asString(record.description) ?? asString(record.summary);
-  return {
-    id: asString(record.id) ?? `check-${index}-${name}`,
-    name,
-    state: map[source] ?? (record.status === 'completed' ? 'SUCCESS' : 'PENDING'),
-    ...(description ? { description } : {}),
-    conclusion: asString(record.conclusion) ?? null,
-    url: asString(record.url) ?? null,
-  };
+  const scoped = parseScopedRepo(params);
+  if (!scoped) throw commandError('Repository owner and name are required.', 'bad_request');
+  const number = Number(params.number ?? params.pull_number ?? params.pr_number ?? params.issue_number);
+  if (!Number.isInteger(number) || number <= 0) throw commandError('A pull request number is required.', 'bad_request');
+  return { ...scoped, number };
 }
 
-function normalizeLabel(raw: unknown): PullRequestLabel | null {
-  const record = asRecord(raw);
-  if (!record) {
-    const name = asString(raw);
-    return name ? { name, color: '0969da' } : null;
-  }
-  const name = asString(record.name);
-  if (!name) return null;
-  const color = (asString(record.color) ?? '0969da').replace(/^#/, '');
-  return { name, color };
+function listLimit(params: RawRecord): number {
+  const raw = num(params.limit);
+  if (raw === undefined || raw <= 0) return DEFAULT_PER_PAGE;
+  return Math.min(Math.floor(raw), MAX_PER_PAGE);
 }
 
-function normalizePerson(raw: unknown): PullRequestAuthor | null {
-  const record = asRecord(raw);
-  if (!record) {
-    const login = asString(raw);
-    return login ? { login, name: login, avatarUrl: '' } : null;
-  }
-  const login = asString(record.login) ?? asString(record.username) ?? asString(record.name);
+function normalizeListState(value: unknown): 'open' | 'closed' | 'merged' | 'all' | 'draft' {
+  const raw = String(value ?? '').trim().toLowerCase();
+  if (raw === 'closed' || raw === 'merged' || raw === 'all' || raw === 'draft') return raw;
+  return 'open';
+}
+
+function normalizeVerdict(value: unknown): PullRequestReviewVerdict {
+  const raw = String(value ?? '').trim().toLowerCase();
+  if (raw === 'approve' || raw === 'approved') return 'APPROVE';
+  if (raw === 'request_changes' || raw === 'changes_requested' || raw === 'request-changes') return 'REQUEST_CHANGES';
+  return 'COMMENT';
+}
+
+function mapUser(value: unknown): PullRequestAuthor | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const login = str(record.login);
   if (!login) return null;
-  return {
-    login,
-    name: asString(record.name),
-    avatarUrl: asString(record.avatarUrl) ?? asString(record.avatar_url) ?? '',
-    isBot: record.isBot === true || record.is_bot === true ? true : undefined,
-  };
+  const author: PullRequestAuthor = { login, avatarUrl: rawStr(record.avatar_url) };
+  const name = str(record.name);
+  if (name) author.name = name;
+  if (record.type === 'Bot') author.isBot = true;
+  return author;
 }
 
-function normalizeStoredDetail(raw: RawRecord, repoLookup: Map<string, string>): PullRequestDetail | null {
-  const number = asNumber(raw.number, NaN);
-  const title = asString(raw.title);
-  if (!Number.isInteger(number) || number <= 0 || !title) return null;
+function mapPeople(value: unknown): PullRequestAuthor[] {
+  return asArray(value)
+    .map(mapUser)
+    .filter((person): person is PullRequestAuthor => person !== null);
+}
 
-  let repoFullName = asString(raw.repoFullName) ?? asString(raw.repo_full_name);
-  if (!repoFullName) {
-    const repoId = asString(raw.repositoryId) ?? asString(raw.repository_id);
-    if (repoId) repoFullName = repoLookup.get(repoId);
+function mapLabels(value: unknown): PullRequestLabel[] {
+  const labels: PullRequestLabel[] = [];
+  for (const item of asArray(value)) {
+    const record = asRecord(item);
+    const name = str(record?.name);
+    if (!name) continue;
+    const color = rawStr(record?.color).replace(/^#/, '') || '0969da';
+    labels.push({ name, color });
   }
-  if (!repoFullName) {
-    const rawRepo = asString(raw.repository) ?? asString(raw.repo);
-    if (rawRepo?.includes('/')) repoFullName = rawRepo;
+  return labels;
+}
+
+function deriveOwnerRepo(pull: RawRecord): { owner: string; repo: string } {
+  for (const side of [asRecord(asRecord(pull.base)?.repo), asRecord(asRecord(pull.head)?.repo)]) {
+    const fullName = str(side?.full_name);
+    if (fullName?.includes('/')) {
+      const [owner, repo] = fullName.split('/');
+      if (owner && repo) return { owner, repo };
+    }
   }
-  if (!repoFullName) {
-    const ownerValue = asString(raw.owner) ?? asString(raw.repoOwner);
-    const repoValue = asString(raw.repo) ?? asString(raw.repoName);
-    if (ownerValue && repoValue) repoFullName = `${ownerValue}/${repoValue}`;
+  const repositoryUrl = str(pull.repository_url);
+  if (repositoryUrl) {
+    const parts = repositoryUrl.replace(/\/+$/, '').split('/');
+    const owner = parts[parts.length - 2];
+    const repo = parts[parts.length - 1];
+    if (owner && repo) return { owner, repo };
   }
-  if (!repoFullName) repoFullName = 'unknown/repository';
-  const [owner, repo] = repoFullName.split('/');
+  const htmlUrl = str(pull.html_url) ?? '';
+  const match = /^https?:\/\/[^/]+\/([^/]+)\/([^/]+)\/(?:pull|issues)\/\d+/.exec(htmlUrl);
+  if (match) return { owner: match[1], repo: match[2] };
+  return { owner: 'unknown', repo: 'unknown' };
+}
 
-  const stateRaw = (asString(raw.state) ?? 'open').toLowerCase();
-  const merged = raw.merged === true || stateRaw === 'merged' || Boolean(asString(raw.mergedAt) ?? asString(raw.merged_at));
-  const draft = raw.draft === true || raw.isDraft === true || stateRaw === 'draft';
-  const state: PullRequestState = merged ? 'merged' : stateRaw === 'closed' ? 'closed' : draft ? 'draft' : stateRaw === 'queued' ? 'queued' : 'open';
+function mapState(pull: RawRecord): { state: PullRequestState; draft: boolean; merged: boolean } {
+  const pullRequestBlock = asRecord(pull.pull_request);
+  const mergedAt = str(pull.merged_at) ?? str(pullRequestBlock?.merged_at);
+  const merged = Boolean(mergedAt) || pull.merged === true;
+  const draft = pull.draft === true;
+  const rawState = (str(pull.state) ?? 'open').toLowerCase();
+  if (merged) return { state: 'merged', draft: false, merged: true };
+  if (rawState === 'closed') return { state: 'closed', draft, merged: false };
+  if (draft) return { state: 'draft', draft: true, merged: false };
+  return { state: 'open', draft: false, merged: false };
+}
 
-  const rawAuthor = raw.author;
-  const authorRecord = asRecord(rawAuthor);
-  const authorLogin =
-    asString(raw.authorLogin) ??
-    asString(raw.author_login) ??
-    (authorRecord ? asString(authorRecord.login) ?? asString(authorRecord.username) : asString(rawAuthor)) ??
-    'unknown';
-  const authorAvatarUrl =
-    asString(raw.authorAvatarUrl) ??
-    asString(raw.author_avatar_url) ??
-    (authorRecord ? asString(authorRecord.avatarUrl) ?? asString(authorRecord.avatar_url) : undefined) ??
-    '';
-
-  const headRecord = asRecord(raw.head);
-  const baseRecord = asRecord(raw.base);
-  const headRef =
-    asString(raw.headRef) ??
-    asString(raw.head_ref) ??
-    asString(raw.headBranch) ??
-    asString(raw.head_branch) ??
-    (headRecord ? asString(headRecord.ref) ?? asString(headRecord.name) : undefined) ??
-    'feature';
-  const baseRef =
-    asString(raw.baseRef) ??
-    asString(raw.base_ref) ??
-    asString(raw.baseBranch) ??
-    asString(raw.base_branch) ??
-    (baseRecord ? asString(baseRecord.ref) ?? asString(baseRecord.name) : undefined) ??
-    'main';
-
-  const checks = Array.isArray(raw.checks)
-    ? raw.checks.map((item, index) => normalizeCheck(item, index)).filter((item): item is PullRequestCheck => item !== null)
-    : [];
-  const labels = Array.isArray(raw.labels)
-    ? raw.labels.map(normalizeLabel).filter((item): item is PullRequestLabel => item !== null)
-    : [];
-  const assignees = Array.isArray(raw.assignees)
-    ? raw.assignees.map(normalizePerson).filter((item): item is PullRequestAuthor => item !== null).map((person) => ({ login: person.login, name: person.name, avatarUrl: person.avatarUrl }))
-    : [];
-  const rawReviewers = raw.requestedReviewers ?? raw.requested_reviewers ?? raw.reviewers;
-  const requestedReviewers = Array.isArray(rawReviewers)
-    ? rawReviewers.map(normalizePerson).filter((item): item is PullRequestAuthor => item !== null)
-    : [];
-  const comments = Array.isArray(raw.comments)
-    ? (raw.comments as PullRequestComment[]).filter((item) => item && typeof item === 'object' && typeof item.body === 'string')
-    : [];
-  const reviews = Array.isArray(raw.reviews) ? (raw.reviews as PullRequestReview[]).filter((item) => item && typeof item === 'object') : [];
-  const files = Array.isArray(raw.files) ? (raw.files as PullRequestFile[]).filter((item) => item && typeof item === 'object') : [];
-  const commits = Array.isArray(raw.commits) ? (raw.commits as PullRequestCommit[]).filter((item) => item && typeof item === 'object') : [];
-  const linkedIssues = Array.isArray(raw.linkedIssues) ? (raw.linkedIssues as PullRequestDetail['linkedIssues']) : [];
-  const reviewDecisionRaw = (asString(raw.reviewDecision) ?? asString(raw.review_decision) ?? '').toUpperCase();
-  const reviewDecision =
-    reviewDecisionRaw === 'APPROVED' || reviewDecisionRaw === 'CHANGES_REQUESTED' || reviewDecisionRaw === 'REVIEW_REQUIRED' || reviewDecisionRaw === 'COMMENTED' || reviewDecisionRaw === 'DISMISSED'
-      ? (reviewDecisionRaw as PullRequestDetail['reviewDecision'])
-      : null;
-  const createdAt = asString(raw.createdAt) ?? asString(raw.created_at) ?? '2026-01-01T00:00:00.000Z';
-  const updatedAt = asString(raw.updatedAt) ?? asString(raw.updated_at) ?? createdAt;
-
-  const pr: PullRequestDetail = {
+function mapSummary(raw: unknown): PullRequestSummary | null {
+  const pull = asRecord(raw);
+  if (!pull) return null;
+  const number = num(pull.number);
+  const title = str(pull.title);
+  if (!number || !Number.isInteger(number) || number <= 0 || !title) return null;
+  const { owner, repo } = deriveOwnerRepo(pull);
+  const { state, draft, merged } = mapState(pull);
+  const author = mapUser(pull.user);
+  const head = asRecord(pull.head);
+  const base = asRecord(pull.base);
+  const requestedReviewers = mapPeople(pull.requested_reviewers);
+  return {
     number,
     title,
     state,
     draft,
     merged,
-    htmlUrl: asString(raw.htmlUrl) ?? asString(raw.html_url) ?? `https://github.com/${owner}/${repo}/pull/${number}`,
+    htmlUrl: str(pull.html_url) ?? `https://github.com/${owner}/${repo}/pull/${number}`,
     owner,
     repo,
     repoFullName: `${owner}/${repo}`,
-    authorLogin,
-    authorAvatarUrl,
-    headRef,
-    baseRef,
-    createdAt,
-    updatedAt,
-    body: typeof raw.body === 'string' ? raw.body : typeof raw.description === 'string' ? raw.description : '',
-    commentsCount: comments.length,
-    changedFiles: asNumber(raw.changedFiles ?? raw.changed_files, files.length),
-    additions: asNumber(raw.additions, 0),
-    deletions: asNumber(raw.deletions, 0),
-    checks,
-    reviewDecision,
-    labels,
-    assignees,
+    authorLogin: author?.login ?? 'unknown',
+    authorAvatarUrl: author?.avatarUrl ?? '',
+    headRef: str(head?.ref) ?? '',
+    baseRef: str(base?.ref) ?? '',
+    createdAt: str(pull.created_at) ?? '',
+    updatedAt: str(pull.updated_at) ?? str(pull.created_at) ?? '',
+    commentsCount: num(pull.comments) ?? num(pull.comments_count) ?? 0,
+    changedFiles: num(pull.changed_files) ?? 0,
+    additions: num(pull.additions) ?? 0,
+    deletions: num(pull.deletions) ?? 0,
+    checks: [],
+    reviewDecision: null,
+    labels: mapLabels(pull.labels),
+    assignees: mapPeople(pull.assignees),
     reviewRequested: requestedReviewers.length > 0,
-    comments,
-    reviews,
-    files,
-    commits,
-    requestedReviewers,
-    milestone: raw.milestone && typeof raw.milestone === 'object' ? (raw.milestone as PullRequestDetail['milestone']) : null,
-    linkedIssues,
-    autoMergeRequest: raw.autoMergeRequest && typeof raw.autoMergeRequest === 'object' ? (raw.autoMergeRequest as PullRequestDetail['autoMergeRequest']) : null,
-    mergeability: { canMerge: false, blockers: [], mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' },
-    headSha: asString(raw.headSha) ?? '',
-    baseSha: asString(raw.baseSha) ?? '',
-    tour: raw.tour && typeof raw.tour === 'object' ? (raw.tour as PullRequestDetail['tour']) : null,
-    viewerCanUpdate: raw.viewerCanUpdate !== false,
-    mergedAt: asString(raw.mergedAt) ?? asString(raw.merged_at) ?? null,
-    closedAt: asString(raw.closedAt) ?? asString(raw.closed_at) ?? null,
-    mergedBy: raw.mergedBy && typeof raw.mergedBy === 'object' ? (raw.mergedBy as PullRequestDetail['mergedBy']) : null,
   };
-  recomputeMergeability(pr);
-  return pr;
 }
 
-function normalizeRawRecord(raw: RawRecord, repoLookup: Map<string, string>): PullRequestDetail | null {
-  return normalizeStoredDetail(raw, repoLookup);
+function isSummary(item: PullRequestSummary | null): item is PullRequestSummary {
+  return item !== null;
 }
 
-function readAll(db: DatabaseSync): PullRequestDetail[] {
-  const rows = db.prepare(`SELECT data FROM records WHERE collection = ?`).all(COLLECTION) as Array<{ data: string }>;
-  const repoLookup = loadRepoLookup(db);
-  const result: PullRequestDetail[] = [];
-  for (const row of rows) {
-    try {
-      const normalized = normalizeRawRecord(JSON.parse(row.data) as RawRecord, repoLookup);
-      if (normalized) result.push(normalized);
-    } catch {
-      // ignore malformed rows
+function filterByState(items: PullRequestSummary[], state: 'open' | 'closed' | 'merged' | 'all' | 'draft'): PullRequestSummary[] {
+  switch (state) {
+    case 'open':
+      return items.filter((item) => item.state === 'open' || item.state === 'draft' || item.state === 'queued');
+    case 'draft':
+      return items.filter((item) => item.draft || item.state === 'draft');
+    case 'closed':
+      return items.filter((item) => item.state === 'closed');
+    case 'merged':
+      return items.filter((item) => item.state === 'merged');
+    default:
+      return items;
+  }
+}
+
+function mapFile(raw: unknown): PullRequestFile | null {
+  const record = asRecord(raw);
+  if (!record) return null;
+  const path = str(record.filename) ?? str(record.path);
+  if (!path) return null;
+  const rawStatus = (str(record.status) ?? 'modified').toLowerCase();
+  const status: PullRequestFileStatus = rawStatus === 'added' ? 'added' : rawStatus === 'removed' ? 'removed' : rawStatus === 'renamed' ? 'renamed' : 'modified';
+  const file: PullRequestFile = {
+    path,
+    status,
+    additions: num(record.additions) ?? 0,
+    deletions: num(record.deletions) ?? 0,
+  };
+  if (typeof record.patch === 'string') file.patch = record.patch;
+  return file;
+}
+
+function mapReview(raw: unknown): PullRequestReview | null {
+  const record = asRecord(raw);
+  if (!record) return null;
+  const id = idString(record.id);
+  if (!id) return null;
+  const rawState = (str(record.state) ?? '').toUpperCase();
+  return {
+    id,
+    author: mapUser(record.user) ?? UNKNOWN_AUTHOR,
+    state: (REVIEW_STATES.has(rawState) ? rawState : 'COMMENTED') as PullRequestReviewState,
+    body: rawStr(record.body),
+    submittedAt: str(record.submitted_at) ?? str(record.created_at) ?? '',
+  };
+}
+
+function mapReactions(value: unknown): Record<string, number> | undefined {
+  const record = asRecord(value);
+  if (!record) return undefined;
+  const reactions: Record<string, number> = {};
+  for (const [key, amount] of Object.entries(record)) {
+    if (key === 'url' || key === 'total_count') continue;
+    const count = num(amount);
+    if (count !== undefined && count > 0) reactions[key] = count;
+  }
+  return Object.keys(reactions).length > 0 ? reactions : undefined;
+}
+
+function mapIssueComment(raw: unknown): PullRequestComment | null {
+  const record = asRecord(raw);
+  if (!record) return null;
+  const id = idString(record.id);
+  if (!id) return null;
+  const createdAt = str(record.created_at) ?? '';
+  const updatedAt = str(record.updated_at);
+  const reactions = mapReactions(record.reactions);
+  return {
+    id,
+    commentType: 'issue_comment',
+    author: mapUser(record.user) ?? UNKNOWN_AUTHOR,
+    body: rawStr(record.body),
+    createdAt,
+    ...(updatedAt && updatedAt !== createdAt ? { updatedAt } : {}),
+    ...(reactions ? { reactions } : {}),
+  };
+}
+
+function mapReviewComments(rawComments: unknown[]): PullRequestComment[] {
+  const records = rawComments.map(asRecord).filter((record): record is RawRecord => record !== null);
+  const byId = new Map<string, PullRequestComment>();
+  const comments: PullRequestComment[] = [];
+  for (const record of records) {
+    if (num(record.in_reply_to_id) !== undefined) continue;
+    const id = idString(record.id);
+    if (!id) continue;
+    const line = num(record.line) ?? num(record.original_line);
+    const outdated = record.position == null && record.line == null && record.original_line != null;
+    const path = str(record.path);
+    const diffHunk = str(record.diff_hunk);
+    const comment: PullRequestComment = {
+      id,
+      commentType: 'review_comment',
+      author: mapUser(record.user) ?? UNKNOWN_AUTHOR,
+      body: rawStr(record.body),
+      createdAt: str(record.created_at) ?? '',
+      ...(path ? { path } : {}),
+      ...(line !== undefined ? { line } : {}),
+      ...(diffHunk ? { diffHunk: rawStr(record.diff_hunk) } : {}),
+      resolved: false,
+      outdated,
+      replies: [],
+    };
+    byId.set(id, comment);
+    comments.push(comment);
+  }
+  for (const record of records) {
+    const parentId = num(record.in_reply_to_id);
+    if (parentId === undefined) continue;
+    const parent = byId.get(String(parentId));
+    const id = idString(record.id);
+    if (!parent || !id) continue;
+    const reply = {
+      id,
+      author: mapUser(record.user) ?? UNKNOWN_AUTHOR,
+      body: rawStr(record.body),
+      createdAt: str(record.created_at) ?? '',
+    };
+    parent.replies = [...(parent.replies ?? []), reply];
+  }
+  return comments;
+}
+
+function mapCheckRun(raw: unknown): PullRequestCheck | null {
+  const record = asRecord(raw);
+  if (!record) return null;
+  const rawId = idString(record.id) ?? str(record.name);
+  const name = str(record.name) ?? 'check';
+  if (!rawId) return null;
+  const status = (str(record.status) ?? '').toLowerCase();
+  const conclusion = str(record.conclusion)?.toLowerCase();
+  const state: PullRequestCheckState = status === 'completed' ? (CHECK_CONCLUSIONS[conclusion ?? ''] ?? 'NEUTRAL') : 'PENDING';
+  const output = asRecord(record.output);
+  const summary = str(output?.summary);
+  const description = str(output?.title) ?? (summary ? summary.split('\n')[0].slice(0, 200) : undefined);
+  const url = str(record.details_url) ?? str(record.html_url) ?? null;
+  const startedAt = str(record.started_at);
+  const completedAt = str(record.completed_at);
+  return {
+    id: `run-${rawId}`,
+    name,
+    state,
+    conclusion: str(record.conclusion) ?? null,
+    url,
+    ...(description ? { description } : {}),
+    ...(startedAt ? { startedAt } : {}),
+    ...(completedAt ? { completedAt } : {}),
+  };
+}
+
+function mapStatusContext(raw: unknown): PullRequestCheck | null {
+  const record = asRecord(raw);
+  if (!record) return null;
+  const name = str(record.context) ?? 'status';
+  const rawId = idString(record.id) ?? name;
+  const rawState = (str(record.state) ?? '').toLowerCase();
+  const description = str(record.description);
+  return {
+    id: `status-${rawId}`,
+    name,
+    state: STATUS_CONTEXT_STATES[rawState] ?? 'PENDING',
+    conclusion: str(record.state) ?? null,
+    url: str(record.target_url) ?? null,
+    ...(description ? { description } : {}),
+  };
+}
+
+function mapCommit(raw: unknown): PullRequestCommit | null {
+  const record = asRecord(raw);
+  if (!record) return null;
+  const sha = str(record.sha);
+  if (!sha) return null;
+  const commit = asRecord(record.commit);
+  const message = rawStr(commit?.message);
+  const title = message.split('\n')[0]?.trim() || sha.slice(0, 7);
+  const commitAuthor = asRecord(commit?.author);
+  const author = mapUser(record.author) ?? {
+    login: str(commitAuthor?.name) ?? 'unknown',
+    name: str(commitAuthor?.name),
+    avatarUrl: '',
+  };
+  return {
+    sha,
+    shortSha: sha.slice(0, 7),
+    title,
+    author,
+    authoredAt: str(commitAuthor?.date) ?? str(asRecord(commit?.committer)?.date) ?? '',
+  };
+}
+
+function deriveReviewDecision(
+  reviews: PullRequestReview[],
+  requestedReviewers: PullRequestAuthor[],
+): PullRequestDetail['reviewDecision'] {
+  const latestByAuthor = new Map<string, PullRequestReviewState>();
+  for (const review of reviews) {
+    if (review.state === 'APPROVED' || review.state === 'CHANGES_REQUESTED' || review.state === 'DISMISSED') {
+      latestByAuthor.set(review.author.login, review.state);
     }
   }
-  return result.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const states = [...latestByAuthor.values()];
+  if (states.includes('CHANGES_REQUESTED')) return 'CHANGES_REQUESTED';
+  if (states.includes('APPROVED')) return 'APPROVED';
+  if (requestedReviewers.length > 0) return 'REVIEW_REQUIRED';
+  return null;
 }
 
-function findStoredRecordId(db: DatabaseSync, pr: PullRequestDetail): string {
-  const preferred = recordId(pr.owner, pr.repo, pr.number);
-  const repoLookup = loadRepoLookup(db);
-  const rows = db.prepare(`SELECT id, data FROM records WHERE collection = ?`).all(COLLECTION) as Array<{ id: string; data: string }>;
-  for (const row of rows) {
-    if (row.id === preferred) return preferred;
-    try {
-      const normalized = normalizeRawRecord(JSON.parse(row.data) as RawRecord, repoLookup);
-      if (
-        normalized &&
-        normalized.number === pr.number &&
-        normalized.owner.toLowerCase() === pr.owner.toLowerCase() &&
-        normalized.repo.toLowerCase() === pr.repo.toLowerCase()
-      ) {
-        return row.id;
-      }
-    } catch {
-      // ignore malformed rows
-    }
+function mapMergeable(value: unknown): PullRequestDetail['mergeability']['mergeable'] {
+  if (value === true) return 'MERGEABLE';
+  if (value === false) return 'CONFLICTING';
+  return 'UNKNOWN';
+}
+
+function mapMergeStateStatus(value: unknown): PullRequestDetail['mergeability']['mergeStateStatus'] {
+  switch ((str(value) ?? '').toLowerCase()) {
+    case 'clean':
+      return 'CLEAN';
+    case 'dirty':
+      return 'DIRTY';
+    case 'blocked':
+    case 'draft':
+      return 'BLOCKED';
+    case 'behind':
+      return 'BEHIND';
+    case 'unstable':
+      return 'UNSTABLE';
+    default:
+      return 'UNKNOWN';
   }
-  return preferred;
 }
 
-function writeRecord(db: DatabaseSync, pr: PullRequestDetail): void {
-  const id = findStoredRecordId(db, pr);
-  db.prepare(
-    `INSERT INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
-  ).run(COLLECTION, id, JSON.stringify(pr), pr.updatedAt);
-}
-
-function clone<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
+function recomputeMergeability(pr: PullRequestDetail): void {
+  const blockers = new Set<string>();
+  if (pr.mergeability.mergeable === 'CONFLICTING') blockers.add('merge_conflicts');
+  const checks = summarizePullRequestChecks(pr.checks);
+  if (checks.status === 'failed') blockers.add('required_checks_failed');
+  if (checks.status === 'pending' && pr.checks.length > 0) blockers.add('required_checks_pending');
+  const decision = (pr.reviewDecision ?? '').toUpperCase();
+  if (decision === 'CHANGES_REQUESTED') blockers.add('changes_requested');
+  if (decision === 'REVIEW_REQUIRED') blockers.add('missing_approvals');
+  if (pr.draft || pr.state === 'draft') blockers.add('draft');
+  const mergeStateStatus = pr.mergeability.mergeStateStatus;
+  pr.mergeability = {
+    canMerge: pr.state === 'open' && blockers.size === 0,
+    blockers: [...blockers],
+    mergeable: pr.mergeability.mergeable,
+    mergeStateStatus: blockers.size > 0 && mergeStateStatus === 'CLEAN' ? 'BLOCKED' : mergeStateStatus,
+  };
 }
 
 function summarize(pr: PullRequestDetail): PullRequestSummary {
@@ -352,986 +541,688 @@ function summarize(pr: PullRequestDetail): PullRequestSummary {
   };
 }
 
-function recomputeMergeability(pr: PullRequestDetail): void {
-  const blockers = new Set<string>();
-  const mergeable = pr.mergeability?.mergeable ?? 'MERGEABLE';
-  if (mergeable === 'CONFLICTING') blockers.add('merge_conflicts');
-  const checks = summarizePullRequestChecks(pr.checks);
-  if (checks.status === 'failed') blockers.add('required_checks_failed');
-  if (checks.status === 'pending' && pr.checks.length > 0) blockers.add('required_checks_pending');
-  if ((pr.reviewDecision ?? '').toUpperCase() === 'CHANGES_REQUESTED') blockers.add('changes_requested');
-  if ((pr.reviewDecision ?? '').toUpperCase() === 'REVIEW_REQUIRED') blockers.add('missing_approvals');
-  if (pr.state === 'draft') blockers.add('draft');
-  const mergeStateStatus = pr.mergeability?.mergeStateStatus ?? 'CLEAN';
-  pr.mergeability = {
-    canMerge: blockers.size === 0 && pr.state === 'open',
-    blockers: [...blockers],
-    mergeable,
-    mergeStateStatus: blockers.size > 0 && mergeStateStatus === 'CLEAN' ? 'BLOCKED' : mergeStateStatus,
+async function fetchDetail(client: GithubClient, ref: { owner: string; repo: string; number: number }): Promise<PullRequestDetail> {
+  const { owner, repo, number } = ref;
+  const base = repoPath(owner, repo);
+  const pullRes = await client.request({ path: `${base}/pulls/${number}`, cache: false });
+  const pull = asRecord(pullRes.data);
+  if (!pull) throw commandError('Pull request not found.', 'github_not_found');
+  const summary = mapSummary(pull);
+  if (!summary) throw commandError('Pull request not found.', 'github_not_found');
+  const headSha = str(asRecord(pull.head)?.sha) ?? '';
+  const listRequest = (path: string, extract?: (data: unknown) => unknown) =>
+    client.request({ path, query: { per_page: 100 }, cache: false }).then((res) => asArray(extract ? extract(res.data) : res.data));
+
+  const [filesRaw, reviewsRaw, issueCommentsRaw, reviewCommentsRaw, commitsRaw, checkRunsRaw, statusesRaw] = await Promise.all([
+    optional(() => listRequest(`${base}/pulls/${number}/files`), [] as unknown[]),
+    optional(() => listRequest(`${base}/pulls/${number}/reviews`), [] as unknown[]),
+    optional(() => listRequest(`${base}/issues/${number}/comments`), [] as unknown[]),
+    optional(() => listRequest(`${base}/pulls/${number}/comments`), [] as unknown[]),
+    optional(() => listRequest(`${base}/pulls/${number}/commits`), [] as unknown[]),
+    headSha
+      ? optional(() => listRequest(`${base}/commits/${headSha}/check-runs`, (data) => asRecord(data)?.check_runs), [] as unknown[])
+      : Promise.resolve([] as unknown[]),
+    headSha
+      ? optional(() => listRequest(`${base}/commits/${headSha}/status`, (data) => asRecord(data)?.statuses), [] as unknown[])
+      : Promise.resolve([] as unknown[]),
+  ]);
+
+  const files = filesRaw.map(mapFile).filter((item): item is PullRequestFile => item !== null);
+  const reviews = reviewsRaw.map(mapReview).filter((item): item is PullRequestReview => item !== null);
+  const issueComments = issueCommentsRaw.map(mapIssueComment).filter((item): item is PullRequestComment => item !== null);
+  const reviewComments = mapReviewComments(reviewCommentsRaw);
+  const commits = commitsRaw.map(mapCommit).filter((item): item is PullRequestCommit => item !== null);
+  const checks = [
+    ...checkRunsRaw.map(mapCheckRun).filter((item): item is PullRequestCheck => item !== null),
+    ...statusesRaw.map(mapStatusContext).filter((item): item is PullRequestCheck => item !== null),
+  ];
+  const requestedReviewers = mapPeople(pull.requested_reviewers);
+  const author = mapUser(pull.user);
+  const viewer = client.getActiveAccount();
+  const milestoneRaw = asRecord(pull.milestone);
+  const milestoneNumber = num(milestoneRaw?.number);
+  const milestoneTitle = str(milestoneRaw?.title);
+  const milestone =
+    milestoneRaw && milestoneNumber !== undefined && milestoneTitle
+      ? {
+          number: milestoneNumber,
+          title: milestoneTitle,
+          dueOn: str(milestoneRaw.due_on) ?? null,
+          state: str(milestoneRaw.state) === 'closed' ? ('closed' as const) : ('open' as const),
+        }
+      : null;
+  const additions = num(pull.additions) ?? files.reduce((total, file) => total + file.additions, 0);
+  const deletions = num(pull.deletions) ?? files.reduce((total, file) => total + file.deletions, 0);
+
+  const detail: PullRequestDetail = {
+    ...summary,
+    body: rawStr(pull.body),
+    commentsCount: issueComments.length + reviewComments.length,
+    changedFiles: num(pull.changed_files) ?? files.length,
+    additions,
+    deletions,
+    checks,
+    reviewDecision: deriveReviewDecision(reviews, requestedReviewers),
+    requestedReviewers,
+    reviewRequested: requestedReviewers.length > 0,
+    comments: [...issueComments, ...reviewComments].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+    reviews,
+    files,
+    commits,
+    milestone,
+    linkedIssues: [],
+    autoMergeRequest: null,
+    mergeability: {
+      canMerge: false,
+      blockers: [],
+      mergeable: mapMergeable(pull.mergeable),
+      mergeStateStatus: mapMergeStateStatus(pull.mergeable_state),
+    },
+    headSha,
+    baseSha: str(asRecord(pull.base)?.sha) ?? '',
+    tour: null,
+    viewerCanUpdate: Boolean(viewer?.login && author?.login && viewer.login.toLowerCase() === author.login.toLowerCase()),
+    viewerLogin: viewer?.login,
+    mergedAt: str(pull.merged_at) ?? null,
+    closedAt: str(pull.closed_at) ?? null,
+    mergedBy: mapUser(pull.merged_by) ?? null,
   };
+  recomputeMergeability(detail);
+  return detail;
 }
 
-function findPullRequest(db: DatabaseSync, params: Record<string, unknown>): PullRequestDetail {
-  const number = Number(params.number ?? params.pull_number ?? params.pr_number);
-  if (!Number.isInteger(number) || number <= 0) throw commandError('A pull request number is required.', 'bad_request');
-  const owner = typeof params.owner === 'string' ? params.owner : '';
-  const repo = typeof params.repo === 'string' ? params.repo : '';
-  const id = typeof params.id === 'string' ? params.id : '';
-  const all = readAll(db);
-  const found = all.find((pr) => {
-    if (id && recordId(pr.owner, pr.repo, pr.number) === id) return true;
-    if (typeof params.repo_full_name === 'string' && pr.repoFullName.toLowerCase() === params.repo_full_name.toLowerCase()) {
-      return pr.number === number;
-    }
-    if (owner && repo) return pr.number === number && pr.owner.toLowerCase() === owner.toLowerCase() && pr.repo.toLowerCase() === repo.toLowerCase();
-    return pr.number === number;
+async function fetchRawPull(client: GithubClient, ref: { owner: string; repo: string; number: number }): Promise<RawRecord> {
+  const res = await client.request({ path: `${repoPath(ref.owner, ref.repo)}/pulls/${ref.number}`, cache: false });
+  const pull = asRecord(res.data);
+  if (!pull) throw commandError('Pull request not found.', 'github_not_found');
+  return pull;
+}
+
+async function graphqlRequest<T>(client: GithubClient, query: string, variables: RawRecord): Promise<T> {
+  const host = client.getActiveAccount()?.host ?? DOTCOM_HOST;
+  const res = await client.request<{ data?: unknown; errors?: Array<{ message?: string }> }>({
+    method: 'POST',
+    path: buildGraphqlUrl(host),
+    body: { query, variables },
+    cache: false,
   });
-  if (!found) throw commandError('Pull request not found.', 'not_found');
-  return found;
+  const payload = res.data;
+  if (payload?.errors && payload.errors.length > 0) {
+    const message =
+      payload.errors
+        .map((entry) => entry.message)
+        .filter((entry): entry is string => Boolean(entry))
+        .join('; ') || 'GitHub GraphQL request failed.';
+    throw new GithubApiError('github_error', message, { status: res.status, data: payload });
+  }
+  return (payload?.data ?? {}) as T;
 }
 
-function normalizeState(value: unknown): PullRequestState {
-  const raw = String(value ?? '').trim().toLowerCase();
-  if (raw === 'draft') return 'draft';
-  if (raw === 'merged') return 'merged';
-  if (raw === 'closed') return 'closed';
-  if (raw === 'queued') return 'queued';
-  return 'open';
-}
+async function listFromGithub(client: GithubClient, params: RawRecord): Promise<{ items: PullRequestSummary[]; total: number }> {
+  const limit = listLimit(params);
+  const query = str(params.query) ?? str(params.q) ?? '';
+  const scoped = parseScopedRepo(params);
+  const stateParam = normalizeListState(params.state);
 
-function normalizeVerdict(value: unknown): PullRequestReviewVerdict {
-  const raw = String(value ?? '').trim().toLowerCase();
-  if (raw === 'approve' || raw === 'approved') return 'APPROVE';
-  if (raw === 'request_changes' || raw === 'changes_requested' || raw === 'request-changes') return 'REQUEST_CHANGES';
-  return 'COMMENT';
-}
+  if (query) {
+    const lower = query.toLowerCase();
+    const qualifiers: string[] = [];
+    if (!/\bis:pr\b/.test(lower) && !/\btype:pr\b/.test(lower)) qualifiers.push('is:pr');
+    if (scoped && !/\brepo:/.test(lower)) qualifiers.push(`repo:${scoped.owner}/${scoped.repo}`);
+    const hasStateQualifier = /\b(?:is|state):(?:open|closed|merged|draft)\b/.test(lower);
+    if (!hasStateQualifier && stateParam !== 'all') qualifiers.push(stateParam === 'merged' ? 'is:merged' : stateParam === 'closed' ? 'is:closed' : 'is:open');
+    const q = [query, ...qualifiers].join(' ');
+    const res = await client.request({
+      path: '/search/issues',
+      query: { q, per_page: limit, sort: 'updated', order: 'desc' },
+      cache: false,
+    });
+    const data = asRecord(res.data);
+    let items = asArray(data?.items)
+      .filter((item) => asRecord(asRecord(item)?.pull_request) !== null)
+      .map(mapSummary)
+      .filter(isSummary);
+    if (stateParam === 'draft' && !hasStateQualifier) items = filterByState(items, 'draft');
+    else if (stateParam === 'merged' && !hasStateQualifier) items = filterByState(items, 'merged');
+    return { items, total: items.length };
+  }
 
-function verdictToReviewState(verdict: PullRequestReviewVerdict): PullRequestReviewState {
-  if (verdict === 'APPROVE') return 'APPROVED';
-  if (verdict === 'REQUEST_CHANGES') return 'CHANGES_REQUESTED';
-  return 'COMMENTED';
-}
+  if (scoped) {
+    const ghState = stateParam === 'closed' || stateParam === 'merged' ? 'closed' : stateParam === 'all' ? 'all' : 'open';
+    const res = await client.request({
+      path: `${repoPath(scoped.owner, scoped.repo)}/pulls`,
+      query: { state: ghState, sort: 'updated', direction: 'desc', per_page: limit },
+      cache: false,
+    });
+    const items = filterByState(
+      asArray(res.data)
+        .map(mapSummary)
+        .filter(isSummary),
+      stateParam,
+    );
+    return { items, total: items.length };
+  }
 
-function listPullRequests(db: DatabaseSync, params: Record<string, unknown>): PullRequestListResponse {
-  const options: PullRequestListParams = {
-    owner: typeof params.owner === 'string' ? params.owner : undefined,
-    repo: typeof params.repo === 'string' ? params.repo : undefined,
-    state: typeof params.state === 'string' ? (params.state as PullRequestListParams['state']) : undefined,
-    query: typeof params.query === 'string' ? params.query : undefined,
+  const ghState = stateParam === 'all' ? 'all' : stateParam === 'closed' || stateParam === 'merged' ? 'closed' : 'open';
+  const filter = str(params.filter);
+  const queryParams: GithubQuery = {
+    filter: filter ?? 'all',
+    state: ghState,
+    sort: 'updated',
+    direction: 'desc',
+    per_page: limit,
   };
-  const queryParts: string[] = [];
-  if (options.query) queryParts.push(options.query);
-  for (const token of queryParts.join(' ').toLowerCase().split(/\s+/).filter(Boolean)) {
-    const [key, value] = token.split(':');
-    if (!value) continue;
-    if (key === 'state' || key === 'is') {
-      if (value === 'open') options.state = 'open';
-      else if (value === 'closed') options.state = 'closed';
-      else if (value === 'merged') options.state = 'merged';
-      else if (value === 'draft') options.state = 'draft';
-    } else if (key === 'author' && value && value !== '@me') options.query = `${options.query ?? ''} author:${value}`;
-  }
-  if (options.state === 'draft') options.query = `${options.query ?? ''} state:draft`;
-
-  let items = readAll(db).map(summarize);
-  if (options.owner && options.repo) {
-    items = items.filter((pr) => pr.owner.toLowerCase() === options.owner!.toLowerCase() && pr.repo.toLowerCase() === options.repo!.toLowerCase());
-  }
-  if (options.state === 'open') {
-    items = items.filter((pr) => pr.state === 'open' || pr.state === 'draft' || pr.state === 'queued');
-  } else if (options.state === 'closed') {
-    items = items.filter((pr) => pr.state === 'closed' || pr.state === 'merged');
-  } else if (options.state === 'merged') {
-    items = items.filter((pr) => pr.state === 'merged');
-  } else if (options.state === 'draft') {
-    items = items.filter((pr) => pr.state === 'draft');
-  }
-  if (options.query?.trim()) {
-    const tokens = options.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    for (const token of tokens) {
-      if (!token.includes(':') || token.startsWith('author:')) continue;
-      if (token === 'review-requested:@me') items = items.filter((pr) => pr.reviewRequested === true);
-      else if (token.startsWith('repo:')) {
-        const repo = token.slice('repo:'.length);
-        items = items.filter((pr) => pr.repoFullName.toLowerCase().includes(repo));
-      } else if (token.startsWith('label:')) {
-        const label = token.slice('label:'.length);
-        items = items.filter((pr) => pr.labels.some((item) => item.name.toLowerCase() === label));
-      }
-    }
-    const text = tokens.filter((token) => !token.includes(':'));
-    if (text.length > 0) {
-      items = items.filter((pr) => {
-        const haystack = `${pr.title} #${pr.number} ${pr.authorLogin} ${pr.repoFullName}`.toLowerCase();
-        return text.every((token) => haystack.includes(token));
-      });
-    }
-  }
-  const sort = String(options.query ?? '').toLowerCase();
-  if (sort.includes('sort:updated-desc')) items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const res = await client.request({ path: '/issues', query: queryParams, cache: false });
+  const items = filterByState(
+    asArray(res.data)
+      .filter((item) => asRecord(asRecord(item)?.pull_request) !== null)
+      .map(mapSummary)
+      .filter(isSummary),
+    stateParam,
+  );
   return { items, total: items.length };
-}
-
-function parseLabels(value: unknown): PullRequestLabel[] {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => {
-      if (typeof item === 'string') return { name: item, color: '0969da' };
-      if (item && typeof item === 'object') {
-        const label = item as { name?: unknown; color?: unknown };
-        if (typeof label.name === 'string') return { name: label.name, color: typeof label.color === 'string' ? label.color : '0969da' };
-      }
-      return null;
-    })
-    .filter((item): item is PullRequestLabel => item !== null);
-}
-
-function ensureOwnerRepo(params: Record<string, unknown>): { owner: string; repo: string } {
-  const full = typeof params.repo_full_name === 'string' ? params.repo_full_name : typeof params.repository === 'string' ? params.repository : '';
-  const owner = typeof params.owner === 'string' ? params.owner : full.includes('/') ? full.split('/')[0] : '';
-  const repo = typeof params.repo === 'string' ? params.repo : full.includes('/') ? full.split('/')[1] : '';
-  if (!owner || !repo) throw commandError('Repository owner and name are required.', 'bad_request');
-  return { owner, repo };
 }
 
 function emit(ctx: CommandContext, type: string, pr: PullRequestDetail): void {
   ctx.broadcast({ type, pullRequest: summarize(pr), repoFullName: pr.repoFullName, number: pr.number });
 }
 
-function buildSeed(db: DatabaseSync): void {
-  const now = Date.now();
-  const iso = (daysAgo: number, hoursAgo = 0): string => new Date(now - daysAgo * 86400000 - hoursAgo * 3600000).toISOString();
-  const people = {
-    you: { login: 'you', name: 'You', avatarUrl: '' },
-    maya: { login: 'maya-chen', name: 'Maya Chen', avatarUrl: '' },
-    devon: { login: 'devon-ops', name: 'Devon Ops', avatarUrl: '' },
-    copilot: { login: 'copilot-swe-agent', name: 'Copilot', avatarUrl: '', isBot: true },
-    reviewer: { login: 'sam-reviewer', name: 'Sam Reviewer', avatarUrl: '' },
-  } satisfies Record<string, PullRequestAuthor>;
-
-  const seed: PullRequestDetail[] = [
-    {
-      number: 482,
-      title: 'Add streaming tool call preview in chat panel',
-      state: 'open',
-      draft: false,
-      merged: false,
-      htmlUrl: 'https://github.com/github/copilot/pull/482',
-      owner: 'github',
-      repo: 'copilot',
-      repoFullName: 'github/copilot',
-      authorLogin: 'you',
-      authorAvatarUrl: '',
-      headRef: 'feat/stream-tool-preview',
-      baseRef: 'main',
-      createdAt: iso(3, 4),
-      updatedAt: iso(0, 2),
-      body: 'Streams partial tool call arguments into the conversation timeline so long-running commands render progressively.\n\n## Summary\n- incremental argument parser\n- collapsed preview row\n- keeps final tool call output unchanged',
-      commentsCount: 0,
-      changedFiles: 3,
-      additions: 184,
-      deletions: 22,
-      checks: [
-        { id: 'c-482-1', name: 'build', state: 'SUCCESS', description: 'build succeeded' },
-        { id: 'c-482-2', name: 'typecheck', state: 'SUCCESS', description: 'no type errors' },
-        { id: 'c-482-3', name: 'test', state: 'SUCCESS', description: '1321 tests passed' },
-      ],
-      reviewDecision: 'APPROVED',
-      labels: [{ name: 'enhancement', color: 'a2eeef' }],
-      assignees: [{ login: 'you', name: 'You', avatarUrl: '' }],
-      reviewRequested: false,
-      comments: [
-        {
-          id: 'cm-101',
-          commentType: 'issue_comment',
-          author: people.maya,
-          body: 'Nice improvement. Can we keep the collapsed header height stable while arguments stream in?',
-          createdAt: iso(2, 1),
-          reactions: { '+1': 2 },
-        },
-        {
-          id: 'rc-102',
-          commentType: 'review_comment',
-          author: people.reviewer,
-          body: 'Consider memoizing the parsed preview so repeated renders do not re-parse the full buffer.',
-          createdAt: iso(1, 5),
-          path: 'src/features/conversation/ToolCallPreview.tsx',
-          line: 64,
-          resolved: false,
-          replies: [
-            {
-              id: 'rp-103',
-              author: people.you,
-              body: 'Added a memo keyed by tool call id and message offset.',
-              createdAt: iso(1, 2),
-            },
-          ],
-        },
-      ],
-      reviews: [
-        { id: 'rv-201', author: people.reviewer, state: 'APPROVED', body: 'Looks good to me.', submittedAt: iso(1, 3) },
-        { id: 'rv-202', author: people.maya, state: 'COMMENTED', body: 'Left one nit inline.', submittedAt: iso(1, 5) },
-      ],
-      files: [
-        {
-          path: 'src/features/conversation/ToolCallPreview.tsx',
-          status: 'added',
-          additions: 142,
-          deletions: 0,
-          patch: '@@ -0,0 +1,12 @@\n+export function ToolCallPreview() {\n+  return null;\n+}',
-        },
-        {
-          path: 'src/features/conversation/Timeline.tsx',
-          status: 'modified',
-          additions: 36,
-          deletions: 18,
-          patch: '@@ -40,6 +40,9 @@\n-  renderToolCall(entry)\n+  renderToolCall(entry, streamState)',
-        },
-        { path: 'src/features/conversation/toolCallParser.ts', status: 'modified', additions: 6, deletions: 4 },
-      ],
-      commits: [
-        {
-          sha: '4f2a9c1d8e7b6a5c4d3e2f1a0b9c8d7e6f5a4b3c',
-          shortSha: '4f2a9c1',
-          title: 'Add streaming tool call preview in chat panel',
-          author: people.you,
-          authoredAt: iso(3, 4),
-          additions: 160,
-          deletions: 22,
-        },
-        {
-          sha: '8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c',
-          shortSha: '8b7c6d5',
-          title: 'Memoize parsed preview by tool call id',
-          author: people.you,
-          authoredAt: iso(1, 2),
-          additions: 24,
-          deletions: 0,
-        },
-      ],
-      requestedReviewers: [],
-      milestone: { number: 3, title: 'Desktop Q4', dueOn: null, state: 'open' },
-      linkedIssues: [{ number: 470, title: 'Tool call rows flicker while streaming', state: 'open' }],
-      autoMergeRequest: null,
-      mergeability: { canMerge: true, blockers: [], mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' },
-      headSha: '8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c',
-      baseSha: '1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b',
-      tour: {
-        status: 'ready',
-        generatedAt: iso(1, 1),
-        sections: [
-          {
-            id: 'chapter-1',
-            title: 'Streaming parser',
-            summary: 'Introduces incremental parsing of tool arguments.',
-            filePaths: ['src/features/conversation/toolCallParser.ts'],
-          },
-          {
-            id: 'chapter-2',
-            title: 'Collapsed preview row',
-            summary: 'Renders live argument previews with stable height.',
-            filePaths: ['src/features/conversation/ToolCallPreview.tsx'],
-          },
-        ],
-      },
-      viewerCanUpdate: true,
-    },
-    {
-      number: 479,
-      title: 'Persist pull request review drafts across restarts',
-      state: 'open',
-      draft: false,
-      merged: false,
-      htmlUrl: 'https://github.com/github/copilot/pull/479',
-      owner: 'github',
-      repo: 'copilot',
-      repoFullName: 'github/copilot',
-      authorLogin: 'maya-chen',
-      authorAvatarUrl: '',
-      headRef: 'fix/persist-review-drafts',
-      baseRef: 'main',
-      createdAt: iso(5, 2),
-      updatedAt: iso(1),
-      body: 'Stores in-progress review bodies in local storage and restores them after relaunching the app.',
-      commentsCount: 0,
-      changedFiles: 3,
-      additions: 97,
-      deletions: 15,
-      checks: [
-        { id: 'c-479-1', name: 'build', state: 'SUCCESS', description: 'build succeeded' },
-        { id: 'c-479-2', name: 'typecheck', state: 'FAILURE', description: 'Type error in reviewDraftStore.ts' },
-        { id: 'c-479-3', name: 'test', state: 'PENDING', description: 'Waiting to start' },
-      ],
-      reviewDecision: 'CHANGES_REQUESTED',
-      labels: [{ name: 'bug', color: 'd73a4a' }],
-      assignees: [{ login: 'maya-chen', name: 'Maya Chen', avatarUrl: '' }],
-      reviewRequested: true,
-      comments: [
-        {
-          id: 'rc-110',
-          commentType: 'review_comment',
-          author: people.reviewer,
-          body: 'Restoring the draft should not overwrite newer text typed since the snapshot was saved.',
-          createdAt: iso(1, 4),
-          path: 'src/stores/reviewDraftStore.ts',
-          line: 38,
+function toCommentResponse(raw: unknown, commentType: PullRequestComment['commentType'], fallback: { path?: string; line?: number } = {}): PullRequestComment {
+  const record = asRecord(raw) ?? {};
+  const id = idString(record.id) ?? '';
+  const createdAt = str(record.created_at) ?? str(record.createdAt) ?? new Date().toISOString();
+  const updatedAt = str(record.updated_at) ?? str(record.updatedAt);
+  const path = str(record.path) ?? fallback.path;
+  const line = num(record.line) ?? fallback.line;
+  return {
+    id,
+    commentType,
+    author: mapUser(record.user) ?? mapAuthorFromAuthor(record.author) ?? UNKNOWN_AUTHOR,
+    body: typeof record.body === 'string' ? record.body : '',
+    createdAt,
+    ...(updatedAt && updatedAt !== createdAt ? { updatedAt } : {}),
+    ...(commentType === 'review_comment'
+      ? {
+          ...(path ? { path } : {}),
+          ...(line !== undefined ? { line } : {}),
           resolved: false,
           replies: [],
-        },
-      ],
-      reviews: [
-        {
-          id: 'rv-210',
-          author: people.reviewer,
-          state: 'CHANGES_REQUESTED',
-          body: 'Please guard against stale snapshots before merging.',
-          submittedAt: iso(1, 4),
-        },
-      ],
-      files: [
-        { path: 'src/stores/reviewDraftStore.ts', status: 'added', additions: 68, deletions: 0 },
-        { path: 'src/features/pullRequests/ReviewComposer.tsx', status: 'modified', additions: 21, deletions: 9 },
-        { path: 'src/lib/storage.ts', status: 'modified', additions: 8, deletions: 6 },
-      ],
-      commits: [
-        {
-          sha: '9c8b7a6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b',
-          shortSha: '9c8b7a6',
-          title: 'Persist review drafts across restarts',
-          author: people.maya,
-          authoredAt: iso(5, 2),
-          additions: 97,
-          deletions: 15,
-        },
-      ],
-      requestedReviewers: [people.reviewer],
-      milestone: null,
-      linkedIssues: [{ number: 441, title: 'Review draft disappears after app restart', state: 'open' }],
-      autoMergeRequest: null,
-      mergeability: { canMerge: false, blockers: ['required_checks_failed', 'changes_requested'], mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED' },
-      headSha: '9c8b7a6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b',
-      baseSha: '1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b',
-      tour: null,
-      viewerCanUpdate: true,
-    },
-    {
-      number: 472,
-      title: 'Draft: Rework merge queue status badges',
-      state: 'draft',
-      draft: true,
-      merged: false,
-      htmlUrl: 'https://github.com/github/copilot/pull/472',
-      owner: 'github',
-      repo: 'copilot',
-      repoFullName: 'github/copilot',
-      authorLogin: 'devon-ops',
-      authorAvatarUrl: '',
-      headRef: 'draft/merge-queue-badges',
-      baseRef: 'main',
-      createdAt: iso(6),
-      updatedAt: iso(2, 3),
-      body: 'Draft exploration for compact merge queue status badges.',
-      commentsCount: 0,
-      changedFiles: 1,
-      additions: 44,
-      deletions: 1,
-      checks: [
-        { id: 'c-472-1', name: 'build', state: 'SUCCESS', description: 'build succeeded' },
-        { id: 'c-472-2', name: 'lint', state: 'SKIPPED', description: 'Skipped for draft' },
-      ],
-      reviewDecision: null,
-      labels: [],
-      assignees: [],
-      reviewRequested: false,
-      comments: [],
-      reviews: [],
-      files: [{ path: 'src/features/pullRequests/MergeQueueBadge.tsx', status: 'added', additions: 44, deletions: 1 }],
-      commits: [
-        {
-          sha: '7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b',
-          shortSha: '7a6b5c4',
-          title: 'Rework merge queue status badges',
-          author: people.devon,
-          authoredAt: iso(6),
-        },
-      ],
-      requestedReviewers: [],
-      milestone: null,
-      linkedIssues: [],
-      autoMergeRequest: null,
-      mergeability: { canMerge: false, blockers: ['draft'], mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED' },
-      headSha: '7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b',
-      baseSha: '1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b',
-      tour: null,
-      viewerCanUpdate: true,
-    },
-    {
-      number: 468,
-      title: 'Fix diff hunk header alignment',
-      state: 'merged',
-      draft: false,
-      merged: true,
-      htmlUrl: 'https://github.com/github/copilot/pull/468',
-      owner: 'github',
-      repo: 'copilot',
-      repoFullName: 'github/copilot',
-      authorLogin: 'you',
-      authorAvatarUrl: '',
-      headRef: 'fix/diff-hunk-header',
-      baseRef: 'main',
-      createdAt: iso(9),
-      updatedAt: iso(4),
-      body: 'Aligns hunk headers with the split diff grid columns.',
-      commentsCount: 0,
-      changedFiles: 2,
-      additions: 12,
-      deletions: 12,
-      checks: [
-        { id: 'c-468-1', name: 'build', state: 'SUCCESS' },
-        { id: 'c-468-2', name: 'test', state: 'SUCCESS' },
-      ],
-      reviewDecision: 'APPROVED',
-      labels: [{ name: 'ui', color: '5319e7' }],
-      assignees: [],
-      reviewRequested: false,
-      comments: [
-        {
-          id: 'cm-120',
-          commentType: 'issue_comment',
-          author: people.reviewer,
-          body: 'Merged. Thanks!',
-          createdAt: iso(4),
-        },
-      ],
-      reviews: [{ id: 'rv-220', author: people.reviewer, state: 'APPROVED', body: '', submittedAt: iso(4, 1) }],
-      files: [
-        { path: 'src/features/diff/HunkHeader.tsx', status: 'modified', additions: 8, deletions: 8 },
-        { path: 'src/styles/diff.css', status: 'modified', additions: 4, deletions: 4 },
-      ],
-      commits: [
-        {
-          sha: '2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c',
-          shortSha: '2b3c4d5',
-          title: 'Align diff hunk headers',
-          author: people.you,
-          authoredAt: iso(9),
-        },
-      ],
-      requestedReviewers: [],
-      milestone: null,
-      linkedIssues: [],
-      autoMergeRequest: null,
-      mergeability: { canMerge: false, blockers: [], mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN' },
-      mergedAt: iso(4),
-      closedAt: iso(4),
-      mergedBy: people.reviewer,
-      headSha: '2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c',
-      baseSha: '1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b',
-      tour: null,
-      viewerCanUpdate: false,
-    },
-    {
-      number: 455,
-      title: 'Improve checks pill accessibility labels',
-      state: 'closed',
-      draft: false,
-      merged: false,
-      htmlUrl: 'https://github.com/github/copilot/pull/455',
-      owner: 'github',
-      repo: 'copilot',
-      repoFullName: 'github/copilot',
-      authorLogin: 'devon-ops',
-      authorAvatarUrl: '',
-      headRef: 'chore/checks-pill-a11y',
-      baseRef: 'main',
-      createdAt: iso(12),
-      updatedAt: iso(8),
-      body: 'Adds explicit aria labels to the checks pill states.',
-      commentsCount: 0,
-      changedFiles: 1,
-      additions: 18,
-      deletions: 6,
-      checks: [
-        { id: 'c-455-1', name: 'build', state: 'SUCCESS' },
-        { id: 'c-455-2', name: 'a11y', state: 'FAILURE', description: 'Contrast ratio check' },
-      ],
-      reviewDecision: 'CHANGES_REQUESTED',
-      labels: [{ name: 'accessibility', color: '0e8a16' }],
-      assignees: [],
-      reviewRequested: false,
-      comments: [
-        {
-          id: 'cm-130',
-          commentType: 'issue_comment',
-          author: people.reviewer,
-          body: 'Closing in favor of #482 which folds this into the status icon work.',
-          createdAt: iso(8),
-        },
-      ],
-      reviews: [{ id: 'rv-230', author: people.reviewer, state: 'CHANGES_REQUESTED', body: 'Contrast still fails.', submittedAt: iso(9) }],
-      files: [{ path: 'src/features/pullRequests/ChecksPill.tsx', status: 'modified', additions: 18, deletions: 6 }],
-      commits: [
-        {
-          sha: '3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d',
-          shortSha: '3c4d5e6',
-          title: 'Improve checks pill accessibility labels',
-          author: people.devon,
-          authoredAt: iso(12),
-        },
-      ],
-      requestedReviewers: [],
-      milestone: null,
-      linkedIssues: [],
-      autoMergeRequest: null,
-      mergeability: { canMerge: false, blockers: [], mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' },
-      mergedAt: null,
-      closedAt: iso(8),
-      mergedBy: null,
-      headSha: '3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d',
-      baseSha: '1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b',
-      tour: null,
-      viewerCanUpdate: false,
-    },
-    {
-      number: 201,
-      title: 'Show inline review threads in conversation timeline',
-      state: 'open',
-      draft: false,
-      merged: false,
-      htmlUrl: 'https://github.com/microsoft/vscode/pull/201',
-      owner: 'microsoft',
-      repo: 'vscode',
-      repoFullName: 'microsoft/vscode',
-      authorLogin: 'sam-reviewer',
-      authorAvatarUrl: '',
-      headRef: 'feat/inline-review-threads',
-      baseRef: 'main',
-      createdAt: iso(2),
-      updatedAt: iso(0, 6),
-      body: 'Surfaces unresolved review threads directly in the timeline with resolve and reply actions.',
-      commentsCount: 0,
-      changedFiles: 2,
-      additions: 210,
-      deletions: 31,
-      checks: [
-        { id: 'c-201-1', name: 'build', state: 'SUCCESS' },
-        { id: 'c-201-2', name: 'test', state: 'PENDING', description: 'Running unit tests' },
-        { id: 'c-201-3', name: 'lint', state: 'ACTION_REQUIRED', description: 'Workflow approval required' },
-      ],
-      reviewDecision: 'REVIEW_REQUIRED',
-      labels: [{ name: 'review', color: 'fbca04' }],
-      assignees: [{ login: 'sam-reviewer', name: 'Sam Reviewer', avatarUrl: '' }],
-      reviewRequested: true,
-      comments: [
-        {
-          id: 'rc-140',
-          commentType: 'review_comment',
-          author: people.maya,
-          body: 'Resolved threads should collapse under an "Expand resolved thread" control.',
-          createdAt: iso(0, 7),
-          path: 'src/features/pullRequests/ReviewThread.tsx',
-          line: 91,
-          resolved: true,
-          replies: [],
-        },
-        {
-          id: 'rc-141',
-          commentType: 'review_comment',
-          author: people.devon,
-          body: 'What happens when the diff is outdated?',
-          createdAt: iso(0, 5),
-          path: 'src/features/pullRequests/ReviewThread.tsx',
-          line: 110,
-          resolved: false,
-          outdated: true,
-          replies: [],
-        },
-      ],
-      reviews: [],
-      files: [
-        { path: 'src/features/pullRequests/ReviewThread.tsx', status: 'added', additions: 170, deletions: 0 },
-        { path: 'src/features/pullRequests/PullDetailPage.tsx', status: 'modified', additions: 40, deletions: 31 },
-      ],
-      commits: [
-        {
-          sha: '5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f',
-          shortSha: '5e6f7a8',
-          title: 'Show inline review threads in conversation timeline',
-          author: people.reviewer,
-          authoredAt: iso(2),
-        },
-      ],
-      requestedReviewers: [people.you],
-      milestone: null,
-      linkedIssues: [{ number: 188, title: 'Review threads are hard to find in long PRs', state: 'open' }],
-      autoMergeRequest: null,
-      mergeability: { canMerge: false, blockers: ['required_checks_pending', 'missing_approvals'], mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED' },
-      headSha: '5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f',
-      baseSha: '1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b',
-      tour: null,
-      viewerCanUpdate: false,
-    },
-  ];
-
-  for (const pr of seed) {
-    recomputeMergeability(pr);
-    writeRecord(db, pr);
-  }
+        }
+      : {}),
+  };
 }
 
-type Handler = (params: Record<string, unknown>, ctx: CommandContext) => unknown;
+function mapAuthorFromAuthor(value: unknown): PullRequestAuthor | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const login = str(record.login);
+  if (!login) return null;
+  return { login, name: str(record.name), avatarUrl: str(record.avatarUrl) ?? str(record.avatar_url) ?? '' };
+}
+
+function requestedReviewerLogins(value: unknown): string[] {
+  const logins: string[] = [];
+  for (const item of asArray(value)) {
+    if (typeof item === 'string' && item.trim()) logins.push(item.trim());
+    else {
+      const record = asRecord(item);
+      const login = str(record?.login);
+      if (login) logins.push(login);
+    }
+  }
+  return logins;
+}
+
+type Handler = CommandHandler;
 
 export function registerCommands(registry: CommandRegistry, deps: { db: DatabaseSync; broadcast: (payload: unknown) => void }): void {
   const { db } = deps;
-  const existing = db.prepare(`SELECT COUNT(*) AS count FROM records WHERE collection = ?`).get(COLLECTION) as { count: number };
-  if (Number(existing?.count ?? 0) === 0) buildSeed(db);
+  const client = getGithubClient({ db });
 
   const list: Handler = (params, ctx) => {
-    ctx.send({ type: 'pulls_list_loading' });
-    return listPullRequests(db, params);
+    ctx?.send({ type: 'pulls_list_loading' });
+    return listFromGithub(client, params);
   };
 
-  const get: Handler = (params) => findPullRequest(db, params);
+  const get: Handler = async (params) => fetchDetail(client, parseRef(params));
 
-  const create: Handler = (params, ctx) => {
-    const { owner, repo } = ensureOwnerRepo(params);
-    const title = String(params.title ?? '').trim();
+  const create: Handler = async (params, ctx) => {
+    const scoped = parseScopedRepo(params);
+    if (!scoped) throw commandError('Repository owner and name are required.', 'bad_request');
+    const title = str(params.title);
     if (!title) throw commandError('Pull request title is required.', 'bad_request');
-    const headRef = String(params.head_ref ?? params.headRef ?? '').trim() || 'feature';
-    const baseRef = String(params.base_ref ?? params.baseRef ?? '').trim() || 'main';
-    const all = readAll(db);
-    const number = all.reduce((max, pr) => Math.max(max, pr.number), 0) + 1;
+    const head = str(params.head_ref) ?? str(params.headRef);
+    if (!head) throw commandError('Head branch is required.', 'bad_request');
+    const base = str(params.base_ref) ?? str(params.baseRef) ?? 'main';
+    const body = typeof params.body === 'string' ? params.body : '';
     const draft = params.draft === true;
-    const now = new Date().toISOString();
-    const reviewers: PullRequestAuthor[] = Array.isArray(params.reviewers)
-      ? params.reviewers.map((login) => ({ login: String(login), name: String(login), avatarUrl: '' }))
-      : [];
-    const labels = parseLabels(params.labels);
-    const pr: PullRequestDetail = {
-      number,
-      title,
-      state: draft ? 'draft' : 'open',
-      draft,
-      merged: false,
-      htmlUrl: `https://github.com/${owner}/${repo}/pull/${number}`,
-      owner,
-      repo,
-      repoFullName: `${owner}/${repo}`,
-      authorLogin: VIEWER.login,
-      authorAvatarUrl: VIEWER.avatarUrl,
-      headRef,
-      baseRef,
-      createdAt: now,
-      updatedAt: now,
-      body: String(params.body ?? ''),
-      commentsCount: 0,
-      changedFiles: 0,
-      additions: 0,
-      deletions: 0,
-      checks: [],
-      reviewDecision: reviewers.length > 0 ? 'REVIEW_REQUIRED' : null,
-      labels,
-      assignees: [],
-      reviewRequested: reviewers.length > 0,
-      comments: [],
-      reviews: [],
-      files: [],
-      commits: [],
-      requestedReviewers: reviewers,
-      milestone: null,
-      linkedIssues: [],
-      autoMergeRequest: null,
-      mergeability: { canMerge: !draft, blockers: draft ? ['draft'] : [], mergeable: 'MERGEABLE', mergeStateStatus: draft ? 'BLOCKED' : 'CLEAN' },
-      headSha: randomUUID().replace(/-/g, '').padEnd(40, '0').slice(0, 40),
-      baseSha: randomUUID().replace(/-/g, '').padEnd(40, '0').slice(0, 40),
-      tour: null,
-      viewerCanUpdate: true,
-    };
-    recomputeMergeability(pr);
-    writeRecord(db, pr);
-    emit(ctx, 'pull_request_created', pr);
-    emit(ctx, 'pr_created', pr);
-    return pr;
+    const res = await client.request({
+      method: 'POST',
+      path: `${repoPath(scoped.owner, scoped.repo)}/pulls`,
+      body: { title, head, base, body, draft },
+    });
+    const created = asRecord(res.data);
+    const number = num(created?.number);
+    if (!number) throw commandError('GitHub did not return the created pull request.', 'github_error');
+    const ref = { owner: scoped.owner, repo: scoped.repo, number };
+    const labelNames = asArray(params.labels)
+      .map((item) => (typeof item === 'string' ? item : str(asRecord(item)?.name)))
+      .filter((name): name is string => Boolean(name));
+    if (labelNames.length > 0) {
+      await optional(
+        () =>
+          client.request({
+            method: 'POST',
+            path: `${repoPath(scoped.owner, scoped.repo)}/issues/${number}/labels`,
+            body: { labels: labelNames },
+          }),
+        null,
+      );
+    }
+    const reviewers = requestedReviewerLogins(params.reviewers);
+    if (reviewers.length > 0) {
+      await optional(
+        () =>
+          client.request({
+            method: 'POST',
+            path: `${repoPath(scoped.owner, scoped.repo)}/pulls/${number}/requested_reviewers`,
+            body: { reviewers },
+          }),
+        null,
+      );
+    }
+    const detail = await fetchDetail(client, ref);
+    emit(ctx, 'pull_request_created', detail);
+    emit(ctx, 'pr_created', detail);
+    return detail;
   };
 
-  const update: Handler = (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    const title = params.title;
-    const body = params.body;
+  const update: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
     const expectedTitle = params.expected_title ?? params.expectedTitle;
-    if (typeof title === 'string') {
-      if (typeof expectedTitle === 'string' && expectedTitle !== pr.title) {
-        throw commandError('Pull request change needs confirmation', 'conflict');
-      }
-      pr.title = title.trim() || pr.title;
+    const hasTitle = typeof params.title === 'string';
+    const hasBody = typeof params.body === 'string';
+    const hasLabels = Array.isArray(params.labels);
+    const hasState = params.state !== undefined;
+    const hasDraft = typeof params.draft === 'boolean';
+    if (!hasTitle && !hasBody && !hasLabels && !hasState && !hasDraft) {
+      return fetchDetail(client, ref);
     }
-    if (typeof body === 'string') pr.body = body;
-    if (Array.isArray(params.labels)) pr.labels = parseLabels(params.labels);
-    if (typeof params.draft === 'boolean') {
-      pr.draft = params.draft;
-      pr.state = params.draft ? 'draft' : pr.state === 'draft' ? 'open' : pr.state;
+    const current = await fetchRawPull(client, ref);
+    if (typeof expectedTitle === 'string' && expectedTitle !== rawStr(current.title)) {
+      throw commandError('Pull request change needs confirmation', 'conflict');
     }
-    if (params.state !== undefined) pr.state = normalizeState(params.state);
-    pr.updatedAt = new Date().toISOString();
-    recomputeMergeability(pr);
-    writeRecord(db, pr);
-    if (typeof title === 'string') emit(ctx, 'pull_request_title_updated', pr);
-    if (typeof body === 'string') emit(ctx, 'pull_request_body_updated', pr);
-    return pr;
+    const patch: RawRecord = {};
+    if (hasTitle) {
+      const nextTitle = str(params.title);
+      if (!nextTitle) throw commandError('Pull request title is required.', 'bad_request');
+      patch.title = nextTitle;
+    }
+    if (hasBody) patch.body = String(params.body ?? '');
+    if (hasState) {
+      const stateRaw = String(params.state ?? '').toLowerCase();
+      if (stateRaw !== 'open' && stateRaw !== 'closed') throw commandError('Pull request state must be open or closed.', 'bad_request');
+      patch.state = stateRaw;
+    }
+    const base = repoPath(ref.owner, ref.repo);
+    if (Object.keys(patch).length > 0) {
+      await client.request({ method: 'PATCH', path: `${base}/pulls/${ref.number}`, body: patch });
+    }
+    if (hasLabels) {
+      const labelNames = asArray(params.labels)
+        .map((item) => (typeof item === 'string' ? item : str(asRecord(item)?.name)))
+        .filter((name): name is string => Boolean(name));
+      await optional(
+        () =>
+          client.request({
+            method: 'PUT',
+            path: `${base}/issues/${ref.number}/labels`,
+            body: { labels: labelNames },
+          }),
+        null,
+      );
+    }
+    if (hasDraft) {
+      const nodeId = str(current.node_id);
+      if (!nodeId) throw commandError('GitHub pull request node id is unavailable.', 'github_error');
+      const mutation = params.draft === true
+        ? 'mutation ($id: ID!) { convertPullRequestToDraft(input: { pullRequestId: $id }) { pullRequest { id } } }'
+        : 'mutation ($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { id } } }';
+      await graphqlRequest(client, mutation, { id: nodeId });
+    }
+    const detail = await fetchDetail(client, ref);
+    if (hasTitle) emit(ctx, 'pull_request_title_updated', detail);
+    if (hasBody) emit(ctx, 'pull_request_body_updated', detail);
+    if (hasDraft) emit(ctx, params.draft === true ? 'pr_converted_to_draft' : 'pr_marked_ready', detail);
+    return detail;
   };
 
   const updateTitle: Handler = (params, ctx) => update({ ...params, title: params.title }, ctx);
   const updateBody: Handler = (params, ctx) => update({ ...params, body: params.body }, ctx);
 
-  const close: Handler = (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    if (pr.state === 'merged') throw commandError('Pull request is already merged.', 'conflict');
-    pr.state = 'closed';
-    pr.closedAt = new Date().toISOString();
-    pr.updatedAt = pr.closedAt;
-    recomputeMergeability(pr);
-    writeRecord(db, pr);
-    emit(ctx, 'pull_request_closed', pr);
-    return pr;
+  const setState = (state: 'open' | 'closed', eventType: string): Handler => async (params, ctx) => {
+    const ref = parseRef(params);
+    await client.request({
+      method: 'PATCH',
+      path: `${repoPath(ref.owner, ref.repo)}/pulls/${ref.number}`,
+      body: { state },
+    });
+    const detail = await fetchDetail(client, ref);
+    emit(ctx, eventType, detail);
+    return detail;
   };
 
-  const reopen: Handler = (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    if (pr.merged) throw commandError('Merged pull requests cannot be reopened.', 'conflict');
-    pr.state = 'open';
-    pr.closedAt = null;
-    pr.updatedAt = new Date().toISOString();
-    recomputeMergeability(pr);
-    writeRecord(db, pr);
-    emit(ctx, 'pull_request_reopened', pr);
-    return pr;
-  };
+  const close = setState('closed', 'pull_request_closed');
+  const reopen = setState('open', 'pull_request_reopened');
 
-  const merge: Handler = (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    if (pr.state === 'merged') throw commandError('Pull request is already merged.', 'conflict');
-    if (pr.state === 'closed') throw commandError('Pull request is closed. Reopen it before merging.', 'conflict');
-    const blockers = params.bypass_rules === true ? [] : pullRequestMergeBlockers(pr);
-    if (blockers.length > 0) throw commandError(`Merge blocked: ${blockers.join(', ')}`, 'merge_blocked');
+  const merge: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
     const methodRaw = String(params.method ?? 'merge').toLowerCase();
     const method: PullRequestMergeMethod = methodRaw === 'squash' || methodRaw === 'rebase' ? methodRaw : 'merge';
-    const now = new Date().toISOString();
-    const commitTitle = typeof params.commit_title === 'string' && params.commit_title.trim() ? params.commit_title.trim() : `${pr.title} (#${pr.number})`;
-    const commitMessage = typeof params.commit_message === 'string' ? params.commit_message : '';
-    pr.state = 'merged';
-    pr.merged = true;
-    pr.mergedAt = now;
-    pr.closedAt = now;
-    pr.mergedBy = VIEWER;
-    pr.updatedAt = now;
-    pr.comments = [
-      ...pr.comments,
-      {
-        id: `cm-${randomUUID().slice(0, 8)}`,
-        commentType: 'issue_comment',
-        author: VIEWER,
-        body: `Merged using the ${method} method.\n\n${commitTitle}${commitMessage ? `\n\n${commitMessage}` : ''}`,
-        createdAt: now,
-      },
-    ];
-    pr.commits = [
-      ...pr.commits,
-      {
-        sha: randomUUID().replace(/-/g, '').padEnd(40, '0').slice(0, 40),
-        shortSha: randomUUID().slice(0, 8),
-        title: commitTitle,
-        author: VIEWER,
-        authoredAt: now,
-        additions: pr.additions,
-        deletions: pr.deletions,
-      },
-    ];
-    recomputeMergeability(pr);
-    writeRecord(db, pr);
-    emit(ctx, 'pull_request_merged', pr);
-    emit(ctx, 'pr_merged', pr);
-    return pr;
+    const commitTitle = str(params.commit_title) ?? str(params.commitTitle);
+    const commitMessage = str(params.commit_message) ?? str(params.commitMessage);
+    const sha = str(params.sha) ?? str(params.head_sha);
+    const body: RawRecord = { merge_method: method };
+    if (commitTitle) body.commit_title = commitTitle;
+    if (commitMessage) body.commit_message = commitMessage;
+    if (sha) body.sha = sha;
+    try {
+      await client.request({
+        method: 'PUT',
+        path: `${repoPath(ref.owner, ref.repo)}/pulls/${ref.number}/merge`,
+        body,
+      });
+    } catch (error) {
+      if (error instanceof GithubApiError && (error.status === 405 || error.status === 409)) {
+        throw commandError(error.message, 'merge_blocked');
+      }
+      throw error;
+    }
+    const detail = await fetchDetail(client, ref);
+    emit(ctx, 'pull_request_merged', detail);
+    emit(ctx, 'pr_merged', detail);
+    return detail;
   };
 
-  const setDraftState = (draft: boolean): Handler => (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    if (pr.state === 'merged' || pr.state === 'closed') throw commandError('Pull request is not open.', 'conflict');
-    pr.draft = draft;
-    pr.state = draft ? 'draft' : 'open';
-    pr.updatedAt = new Date().toISOString();
-    recomputeMergeability(pr);
-    writeRecord(db, pr);
-    emit(ctx, draft ? 'pr_converted_to_draft' : 'pr_marked_ready', pr);
-    return pr;
+  const setDraftState = (draft: boolean): Handler => async (params, ctx) => {
+    const ref = parseRef(params);
+    const current = await fetchRawPull(client, ref);
+    const { state } = mapState(current);
+    if (state === 'merged' || state === 'closed') throw commandError('Pull request is not open.', 'conflict');
+    const nodeId = str(current.node_id);
+    if (!nodeId) throw commandError('GitHub pull request node id is unavailable.', 'github_error');
+    const mutation = draft
+      ? 'mutation ($id: ID!) { convertPullRequestToDraft(input: { pullRequestId: $id }) { pullRequest { id } } }'
+      : 'mutation ($id: ID!) { markPullRequestReadyForReview(input: { pullRequestId: $id }) { pullRequest { id } } }';
+    await graphqlRequest(client, mutation, { id: nodeId });
+    const detail = await fetchDetail(client, ref);
+    emit(ctx, draft ? 'pr_converted_to_draft' : 'pr_marked_ready', detail);
+    return detail;
   };
 
-  const submitReview: Handler = (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    if (pr.state === 'merged' || pr.state === 'closed') throw commandError('Pull request is not open for review.', 'conflict');
+  const submitReview: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
     const verdict = normalizeVerdict(params.verdict ?? params.event);
-    const state = verdictToReviewState(verdict);
-    const body = String(params.body ?? '').trim();
-    const now = new Date().toISOString();
-    const review: PullRequestReview = {
-      id: `rv-${randomUUID().slice(0, 8)}`,
-      author: VIEWER,
-      state,
-      body,
-      submittedAt: now,
-    };
-    pr.reviews = [...pr.reviews, review];
-    if (body) {
-      pr.comments = [
-        ...pr.comments,
-        {
-          id: `cm-${randomUUID().slice(0, 8)}`,
-          commentType: 'issue_comment',
-          author: VIEWER,
-          body,
-          createdAt: now,
-          reviewState: state,
-        },
-      ];
-    }
-    if (state === 'APPROVED') {
-      pr.reviewDecision = pr.reviewDecision === 'CHANGES_REQUESTED' ? 'CHANGES_REQUESTED' : 'APPROVED';
-      pr.requestedReviewers = pr.requestedReviewers.filter((reviewer) => reviewer.login !== VIEWER.login);
-    } else if (state === 'CHANGES_REQUESTED') {
-      pr.reviewDecision = 'CHANGES_REQUESTED';
-    } else if (!pr.reviewDecision) {
-      pr.reviewDecision = 'REVIEW_REQUIRED';
-    }
-    pr.updatedAt = now;
-    recomputeMergeability(pr);
-    writeRecord(db, pr);
-    emit(ctx, 'pull_request_review_updated', pr);
-    emit(ctx, 'pr_review_submitted', pr);
-    return pr;
+    const body = str(params.body) ?? '';
+    if (verdict === 'COMMENT' && !body) throw commandError('Review body is required.', 'bad_request');
+    await client.request({
+      method: 'POST',
+      path: `${repoPath(ref.owner, ref.repo)}/pulls/${ref.number}/reviews`,
+      body: { body, event: verdict },
+    });
+    const detail = await fetchDetail(client, ref);
+    emit(ctx, 'pull_request_review_updated', detail);
+    emit(ctx, 'pr_review_submitted', detail);
+    return detail;
   };
 
-  const addComment: Handler = (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    const body = String(params.body ?? params.comment ?? '').trim();
+  const createReviewComment = async (ref: { owner: string; repo: string; number: number }, body: string, path: string, line: number): Promise<PullRequestComment> => {
+    const pull = await fetchRawPull(client, ref);
+    const commitId = str(asRecord(pull.head)?.sha);
+    if (!commitId) throw commandError('Pull request head commit is unavailable.', 'github_error');
+    const res = await client.request({
+      method: 'POST',
+      path: `${repoPath(ref.owner, ref.repo)}/pulls/${ref.number}/comments`,
+      body: { body, commit_id: commitId, path, line, side: 'RIGHT' },
+    });
+    return toCommentResponse(res.data, 'review_comment', { path, line });
+  };
+
+  const createIssueComment = async (ref: { owner: string; repo: string; number: number }, body: string): Promise<PullRequestComment> => {
+    const res = await client.request({
+      method: 'POST',
+      path: `${repoPath(ref.owner, ref.repo)}/issues/${ref.number}/comments`,
+      body: { body },
+    });
+    return toCommentResponse(res.data, 'issue_comment');
+  };
+
+  const addComment: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
+    const body = str(params.body) ?? str(params.comment);
     if (!body) throw commandError('Comment body is required.', 'bad_request');
-    const now = new Date().toISOString();
-    const path = typeof params.path === 'string' ? params.path : typeof params.file_path === 'string' ? params.file_path : undefined;
-    const line = params.line !== undefined ? Number(params.line) : undefined;
-    const isReviewComment = typeof path === 'string' && path.length > 0;
-    const comment: PullRequestComment = {
-      id: `${isReviewComment ? 'rc' : 'cm'}-${randomUUID().slice(0, 8)}`,
-      commentType: isReviewComment ? 'review_comment' : 'issue_comment',
-      author: VIEWER,
-      body,
-      createdAt: now,
-      ...(isReviewComment ? { path, line, resolved: false, replies: [] } : {}),
-    };
-    pr.comments = [...pr.comments, comment];
-    pr.updatedAt = now;
-    writeRecord(db, pr);
-    emit(ctx, 'pr_comment_added', pr);
-    emit(ctx, 'pull_request_review_comment_updated', pr);
+    const path = str(params.path) ?? str(params.file_path);
+    const line = num(params.line);
+    const comment =
+      path && line !== undefined
+        ? await createReviewComment(ref, body, path, line)
+        : await createIssueComment(ref, body);
+    ctx.broadcast({ type: 'pr_comment_added', repoFullName: `${ref.owner}/${ref.repo}`, number: ref.number });
+    ctx.broadcast({ type: 'pull_request_review_comment_updated', repoFullName: `${ref.owner}/${ref.repo}`, number: ref.number });
     return comment;
   };
 
-  const replyToComment: Handler = (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    const parentId = String(params.comment_id ?? params.parent_id ?? params.id ?? '');
-    const body = String(params.body ?? '').trim();
+  const addReviewComment: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
+    const body = str(params.body) ?? str(params.comment);
+    if (!body) throw commandError('Comment body is required.', 'bad_request');
+    const path = str(params.path) ?? str(params.file_path);
+    if (!path) throw commandError('File path is required for review comments.', 'bad_request');
+    const line = num(params.line);
+    if (line === undefined) throw commandError('Line number is required for review comments.', 'bad_request');
+    const comment = await createReviewComment(ref, body, path, line);
+    ctx.broadcast({ type: 'pull_request_review_comment_updated', repoFullName: `${ref.owner}/${ref.repo}`, number: ref.number });
+    return comment;
+  };
+
+  const replyToComment: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
+    const parentId = idString(params.comment_id ?? params.parent_id ?? params.id);
+    const body = str(params.body);
+    if (!parentId) throw commandError('A comment id is required.', 'bad_request');
     if (!body) throw commandError('Reply body is required.', 'bad_request');
-    const parent = pr.comments.find((comment) => comment.id === parentId);
-    if (!parent) throw commandError('Review comment not found.', 'not_found');
-    const now = new Date().toISOString();
-    const reply = { id: `rp-${randomUUID().slice(0, 8)}`, author: VIEWER, body, createdAt: now };
-    parent.replies = [...(parent.replies ?? []), reply];
-    pr.updatedAt = now;
-    writeRecord(db, pr);
-    emit(ctx, 'pull_request_review_reply_created', pr);
-    return reply;
+    const base = repoPath(ref.owner, ref.repo);
+    let raw: unknown;
+    try {
+      const res = await client.request({
+        method: 'POST',
+        path: `${base}/pulls/comments/${encodeURIComponent(parentId)}/replies`,
+        body: { body },
+      });
+      raw = res.data;
+    } catch (error) {
+      if (!(error instanceof GithubApiError) || error.code !== 'github_not_found') throw error;
+      const res = await client.request({
+        method: 'POST',
+        path: `${base}/issues/${ref.number}/comments`,
+        body: { body },
+      });
+      raw = res.data;
+    }
+    ctx.broadcast({ type: 'pull_request_review_reply_created', repoFullName: `${ref.owner}/${ref.repo}`, number: ref.number });
+    return toCommentResponse(raw, 'issue_comment');
   };
 
-  const updateComment: Handler = (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    const commentId = String(params.comment_id ?? params.id ?? '');
-    const body = String(params.body ?? '').trim();
+  const editOrDeleteComment = async (commentType: 'issue_comment' | 'review_comment', run: (path: string) => Promise<unknown>): Promise<{ raw: unknown; commentType: 'issue_comment' | 'review_comment' }> => {
+    const issuePath = 'issues';
+    const reviewPath = 'pulls';
+    const order: Array<{ kind: 'issue_comment' | 'review_comment'; segment: string }> =
+      commentType === 'review_comment'
+        ? [{ kind: 'review_comment', segment: reviewPath }, { kind: 'issue_comment', segment: issuePath }]
+        : [{ kind: 'issue_comment', segment: issuePath }, { kind: 'review_comment', segment: reviewPath }];
+    let lastError: unknown;
+    for (const candidate of order) {
+      try {
+        const raw = await run(candidate.segment);
+        return { raw, commentType: candidate.kind };
+      } catch (error) {
+        lastError = error;
+        if (!(error instanceof GithubApiError) || error.code !== 'github_not_found') throw error;
+      }
+    }
+    throw lastError instanceof Error ? lastError : commandError('Comment not found.', 'github_not_found');
+  };
+
+  const updateComment: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
+    const commentId = idString(params.comment_id ?? params.id);
+    const body = str(params.body);
+    if (!commentId) throw commandError('A comment id is required.', 'bad_request');
     if (!body) throw commandError('Comment body is required.', 'bad_request');
-    const comment = pr.comments.find((item) => item.id === commentId);
-    if (!comment) throw commandError('Comment not found.', 'not_found');
-    if (comment.author.login !== VIEWER.login) throw commandError('You can only edit your own comments.', 'forbidden');
-    comment.body = body;
-    comment.updatedAt = new Date().toISOString();
-    pr.updatedAt = comment.updatedAt;
-    writeRecord(db, pr);
-    emit(ctx, 'pull_request_review_comment_updated', pr);
-    return comment;
+    const base = repoPath(ref.owner, ref.repo);
+    const preferred = params.comment_type === 'review_comment' ? 'review_comment' : 'issue_comment';
+    const { raw, commentType } = await editOrDeleteComment(preferred, (segment) =>
+      client.request({ method: 'PATCH', path: `${base}/${segment}/comments/${encodeURIComponent(commentId)}`, body: { body } }).then((res) => res.data),
+    );
+    ctx.broadcast({ type: 'pull_request_review_comment_updated', repoFullName: `${ref.owner}/${ref.repo}`, number: ref.number });
+    return toCommentResponse(raw, commentType);
   };
 
-  const deleteComment: Handler = (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    const commentId = String(params.comment_id ?? params.id ?? '');
-    const comment = pr.comments.find((item) => item.id === commentId);
-    if (!comment) throw commandError('Comment not found.', 'not_found');
-    if (comment.author.login !== VIEWER.login) throw commandError('You can only delete your own comments.', 'forbidden');
-    pr.comments = pr.comments.filter((item) => item.id !== commentId);
-    pr.updatedAt = new Date().toISOString();
-    writeRecord(db, pr);
-    emit(ctx, 'pull_request_review_comment_deleted', pr);
+  const deleteComment: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
+    const commentId = idString(params.comment_id ?? params.id);
+    if (!commentId) throw commandError('A comment id is required.', 'bad_request');
+    const base = repoPath(ref.owner, ref.repo);
+    const preferred = params.comment_type === 'review_comment' ? 'review_comment' : 'issue_comment';
+    await editOrDeleteComment(preferred, (segment) =>
+      client.request({ method: 'DELETE', path: `${base}/${segment}/comments/${encodeURIComponent(commentId)}` }).then((res) => res.data),
+    );
+    ctx.broadcast({ type: 'pull_request_review_comment_deleted', repoFullName: `${ref.owner}/${ref.repo}`, number: ref.number });
     return { id: commentId, deleted: true };
   };
 
-  const resolveThread: Handler = (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    const commentId = String(params.comment_id ?? params.id ?? '');
-    const comment = pr.comments.find((item) => item.id === commentId);
+  const resolveThread: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
+    const commentId = idString(params.comment_id ?? params.id);
+    if (!commentId) throw commandError('A comment id is required.', 'bad_request');
+    const resolved = params.resolved === undefined ? true : params.resolved === true;
+    const threads = await graphqlRequest<{
+      repository?: {
+        pullRequest?: {
+          reviewThreads?: { nodes?: Array<{ id?: string; comments?: { nodes?: Array<{ databaseId?: number }> } }> };
+        };
+      };
+    }>(
+      client,
+      'query ($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviewThreads(first: 100) { nodes { id comments(first: 1) { nodes { databaseId } } } } } } }',
+      { owner: ref.owner, name: ref.repo, number: ref.number },
+    );
+    const nodes = threads.repository?.pullRequest?.reviewThreads?.nodes ?? [];
+    const target = nodes.find((node) => String(node.comments?.nodes?.[0]?.databaseId ?? '') === commentId);
+    if (!target?.id) throw commandError('Review thread not found.', 'github_not_found');
+    const mutation = resolved
+      ? 'mutation ($threadId: ID!) { resolveReviewThread(input: { threadId: $threadId }) { thread { id isResolved } } }'
+      : 'mutation ($threadId: ID!) { unresolveReviewThread(input: { threadId: $threadId }) { thread { id isResolved } } }';
+    await graphqlRequest(client, mutation, { threadId: target.id });
+    const detail = await fetchDetail(client, ref);
+    const comment = detail.comments.find((item) => item.id === commentId);
     if (!comment) throw commandError('Review comment not found.', 'not_found');
-    comment.resolved = params.resolved === undefined ? true : params.resolved === true;
-    pr.updatedAt = new Date().toISOString();
-    writeRecord(db, pr);
-    emit(ctx, 'review_thread_state_updated', pr);
+    comment.resolved = resolved;
+    emit(ctx, 'review_thread_state_updated', detail);
     return comment;
   };
 
-  const setReviewers: Handler = (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    const raw = Array.isArray(params.reviewers) ? params.reviewers : [];
-    pr.requestedReviewers = raw.map((item) => {
-      if (typeof item === 'string') return { login: item, name: item, avatarUrl: '' };
-      const person = item as { login?: unknown; name?: unknown; avatarUrl?: unknown };
-      return {
-        login: String(person.login ?? ''),
-        name: typeof person.name === 'string' ? person.name : undefined,
-        avatarUrl: typeof person.avatarUrl === 'string' ? person.avatarUrl : undefined,
-      };
-    }).filter((person) => person.login.length > 0);
-    pr.reviewRequested = pr.requestedReviewers.length > 0;
-    if (pr.reviewRequested && pr.reviewDecision === null) pr.reviewDecision = 'REVIEW_REQUIRED';
-    pr.updatedAt = new Date().toISOString();
-    recomputeMergeability(pr);
-    writeRecord(db, pr);
-    emit(ctx, 'pull_request_reviewers_updated', pr);
-    return pr;
+  const setReviewers: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
+    const desired = [...new Set(requestedReviewerLogins(params.reviewers))];
+    const base = repoPath(ref.owner, ref.repo);
+    const current = mapPeople((await fetchRawPull(client, ref)).requested_reviewers).map((person) => person.login);
+    const toRemove = current.filter((login) => !desired.includes(login));
+    const toAdd = desired.filter((login) => !current.includes(login));
+    if (toRemove.length > 0) {
+      await optional(
+        () =>
+          client.request({
+            method: 'DELETE',
+            path: `${base}/pulls/${ref.number}/requested_reviewers`,
+            body: { reviewers: toRemove },
+          }),
+        null,
+      );
+    }
+    if (toAdd.length > 0) {
+      await client.request({
+        method: 'POST',
+        path: `${base}/pulls/${ref.number}/requested_reviewers`,
+        body: { reviewers: toAdd },
+      });
+    }
+    const detail = await fetchDetail(client, ref);
+    emit(ctx, 'pull_request_reviewers_updated', detail);
+    return detail;
   };
 
-  const setAutoMerge: Handler = (params, ctx) => {
-    const pr = findPullRequest(db, params);
+  const rerequestReview: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
+    const login = str(params.reviewer) ?? str(params.login);
+    if (!login) throw commandError('A reviewer login is required.', 'bad_request');
+    await client.request({
+      method: 'POST',
+      path: `${repoPath(ref.owner, ref.repo)}/pulls/${ref.number}/requested_reviewers`,
+      body: { reviewers: [login] },
+    });
+    const detail = await fetchDetail(client, ref);
+    emit(ctx, 'pull_request_reviewers_updated', detail);
+    return detail;
+  };
+
+  const dismissReview: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
+    const reviewId = idString(params.review_id ?? params.id);
+    if (!reviewId) throw commandError('A review id is required.', 'bad_request');
+    const message = str(params.message) ?? 'Review dismissed.';
+    await client.request({
+      method: 'PUT',
+      path: `${repoPath(ref.owner, ref.repo)}/pulls/${ref.number}/reviews/${encodeURIComponent(reviewId)}/dismissals`,
+      body: { message },
+    });
+    const detail = await fetchDetail(client, ref);
+    emit(ctx, 'pull_request_review_dismissed', detail);
+    return detail;
+  };
+
+  const setAutoMerge: Handler = async (params, ctx) => {
+    const ref = parseRef(params);
     const enabled = params.enabled === undefined ? true : params.enabled === true;
-    if (pr.state === 'merged' || pr.state === 'closed') throw commandError('Pull request is not open.', 'conflict');
-    const methodRaw = String(params.method ?? 'merge').toLowerCase();
-    pr.autoMergeRequest = enabled
-      ? {
-          enabledBy: VIEWER,
-          mergeMethod: methodRaw === 'squash' || methodRaw === 'rebase' ? methodRaw : 'merge',
-          enabledAt: new Date().toISOString(),
-        }
-      : null;
-    pr.updatedAt = new Date().toISOString();
-    writeRecord(db, pr);
-    emit(ctx, enabled ? 'auto_merge_enabled' : 'auto_merge_disabled', pr);
-    return pr;
+    const current = await fetchRawPull(client, ref);
+    const { state } = mapState(current);
+    if (state === 'merged' || state === 'closed') throw commandError('Pull request is not open.', 'conflict');
+    const nodeId = str(current.node_id);
+    if (!nodeId) throw commandError('GitHub pull request node id is unavailable.', 'github_error');
+    if (enabled) {
+      const methodRaw = String(params.method ?? 'merge').toLowerCase();
+      const mergeMethod = methodRaw === 'squash' ? 'SQUASH' : methodRaw === 'rebase' ? 'REBASE' : 'MERGE';
+      await graphqlRequest(
+        client,
+        'mutation ($id: ID!, $method: PullRequestMergeMethod!) { enablePullRequestAutoMerge(input: { pullRequestId: $id, mergeMethod: $method }) { pullRequest { id } } }',
+        { id: nodeId, method: mergeMethod },
+      );
+    } else {
+      await graphqlRequest(
+        client,
+        'mutation ($id: ID!) { disablePullRequestAutoMerge(input: { pullRequestId: $id }) { pullRequest { id } } }',
+        { id: nodeId },
+      );
+    }
+    const detail = await fetchDetail(client, ref);
+    emit(ctx, enabled ? 'auto_merge_enabled' : 'auto_merge_disabled', detail);
+    return detail;
   };
 
-  const files: Handler = (params) => findPullRequest(db, params).files;
-  const commits: Handler = (params) => findPullRequest(db, params).commits;
-  const inlineComments: Handler = (params) => findPullRequest(db, params).comments.filter((comment) => comment.commentType === 'review_comment');
+  const files: Handler = async (params) => (await fetchDetail(client, parseRef(params))).files;
+  const commits: Handler = async (params) => (await fetchDetail(client, parseRef(params))).commits;
+  const inlineComments: Handler = async (params) =>
+    (await fetchDetail(client, parseRef(params))).comments.filter((comment) => comment.commentType === 'review_comment');
 
   const register = (type: string, handler: Handler): void => {
     if (!registry.has(type)) registry.register(type, handler);
@@ -1339,9 +1230,12 @@ export function registerCommands(registry: CommandRegistry, deps: { db: Database
 
   register('pulls_list', list);
   register('list_pull_requests', list);
-  register('list_inbox_prs', (params, ctx) => {
-    const response = listPullRequests(db, { ...params, state: params.state ?? 'open' });
-    return { items: response.items, total: response.total };
+  register('list_inbox_prs', async (params, ctx) => {
+    const response = (await list(
+      { ...params, state: params.state ?? 'open', query: str(params.query) ?? 'is:open review-requested:@me' },
+      ctx,
+    )) as { items: PullRequestSummary[]; total: number };
+    return { ...response, pullRequests: response.items };
   });
   register('pulls_get', get);
   register('pull_request_full', get);
@@ -1362,7 +1256,8 @@ export function registerCommands(registry: CommandRegistry, deps: { db: Database
   register('submit_pr_review', submitReview);
   register('submit_direct_pr_review', submitReview);
   register('pulls_add_comment', addComment);
-  register('add_pr_review_comment', addComment);
+  register('add_pr_review_comment', addReviewComment);
+  register('create_issue_comment', addComment);
   register('pulls_reply_comment', replyToComment);
   register('create_pull_request_review_reply', replyToComment);
   register('pulls_update_comment', updateComment);
@@ -1381,30 +1276,8 @@ export function registerCommands(registry: CommandRegistry, deps: { db: Database
   register('get_pull_request_files', files);
   register('get_pull_request_commits', commits);
   register('get_inline_review_comments', inlineComments);
-  register('rerequest_pull_request_review', (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    const login = String(params.reviewer ?? params.login ?? '');
-    if (login) pr.requestedReviewers = pr.requestedReviewers.some((person) => person.login === login) ? pr.requestedReviewers : [...pr.requestedReviewers, { login, name: login, avatarUrl: '' }];
-    pr.reviewRequested = pr.requestedReviewers.length > 0;
-    pr.updatedAt = new Date().toISOString();
-    writeRecord(db, pr);
-    emit(ctx, 'pull_request_reviewers_updated', pr);
-    return pr;
-  });
-  register('dismiss_pull_request_review', (params, ctx) => {
-    const pr = findPullRequest(db, params);
-    const reviewId = String(params.review_id ?? params.id ?? '');
-    const review = pr.reviews.find((item) => item.id === reviewId);
-    if (review) {
-      review.state = 'DISMISSED';
-      if (pr.reviewDecision === 'CHANGES_REQUESTED') pr.reviewDecision = pr.requestedReviewers.length > 0 ? 'REVIEW_REQUIRED' : null;
-    }
-    pr.updatedAt = new Date().toISOString();
-    recomputeMergeability(pr);
-    writeRecord(db, pr);
-    emit(ctx, 'pull_request_review_dismissed', pr);
-    return pr;
-  });
+  register('rerequest_pull_request_review', rerequestReview);
+  register('dismiss_pull_request_review', dismissReview);
 }
 
 export default registerCommands;

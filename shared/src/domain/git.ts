@@ -23,6 +23,15 @@ export const GIT_COMMANDS = {
   deleteInlineReviewComment: 'delete_inline_review_comment',
   discardWorkspaceFileDraft: 'discard_workspace_file_draft',
   discardAllWorkspaceFileDrafts: 'discard_all_workspace_file_drafts',
+  status: 'git.status',
+  changes: 'git.changes',
+  diff: 'git.diff',
+  branches: 'git.branches',
+  checkout: 'git.checkout',
+  commit: 'git.commit',
+  log: 'git.log',
+  discard: 'git.discard',
+  stage: 'git.stage',
 } as const;
 
 export type GitCommandType = (typeof GIT_COMMANDS)[keyof typeof GIT_COMMANDS];
@@ -259,9 +268,64 @@ export interface InlineReviewComment {
 
 export interface CommitWorkspaceResult {
   success: boolean;
+  workspace_id?: string;
   commit?: GitCommit;
   status?: GitStatus;
   error?: string;
+}
+
+export interface GitDiffResult {
+  workspace_id: string;
+  path: string | null;
+  staged: boolean;
+  unified_diff: string;
+  files: ParsedFileDiff[];
+  additions: number;
+  deletions: number;
+  binary: boolean;
+  isEmpty: boolean;
+}
+
+export interface GitChangesResult {
+  workspace_id: string;
+  mode: GitChangeMode;
+  baseBranch: string;
+  changes: GitFileChange[];
+  stats: GitDiffStats;
+}
+
+export interface GitBranchesResult {
+  workspace_id: string;
+  branches: GitBranch[];
+  default_branch: string;
+  current_branch: string;
+}
+
+export interface GitCheckoutResult {
+  workspace_id: string;
+  branch: string;
+  previous: string | null;
+  created: boolean;
+  status: GitStatus;
+}
+
+export interface GitStageResult {
+  workspace_id: string;
+  staged: boolean;
+  paths: string[];
+  status: GitStatus;
+}
+
+export interface GitDiscardResult {
+  workspace_id: string;
+  path: string | null;
+  discarded: string[];
+  status: GitStatus;
+}
+
+export interface GitLogResult {
+  workspace_id: string;
+  commits: GitCommit[];
 }
 
 export function splitLines(text: string): string[] {
@@ -594,6 +658,77 @@ export function parseUnifiedDiff(patch: string): ParsedFileDiff[] {
   }
 
   return files;
+}
+
+export interface DiffPatchDocument {
+  files: DiffDocumentFile[];
+  rows: DiffRow[];
+  stats: DiffDocumentStats;
+}
+
+/**
+ * Turns a raw unified diff (for example `git diff` output) into the row/file contract
+ * consumed by DiffSurface, keeping git's own hunk boundaries and line numbers.
+ */
+export function buildDiffDocumentFromPatch(patch: string, statuses: Record<string, GitFileStatus> = {}): DiffPatchDocument {
+  const parsed = parseUnifiedDiff(patch);
+  const rows: DiffRow[] = [];
+  const files: DiffDocumentFile[] = [];
+  let insertions = 0;
+  let deletions = 0;
+  for (const file of parsed) {
+    const path = file.newPath || file.oldPath;
+    if (!path) continue;
+    const rowStart = rows.length;
+    let maxOld = 0;
+    let maxNew = 0;
+    for (const hunk of file.hunks) {
+      rows.push({
+        row_index: rows.length,
+        kind: 'hunk_header',
+        old_line: null,
+        new_line: null,
+        sign: null,
+        text: hunk.header,
+        file_path: path,
+      });
+      for (const line of hunk.lines) {
+        rows.push({
+          row_index: rows.length,
+          kind: 'code_line',
+          old_line: line.oldLine,
+          new_line: line.newLine,
+          sign: line.sign,
+          text: line.text,
+          file_path: path,
+        });
+        if (line.oldLine != null && line.oldLine > maxOld) maxOld = line.oldLine;
+        if (line.newLine != null && line.newLine > maxNew) maxNew = line.newLine;
+      }
+      maxOld = Math.max(maxOld, hunk.oldStart + hunk.oldLines - 1);
+      maxNew = Math.max(maxNew, hunk.newStart + hunk.newLines - 1);
+    }
+    const derivedStatus: GitFileStatus = file.oldPath === '' ? 'added' : file.newPath === '' ? 'deleted' : 'modified';
+    const status = statuses[path] ?? statuses[file.oldPath] ?? derivedStatus;
+    files.push({
+      path,
+      status,
+      old_path: file.oldPath && file.oldPath !== path ? file.oldPath : null,
+      row_start: rowStart,
+      row_end: rows.length,
+      additions: file.additions,
+      deletions: file.deletions,
+      max_old_line: Math.max(0, maxOld),
+      max_new_line: Math.max(0, maxNew),
+    });
+    insertions += file.additions;
+    deletions += file.deletions;
+  }
+  return {
+    files,
+    rows,
+    stats: { files_changed: files.length, insertions, deletions },
+  };
 }
 
 export interface DiffStats {

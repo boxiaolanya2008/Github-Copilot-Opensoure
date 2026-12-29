@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { RepoTargetPicker, parseRepoInput, type RepoTarget } from '@/features/activity/RepoTargetPicker';
 import { ReorderViewsDialog } from './ReorderViewsDialog';
 import { SecurityAlertsWidget } from './SecurityAlertsWidget';
+import { SecurityOverviewBar } from './SecurityOverviewBar';
 import { PlusIcon } from './SecurityIcons';
 import {
   NEW_SECURITY_VIEW_NAME,
@@ -85,8 +87,43 @@ interface TabContextMenuState {
   y: number;
 }
 
+function resolveQueryScope(searchParams: URLSearchParams): RepoTarget | null {
+  const owner = searchParams.get('owner')?.trim() ?? '';
+  const repoRaw = searchParams.get('repo')?.trim() ?? '';
+  if (repoRaw.includes('/')) {
+    const parsed = parseRepoInput(repoRaw);
+    if (parsed) return parsed;
+  }
+  if (owner && repoRaw) return { owner, repo: repoRaw };
+  return null;
+}
+
 export function SecurityView() {
-  const { owner, repo } = useParams<{ owner?: string; repo?: string }>();
+  const { owner: routeOwner, repo: routeRepo } = useParams<{ owner?: string; repo?: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const scopeLocked = Boolean(routeOwner && routeRepo);
+  const queryScope = scopeLocked ? null : resolveQueryScope(searchParams);
+  const owner = scopeLocked ? routeOwner : queryScope?.owner;
+  const repo = scopeLocked ? routeRepo : queryScope?.repo;
+  const handleScopeChange = useCallback(
+    (target: RepoTarget | null) => {
+      setSearchParams(
+        (previous) => {
+          const next = new URLSearchParams(previous);
+          if (target) {
+            next.set('owner', target.owner);
+            next.set('repo', target.repo);
+          } else {
+            next.delete('owner');
+            next.delete('repo');
+          }
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
   const [views, setViews] = useState<SecurityViewDefinition[] | null>(null);
   const [requestedViewId, setRequestedViewId] = useState<string | null>(() => readViewParam());
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -368,7 +405,20 @@ export function SecurityView() {
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col p-3">
+      {!scopeLocked ? (
+        <div className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-2">
+          <RepoTargetPicker
+            owner={owner}
+            repo={repo}
+            onChange={handleScopeChange}
+            allowAll
+            allLabel="All repositories"
+          />
+        </div>
+      ) : null}
+
+      <div className="flex min-h-0 flex-1 flex-col gap-3 p-3">
+        {!repo ? <SecurityOverviewBar owner={owner} repo={repo} /> : null}
         {activeView ? <SecurityAlertsWidget key={activeView.id} view={activeView} owner={owner} repo={repo} /> : null}
       </div>
 

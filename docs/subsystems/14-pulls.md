@@ -1,95 +1,85 @@
-# 14 — Pull Requests 子系统
+# 14 — Pull Requests 子系统（真实 GitHub REST）
 
 ## 范围
 
 - 共享契约：`shared/src/domain/pullRequests.ts`
-- 后端命令：`backend/src/commands/pullRequests.ts`（自动被 `backend/src/index.ts` 加载）
+- 后端命令：`backend/src/commands/pullRequests.ts`（由 `backend/src/index.ts` 自动加载）
 - 前端 feature：`frontend/src/features/pullRequests/**`
 - 页面：`frontend/src/pages/PullsPage.tsx`（`/pulls`、`/:owner/:repo/pulls`）、`frontend/src/pages/PullDetailPage.tsx`（`/pulls/:number/*`、`/:owner/:repo/pulls/:number/*`）
+
+所有数据来自真实 GitHub REST/GraphQL，经 `backend/src/github/client.ts` 的 `getGithubClient({ db })` 发起：自动带 active account token、`Accept: application/vnd.github+json`、`X-GitHub-Api-Version: 2022-11-28`、`User-Agent`；无 token 或 401 抛 `GithubApiError`（`code: github_unauthorized`，消息 `Sign in to GitHub to continue`）。本模块不再读写 `records` 表，也没有任何演示种子/回退数据。
 
 ## 共享契约
 
 `shared/src/domain/pullRequests.ts` 定义：
 
-- 类型：`PullRequestState`（`open | draft | queued | merged | closed`）、`PullRequestCheckState`、`PullRequestReviewState`、`PullRequestMergeMethod`、`PullRequestReviewVerdict`、`PullRequestSummary`、`PullRequestDetail`、`PullRequestCheck`、`PullRequestComment`（含 `commentType: 'issue_comment' | 'review_comment'`、`path/line/resolved/outdated/replies`）、`PullRequestReview`、`PullRequestFile`、`PullRequestCommit`、`PullRequestLinkedIssue`、`PullRequestTour`、`PullRequestMergeability`、`PullRequestListParams/Response`、`CreatePullRequestInput`、`PullRequestChecksSummary`
-- 常量：`PULL_REQUEST_COMMANDS`、`PULL_REQUEST_FILTER_PRESETS`、`PULL_REQUEST_REVIEW_LABELS`
+- 类型：`PullRequestState`（`open | draft | queued | merged | closed`）、`PullRequestCheckState`、`PullRequestReviewState`、`PullRequestMergeMethod`、`PullRequestReviewVerdict`、`PullRequestSummary`、`PullRequestDetail`（含 `viewerLogin`、`viewerCanUpdate`、`mergeability`、`tour`、`autoMergeRequest`）、`PullRequestCheck`、`PullRequestComment`、`PullRequestReview`、`PullRequestFile`、`PullRequestCommit`、`PullRequestLinkedIssue`、`PullRequestMilestone`、`PullRequestListParams/Response`、`CreatePullRequestInput`、`PullRequestChecksSummary`
+- 常量：`PULL_REQUEST_COMMANDS`（含 `createIssueComment`）、`PULL_REQUEST_FILTER_PRESETS`、`PULL_REQUEST_REVIEW_LABELS`
 - 纯函数：`reviewStateLabel`、`pullRequestStateLabel`、`summarizePullRequestChecks`、`checksPillView`、`pullRequestMergeBlockers`、`formatPullRequestRef`、`matchesPullRequestQuery`
 
-所有字段 JSON 使用原版驼峰（`htmlUrl`、`headRef`、`baseRef`、`authorLogin`、`reviewDecision`、`mergeability`…），请求参数使用原版 snake_case（`owner`、`repo`、`number`、`head_ref`、`base_ref`、`commit_title`、`bypass_rules`）。
+字段为原版驼峰；请求参数沿用原版 snake_case（`owner`、`repo`、`number`/`issue_number`、`head_ref`、`base_ref`、`commit_title`、`commit_message`、`expected_title` 等）。
 
-## 后端命令
+## 后端：REST / GraphQL 映射
 
-存储：SQLite `records` 表，`collection = 'pull_requests'`，`id = '${owner}/${repo}#${number}'`，`data = PullRequestDetail JSON`。读取时对入库记录做归一化：既兼容本模块的完整 `PullRequestDetail`，也兼容 `backend/src/seed.ts` 与 `backend/src/github` 写入的 `{ author, headBranch, baseBranch, reviewers, checks, repositoryId }` 外部 schema（通过 `repositories` 集合解析 `repositoryId → owner/repo`，`checks` 的 `conclusion/status` 映射为 `SUCCESS/FAILURE/PENDING/...`，缺失的数组字段补空）；`writeRecord` 会定位并更新原始记录 id，避免同一 PR 产生重复行。仅当 `pull_requests` 集合为空时才写入 6 条内置种子 PR（与 `shared/src/mock/backendRecords.ts` 桥接的 8 条种子互斥，不会并存）：
+| 命令（规范名 + 别名） | GitHub 调用 | 返回 |
+|---|---|---|
+| `pulls_list` / `list_pull_requests` | 有 `query` → `GET /search/issues?q=<query> is:pr [repo:o/r] [is:state]`；按 repo → `GET /repos/{o}/{r}/pulls?state&sort=updated&direction=desc&per_page`；全局 → `GET /issues?filter&state&sort=updated&per_page` 且只保留含 `pull_request` 的条目 | `{ items: PullRequestSummary[], total }` |
+| `list_inbox_prs` | 同上，默认 `query = is:open review-requested:@me` | `{ items, total, pullRequests }` |
+| `pulls_get` / `get_pull_request` / `pull_request_full` | `GET /repos/{o}/{r}/pulls/{n}` + `pulls/{n}/files` + `pulls/{n}/reviews` + `issues/{n}/comments` + `pulls/{n}/comments` + `pulls/{n}/commits` + `commits/{headSha}/check-runs` + `commits/{headSha}/status`（并行；只读子请求 403/404 等降级为空数组，401 仍抛出） | `PullRequestDetail` |
+| `pulls_create` / `create_pull_request` | `POST /repos/{o}/{r}/pulls {title, head, base, body, draft}`，再按需 `POST /issues/{n}/labels`、`POST /pulls/{n}/requested_reviewers`，随后拉详情 | `PullRequestDetail` |
+| `pulls_update` / `update_pull_request_title` / `update_pull_request_body` | `GET pulls/{n}`（校验 `expected_title`，不符 → `conflict`）→ `PATCH /pulls/{n} {title?, body?, state?}`；`labels` → `PUT /issues/{n}/labels`；`draft` → GraphQL `convertPullRequestToDraft` / `markPullRequestReadyForReview` | `PullRequestDetail` |
+| `pulls_close` / `close_pull_request`、`pulls_reopen` / `reopen_pull_request` | `PATCH /repos/{o}/{r}/pulls/{n} {state: closed\|open}` | `PullRequestDetail` |
+| `pulls_merge` / `merge_pull_request` / `merge_pull_request_by_ref` | `PUT /repos/{o}/{r}/pulls/{n}/merge {merge_method, commit_title?, commit_message?, sha?}`；405/409 → `merge_blocked` | `PullRequestDetail` |
+| `pulls_review` / `submit_pr_review` / `submit_direct_pr_review` | `POST /repos/{o}/{r}/pulls/{n}/reviews {body, event: COMMENT\|APPROVE\|REQUEST_CHANGES}`；`COMMENT` 必须有正文 | `PullRequestDetail` |
+| `pulls_add_comment` / `create_issue_comment` | 带 `path`+`line` → `POST /pulls/{n}/comments {body, commit_id, path, line, side}`；否则 `POST /issues/{n}/comments {body}` | `PullRequestComment` |
+| `add_pr_review_comment` | `POST /pulls/{n}/comments`（要求 `path`、`line`，`commit_id` 取 PR head sha） | `PullRequestComment` |
+| `pulls_reply_comment` / `create_pull_request_review_reply` | 先 `POST /pulls/comments/{id}/replies`；404 时回落 `POST /issues/{n}/comments` | 回复对象 |
+| `pulls_update_comment` / `update_pull_request_review_comment` / `edit_pr_review_comment` | `PATCH /issues/comments/{id}`，404 时 `PATCH /pulls/comments/{id}` | `PullRequestComment` |
+| `pulls_delete_comment` / `delete_pull_request_review_comment` | `DELETE /issues/comments/{id}`，404 时 `DELETE /pulls/comments/{id}` | `{ id, deleted: true }` |
+| `pulls_resolve_thread` / `resolve_review_thread` | GraphQL 查询 `reviewThreads` 按首条评论 `databaseId` 找到 thread id → `resolveReviewThread` / `unresolveReviewThread` | `PullRequestComment`（`resolved` 已更新） |
+| `set_pull_request_reviewers` | `DELETE`/`POST /pulls/{n}/requested_reviewers` 做差量替换 | `PullRequestDetail` |
+| `convert_pr_to_draft`、`mark_pr_ready_for_review` | GraphQL `convertPullRequestToDraft` / `markPullRequestReadyForReview`；已合并/已关闭 → `conflict` | `PullRequestDetail` |
+| `set_auto_merge` / `enable_auto_merge` / `disable_auto_merge` | GraphQL `enablePullRequestAutoMerge` / `disablePullRequestAutoMerge` | `PullRequestDetail` |
+| `get_pull_request_files` / `get_pull_request_commits` / `get_inline_review_comments` | 拉详情后取 `files` / `commits` / `commentType === 'review_comment'` 的评论 | 数组 |
+| `rerequest_pull_request_review` | `POST /pulls/{n}/requested_reviewers {reviewers:[login]}` | `PullRequestDetail` |
+| `dismiss_pull_request_review` | `PUT /pulls/{n}/reviews/{review_id}/dismissals {message}` | `PullRequestDetail` |
 
-| # | 仓库 | 状态 | 检查 | 评审 | 说明 |
-|---:|---|---|---|---|---|
-| 482 | github/copilot | open | success×3 | APPROVED | 含 unresolved review thread、replies、tour |
-| 479 | github/copilot | open | failure+pending | CHANGES_REQUESTED | 合并被阻塞 |
-| 472 | github/copilot | draft | success+skipped | — | 草稿 |
-| 468 | github/copilot | merged | success×2 | APPROVED | 已合并 |
-| 455 | github/copilot | closed | success+failure | CHANGES_REQUESTED | 已关闭 |
-| 201 | microsoft/vscode | open | pending+action_required | REVIEW_REQUIRED | review requested |
+归一化规则：
 
-注册时通过 `registry.has(type)` 跳过已被其他模块注册的同名命令（如 `get_inline_review_comments`），避免启动期 `Duplicate command registration` 中断后续命令注册。
+- 状态：`merged_at` → `merged`；`state=closed` → `closed`；`draft=true` → `draft`；否则 `open`。
+- 评审结论 `reviewDecision`：按作者取最新决定性评审（`APPROVED` / `CHANGES_REQUESTED` / `DISMISSED`）；有 `CHANGES_REQUESTED` → `CHANGES_REQUESTED`，否则有 `APPROVED` → `APPROVED`，否则有请求中的评审人 → `REVIEW_REQUIRED`，否则 `null`。
+- 检查：check-runs（`status=completed` 映射 conclusion，未完成 → `PENDING`）与 commit statuses（`success/failure/error/pending/expected`）合并；checks 接口无权限时为空（前端显示 `Checks unavailable`）。
+- 合并可行性：`mergeable` → `MERGEABLE/CONFLICTING/UNKNOWN`，`mergeable_state` → `CLEAN/BLOCKED/DIRTY/BEHIND/UNSTABLE/UNKNOWN`；再按 `pullRequestMergeBlockers` 规则叠加 `blockers`（冲突、检查失败/运行中、changes requested、缺少审批、draft）。
+- `viewerCanUpdate`：active account 登录名等于 PR 作者；`viewerLogin` 回传登录名供评论归属判断。
+- 评论 id 保留 GitHub 数字 id 字符串；review comment 的 `in_reply_to_id` 归并到父评论 `replies`；`resolved` 默认 `false`（线程解析状态无 REST 字段，Resolve 操作经 GraphQL 后回填）。
+- `linkedIssues`、`autoMergeRequest`、`tour` 无 REST 来源，返回空/`null`（Tour 页签不显示）。
 
-命令表（规范名与别名共享同一 handler）：
+注册沿用 `registry.has(type)` 守卫，避免与其他模块（如 `workItems.ts`）重名。变更类命令成功后通过 `ctx.broadcast` 推送原版事件名（`pull_request_created`、`pr_created`、`pull_request_title_updated`、`pull_request_body_updated`、`pull_request_closed`、`pull_request_reopened`、`pull_request_merged`、`pr_merged`、`pull_request_review_updated`、`pr_review_submitted`、`pr_comment_added`、`pull_request_review_comment_updated`、`pull_request_review_comment_deleted`、`pull_request_review_reply_created`、`review_thread_state_updated`、`pull_request_reviewers_updated`、`pull_request_review_dismissed`、`pr_converted_to_draft`、`pr_marked_ready`、`auto_merge_enabled`、`auto_merge_disabled`），payload 为 `{ type, pullRequest, repoFullName, number }`。
 
-| 规范命令 | 原版别名 | 参数 | 返回 |
-|---|---|---|---|
-| `pulls_list` | `list_pull_requests`、`list_inbox_prs` | `owner?`、`repo?`、`state?`、`query?` | `{ items: PullRequestSummary[], total }` |
-| `pulls_get` | `pull_request_full`、`get_pull_request` | `owner/repo/number` 或 `id`、`repo_full_name` | `PullRequestDetail` |
-| `pulls_create` | `create_pull_request` | `owner`、`repo`、`title`、`body?`、`head_ref?`、`base_ref?`、`draft?`、`labels?`、`reviewers?` | `PullRequestDetail`（全局递增 number） |
-| `pulls_update` | `update_pull_request_title`、`update_pull_request_body` | `title?`、`body?`、`expected_title?`、`labels?`、`draft?`、`state?` | `PullRequestDetail` |
-| `pulls_close` | `close_pull_request` | ref | `PullRequestDetail`（`state=closed`） |
-| `pulls_reopen` | `reopen_pull_request` | ref | `PullRequestDetail`（`state=open`） |
-| `pulls_merge` | `merge_pull_request`、`merge_pull_request_by_ref` | `method?`、`commit_title?`、`commit_message?`、`bypass_rules?` | `PullRequestDetail`（`merged=true`，追加 comment 与 commit） |
-| `pulls_review` | `submit_pr_review`、`submit_direct_pr_review` | `verdict: APPROVE\|REQUEST_CHANGES\|COMMENT`、`body?` | `PullRequestDetail` |
-| `pulls_add_comment` | `add_pr_review_comment` | `body`、`path?`、`line?` | `PullRequestComment`（`create_issue_comment` 归 R15 `workItems.ts`） |
-| `pulls_reply_comment` | `create_pull_request_review_reply` | `comment_id`、`body` | `PullRequestReply` |
-| `pulls_update_comment` | `update_pull_request_review_comment`、`edit_pr_review_comment` | `comment_id`、`body` | `PullRequestComment` |
-| `pulls_delete_comment` | `delete_pull_request_review_comment` | `comment_id` | `{ id, deleted: true }` |
-| `pulls_resolve_thread` | `resolve_review_thread` | `comment_id`、`resolved?` | `PullRequestComment` |
-| — | `set_pull_request_reviewers` | `reviewers: string[]` | `PullRequestDetail` |
-| — | `convert_pr_to_draft` / `mark_pr_ready_for_review` | ref | `PullRequestDetail` |
-| — | `set_auto_merge` / `enable_auto_merge` / `disable_auto_merge` | `enabled?`、`method?` | `PullRequestDetail` |
-| — | `get_pull_request_files` / `get_pull_request_commits` / `get_inline_review_comments` | ref | 数组 |
-| — | `rerequest_pull_request_review`、`dismiss_pull_request_review` | `reviewer` / `review_id` | `PullRequestDetail` |
-
-校验与错误码：
-
-- 缺 number → `bad_request`；找不到 → `not_found`；标题/评论为空 → `bad_request`
-- 编辑/删除他人评论 → `forbidden`；已合并/已关闭时合并、评审、草稿切换 → `conflict`
-- `expected_title` 不匹配 → `conflict`（`Pull request change needs confirmation`）
-- 合并阻塞（`pullRequestMergeBlockers`：`merge_conflicts`、`required_checks_failed`、`required_checks_pending`、`changes_requested`、`missing_approvals`）→ `merge_blocked`，除非 `bypass_rules: true`
-
-广播事件复用原版名称：`pull_request_created`、`pr_created`、`pull_request_title_updated`、`pull_request_body_updated`、`pull_request_closed`、`pull_request_reopened`、`pull_request_merged`、`pr_merged`、`pull_request_review_updated`、`pr_review_submitted`、`pr_comment_added`、`pull_request_review_comment_updated`、`pull_request_review_comment_deleted`、`pull_request_review_reply_created`、`review_thread_state_updated`、`pull_request_reviewers_updated`、`pull_request_review_dismissed`、`pr_converted_to_draft`、`pr_marked_ready`、`auto_merge_enabled`、`auto_merge_disabled`。payload 含 `pullRequest`（summary）、`repoFullName`、`number`。
+错误码：未登录/401 → `github_unauthorized`；限流 → `github_rate_limited`；404 → `github_not_found`；403 → `github_forbidden`；422 → `github_validation_failed`；其余 GitHub 失败 → `github_error`；本地参数错误 `bad_request`、`expected_title` 不符 `conflict`、合并 405/409 → `merge_blocked`。
 
 ## 前端
 
 `frontend/src/features/pullRequests/`：
 
-- `api.ts` — 全部 `wsInvoke` 封装，命令常量取自 `PULL_REQUEST_COMMANDS`
-- `store.ts` — `pullRequestsStore`（`createStore`/`useStore`）：列表、筛选（`filterState/query/owner/repo`）、详情缓存 `details[key]`、loading/error、操作 pending；`bindPullRequestEvents()` 监听服务端事件并刷新详情
-- `PullRequestListView.tsx` — 页头 `Pull requests` + `Create pull request`，搜索框 `Search pull requests…`，状态页签 Open/Closed/Merged/All，预设过滤器 `Open pull requests` / `Review requested` / `Merged pull requests`，空态/错误态，创建对话框（支持草稿）
-- `PullRequestDetailView.tsx` — `useParams` 取 `number`（及可选 `owner/repo`）；无法直接定位时回退到列表缓存/全量 `pulls_list` 查找；加载/错误/未找到态；标题内联编辑；描述编辑；状态操作（Convert to draft / Mark ready for review / Close pull request / Reopen pull request）；Copy link / Open on GitHub；页签 `Overview` / `Files` / `Tour`；时间线（评审、评论线程、ReviewComposer、评论输入）；Checks 卡片；合并卡片 + 阻塞原因；侧栏
-- `MergeDialog.tsx` — 合并方式（`Create a merge commit` / `Squash and merge` / `Rebase and merge`）、commit title/message、阻塞列表、提交
-- `ReviewComposer.tsx` — `Leave a comment on this pull request...`、`Review decision`（Comment/Approve/Request changes）、`Submit review`
-- `PullRequestCommentThread.tsx` — 评论展示、回复（`Reply to this thread...`）、编辑、删除确认（`Delete comment?`）、Resolve/Unresolve、Outdated/Resolved 标记
-- `PullRequestSidebar.tsx` — Reviewers / Assignees / Labels / Milestone / Linked issues / Commits
-- `PullRequestFiles.tsx` — 文件摘要与 patch 行着色
-- `ChecksPill.tsx`、`PullRequestStatusIcon.tsx`、`icons.tsx` — 原版检查胶囊 class/aria-label 结构、PR 状态图标与内联 SVG
+- `api.ts` — `wsInvoke` 封装，命令名取自 `PULL_REQUEST_COMMANDS`
+- `store.ts` — `pullRequestsStore`：列表/筛选/详情缓存 `details[key]`、`listError`/`listErrorCode`、`detailError`/`detailErrorCode`、`pendingAction`；`loadPullRequests` / `loadPullRequestDetail` / `cacheDetail` / `bindPullRequestEvents`（服务端事件更新缓存并刷新详情）
+- `SignInPrompt.tsx` — 未登录引导：`Connect your GitHub account` / `Sign in to GitHub to continue.`，按钮写入 `copilot:settings:active-tab=account` 并跳转 `/settings`（设置弹窗的 Account 页签），可选 `Try again`
+- `PullRequestListView.tsx` — 页头 `Pull requests` + `Create pull request`；真实三态：加载 `Loading…`、未登录引导、错误（限流显示 `GitHub rate limit reached` + 等待提示，其余显示错误消息，均可 `Try again`）、空态 `No pull requests` / 搜索无结果；搜索框、状态页签 Open/Closed/Merged/All、预设过滤器；行显示仓库/分支（缺失时隐藏）/作者/标签/checks pill；行链接到 `/:owner/:repo/pulls/:number`；创建对话框（仓库默认取路由 owner/repo，头部分支必填，创建后跳转新 PR 详情）
+- `PullRequestDetailView.tsx` — 路由参数 `owner/repo/number`（全局 `/pulls/:number` 时从列表缓存推断）；头部编辑标题/描述、Copy link、Open on GitHub、Convert to draft / Mark ready、Close / Reopen；页签 `Overview` / `Files` / `Tour`（仅 `tour` 存在时）；时间线（评审卡片、评论线程、ReviewComposer、评论输入）；Checks 卡片；合并卡片 + 阻塞原因；合并/关闭/评审/评论成功后 `cacheDetail` + 重新拉详情；未登录显示 `SignInPrompt`，其他详情错误显示错误消息 + Retry
+- `MergeDialog.tsx`、`ReviewComposer.tsx`、`PullRequestCommentThread.tsx`、`PullRequestSidebar.tsx`、`PullRequestFiles.tsx` — 合并方式/提交信息、评审决策、回复/编辑/删除/Resolve 线程、侧栏（Reviewers/Assignees/Labels/Milestone/Linked issues/Commits）、diff patch 着色
+- `ChecksPill.tsx`、`PullRequestStatusIcon.tsx`、`icons.tsx` — 原版检查胶囊、状态图标与内联 SVG
 
-页面：`PullsPage.tsx` 默认导出 `PullRequestListView`；`PullDetailPage.tsx` 默认导出 `PullRequestDetailView`。两者均不依赖壳层，直接使用原版工具类与 CSS 变量。
+页面：`PullsPage.tsx` 默认导出 `PullRequestListView`；`PullDetailPage.tsx` 默认导出 `PullRequestDetailView`。
 
-## 验收
+## 验证
 
-- `npx tsc -p shared/tsconfig.json --noEmit` 中本域无错误
-- `backend/src/commands/pullRequests.ts` 单独 `tsc --strict` 通过；tsx 内存 SQLite 冒烟：列表 6 条、详情含 checks/comments、创建→合并、评审、评论、阻塞合并（`merge_blocked`）均通过
-- `frontend/src/features/pullRequests/**`、`pages/PullsPage.tsx`、`pages/PullDetailPage.tsx` 无 tsc 错误
-- 路由由 redo-02 在 `frontend/src/router/routes.tsx` 挂载：`/pulls`（PullsPage）、`/pulls/:number/*`（PullDetailPage）以及仓库嵌套 `pulls` / `pulls/:number/*`
+- `npx tsc --noEmit -p shared`、`npx tsc --noEmit -p backend` 中本域 0 错误；`npx tsc --noEmit -p frontend` 中 `features/pullRequests/**`、`pages/PullsPage.tsx`、`pages/PullDetailPage.tsx` 0 错误
+- 无 token 冒烟（内存 SQLite + tsx）：`list_pull_requests`、`pulls_get`、`create_pull_request`、`submit_pr_review`、`create_issue_comment`、`merge_pull_request` 均抛 `github_unauthorized`（`Sign in to GitHub to continue`）
+- 假 fetch 冒烟（records `accounts` 写入 token）：全局列表（`/issues` 过滤非 PR）、按仓库列表（`/pulls`）、搜索（`/search/issues`）映射正确；详情合并 files/reviews/issue+review comments/commits/check-runs+statuses，`reviewDecision=APPROVED`、`viewerCanUpdate=true`、`mergeability.canMerge=true`；review/comment/merge/close/create/draft 调用路径与请求体正确
 
 ## 已知限制
 
-- 不连接真实 GitHub API；数据来自本地 SQLite 种子与写操作
-- 未实现 Issue 共用视图、Agent merge 执行、真实 merge queue、Tour 生成/共享、图片上传与富文本、diff 行级评论创建
-- 见 `docs/research/14-pulls.md` 第 6 节。
+- 列表每页最多 100 条（默认 50），无分页控件；搜索返回当前页条数作为 `total`
+- 评审线程解析状态（`resolved`）与 Auto-merge 仅能经 GraphQL 读取，详情页以 REST 为准（`resolved=false`、`autoMergeRequest=null`）
+- diff 行内评论仅后端命令支持（`add_pr_review_comment`），详情页暂无行级评论创建 UI；无 Issue 交叉引用、Merge Queue、Tour 生成

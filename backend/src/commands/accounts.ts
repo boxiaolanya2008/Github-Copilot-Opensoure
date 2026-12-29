@@ -1,106 +1,71 @@
-import { randomUUID } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import type { DatabaseSync } from 'node:sqlite';
 import { readKv, writeKv } from '../db';
 import type { CommandRegistry } from '../registry';
 import {
+  GithubAuthError,
+  clearStoredAccounts,
+  findStoredAccount,
+  getActiveStoredAccount,
+  githubApiRequest,
+  loadStoredAccounts,
+  normalizeGithubHost,
+  pollDeviceAccessToken,
+  publicAccounts,
+  removeStoredAccount,
+  setDefaultStoredAccount,
+  startDeviceAuthorization,
+  toPublicAccount,
+  updateStoredAccountProfile,
+  upsertAccountFromIdentity,
+  verifyGithubToken,
+  type StoredAccount,
+} from '../github/auth';
+import {
   ACCOUNT_COMMANDS,
   ACCOUNT_EVENTS,
-  DEFAULT_ACCOUNT_LOGIN_URL,
   STORAGE_LOCATION_DEFAULT_PATH,
-  accountAvatarUrl,
-  defaultLoginForKind,
-  isAccountKind,
   type Account,
-  type AccountKind,
   type AccountsListPayload,
   type AzureCliAccount,
-  type LoginFailedEvent,
-  type LoginProgressEvent,
-  type LoginSucceededEvent,
+  type DeviceLoginStatus,
+  type PollLoginPayload,
+  type RefreshAccountAuthPayload,
+  type SignInPayload,
+  type StartLoginPayload,
   type StorageLocationPayload,
 } from '../../../shared/src/domain/accounts';
 
-const ACCOUNTS_KEY = 'accounts';
 const STORAGE_LOCATION_KEY = 'storage_location';
-const DEVICE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';
-const LOGIN_COMPLETION_MS = 1200;
+const FLOW_RETENTION_MS = 10 * 60 * 1000;
+const execFileAsync = promisify(execFile);
 
 interface AccountDependencies {
   db: DatabaseSync;
   broadcast: (payload: unknown) => void;
 }
 
-function makeDeviceCode(): string {
-  let code = '';
-  for (let index = 0; index < 8; index += 1) {
-    code += DEVICE_CODE_ALPHABET[Math.floor(Math.random() * DEVICE_CODE_ALPHABET.length)];
-    if (index === 3) code += '-';
-  }
-  return code;
+interface PendingDeviceFlow {
+  deviceCode: string;
+  userCode: string;
+  verificationUri: string;
+  host: string;
+  createdAt: number;
+  expiresAt: number;
+  intervalMs: number;
+  status: DeviceLoginStatus;
+  message?: string;
+  account?: Account;
+  lastPollAt: number;
+  polling: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
 }
 
-function verificationUriFor(kind: AccountKind, host: string): string {
-  if (kind === 'github') {
-    return host === 'github.com' ? DEFAULT_ACCOUNT_LOGIN_URL : `https://${host}/login/device`;
-  }
-  if (kind === 'microsoft') return 'https://microsoft.com/devicelogin';
-  if (kind === 'google') return 'https://accounts.google.com/o/oauth2/auth';
-  return 'https://github.com/login/device';
-}
-
-function defaultHostFor(kind: AccountKind): string {
-  return defaultLoginForKind(kind).host;
-}
-
-function seedAccount(): Account {
-  return {
-    id: 'acct_github_octocat',
-    kind: 'github',
-    login: 'octocat',
-    name: 'The Octocat',
-    host: 'github.com',
-    avatarUrl: accountAvatarUrl('octocat', 'github.com', 64),
-    isDefault: true,
-    createdAt: new Date().toISOString(),
-    copilotAccess: true,
-    copilotCapable: true,
-    isCurrentAppToken: true,
-  };
-}
-
-function loadAccounts(db: DatabaseSync): Account[] {
-  const stored = readKv<Account[] | null>(db, ACCOUNTS_KEY, null);
-  if (stored === null) {
-    const seeded = [seedAccount()];
-    writeKv(db, ACCOUNTS_KEY, seeded);
-    return seeded;
-  }
-  return stored;
-}
-
-function saveAccounts(db: DatabaseSync, accounts: Account[]): void {
-  writeKv(db, ACCOUNTS_KEY, accounts);
-}
-
-function normalizeDefault(accounts: Account[]): Account[] {
-  if (accounts.length === 0) return accounts;
-  const defaultIndex = accounts.findIndex((account) => account.isDefault);
-  if (defaultIndex >= 0) {
-    return accounts.map((account, index) => (account.isDefault && index !== defaultIndex ? { ...account, isDefault: false } : account));
-  }
-  return accounts.map((account, index) => (index === 0 ? { ...account, isDefault: true } : account));
-}
-
-function listPayload(accounts: Account[]): AccountsListPayload {
-  return { accounts, gist_sharing_unavailable_reason: null };
-}
-
-function uniqueLogin(accounts: Account[], kind: AccountKind, host: string, baseLogin: string): string {
-  const taken = new Set(accounts.filter((account) => account.kind === kind && account.host === host).map((account) => account.login));
-  if (!taken.has(baseLogin)) return baseLogin;
-  let suffix = 2;
-  while (taken.has(`${baseLogin}-${suffix}`)) suffix += 1;
-  return `${baseLogin}-${suffix}`;
+function commandError(message: string, code: string): Error & { code: string } {
+  const error = new Error(message) as Error & { code: string };
+  error.code = code;
+  return error;
 }
 
 function storageLocation(db: DatabaseSync): StorageLocationPayload {
@@ -111,188 +76,360 @@ function storageLocation(db: DatabaseSync): StorageLocationPayload {
 
 export function registerCommands(registry: CommandRegistry, deps: AccountDependencies): void {
   const { db, broadcast } = deps;
-  const pendingLoginTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const deviceFlows = new Map<string, PendingDeviceFlow>();
 
-  const registerIfAbsent = (type: string, handler: (params: Record<string, unknown>) => unknown) => {
+  const registerIfAbsent = (type: string, handler: (params: Record<string, unknown>) => unknown | Promise<unknown>) => {
     if (registry.has(type)) return;
     registry.register(type, (params) => handler(params));
   };
 
-  const handleListAccounts = (): AccountsListPayload => {
-    const payload = listPayload(loadAccounts(db));
+  const listPayload = (): AccountsListPayload => ({ accounts: publicAccounts(db), gist_sharing_unavailable_reason: null });
+
+  const broadcastAccounts = (): AccountsListPayload => {
+    const payload = listPayload();
+    broadcast({ type: ACCOUNT_EVENTS.accountsChanged, ...payload });
     return payload;
   };
 
-  const handleSetDefault = (accountId: string): AccountsListPayload => {
-    const accounts = loadAccounts(db);
-    const target = accounts.find((account) => account.id === accountId);
-    if (!target) {
-      const error = new Error(`Account not found: ${accountId}`) as Error & { code?: string };
-      error.code = 'not_found';
-      throw error;
+  const broadcastLoginFailed = (message: string) => {
+    broadcast({ type: ACCOUNT_EVENTS.loginFailed, kind: 'github', message });
+  };
+
+  const stopFlowTimer = (flow: PendingDeviceFlow) => {
+    if (flow.timer) {
+      clearTimeout(flow.timer);
+      flow.timer = null;
     }
-    const next = accounts.map((account) => ({ ...account, isDefault: account.id === accountId }));
-    saveAccounts(db, next);
-    broadcast({ type: ACCOUNT_EVENTS.accountsChanged, ...listPayload(next) });
-    return listPayload(next);
   };
 
-  const handleRemoveAccount = (accountId: string): { removed: boolean } & AccountsListPayload => {
-    const accounts = loadAccounts(db);
-    if (!accounts.some((account) => account.id === accountId)) {
-      broadcast({ type: ACCOUNT_EVENTS.removalFailed, account_id: accountId, message: 'Account not found.' });
-      const error = new Error(`Account not found: ${accountId}`) as Error & { code?: string };
-      error.code = 'not_found';
-      throw error;
-    }
-    const next = normalizeDefault(accounts.filter((account) => account.id !== accountId));
-    saveAccounts(db, next);
-    broadcast({ type: ACCOUNT_EVENTS.accountsChanged, ...listPayload(next) });
-    return { removed: true, ...listPayload(next) };
-  };
-
-  const startLogin = (rawKind: unknown, rawHost: unknown): { started: boolean } => {
-    const kind: AccountKind = isAccountKind(rawKind) ? rawKind : 'github';
-    const host = typeof rawHost === 'string' && rawHost.trim().length > 0 ? rawHost.trim() : defaultHostFor(kind);
-    const internalId = randomUUID();
-    const userCode = makeDeviceCode();
-    const progress: LoginProgressEvent = {
-      type: ACCOUNT_EVENTS.loginProgress,
-      kind,
-      user_code: userCode,
-      verification_uri: verificationUriFor(kind, host),
-      expires_in: 900,
-      interval: 5,
-    };
-    broadcast(progress);
-
-    const timer = setTimeout(() => {
-      pendingLoginTimers.delete(internalId);
-      const existing = loadAccounts(db);
-      const defaults = defaultLoginForKind(kind);
-      const login = uniqueLogin(existing, kind, host, defaults.login);
-      const account: Account = {
-        id: `acct_${kind}_${randomUUID().slice(0, 8)}`,
-        kind,
-        login,
-        name: login === defaults.login ? defaults.name : `${defaults.name} ${login.slice(-1)}`,
-        host,
-        avatarUrl: accountAvatarUrl(login, host, 64),
-        isDefault: existing.length === 0,
-        createdAt: new Date().toISOString(),
-        copilotAccess: kind === 'github' ? true : undefined,
-        copilotCapable: kind === 'github' ? true : undefined,
-        isCurrentAppToken: true,
-      };
-      const next = normalizeDefault([...existing, account]);
-      saveAccounts(db, next);
-      const succeeded: LoginSucceededEvent = {
-        type: ACCOUNT_EVENTS.loginSucceeded,
-        account_id: account.id,
-        kind,
-        account,
-      };
-      broadcast(succeeded);
-      broadcast({ type: ACCOUNT_EVENTS.accountsChanged, ...listPayload(next) });
-    }, LOGIN_COMPLETION_MS);
-    pendingLoginTimers.set(internalId, timer);
-    return { started: true };
-  };
-
-  const cancelPendingLogins = (requestId?: string): { cancelled: boolean } => {
-    if (requestId) {
-      const timer = pendingLoginTimers.get(requestId);
-      if (timer) {
-        clearTimeout(timer);
-        pendingLoginTimers.delete(requestId);
-        return { cancelled: true };
+  const pruneFlows = () => {
+    const cutoff = Date.now() - FLOW_RETENTION_MS;
+    for (const [deviceCode, flow] of deviceFlows) {
+      if (flow.createdAt < cutoff) {
+        stopFlowTimer(flow);
+        deviceFlows.delete(deviceCode);
       }
-      return { cancelled: false };
     }
-    for (const timer of pendingLoginTimers.values()) clearTimeout(timer);
-    pendingLoginTimers.clear();
-    return { cancelled: true };
+  };
+
+  const expireFlow = (flow: PendingDeviceFlow, message?: string) => {
+    stopFlowTimer(flow);
+    if (flow.status !== 'pending') return;
+    flow.status = 'expired';
+    flow.message = message ?? 'The device code expired. Start sign-in again to get a new code.';
+    broadcastLoginFailed(flow.message);
+  };
+
+  const failFlow = (flow: PendingDeviceFlow, message: string) => {
+    stopFlowTimer(flow);
+    if (flow.status !== 'pending') return;
+    flow.status = 'error';
+    flow.message = message;
+    broadcastLoginFailed(message);
+  };
+
+  const scheduleFlow = (flow: PendingDeviceFlow, delayMs: number) => {
+    stopFlowTimer(flow);
+    flow.timer = setTimeout(() => {
+      flow.timer = null;
+      void runTimerPoll(flow);
+    }, Math.max(200, delayMs));
+    flow.timer.unref?.();
+  };
+
+  const pollFlow = async (flow: PendingDeviceFlow, force: boolean): Promise<void> => {
+    if (flow.status !== 'pending' || flow.polling) return;
+    const now = Date.now();
+    if (now >= flow.expiresAt) {
+      expireFlow(flow);
+      return;
+    }
+    if (!force && now - flow.lastPollAt < flow.intervalMs * 0.8) return;
+    flow.polling = true;
+    flow.lastPollAt = now;
+    try {
+      const result = await pollDeviceAccessToken(db, flow.host, flow.deviceCode);
+      if (flow.status !== 'pending') return;
+      if (result.status === 'pending') {
+        if (result.interval) flow.intervalMs = result.interval * 1000;
+        return;
+      }
+      if (result.status === 'expired') {
+        expireFlow(flow, result.message);
+        return;
+      }
+      if (result.status === 'error') {
+        failFlow(flow, result.message);
+        return;
+      }
+      const identity = await verifyGithubToken(flow.host, result.token);
+      const record = upsertAccountFromIdentity(db, flow.host, result.token, identity);
+      const account = toPublicAccount(record);
+      stopFlowTimer(flow);
+      flow.status = 'authorized';
+      flow.account = account;
+      flow.message = undefined;
+      broadcast({ type: ACCOUNT_EVENTS.loginSucceeded, account_id: account.id, kind: 'github', account });
+      broadcastAccounts();
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : String(caught);
+      if (!(caught instanceof GithubAuthError && caught.code === 'github_network_error')) {
+        failFlow(flow, message);
+      }
+    } finally {
+      flow.polling = false;
+    }
+  };
+
+  async function runTimerPoll(flow: PendingDeviceFlow): Promise<void> {
+    if (flow.status !== 'pending') return;
+    await pollFlow(flow, true);
+    if (flow.status === 'pending' && !flow.timer) scheduleFlow(flow, flow.intervalMs);
+  }
+
+  const cancelFlows = (filter?: (flow: PendingDeviceFlow) => boolean): boolean => {
+    let cancelled = false;
+    for (const [deviceCode, flow] of deviceFlows) {
+      if (filter && !filter(flow)) continue;
+      stopFlowTimer(flow);
+      deviceFlows.delete(deviceCode);
+      cancelled = true;
+    }
+    return cancelled;
+  };
+
+  const handleListAccounts = (): AccountsListPayload => listPayload();
+
+  const handleSignIn = async (rawHost: unknown, rawToken: unknown): Promise<SignInPayload> => {
+    const token = typeof rawToken === 'string' ? rawToken.trim() : '';
+    if (!token) throw commandError('A GitHub personal access token is required.', 'invalid_token');
+    const host = normalizeGithubHost(rawHost);
+    let record: StoredAccount;
+    try {
+      const identity = await verifyGithubToken(host, token);
+      record = upsertAccountFromIdentity(db, host, token, identity);
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : String(caught);
+      broadcastLoginFailed(message);
+      throw caught instanceof Error ? caught : new Error(message);
+    }
+    const account = toPublicAccount(record);
+    broadcast({ type: ACCOUNT_EVENTS.loginSucceeded, account_id: account.id, kind: 'github', account });
+    const payload = broadcastAccounts();
+    return { account, ...payload };
+  };
+
+  const handleStartLogin = async (params: Record<string, unknown>): Promise<StartLoginPayload> => {
+    pruneFlows();
+    const rawHost = params.host;
+    const kind = typeof params.kind === 'string' ? params.kind : 'github';
+    if (kind === 'github_enterprise_server' && (typeof rawHost !== 'string' || rawHost.trim().length === 0)) {
+      throw commandError('A GitHub Enterprise Server address is required.', 'invalid_host');
+    }
+    const host = normalizeGithubHost(rawHost);
+    cancelFlows((flow) => flow.host === host && flow.status === 'pending');
+    const grant = await startDeviceAuthorization(db, host);
+    const now = Date.now();
+    const flow: PendingDeviceFlow = {
+      deviceCode: grant.deviceCode,
+      userCode: grant.userCode,
+      verificationUri: grant.verificationUri,
+      host,
+      createdAt: now,
+      expiresAt: now + grant.expiresIn * 1000,
+      intervalMs: grant.interval * 1000,
+      status: 'pending',
+      lastPollAt: 0,
+      polling: false,
+      timer: null,
+    };
+    deviceFlows.set(flow.deviceCode, flow);
+    broadcast({
+      type: ACCOUNT_EVENTS.loginProgress,
+      kind: 'github',
+      user_code: grant.userCode,
+      verification_uri: grant.verificationUri,
+      device_code: grant.deviceCode,
+      expires_in: grant.expiresIn,
+      interval: grant.interval,
+    });
+    scheduleFlow(flow, flow.intervalMs);
+    return {
+      started: true,
+      deviceCode: grant.deviceCode,
+      userCode: grant.userCode,
+      verificationUri: grant.verificationUri,
+      expiresIn: grant.expiresIn,
+      interval: grant.interval,
+      host,
+    };
+  };
+
+  const handlePollLogin = async (params: Record<string, unknown>): Promise<PollLoginPayload> => {
+    const deviceCode = typeof params.device_code === 'string' ? params.device_code : typeof params.deviceCode === 'string' ? params.deviceCode : '';
+    const rawHost = params.host;
+    const host = typeof rawHost === 'string' && rawHost.trim().length > 0 ? normalizeGithubHost(rawHost) : undefined;
+    let flow: PendingDeviceFlow | undefined;
+    if (deviceCode) {
+      flow = deviceFlows.get(deviceCode);
+    } else {
+      const candidates = [...deviceFlows.values()].filter((entry) => (host ? entry.host === host : true)).sort((a, b) => b.createdAt - a.createdAt);
+      flow = candidates.find((entry) => entry.status === 'pending') ?? candidates[0];
+    }
+    if (!flow) {
+      return { status: 'error', message: 'No GitHub sign-in is in progress. Start sign-in again.' };
+    }
+    if (flow.status === 'pending') {
+      await pollFlow(flow, flow.timer === null);
+    }
+    return { status: flow.status, account: flow.account, message: flow.message };
+  };
+
+  const handleRefreshAuth = async (params: Record<string, unknown>): Promise<RefreshAccountAuthPayload> => {
+    const accountId = typeof params.account_id === 'string' ? params.account_id : typeof params.accountId === 'string' ? params.accountId : '';
+    const requestId = typeof params.request_id === 'string' ? params.request_id : undefined;
+    const account = findStoredAccount(db, accountId);
+    if (!account) {
+      const message = 'Account not found.';
+      broadcastLoginFailed(message);
+      return { started: false, message };
+    }
+    try {
+      const identity = await verifyGithubToken(account.host, account.token);
+      const updated = updateStoredAccountProfile(db, account, identity);
+      const publicAccount = toPublicAccount(updated);
+      broadcast({ type: ACCOUNT_EVENTS.authRefreshed, account_id: account.id, request_id: requestId });
+      broadcast({ type: ACCOUNT_EVENTS.loginSucceeded, account_id: account.id, kind: 'github', account: publicAccount });
+      broadcastAccounts();
+      return { started: true, account: publicAccount };
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : String(caught);
+      broadcastLoginFailed(message);
+      return { started: false, message };
+    }
+  };
+
+  const handleRemoveAccount = (accountId: string) => {
+    const result = removeStoredAccount(db, accountId);
+    if (!result.found) {
+      broadcast({ type: ACCOUNT_EVENTS.removalFailed, account_id: accountId, message: 'Account not found.' });
+      throw commandError(`Account not found: ${accountId}`, 'not_found');
+    }
+    const payload = broadcastAccounts();
+    return { removed: true, ...payload };
+  };
+
+  const handleSetDefault = (accountId: string): AccountsListPayload => {
+    setDefaultStoredAccount(db, accountId);
+    return broadcastAccounts();
+  };
+
+  const handleLogout = () => {
+    cancelFlows();
+    clearStoredAccounts(db);
+    broadcast({ type: ACCOUNT_EVENTS.logoutSuccess });
+    broadcast({ type: ACCOUNT_EVENTS.accountsChanged, accounts: [], gist_sharing_unavailable_reason: null });
+    return { ok: true };
   };
 
   registerIfAbsent(ACCOUNT_COMMANDS.listAccounts, handleListAccounts);
   registerIfAbsent(ACCOUNT_COMMANDS.listAccountsAlias, handleListAccounts);
 
-  registerIfAbsent(ACCOUNT_COMMANDS.startLogin, (params) => startLogin(params.kind, params.host));
-  registerIfAbsent(ACCOUNT_COMMANDS.addAccountAlias, (params) => startLogin(params.kind, params.host));
-  registerIfAbsent(ACCOUNT_COMMANDS.signInAlias, (params) => startLogin(params.kind, params.host));
+  registerIfAbsent(ACCOUNT_COMMANDS.signIn, (params) => handleSignIn(params.host, params.token));
 
-  registerIfAbsent(ACCOUNT_COMMANDS.cancelGithubAuth, (params) => cancelPendingLogins(typeof params.request_id === 'string' ? params.request_id : undefined));
+  registerIfAbsent(ACCOUNT_COMMANDS.startLogin, (params) => handleStartLogin(params));
+  registerIfAbsent(ACCOUNT_COMMANDS.addAccountAlias, (params) =>
+    typeof params.token === 'string' && params.token.trim().length > 0 ? handleSignIn(params.host, params.token) : handleStartLogin(params),
+  );
+  registerIfAbsent(ACCOUNT_COMMANDS.signInAlias, (params) =>
+    typeof params.token === 'string' && params.token.trim().length > 0 ? handleSignIn(params.host, params.token) : handleStartLogin(params),
+  );
 
-  registerIfAbsent(ACCOUNT_COMMANDS.refreshAccountAuth, (params) => {
-    const accountId = typeof params.account_id === 'string' ? params.account_id : '';
-    const accounts = loadAccounts(db);
-    const account = accounts.find((item) => item.id === accountId);
-    if (!account) {
-      const failure: LoginFailedEvent = { type: ACCOUNT_EVENTS.loginFailed, kind: 'github', message: 'Account not found.' };
-      broadcast(failure);
-      return { started: false };
-    }
-    broadcast({ type: ACCOUNT_EVENTS.authRefreshed, account_id: account.id, request_id: params.request_id });
-    broadcast({ type: ACCOUNT_EVENTS.loginSucceeded, account_id: account.id, kind: account.kind, account });
-    return { started: true };
+  registerIfAbsent(ACCOUNT_COMMANDS.pollLogin, (params) => handlePollLogin(params));
+
+  registerIfAbsent(ACCOUNT_COMMANDS.refreshAccountAuth, (params) => handleRefreshAuth(params));
+
+  registerIfAbsent(ACCOUNT_COMMANDS.cancelGithubAuth, (params) => {
+    const requestId = typeof params.request_id === 'string' ? params.request_id : typeof params.device_code === 'string' ? params.device_code : undefined;
+    const cancelled = cancelFlows(requestId ? (flow) => flow.deviceCode === requestId : undefined);
+    return { cancelled };
   });
 
-  registerIfAbsent(ACCOUNT_COMMANDS.removeAccount, (params) => handleRemoveAccount(String(params.account_id ?? '')));
-  registerIfAbsent(ACCOUNT_COMMANDS.removeAccountAlias, (params) => handleRemoveAccount(String(params.account_id ?? params.id ?? '')));
+  registerIfAbsent(ACCOUNT_COMMANDS.removeAccount, (params) => handleRemoveAccount(String(params.account_id ?? params.accountId ?? '')));
+  registerIfAbsent(ACCOUNT_COMMANDS.removeAccountAlias, (params) => handleRemoveAccount(String(params.account_id ?? params.id ?? params.accountId ?? '')));
 
-  registerIfAbsent(ACCOUNT_COMMANDS.setDefaultGithubAccount, (params) => handleSetDefault(String(params.account_id ?? '')));
-  registerIfAbsent(ACCOUNT_COMMANDS.switchAccountAlias, (params) => handleSetDefault(String(params.account_id ?? params.id ?? '')));
+  registerIfAbsent(ACCOUNT_COMMANDS.setDefaultGithubAccount, (params) => handleSetDefault(String(params.account_id ?? params.accountId ?? '')));
+  registerIfAbsent(ACCOUNT_COMMANDS.switchAccountAlias, (params) => handleSetDefault(String(params.account_id ?? params.id ?? params.accountId ?? '')));
 
-  registerIfAbsent(ACCOUNT_COMMANDS.logoutGithub, () => {
-    for (const timer of pendingLoginTimers.values()) clearTimeout(timer);
-    pendingLoginTimers.clear();
-    saveAccounts(db, []);
-    broadcast({ type: ACCOUNT_EVENTS.logoutSuccess });
-    broadcast({ type: ACCOUNT_EVENTS.accountsChanged, ...listPayload([]) });
-    return { ok: true };
-  });
+  registerIfAbsent(ACCOUNT_COMMANDS.logoutGithub, handleLogout);
 
-  registerIfAbsent(ACCOUNT_COMMANDS.getAccountAuthStatuses, () => {
-    const accounts = loadAccounts(db);
-    return {
-      statuses: accounts.map((account) => ({ accountId: account.id, status: 'ok' as const, message: undefined })),
-    };
-  });
+  registerIfAbsent(ACCOUNT_COMMANDS.getAccountAuthStatuses, () => ({
+    statuses: loadStoredAccounts(db).map((account) => ({
+      accountId: account.id,
+      status: account.token.trim().length > 0 ? ('ok' as const) : ('missing_token' as const),
+      message: undefined,
+    })),
+  }));
 
   registerIfAbsent(ACCOUNT_COMMANDS.getAccountQuota, (params) => {
-    const accounts = loadAccounts(db);
-    const accountId = typeof params.account_id === 'string' ? params.account_id : accounts.find((account) => account.isDefault)?.id ?? accounts[0]?.id ?? null;
+    const accountId = typeof params.account_id === 'string' ? params.account_id : getActiveStoredAccount(db)?.id ?? null;
     return {
       account_id: accountId,
-      has_quota: true,
-      can_upgrade_plan: true,
-      overage_count: 0,
-      overage_entitlement: 0,
-      reset_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-      usage: { used: 0, limit: 300, remaining: 300 },
+      has_quota: null,
+      can_upgrade_plan: null,
+      overage_count: null,
+      overage_entitlement: null,
+      reset_date: null,
+      usage: null,
     };
   });
 
-  registerIfAbsent(ACCOUNT_COMMANDS.listAccountOrgs, (params) => {
-    const accounts = loadAccounts(db);
-    const account = accounts.find((item) => item.id === params.account_id) ?? accounts.find((item) => item.isDefault) ?? accounts[0];
+  registerIfAbsent(ACCOUNT_COMMANDS.listAccountOrgs, async (params) => {
+    const accountId = typeof params.account_id === 'string' ? params.account_id : undefined;
+    const account = accountId ? findStoredAccount(db, accountId) : getActiveStoredAccount(db);
     if (!account) return { orgs: [] };
-    return { orgs: [{ login: account.login, name: `${account.name} Organization`, avatarUrl: account.avatarUrl }] };
+    const data = await githubApiRequest(account.host, account.token, '/user/orgs?per_page=100');
+    const orgs = (Array.isArray(data) ? data : [])
+      .filter((entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null)
+      .map((entry) => ({
+        login: typeof entry.login === 'string' ? entry.login : '',
+        name: typeof entry.login === 'string' ? entry.login : '',
+        avatarUrl: typeof entry.avatar_url === 'string' ? entry.avatar_url : '',
+      }))
+      .filter((org) => org.login.length > 0);
+    return { orgs };
   });
 
-  registerIfAbsent(ACCOUNT_COMMANDS.resolveAzureCliAccount, (params) => {
-    const baseUrl = String(params.base_url ?? '');
-    let host = 'azure.example.com';
-    try {
-      const parsed = new URL(baseUrl.includes('://') ? baseUrl : `https://${baseUrl}`);
-      host = parsed.hostname;
-    } catch {
-      throw new Error('Enter a valid Azure endpoint URL.');
+  registerIfAbsent(ACCOUNT_COMMANDS.resolveAzureCliAccount, async (params) => {
+    const baseUrl = String(params.base_url ?? '').trim();
+    if (baseUrl.length > 0) {
+      try {
+        new URL(baseUrl.includes('://') ? baseUrl : `https://${baseUrl}`);
+      } catch {
+        throw commandError('Enter a valid Azure endpoint URL.', 'invalid_url');
+      }
     }
-    const account: AzureCliAccount = {
-      userName: `azure-cli-user@${host}`,
-      tenantId: '00000000-0000-0000-0000-000000000000',
-    };
+    let stdout = '';
+    try {
+      const result = await execFileAsync('az', ['account', 'show', '--output', 'json'], { timeout: 15000, windowsHide: true });
+      stdout = typeof result.stdout === 'string' ? result.stdout : String(result.stdout ?? '');
+    } catch (caught) {
+      const detail = caught instanceof Error ? caught.message : String(caught);
+      throw commandError(`Azure CLI is not available or not signed in. Run "az login" and try again. (${detail})`, 'azure_cli_unavailable');
+    }
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(stdout) as Record<string, unknown>;
+    } catch {
+      throw commandError('Azure CLI returned unreadable account data.', 'azure_cli_invalid');
+    }
+    const user = typeof parsed.user === 'object' && parsed.user !== null ? (parsed.user as Record<string, unknown>) : {};
+    const userName = typeof user.name === 'string' ? user.name : '';
+    const tenantId = typeof parsed.tenantId === 'string' ? parsed.tenantId : '';
+    if (!userName || !tenantId) {
+      throw commandError('Azure CLI is not signed in. Run "az login" and try again.', 'azure_cli_unavailable');
+    }
+    const account: AzureCliAccount = { userName, tenantId };
     return account;
   });
 
@@ -311,5 +448,4 @@ export function registerCommands(registry: CommandRegistry, deps: AccountDepende
     broadcast({ type: ACCOUNT_EVENTS.storageLocation, ...location });
     return location;
   });
-
 }

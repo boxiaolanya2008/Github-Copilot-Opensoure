@@ -48,6 +48,7 @@ export class TerminalBuffer {
   private col = 0;
   private style: TerminalStyle = {};
   private cursorVisible = true;
+  private pending = '';
   private readonly maxLines: number;
 
   constructor(maxLines = TERMINAL_BUFFER_MAX_LINES) {
@@ -60,6 +61,7 @@ export class TerminalBuffer {
     this.col = 0;
     this.style = {};
     this.cursorVisible = true;
+    this.pending = '';
   }
 
   setCursorVisible(visible: boolean): void {
@@ -67,28 +69,40 @@ export class TerminalBuffer {
   }
 
   write(data: string): void {
+    const input = this.pending + data;
+    this.pending = '';
     let index = 0;
-    while (index < data.length) {
-      const ch = data[index];
+    while (index < input.length) {
+      const ch = input[index];
       const code = ch.charCodeAt(0);
       if (ch === '\x1b') {
-        const next = data[index + 1];
+        if (index + 1 >= input.length) {
+          this.pending = input.slice(index);
+          return;
+        }
+        const next = input[index + 1];
         if (next === '[') {
-          const end = this.findCsiEnd(data, index + 2);
-          if (end === -1) break;
-          const body = data.slice(index + 2, end);
-          const final = data[end];
+          const end = this.findCsiEnd(input, index + 2);
+          if (end === -1) {
+            this.pending = input.slice(index);
+            return;
+          }
+          const body = input.slice(index + 2, end);
+          const final = input[end];
           index = end + 1;
           this.applyCsi(body, final);
           continue;
         }
-        if (next === ']') {
-          const bel = data.indexOf('\x07', index + 2);
-          const st = data.indexOf('\x1b\\', index + 2);
+        if (next === ']' || next === 'P' || next === '^' || next === '_') {
+          const bel = input.indexOf('\x07', index + 2);
+          const st = input.indexOf('\x1b\\', index + 2);
           let end = -1;
-          if (bel !== -1 && (st === -1 || bel < st)) end = bel + 1;
+          if (next === ']' && bel !== -1 && (st === -1 || bel < st)) end = bel + 1;
           else if (st !== -1) end = st + 2;
-          if (end === -1) break;
+          if (end === -1) {
+            this.pending = input.slice(index);
+            return;
+          }
           index = end;
           continue;
         }
@@ -155,7 +169,12 @@ export class TerminalBuffer {
       this.applySgr(params.length ? params : [0]);
       return;
     }
-    if (privatePrefix) return;
+    if (privatePrefix) {
+      if ((final === 'h' || final === 'l') && params.includes(25)) {
+        this.cursorVisible = final === 'h';
+      }
+      return;
+    }
 
     switch (final) {
       case 'J': {

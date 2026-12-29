@@ -9,14 +9,24 @@ import {
   type CreateSessionResponse,
   type DeleteSessionResponse,
   type ForkSessionResponse,
+  type GetSessionResponse,
   type RenameSessionResponse,
+  type SendMessageResponse,
+  type SessionModelInfo,
   type SessionReadState,
   type SessionReadStatesResponse,
   type SessionRecord,
+  type SessionsModelsResponse,
   type SetSessionReadStateResponse,
 } from '@shared/domain/sessions';
 import { createStore, useStore } from '@/lib/store';
 import { onServerEvent, onSocketStatus, wsInvoke } from '@/protocol/client';
+import {
+  applyChatEvent,
+  normalizeStoredMessages,
+  type ChatMessage,
+  type SessionChatEvent,
+} from '@/features/chats/chatEvents';
 import {
   SESSION_EMPTY_FILTERS,
   hasActiveSessionFilters,
@@ -47,6 +57,7 @@ export interface SessionStoreState {
   lastLoadedAt: number | null;
   readStates: Map<string, SessionReadState>;
   repositoryNames: Record<string, string>;
+  workspaceNames: Record<string, string>;
   viewMode: SessionViewMode;
   sortMode: SessionSortMode;
   statusFilters: SessionStatusFilter[];
@@ -61,6 +72,16 @@ export interface SessionStoreState {
   pendingNavigationPath: string | null;
   editingSessionId: string | null;
   renameBlurGuardId: string | null;
+  messagesBySession: Map<string, ChatMessage[]>;
+  messagesLoaded: Record<string, boolean>;
+  messagesLoading: Record<string, boolean>;
+  messagesError: Record<string, string | null>;
+  runningSessions: Record<string, boolean>;
+  sendErrors: Record<string, string | null>;
+  lastUserMessage: Record<string, { text: string; modelId?: string } | undefined>;
+  models: SessionModelInfo[];
+  activeModelId: string | null;
+  modelsLoaded: boolean;
 }
 
 const SESSION_PREFS_STORAGE_KEY = 'github-sidebar-session-prefs';
@@ -159,6 +180,7 @@ const initialState: SessionStoreState = {
   lastLoadedAt: null,
   readStates: new Map(),
   repositoryNames: {},
+  workspaceNames: {},
   viewMode: persistedPrefs.viewMode ?? 'grouped',
   sortMode: persistedPrefs.sortMode ?? 'activity',
   statusFilters: persistedPrefs.statusFilters ?? [...SESSION_EMPTY_FILTERS.statusFilters],
@@ -173,6 +195,16 @@ const initialState: SessionStoreState = {
   pendingNavigationPath: null,
   editingSessionId: null,
   renameBlurGuardId: null,
+  messagesBySession: new Map(),
+  messagesLoaded: {},
+  messagesLoading: {},
+  messagesError: {},
+  runningSessions: {},
+  sendErrors: {},
+  lastUserMessage: {},
+  models: [],
+  activeModelId: null,
+  modelsLoaded: false,
 };
 
 export const sessionStore = createStore<SessionStoreState>(initialState, 'SessionStore');
@@ -292,9 +324,23 @@ function removeSessionLocal(sessionId: string): void {
   sessions.delete(sessionId);
   const readStates = new Map(state.readStates);
   readStates.delete(sessionId);
+  const messagesBySession = new Map(state.messagesBySession);
+  messagesBySession.delete(sessionId);
+  const omitKey = <T,>(record: Record<string, T>): Record<string, T> => {
+    const next = { ...record };
+    delete next[sessionId];
+    return next;
+  };
   sessionStore.setState({
     sessions,
     readStates,
+    messagesBySession,
+    messagesLoaded: omitKey(state.messagesLoaded),
+    messagesLoading: omitKey(state.messagesLoading),
+    messagesError: omitKey(state.messagesError),
+    runningSessions: omitKey(state.runningSessions),
+    sendErrors: omitKey(state.sendErrors),
+    lastUserMessage: omitKey(state.lastUserMessage),
     activeSessionId: state.activeSessionId === sessionId ? null : state.activeSessionId,
     gridSelectedIds: state.gridSelectedIds.filter((id) => id !== sessionId),
     editingSessionId: state.editingSessionId === sessionId ? null : state.editingSessionId,
@@ -330,6 +376,26 @@ function applyRepositoryNames(value: unknown): void {
   if (Object.keys(names).length > 0) sessionStore.setState({ repositoryNames: names });
 }
 
+function applyWorkspaceNames(value: unknown): void {
+  const list = Array.isArray(value)
+    ? value
+    : isRecord(value) && Array.isArray(value.workspaces)
+      ? value.workspaces
+      : [];
+  const names: Record<string, string> = {};
+  for (const entry of list) {
+    if (!isRecord(entry) || typeof entry.id !== 'string' || entry.id.length === 0) continue;
+    const label =
+      typeof entry.name === 'string' && entry.name.trim().length > 0
+        ? entry.name.trim()
+        : typeof entry.displayPath === 'string' && entry.displayPath.trim().length > 0
+          ? entry.displayPath.trim()
+          : entry.id;
+    names[entry.id] = label;
+  }
+  if (Object.keys(names).length > 0) sessionStore.setState({ workspaceNames: names });
+}
+
 let loadPromise: Promise<void> | null = null;
 let lastLoadAt = 0;
 
@@ -342,15 +408,17 @@ async function loadSessions(force = false): Promise<void> {
   sessionStore.setState({ loading: true });
   const run = (async () => {
     try {
-      const [sessionResult, repositoryResult] = await Promise.allSettled([
+      const [sessionResult, repositoryResult, workspaceResult] = await Promise.allSettled([
         wsInvoke<SessionReadStatesResponse & { sessions?: unknown }>(
           SESSION_COMMANDS.listGeneralChatSessions,
           {},
           { timeoutMs: 8000 },
         ),
         wsInvoke<unknown>('list_repositories', {}, { timeoutMs: 8000 }),
+        wsInvoke<unknown>('list_workspaces', { include_archived: true }, { timeoutMs: 8000 }),
       ]);
       if (repositoryResult.status === 'fulfilled') applyRepositoryNames(repositoryResult.value);
+      if (workspaceResult.status === 'fulfilled') applyWorkspaceNames(workspaceResult.value);
       if (sessionResult.status !== 'fulfilled') throw sessionResult.reason;
       const response = sessionResult.value;
       const list = Array.isArray(response?.sessions)
@@ -438,13 +506,216 @@ async function forkSession(sessionId: string, extras: Record<string, unknown> = 
 }
 
 async function abortSession(sessionId: string): Promise<void> {
-  const previous = sessionStore.getState().sessions.get(sessionId);
+  const state = sessionStore.getState();
+  const previous = state.sessions.get(sessionId);
   updateSessionLocal(sessionId, { isRunning: false, isLoading: false, status: 'interrupted', wasInterrupted: true, interruptionReason: 'Aborted' });
+  const messages = state.messagesBySession.get(sessionId);
+  if (messages) {
+    const settled = messages.map((message) =>
+      message.status === 'streaming' || message.status === 'running'
+        ? { ...message, status: message.status === 'streaming' && message.content.length > 0 ? 'interrupted' : 'cancelled' }
+        : message,
+    );
+    const messagesBySession = new Map(state.messagesBySession);
+    messagesBySession.set(sessionId, settled);
+    sessionStore.setState({ messagesBySession, runningSessions: { ...state.runningSessions, [sessionId]: false } });
+  } else {
+    sessionStore.setState({ runningSessions: { ...state.runningSessions, [sessionId]: false } });
+  }
   try {
     await wsInvoke<AbortSessionResponse>(SESSION_COMMANDS.abortSession, { session_id: sessionId });
   } catch (error) {
     if (previous) updateSessionLocal(sessionId, previous);
+    sessionStore.setState({ runningSessions: { ...sessionStore.getState().runningSessions, [sessionId]: true } });
     throw error;
+  }
+}
+
+function setSessionRunning(sessionId: string, running: boolean): void {
+  const state = sessionStore.getState();
+  if (state.runningSessions[sessionId] === running) return;
+  sessionStore.setState({ runningSessions: { ...state.runningSessions, [sessionId]: running } });
+}
+
+async function loadSession(sessionId: string): Promise<SessionRecordState | null> {
+  if (!sessionId) return null;
+  try {
+    const response = await wsInvoke<GetSessionResponse>(SESSION_COMMANDS.getSession, { session_id: sessionId }, { timeoutMs: 8000 });
+    const session = response?.session ? upsertSession(response.session) : null;
+    if (session) {
+      const running = session.isRunning === true || session.status === 'working' || session.status === 'loading';
+      setSessionRunning(sessionId, running);
+    }
+    return session ?? sessionStore.getState().sessions.get(sessionId) ?? null;
+  } catch {
+    return sessionStore.getState().sessions.get(sessionId) ?? null;
+  }
+}
+
+async function loadSessionMessages(sessionId: string, force = false): Promise<void> {
+  if (!sessionId) return;
+  const state = sessionStore.getState();
+  if (!force && (state.messagesLoading[sessionId] || state.messagesLoaded[sessionId])) return;
+  if (force && state.messagesLoading[sessionId]) return;
+  sessionStore.setState({
+    messagesLoading: { ...sessionStore.getState().messagesLoading, [sessionId]: true },
+    messagesError: { ...sessionStore.getState().messagesError, [sessionId]: null },
+  });
+  try {
+    const response = await wsInvoke<unknown>(
+      SESSION_COMMANDS.listSessionMessages,
+      { session_id: sessionId },
+      { timeoutMs: 10000 },
+    );
+    const fetched = normalizeStoredMessages(response, sessionId);
+    const latest = sessionStore.getState();
+    const live = latest.runningSessions[sessionId] === true;
+    const current = latest.messagesBySession.get(sessionId) ?? [];
+    const nextMessages = live && current.length > fetched.length ? current : fetched;
+    const messagesBySession = new Map(latest.messagesBySession);
+    messagesBySession.set(sessionId, nextMessages);
+    sessionStore.setState({
+      messagesBySession,
+      messagesLoaded: { ...latest.messagesLoaded, [sessionId]: true },
+      messagesLoading: { ...latest.messagesLoading, [sessionId]: false },
+      messagesError: { ...latest.messagesError, [sessionId]: null },
+    });
+  } catch (error) {
+    sessionStore.setState({
+      messagesLoading: { ...sessionStore.getState().messagesLoading, [sessionId]: false },
+      messagesLoaded: { ...sessionStore.getState().messagesLoaded, [sessionId]: true },
+      messagesError: {
+        ...sessionStore.getState().messagesError,
+        [sessionId]: error instanceof Error ? error.message : String(error),
+      },
+    });
+  }
+}
+
+export interface SendChatMessageOptions {
+  modelId?: string;
+  mode?: string;
+  workspaceId?: string;
+  attachments?: unknown[];
+}
+
+async function sendMessage(
+  sessionId: string,
+  text: string,
+  options: SendChatMessageOptions = {},
+): Promise<{ ok: boolean; error?: string }> {
+  const trimmed = text.trim();
+  if (!sessionId || !trimmed) return { ok: false, error: 'Message text is required' };
+  const state = sessionStore.getState();
+  sessionStore.setState({
+    sendErrors: { ...state.sendErrors, [sessionId]: null },
+    lastUserMessage: {
+      ...state.lastUserMessage,
+      [sessionId]: { text: trimmed, ...(options.modelId ? { modelId: options.modelId } : {}) },
+    },
+  });
+  updateSessionLocal(sessionId, { status: 'working', isRunning: true, hasUnread: false });
+  setSessionRunning(sessionId, true);
+  try {
+    await wsInvoke<SendMessageResponse>(
+      SESSION_COMMANDS.sendMessage,
+      {
+        session_id: sessionId,
+        text: trimmed,
+        content: trimmed,
+        mode: options.mode ?? 'interactive',
+        ...(options.modelId ? { model_id: options.modelId, model: options.modelId } : {}),
+        ...(options.workspaceId ? { workspaceId: options.workspaceId } : {}),
+        ...(options.attachments && options.attachments.length > 0 ? { attachments: options.attachments } : {}),
+      },
+      { timeoutMs: 20000 },
+    );
+    return { ok: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    sessionStore.setState({ sendErrors: { ...sessionStore.getState().sendErrors, [sessionId]: message } });
+    setSessionRunning(sessionId, false);
+    updateSessionLocal(sessionId, { status: 'failed', isRunning: false });
+    return { ok: false, error: message };
+  }
+}
+
+async function retryLastMessage(sessionId: string): Promise<{ ok: boolean; error?: string }> {
+  const state = sessionStore.getState();
+  const last = state.lastUserMessage[sessionId];
+  if (!last) {
+    const messages = state.messagesBySession.get(sessionId) ?? [];
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      if (messages[index].role === 'user') {
+        return sendMessage(sessionId, messages[index].content, { modelId: state.activeModelId ?? undefined });
+      }
+    }
+    return { ok: false, error: 'Nothing to retry' };
+  }
+  const current = state.messagesBySession.get(sessionId);
+  if (current) {
+    let end = current.length;
+    while (end > 0 && (current[end - 1].kind === 'error' || current[end - 1].status === 'error')) end -= 1;
+    const messagesBySession = new Map(state.messagesBySession);
+    messagesBySession.set(sessionId, current.slice(0, end));
+    sessionStore.setState({ messagesBySession });
+  }
+  return sendMessage(sessionId, last.text, { modelId: last.modelId ?? state.activeModelId ?? undefined });
+}
+
+async function loadModels(force = false): Promise<void> {
+  const state = sessionStore.getState();
+  if (!force && state.modelsLoaded) return;
+  try {
+    const response = await wsInvoke<SessionsModelsResponse>(SESSION_COMMANDS.sessionsModels, {}, { timeoutMs: 8000 });
+    const models = Array.isArray(response?.models) ? response.models : [];
+    sessionStore.setState({
+      models,
+      activeModelId: typeof response?.active_model === 'string' && response.active_model.length > 0 ? response.active_model : null,
+      modelsLoaded: true,
+    });
+  } catch {
+    sessionStore.setState({ models: [], activeModelId: null, modelsLoaded: true });
+  }
+}
+
+function applyChatEventToSession(sessionId: string, event: SessionChatEvent): void {
+  if (!sessionId) return;
+  const state = sessionStore.getState();
+  const current = state.messagesBySession.get(sessionId) ?? [];
+  const result = applyChatEvent(current, sessionId, event);
+  const updates: Partial<SessionStoreState> = {};
+  if (result.messages) {
+    const messagesBySession = new Map(state.messagesBySession);
+    messagesBySession.set(sessionId, result.messages);
+    updates.messagesBySession = messagesBySession;
+    updates.messagesLoaded = { ...state.messagesLoaded, [sessionId]: true };
+    updates.messagesError = { ...state.messagesError, [sessionId]: null };
+  }
+  if (result.running !== undefined) {
+    updates.runningSessions = { ...state.runningSessions, [sessionId]: result.running };
+  }
+  const canonicalType = typeof event.type === 'string' ? event.type : '';
+  const sourceType = typeof event.source_type === 'string' ? event.source_type : canonicalType;
+  const isActivity =
+    canonicalType === 'user_message' ||
+    canonicalType === 'message_delta' ||
+    canonicalType === 'tool_call' ||
+    sourceType === 'user.message' ||
+    sourceType === 'assistant.message_delta' ||
+    sourceType === 'tool.execution_start' ||
+    sourceType === 'assistant.turn_start';
+  if (isActivity) {
+    updates.sendErrors = { ...state.sendErrors, [sessionId]: null };
+  }
+  if (Object.keys(updates).length > 0) sessionStore.setState(updates);
+  if (result.sessionTitle) updateSessionLocal(sessionId, { title: result.sessionTitle });
+  if (result.running === true) {
+    updateSessionLocal(sessionId, { status: 'working', isRunning: true, hasUnread: false });
+    const readStates = new Map(sessionStore.getState().readStates);
+    const session = sessionStore.getState().sessions.get(sessionId);
+    if (session && session.hasUnread) readStates.set(sessionId, { session_id: sessionId, is_read: true, host_id: 'local', updated_at: new Date().toISOString() });
+    if (readStates.size !== sessionStore.getState().readStates.size) sessionStore.setState({ readStates });
   }
 }
 
@@ -667,6 +938,13 @@ export const sessionActions = {
   restoreSession: (sessionId: string) => archiveSession(sessionId, false),
   forkSession,
   abortSession,
+  abortRun: abortSession,
+  loadSession,
+  loadSessionMessages,
+  sendMessage,
+  retryLastMessage,
+  loadModels,
+  applyChatEventToSession,
   setSessionPinned,
   setSessionReadState,
   setSessionReadStateLocal,
@@ -743,7 +1021,11 @@ export function initSessionStore(): void {
       case SESSION_EVENTS.archived:
       case SESSION_EVENTS.restored: {
         if (isRecord(event.session)) {
-          upsertSession(event.session);
+          const stored = upsertSession(event.session);
+          if (stored) {
+            const running = stored.isRunning === true || stored.status === 'working' || stored.status === 'loading';
+            setSessionRunning(stored.id, running);
+          }
         } else if (typeof event.session_id === 'string') {
           const patch: Partial<SessionRecordState> = {};
           if (typeof event.title === 'string') patch.title = event.title;
@@ -768,6 +1050,11 @@ export function initSessionStore(): void {
       case SESSION_EVENTS.event:
         handleSessionEventFrame(event);
         break;
+      case 'model_provider_upserted':
+      case 'model_provider_deleted':
+      case 'active_model_changed':
+        void loadModels(true);
+        break;
       default:
         break;
     }
@@ -784,28 +1071,62 @@ function handleSessionEventFrame(event: Record<string, unknown>): void {
   const inner = isRecord(event.event) ? event.event : null;
   if (!inner || typeof inner.type !== 'string') return;
   const data = isRecord(inner.data) ? inner.data : {};
-  switch (inner.type) {
-    case 'session.title_changed': {
-      if (typeof data.title === 'string') updateSessionLocal(sessionId, { title: data.title });
-      break;
-    }
-    case 'session.archived':
-      updateSessionLocal(sessionId, { archivedAt: new Date().toISOString(), pinned: false, hasUnread: false, unread: false });
-      break;
-    case 'session.restored':
-      updateSessionLocal(sessionId, { archivedAt: null });
-      break;
-    case 'session.aborted':
-      updateSessionLocal(sessionId, {
-        isRunning: false,
-        isLoading: false,
-        status: 'interrupted',
-        wasInterrupted: true,
-        interruptionReason: 'Aborted',
-      });
-      break;
-    default:
-      break;
+  const innerType = inner.type;
+  const sourceType = typeof inner.source_type === 'string' ? inner.source_type : innerType;
+
+  if (innerType === 'session.title_changed' || sourceType === 'session.title_changed') {
+    if (typeof data.title === 'string') updateSessionLocal(sessionId, { title: data.title });
+    return;
+  }
+  if (innerType === 'session.archived') {
+    updateSessionLocal(sessionId, { archivedAt: new Date().toISOString(), pinned: false, hasUnread: false, unread: false });
+    return;
+  }
+  if (innerType === 'session.restored') {
+    updateSessionLocal(sessionId, { archivedAt: null });
+    return;
+  }
+  if (innerType === 'session.aborted') {
+    updateSessionLocal(sessionId, {
+      isRunning: false,
+      isLoading: false,
+      status: 'interrupted',
+      wasInterrupted: true,
+      interruptionReason: 'Aborted',
+    });
+    return;
+  }
+
+  const chatEvent: SessionChatEvent = {
+    id: typeof inner.id === 'string' ? inner.id : undefined,
+    type: innerType,
+    source_type: sourceType,
+    kind: typeof inner.kind === 'string' ? inner.kind : undefined,
+    timestamp: typeof inner.timestamp === 'string' ? inner.timestamp : undefined,
+    data,
+  };
+  applyChatEventToSession(sessionId, chatEvent);
+
+  const phase = typeof data.phase === 'string' ? data.phase : undefined;
+  if ((innerType === 'status' && phase === 'idle') || sourceType === 'session.idle') {
+    const interrupted = data.interrupted === true;
+    updateSessionLocal(sessionId, {
+      isRunning: false,
+      isLoading: false,
+      status: interrupted ? 'interrupted' : 'completed',
+      ...(interrupted ? { wasInterrupted: true, interruptionReason: 'Aborted' } : {}),
+    });
+    window.setTimeout(() => {
+      if (sessionStore.getState().messagesLoaded[sessionId]) void loadSessionMessages(sessionId, true);
+    }, 180);
+  } else if (innerType === 'status' && phase === 'aborted') {
+    updateSessionLocal(sessionId, {
+      isRunning: false,
+      isLoading: false,
+      status: 'interrupted',
+      wasInterrupted: true,
+      interruptionReason: 'Aborted',
+    });
   }
 }
 

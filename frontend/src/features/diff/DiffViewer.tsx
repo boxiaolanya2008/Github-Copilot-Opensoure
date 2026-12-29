@@ -1,21 +1,19 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import {
-  buildDiffRowsForFile,
-  diffStats,
-  maxLineNumber,
   type DiffDocumentFile,
   type DiffDocumentManifest,
   type DiffRow,
   type GitChangeMode,
   type InlineReviewComment,
 } from '@shared/domain/git';
+import { onServerEvent } from '@/protocol/client';
 import { DiffFileList } from './DiffFileList';
 import { DiffSurface } from './DiffSurface';
 import {
+  deleteInlineReviewComment,
   getDiffDocumentManifest,
   getDiffDocumentRows,
   getInlineReviewComments,
-  getWorkspaceFileDiff,
   saveInlineReviewComment,
 } from './gitClient';
 
@@ -32,7 +30,7 @@ export interface DiffViewerProps {
 
 type LoadState =
   | { status: 'loading' }
-  | { status: 'error' }
+  | { status: 'error'; message: string }
   | {
       status: 'ready';
       manifest: DiffDocumentManifest;
@@ -44,15 +42,24 @@ type LoadState =
 const SKELETON_ROWS = 12;
 
 function emptyMessageForMode(mode: GitChangeMode): string {
-  if (mode === 'uncommitted') return 'No uncommitted changes.';
-  if (mode === 'conflicts') return 'No changes';
+  if (mode === 'uncommitted' || mode === 'all') return 'No uncommitted changes.';
+  if (mode === 'conflicts') return 'No merge conflicts.';
   return 'No files changed';
 }
 
+function describeError(error: unknown): string {
+  if (error instanceof Error && error.message.trim().length > 0) return error.message;
+  if (typeof error === 'string' && error.trim().length > 0) return error;
+  if (error && typeof error === 'object' && 'message' in error && typeof (error as { message?: unknown }).message === 'string') {
+    return String((error as { message: string }).message);
+  }
+  return "Couldn't load changes.";
+}
+
 export function DiffViewer({
-  workspaceId = 'demo',
+  workspaceId,
   path,
-  mode = 'branch',
+  mode = 'uncommitted',
   commitSha,
   ignoreWhitespace = false,
   wrapLines = false,
@@ -68,61 +75,24 @@ export function DiffViewer({
   }, [path]);
 
   useEffect(() => {
+    if (!workspaceId) return;
     let cancelled = false;
     setState({ status: 'loading' });
 
     const load = async () => {
       try {
         const manifest = await getDiffDocumentManifest(workspaceId, mode, { commitSha, ignoreWhitespace });
-        let documentId = manifest.document_id;
-        let files = manifest.files;
         let rows = manifest.initial_rows?.rows ?? [];
-        const totalRows = manifest.total_rows;
-
-        if (rows.length < totalRows) {
-          const rest = await getDiffDocumentRows(documentId, rows.length, totalRows);
+        if (rows.length < manifest.total_rows) {
+          const rest = await getDiffDocumentRows(manifest.document_id, rows.length, manifest.total_rows);
           rows = rows.concat(rest.rows);
         }
-
-        if (path && !files.some((file) => file.path === path || file.old_path === path)) {
-          const fileDiff = await getWorkspaceFileDiff({ workspace_id: workspaceId, path, mode, include_contents: true });
-          if (fileDiff.error || fileDiff.old_content == null || fileDiff.new_content == null) {
-            throw new Error(fileDiff.error ?? 'File not found in workspace changes.');
-          }
-          const syntheticRows = buildDiffRowsForFile(fileDiff.path, fileDiff.old_content, fileDiff.new_content, {
-            contextLines: 3,
-            startRowIndex: 0,
-          });
-          const stats = diffStats(fileDiff.old_content, fileDiff.new_content);
-          files = [
-            {
-              path: fileDiff.path,
-              status: fileDiff.status,
-              old_path: fileDiff.old_path ?? null,
-              row_start: 0,
-              row_end: syntheticRows.length,
-              additions: stats.additions,
-              deletions: stats.deletions,
-              max_old_line: maxLineNumber(fileDiff.old_content),
-              max_new_line: maxLineNumber(fileDiff.new_content),
-            },
-          ];
-          rows = syntheticRows;
-          documentId = `${manifest.document_id}:${fileDiff.path}`;
-        }
-
         const comments = await getInlineReviewComments(workspaceId).catch(() => []);
         if (cancelled) return;
-        setState({
-          status: 'ready',
-          manifest: { ...manifest, document_id: documentId, files, total_rows: rows.length },
-          files,
-          rows,
-          comments,
-        });
-      } catch {
+        setState({ status: 'ready', manifest, files: manifest.files, rows, comments });
+      } catch (error) {
         if (cancelled) return;
-        setState({ status: 'error' });
+        setState({ status: 'error', message: describeError(error) });
       }
     };
 
@@ -130,10 +100,24 @@ export function DiffViewer({
     return () => {
       cancelled = true;
     };
-  }, [workspaceId, mode, commitSha, ignoreWhitespace, path, reloadToken]);
+  }, [workspaceId, mode, commitSha, ignoreWhitespace, reloadToken]);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    return onServerEvent((event) => {
+      if (event.type !== 'git_status_result' && event.type !== 'workspace_changed') return;
+      const eventWorkspaceId = event.workspace_id ?? event.workspaceId ?? (event.workspace as { id?: unknown } | undefined)?.id;
+      if (eventWorkspaceId === workspaceId) setReloadToken((value) => value + 1);
+    });
+  }, [workspaceId]);
+
+  const refresh = useCallback(() => {
+    setReloadToken((value) => value + 1);
+  }, []);
 
   const handleCommentReply = useCallback(
     async (comment: InlineReviewComment, body: string) => {
+      if (!workspaceId) return;
       try {
         const saved = await saveInlineReviewComment({ workspace_id: workspaceId, parent_id: comment.id, body, author: 'you' });
         if (!saved) return;
@@ -151,6 +135,43 @@ export function DiffViewer({
     [workspaceId],
   );
 
+  const handleCommentResolveToggle = useCallback(
+    async (comment: InlineReviewComment, resolved: boolean) => {
+      if (!workspaceId) return;
+      try {
+        const saved = await saveInlineReviewComment({ workspace_id: workspaceId, id: comment.id, resolved });
+        if (!saved) return;
+        setState((previous) => {
+          if (previous.status !== 'ready') return previous;
+          return {
+            ...previous,
+            comments: previous.comments.map((item) => (item.id === saved.id ? saved : item)),
+          };
+        });
+      } catch {
+        // Resolution state stays unchanged when the backend rejects the update.
+      }
+    },
+    [workspaceId],
+  );
+
+  const handleCommentDelete = useCallback(
+    async (comment: InlineReviewComment) => {
+      if (!workspaceId) return;
+      try {
+        const removed = await deleteInlineReviewComment(workspaceId, comment.id);
+        if (!removed) return;
+        setState((previous) => {
+          if (previous.status !== 'ready') return previous;
+          return { ...previous, comments: previous.comments.filter((item) => item.id !== comment.id) };
+        });
+      } catch {
+        // The comment stays visible when the backend rejects the delete.
+      }
+    },
+    [workspaceId],
+  );
+
   const commentCounts = useMemo(() => {
     const counts = new Map<string, number>();
     if (state.status !== 'ready') return counts;
@@ -161,6 +182,17 @@ export function DiffViewer({
   }, [state]);
 
   const rootClass = ['flex h-full min-h-0 min-w-0 bg-default', className].filter(Boolean).join(' ');
+
+  if (!workspaceId) {
+    return (
+      <div className={rootClass} data-testid="diff-viewer" data-state="no-workspace" style={style}>
+        <div className="m-3 flex flex-1 flex-col items-center justify-center gap-1 rounded-large border border-muted text-muted">
+          <span className="text-body-ui text-default">No workspace selected</span>
+          <span className="text-body-small">Open a local folder to view Git changes.</span>
+        </div>
+      </div>
+    );
+  }
 
   if (state.status === 'loading') {
     return (
@@ -176,13 +208,14 @@ export function DiffViewer({
 
   if (state.status === 'error') {
     return (
-      <div className={rootClass} data-testid="diff-viewer" style={style}>
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted">
-          <span className="text-body-ui">Couldn't load changes.</span>
+      <div className={rootClass} data-testid="diff-viewer" data-state="error" style={style}>
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center text-muted">
+          <span className="text-body-ui text-default">Couldn't load changes.</span>
+          <span className="max-w-md text-body-small">{state.message}</span>
           <button
             type="button"
             className="inline-flex h-7 cursor-pointer items-center rounded-medium border border-default bg-default px-3 text-body-ui text-default hover:bg-muted"
-            onClick={() => setReloadToken((value) => value + 1)}
+            onClick={refresh}
           >
             Retry
           </button>
@@ -193,7 +226,7 @@ export function DiffViewer({
 
   if (state.files.length === 0) {
     return (
-      <div className={rootClass} data-testid="diff-viewer" style={style}>
+      <div className={rootClass} data-testid="diff-viewer" data-state="empty" style={style}>
         <div className="m-3 flex flex-1 items-center justify-center rounded-large border border-muted text-muted">
           <span className="text-body-ui">{emptyMessageForMode(mode)}</span>
         </div>
@@ -202,9 +235,11 @@ export function DiffViewer({
   }
 
   const activePath = path ?? selectedPath ?? state.files[0]?.path ?? null;
+  const { stats } = state.manifest;
+  const summary = `${stats.files_changed} ${stats.files_changed === 1 ? 'file' : 'files'} changed  +${stats.insertions}  -${stats.deletions}`;
 
   return (
-    <div className={rootClass} data-testid="diff-viewer" style={style}>
+    <div className={rootClass} data-testid="diff-viewer" data-state="ready" style={style}>
       {!path && (
         <DiffFileList
           files={state.files}
@@ -214,19 +249,36 @@ export function DiffViewer({
           className="w-64 shrink-0"
         />
       )}
-      <div
-        className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden text-body-small bg-default"
-        id="changes-view.diff-surface"
-      >
-        <DiffSurface
-          files={state.files}
-          rows={state.rows}
-          comments={state.comments}
-          onlyPath={path ?? null}
-          scrollToPath={selectedPath}
-          wrapLines={wrapLines}
-          onCommentReply={handleCommentReply}
-        />
+      <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex h-9 shrink-0 items-center gap-2 border-b border-muted bg-default px-3 text-body-small text-muted">
+          <span className="min-w-0 flex-1 truncate" data-testid="diff-summary">
+            {summary}
+          </span>
+          <button
+            type="button"
+            aria-label="Refresh changes"
+            className="inline-flex h-6 shrink-0 items-center rounded-medium border border-default bg-default px-2 text-body-small text-default hover:bg-muted"
+            onClick={refresh}
+          >
+            Refresh
+          </button>
+        </div>
+        <div
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden text-body-small bg-default"
+          id="changes-view.diff-surface"
+        >
+          <DiffSurface
+            files={state.files}
+            rows={state.rows}
+            comments={state.comments}
+            onlyPath={path ?? null}
+            scrollToPath={selectedPath}
+            wrapLines={wrapLines}
+            onCommentReply={handleCommentReply}
+            onCommentResolveToggle={handleCommentResolveToggle}
+            onCommentDelete={handleCommentDelete}
+          />
+        </div>
       </div>
     </div>
   );

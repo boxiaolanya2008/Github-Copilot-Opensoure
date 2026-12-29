@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
+  NO_MODEL_PROVIDER_MESSAGE,
   SESSION_COLLECTION,
   SESSION_COMMANDS,
   SESSION_EVENTS,
@@ -16,14 +17,18 @@ import {
   type ForkSessionResponse,
   type GetSessionResponse,
   type RenameSessionResponse,
+  type SendMessageResponse,
   type SessionReadState,
   type SessionReadStatesResponse,
   type SessionMessageRecord,
   type SessionMessagesResponse,
+  type SessionModelInfo,
   type SessionRecord,
   type SessionStateResponse,
+  type SessionsModelsResponse,
   type SetSessionReadStateResponse,
   type SetSessionReadStatesResponse,
+  type UpdateSessionResponse,
 } from '../../../shared/src/domain/sessions';
 import {
   getRecord,
@@ -32,6 +37,8 @@ import {
   upsertRecord,
   writeKv,
 } from '../db';
+import { createAgentEngine, type AgentRunStateChange } from '../engine/index';
+import { defaultModelId, readActiveModelId, resolveModelSelection } from '../engine/llmClient';
 import type { CommandRegistry } from '../registry';
 
 interface SessionCommandDeps {
@@ -214,6 +221,95 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     });
   };
 
+  const handleRunStateChange = (change: AgentRunStateChange): void => {
+    const session = loadSession(db, change.sessionId);
+    if (!session) return;
+    const now = new Date().toISOString();
+    const patch: Partial<SessionRecord> = { updatedAt: now };
+    if (change.phase === 'start') {
+      patch.status = 'working';
+      patch.isRunning = true;
+      patch.isLoading = false;
+      patch.wasInterrupted = false;
+      patch.interruptionReason = undefined;
+      patch.hasUnread = false;
+      if (change.modelId) {
+        patch.modelId = change.modelId;
+        patch.model = change.modelId;
+      }
+    } else if (change.phase === 'completed') {
+      patch.status = 'completed';
+      patch.isRunning = false;
+      patch.isLoading = false;
+    } else if (change.phase === 'failed') {
+      patch.status = 'failed';
+      patch.isRunning = false;
+      patch.isLoading = false;
+    } else if (change.phase === 'aborted') {
+      patch.status = 'interrupted';
+      patch.isRunning = false;
+      patch.isLoading = false;
+      patch.wasInterrupted = true;
+      patch.interruptionReason = 'Aborted';
+    }
+    const updated = patchSession(db, session, patch);
+    broadcast({ type: SESSION_EVENTS.updated, session_id: session.id, session: updated });
+  };
+
+  const engine = createAgentEngine({ db, broadcast, onRunStateChange: handleRunStateChange });
+
+  const readText = (params: Record<string, unknown>): string => {
+    const candidate = params.text ?? params.content ?? params.message ?? params.prompt;
+    return typeof candidate === 'string' ? candidate.trim() : '';
+  };
+
+  const readModelParam = (params: Record<string, unknown>): string | undefined => {
+    const candidate = params.model_id ?? params.modelId ?? params.model;
+    return typeof candidate === 'string' && candidate.trim().length > 0 ? candidate.trim() : undefined;
+  };
+
+  const deriveTitleFromText = (text: string): string => {
+    const firstLine = text.trim().split(/\r?\n/)[0].trim();
+    return firstLine.length > 80 ? `${firstLine.slice(0, 79)}…` : firstLine;
+  };
+
+  const copySessionMessages = (sourceId: string, targetId: string): number => {
+    const sourceMessages = loadSessionMessages(db, sourceId);
+    const now = new Date().toISOString();
+    let copied = 0;
+    for (const message of sourceMessages) {
+      const id = `msg_${randomUUID()}`;
+      const clone: SessionMessageRecord = {
+        ...message,
+        id,
+        sessionId: targetId,
+        createdAt: message.createdAt || now,
+      };
+      upsertRecord(db, 'messages', id, clone);
+      copied += 1;
+    }
+    return copied;
+  };
+
+  const modelCatalog = (): { models: SessionModelInfo[]; activeModel: string | null } => {
+    return { models: engine.listModels(), activeModel: readActiveModelId(db) };
+  };
+
+  const clearTrailingErrorMessages = (sessionId: string): void => {
+    const rawMessages = listRecords<Record<string, unknown>>(db, 'messages')
+      .filter((message) => message && message.sessionId === sessionId)
+      .sort((left, right) =>
+        String(left.createdAt ?? '').localeCompare(String(right.createdAt ?? '')) ||
+        String(left.id ?? '').localeCompare(String(right.id ?? '')),
+      );
+    const deleteStatement = db.prepare('DELETE FROM records WHERE collection = ? AND id = ?');
+    for (let index = rawMessages.length - 1; index >= 0; index -= 1) {
+      const message = rawMessages[index];
+      if (message.kind !== 'error' && message.status !== 'error') break;
+      if (typeof message.id === 'string') deleteStatement.run('messages', message.id);
+    }
+  };
+
   const listHandler = (params: Record<string, unknown>): SessionReadStatesResponse & { sessions: SessionRecord[] } => {
     const states = readReadStates(db);
     let sessions = loadSessions(db).map((session) => sessionWithReadState(session, states));
@@ -248,7 +344,7 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     };
   });
 
-  register(SESSION_COMMANDS.createSession, (params): CreateSessionResponse => {
+  const createSessionHandler = (params: Record<string, unknown>): CreateSessionResponse => {
     const now = new Date().toISOString();
     const id = randomUUID();
     const cwd = typeof params.cwd === 'string' ? params.cwd : '';
@@ -261,7 +357,12 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
         : typeof params.workspaceId === 'string'
           ? params.workspaceId
           : undefined;
-    const title = typeof params.title === 'string' && params.title.trim().length > 0 ? params.title.trim() : undefined;
+    const promptText = readText(params);
+    const explicitTitle = typeof params.title === 'string' && params.title.trim().length > 0 ? params.title.trim() : undefined;
+    const title = explicitTitle ?? (promptText ? deriveTitleFromText(promptText) : undefined);
+    const requestedModel = readModelParam(params);
+    const modelId = requestedModel ?? defaultModelId(db) ?? undefined;
+    const attachments = Array.isArray(params.attachments) && params.attachments.length > 0 ? params.attachments : undefined;
 
     const session: SessionRecord = {
       id,
@@ -273,8 +374,7 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
       executionLocation,
       ...(workspaceId ? { workspaceId } : {}),
       ...(typeof params.repository_id === 'string' ? { repositoryId: params.repository_id } : {}),
-      ...(typeof params.model === 'string' ? { model: params.model } : {}),
-      ...(typeof params.model_id === 'string' ? { modelId: params.model_id } : {}),
+      ...(modelId ? { model: modelId, modelId } : {}),
       status: 'idle',
       isRunning: false,
       isLoading: false,
@@ -282,6 +382,7 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
       pinned: false,
       archivedAt: null,
       currentMode: 'interactive',
+      ...(promptText ? { lastMessagePreview: promptText.slice(0, 140) } : {}),
     };
     saveSession(db, session);
 
@@ -299,11 +400,23 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
       ...(requestId ? { request_id: requestId } : {}),
     });
     broadcastSessionEvent(id, 'session.created');
-    return { session_id: id, session };
-  });
 
-  register(SESSION_COMMANDS.deleteSession, (params): DeleteSessionResponse => {
+    if (promptText) {
+      engine.startRun(id, promptText, {
+        ...(modelId ? { modelId } : {}),
+        ...(attachments ? { attachments } : {}),
+        ...(workspaceId ? { workspaceId } : {}),
+      });
+    }
+    return { session_id: id, session: loadSession(db, id) ?? session };
+  };
+
+  register(SESSION_COMMANDS.createSession, createSessionHandler);
+  register(SESSION_COMMANDS.sessionsCreate, createSessionHandler);
+
+  const deleteSessionHandler = (params: Record<string, unknown>): DeleteSessionResponse => {
     const sessionId = readSessionId(params);
+    engine.cancelRun(sessionId);
     const existing = loadSession(db, sessionId);
     if (existing) {
       db.prepare('DELETE FROM records WHERE collection = ? AND id = ?').run(SESSION_COLLECTION, sessionId);
@@ -318,7 +431,10 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     broadcast({ type: SESSION_EVENTS.deleted, session_id: sessionId, deletion_pending: false });
     broadcast({ type: SESSION_EVENTS.deletionSucceeded, session_id: sessionId });
     return { session_id: sessionId, deleted: existing !== null };
-  });
+  };
+
+  register(SESSION_COMMANDS.deleteSession, deleteSessionHandler);
+  register(SESSION_COMMANDS.sessionsDelete, deleteSessionHandler);
 
   register(SESSION_COMMANDS.renameSession, (params): RenameSessionResponse => {
     const sessionId = readSessionId(params);
@@ -398,6 +514,7 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
       parentSessionId: source.parentSessionId ?? source.id,
     };
     saveSession(db, forked);
+    copySessionMessages(source.id, id);
     const requestId = typeof params.request_id === 'string' ? params.request_id : undefined;
     broadcast({
       type: SESSION_EVENTS.created,
@@ -410,8 +527,9 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     return { session_id: id, forked_from_session_id: source.id, session: forked };
   });
 
-  register(SESSION_COMMANDS.abortSession, (params): AbortSessionResponse => {
+  const abortSessionHandler = (params: Record<string, unknown>): AbortSessionResponse => {
     const sessionId = readSessionId(params);
+    const cancelled = engine.cancelRun(sessionId);
     const session = loadSession(db, sessionId);
     if (!session) {
       broadcastSessionEvent(sessionId, 'session.aborted');
@@ -426,9 +544,11 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     });
     broadcast({ type: SESSION_EVENTS.updated, session_id: sessionId, session: updated });
     broadcastSessionEvent(sessionId, 'session.aborted');
-    return { session_id: sessionId, aborted: true };
-  });
+    return { session_id: sessionId, aborted: true, ...(cancelled ? { was_running: true } : {}) } as AbortSessionResponse;
+  };
 
+  register(SESSION_COMMANDS.abortSession, abortSessionHandler);
+  register(SESSION_COMMANDS.sessionsAbort, abortSessionHandler);
 
   const listMessagesHandler = (params: Record<string, unknown>): SessionMessagesResponse => {
     const sessionId = readSessionId(params);
@@ -437,6 +557,117 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
 
   register(SESSION_COMMANDS.listSessionMessages, listMessagesHandler);
   register(SESSION_COMMANDS.getSessionMessages, listMessagesHandler);
+  register(SESSION_COMMANDS.sessionsListMessages, listMessagesHandler);
+  register('list_messages', listMessagesHandler);
+  register('get_session_history', listMessagesHandler);
+
+  const updateSessionHandler = (params: Record<string, unknown>): UpdateSessionResponse => {
+    const sessionId = readSessionId(params);
+    const session = loadSession(db, sessionId);
+    if (!session) throw sessionError(`Session not found: ${sessionId}`, 'session_not_found');
+    const patch: Partial<SessionRecord> = {};
+    if (typeof params.title === 'string' && params.title.trim().length > 0) {
+      patch.title = params.title.trim();
+      patch.promptDerivedTitle = undefined;
+      patch.promptDerivedTitleOrigin = undefined;
+    }
+    const model = readModelParam(params);
+    if (model) {
+      patch.model = model;
+      patch.modelId = model;
+    }
+    const workspaceId =
+      typeof params.workspace_id === 'string'
+        ? params.workspace_id
+        : typeof params.workspaceId === 'string'
+          ? params.workspaceId
+          : undefined;
+    if (workspaceId) patch.workspaceId = workspaceId;
+    if (typeof params.cwd === 'string') patch.cwd = params.cwd;
+    if (typeof params.pinned === 'boolean') patch.pinned = params.pinned;
+    if (typeof params.archived === 'boolean') patch.archivedAt = params.archived ? new Date().toISOString() : null;
+    const updated = patchSession(db, session, patch);
+    broadcast({ type: SESSION_EVENTS.updated, session_id: sessionId, session: updated });
+    if (patch.title) broadcastSessionEvent(sessionId, 'session.title_changed', { title: patch.title });
+    return { session_id: sessionId, session: updated };
+  };
+
+  register(SESSION_COMMANDS.updateSession, updateSessionHandler);
+  register(SESSION_COMMANDS.sessionsUpdate, updateSessionHandler);
+
+  const sendMessageHandler = (params: Record<string, unknown>): SendMessageResponse => {
+    const sessionId = readSessionId(params);
+    const session = loadSession(db, sessionId);
+    if (!session) throw sessionError(`Session not found: ${sessionId}`, 'session_not_found');
+    const text = readText(params);
+    if (!text) throw sessionError('Message text is required', 'invalid_params');
+    const requestedModel = readModelParam(params) ?? session.modelId ?? session.model;
+    let resolved: ReturnType<typeof resolveModelSelection>;
+    try {
+      resolved = resolveModelSelection(db, requestedModel);
+    } catch (error) {
+      throw sessionError(error instanceof Error ? error.message : NO_MODEL_PROVIDER_MESSAGE, 'invalid_model');
+    }
+    if (!resolved) throw sessionError(NO_MODEL_PROVIDER_MESSAGE, 'no_model_provider');
+
+    const workspaceId =
+      typeof params.workspace_id === 'string'
+        ? params.workspace_id
+        : typeof params.workspaceId === 'string'
+          ? params.workspaceId
+          : session.workspaceId;
+    const attachments = Array.isArray(params.attachments) && params.attachments.length > 0 ? params.attachments : undefined;
+    const title =
+      session.title && session.title.trim().length > 0 ? session.title : deriveTitleFromText(text);
+
+    clearTrailingErrorMessages(sessionId);
+    const result = engine.startRun(sessionId, text, {
+      modelId: resolved.modelId,
+      ...(attachments ? { attachments } : {}),
+      ...(workspaceId ? { workspaceId } : {}),
+    });
+    const latest = loadSession(db, sessionId);
+    if (latest) {
+      const needsTitle = !(latest.title && latest.title.trim().length > 0);
+      patchSession(db, latest, {
+        ...(needsTitle ? { title } : {}),
+        model: resolved.modelId,
+        modelId: resolved.modelId,
+        lastMessagePreview: text.slice(0, 140),
+      });
+      if (needsTitle) broadcastSessionEvent(sessionId, 'session.title_changed', { title });
+    }
+    return {
+      session_id: sessionId,
+      run_id: result.runId,
+      user_message_id: result.userMessageId,
+      assistant_message_id: result.assistantMessageId,
+      model_id: resolved.modelId,
+      model: resolved.modelId,
+      status: 'running',
+    };
+  };
+
+  register(SESSION_COMMANDS.sendMessage, sendMessageHandler);
+  register(SESSION_COMMANDS.sessionsSendMessage, sendMessageHandler);
+
+  const modelsHandler = (): SessionsModelsResponse => {
+    const catalog = modelCatalog();
+    return { models: catalog.models, active_model: catalog.activeModel ?? defaultModelId(db) };
+  };
+  register(SESSION_COMMANDS.sessionsModels, modelsHandler);
+  const activeModelHandler = (): { model_id: string | null } => ({
+    model_id: readActiveModelId(db) ?? defaultModelId(db),
+  });
+  register(SESSION_COMMANDS.sessionsActiveModel, activeModelHandler);
+
+  register(SESSION_COMMANDS.sessionsList, (params) => listHandler(params));
+  register(SESSION_COMMANDS.sessionsGet, (params): GetSessionResponse => {
+    const sessionId = readSessionId(params);
+    const session = loadSession(db, sessionId);
+    if (!session) return { session: null };
+    return { session: sessionWithReadState(session, readReadStates(db)) };
+  });
 
   register(SESSION_COMMANDS.getSessionReadStates, (): SessionReadStatesResponse => {
     const sessions = loadSessions(db);

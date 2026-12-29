@@ -12,9 +12,6 @@ import {
 } from './HealthCheckSections';
 import { buildHealthReportText, HEALTH_REPORT_LOG_LINES } from './healthCheckReport';
 
-const LOCAL_PROTOCOL_VERSION = 'ahp/1.0';
-const COPILOTD_PINNED_VERSION = '1.0.42';
-
 export function HealthCheckView() {
   const sessionParam = useMemo(() => {
     if (typeof window === 'undefined') return null;
@@ -63,7 +60,6 @@ export function HealthCheckView() {
     return buildHealthReportText({
       health,
       appState,
-      remote: { localProtocolVersion: LOCAL_PROTOCOL_VERSION, copilotdPinnedVersion: COPILOTD_PINNED_VERSION },
       selectedSession: sessionParam ? { id: sessionParam, session: { id: sessionParam, executionLocation: 'local' }, result: null, error: null, isLoading: false } : null,
       logLines,
     });
@@ -216,11 +212,7 @@ export function HealthCheckView() {
                   isLoading={false}
                 />
               ) : null}
-              <HealthComponentsGrid
-                health={health}
-                appState={appState}
-                remote={{ localProtocolVersion: LOCAL_PROTOCOL_VERSION, copilotdPinnedVersion: COPILOTD_PINNED_VERSION }}
-              />
+              <HealthComponentsGrid health={health} appState={appState} />
             </div>
           ) : null}
           <div className="mx-auto mt-12 flex w-full max-w-2xl flex-col gap-12">

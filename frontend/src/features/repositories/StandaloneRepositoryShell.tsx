@@ -1,25 +1,30 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { RepositorySummary } from '@shared/domain/repositories';
-import { findRepositoryByFullName, findRepositoryBySlug, loadRepositories, useRepositoryStore } from '@/stores/repositoryStore';
+import {
+  findRepositoryByFullName,
+  findRepositoryBySlug,
+  isGithubAuthError,
+  loadRepositories,
+  useRepositoryStore,
+} from '@/stores/repositoryStore';
 import { RepositoryHeader, type RepositoryActiveItem } from './RepositoryHeader';
-import { ErrorState, RepositoryLoading } from './ui';
+import { ErrorState, RepositoryEmptyState, RepositoryLoading, SignInRequiredState } from './ui';
 
 export interface StandaloneRepositoryState {
   loading: boolean;
   error: string | null;
+  signInRequired: boolean;
+  empty: boolean;
   repository?: RepositorySummary;
   retry: () => void;
-}
-
-function pickDefaultRepository(repositories: RepositorySummary[]): RepositorySummary | undefined {
-  return repositories.find((item) => item.fullName.toLowerCase() === 'octocat/hello-world') ?? repositories[0];
 }
 
 export function useStandaloneRepository(repoQuery: string | null): StandaloneRepositoryState {
   const loaded = useRepositoryStore((state) => state.loaded);
   const loading = useRepositoryStore((state) => state.loading);
   const error = useRepositoryStore((state) => state.error);
+  const errorCode = useRepositoryStore((state) => state.errorCode);
   const repositories = useRepositoryStore((state) => state.repositories);
 
   useEffect(() => {
@@ -38,12 +43,14 @@ export function useStandaloneRepository(repoQuery: string | null): StandaloneRep
       repository = repositories.find((item) => item.name.toLowerCase() === query.toLowerCase());
     }
   } else {
-    repository = pickDefaultRepository(repositories);
+    repository = repositories[0];
   }
 
   return {
     loading: !loaded && !error,
     error,
+    signInRequired: !repository && isGithubAuthError(error, errorCode),
+    empty: !repository && !error && loaded && repositories.length === 0,
     repository,
     retry: () => {
       void loadRepositories(true);
@@ -69,6 +76,13 @@ export function StandaloneRepositoryShell({
       </div>
     );
   }
+  if (state.signInRequired) {
+    return (
+      <div className="flex h-full flex-col bg-default">
+        <SignInRequiredState onSignIn={() => navigate('/settings?section=account')} onRetry={state.retry} />
+      </div>
+    );
+  }
   if (state.error) {
     return (
       <div className="flex h-full flex-col bg-default">
@@ -88,6 +102,18 @@ export function StandaloneRepositoryShell({
             </button>
           </div>
         </ErrorState>
+      </div>
+    );
+  }
+  if (state.empty) {
+    return (
+      <div className="flex h-full flex-col bg-default">
+        <RepositoryEmptyState
+          title="No repositories yet"
+          description="Repositories from your connected GitHub account will appear here. Create a repository on GitHub, then refresh."
+          actionLabel="Refresh"
+          onAction={state.retry}
+        />
       </div>
     );
   }

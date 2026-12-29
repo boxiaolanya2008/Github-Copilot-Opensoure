@@ -7,6 +7,7 @@ export const WORKFLOW_RPC = {
   cancelWorkflowRun: 'cancel_workflow_run',
   deleteWorkflowRun: 'delete_workflow_run',
   listWorkflowRuns: 'list_workflow_runs',
+  getWorkflowRun: 'get_workflow_run',
   listWorkflowRunsBatch: 'list_workflow_runs_batch',
   listCloudWorkflows: 'list_cloud_workflows',
   getCloudWorkflow: 'get_cloud_workflow',
@@ -49,6 +50,7 @@ export const WORKFLOW_EVENTS = {
   workflowUpdated: 'workflow_updated',
   workflowDeleted: 'workflow_deleted',
   workflowRunStarted: 'workflow_run_started',
+  workflowRunUpdated: 'workflow_run_updated',
   workflowRunCompleted: 'workflow_run_completed',
   workflowRunDeleted: 'workflow_run_deleted',
   cloudWorkflowCreated: 'cloud_workflow_created',
@@ -115,11 +117,25 @@ export interface WorkflowRepositoryRef {
   name: string;
 }
 
+export type WorkflowStepKind = 'prompt' | 'run_command';
+
+export interface WorkflowStep {
+  id?: string;
+  kind: WorkflowStepKind;
+  title?: string;
+  prompt?: string;
+  command?: string;
+  cwd?: string;
+  timeoutMs?: number;
+}
+
 export interface Workflow {
   id: string;
   name: string;
   description?: string;
   prompt: string;
+  steps?: WorkflowStep[];
+  workspaceId?: string | null;
   repository: WorkflowRepositoryRef | null;
   disabled: boolean;
   triggers: WorkflowTrigger[];
@@ -138,6 +154,31 @@ export interface Workflow {
   lastRunAt?: string | null;
 }
 
+export type WorkflowRunStepStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'skipped' | 'cancelled';
+
+export interface WorkflowStepLog {
+  timestamp: string;
+  level: 'info' | 'error';
+  message: string;
+}
+
+export interface WorkflowRunStep {
+  id: string;
+  kind: WorkflowStepKind;
+  title?: string;
+  prompt?: string;
+  command?: string;
+  cwd?: string;
+  timeoutMs?: number;
+  status: WorkflowRunStepStatus;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  output?: string;
+  error?: string | null;
+  exitCode?: number | null;
+  logs: WorkflowStepLog[];
+}
+
 export interface WorkflowRun {
   id: string;
   workflowId: string;
@@ -153,6 +194,7 @@ export interface WorkflowRun {
   blockedActions?: number;
   improvementsAvailable?: boolean;
   summary?: string;
+  steps?: WorkflowRunStep[];
   updatedAt?: string;
 }
 
@@ -160,7 +202,7 @@ export interface WorkflowGroup {
   id: string;
   name: string;
   description?: string;
-  repository: WorkflowRepositoryRef;
+  repository?: WorkflowRepositoryRef | null;
   memberIds: string[];
   version: number;
   updatedAt: string;
@@ -276,18 +318,6 @@ export interface ProjectTemplate {
   color: string;
   featured?: boolean;
   prompt?: string;
-}
-
-export interface AutomationTemplate {
-  title: string;
-  description: string;
-  values: {
-    name: string;
-    prompt: string;
-    interval: WorkflowInterval['interval'];
-    schedule_day?: number;
-    schedule_hour?: number;
-  };
 }
 
 export interface SoftwareFactory {
@@ -475,65 +505,35 @@ export function normalizeWorkflowName(name: string): string {
   return name.trim();
 }
 
-export const PROJECT_TEMPLATES: ProjectTemplate[] = [
-  { id: 'chief-of-staff', name: 'Chief of staff', description: 'Keep priorities clear and coordinate sessions and projects.', icon: 'Castle', color: 'blue', featured: true, prompt: "I'd like help with a bit of everything." },
-  { id: 'inbox', name: 'Inbox', description: 'Catch me up on the most relevant and recent notifications and messages.', icon: 'Inbox', color: 'blue', prompt: "Catch up on what's new and what needs attention." },
-  { id: 'bug-reporter', name: 'Bug reporter', description: 'Turn rough reports into clear, and reproducible GitHub issues.', icon: 'Bug', color: 'red', prompt: 'Turn rough bug reports into clear, reproducible GitHub issues.' },
-  { id: 'product-demos', name: 'Product demos', description: 'Create engaging feature demos or explanations in short video format.', icon: 'Clapperboard', color: 'green', prompt: 'Create engaging feature demos or explanations in short video format.' },
-  { id: 'kpi-watch', name: 'KPI watch', description: 'Track key metrics and get a concise report.', icon: 'ChartPie', color: 'green', prompt: 'Track key metrics and get a concise report.' },
-  { id: 'epic-builder', name: 'Epic builder', description: 'Plan and coordinate a feature per project from issue to shipped.', icon: 'Route', color: 'violet', prompt: 'Plan and coordinate a feature per project from issue to shipped.' },
-  { id: 'ci-fixer', name: 'CI fixer', description: 'Find real CI failures and prepare focused fixes.', icon: 'Wrench', color: 'red', prompt: 'Find real CI failures and prepare focused fixes.' },
-  { id: 'ci-speedup', name: 'CI speedup', description: 'Reduce CI time without losing validation or coverage.', icon: 'Gauge', color: 'red', prompt: 'Reduce CI time without losing validation or coverage.' },
-  { id: 'test-cleanup', name: 'Test cleanup', description: 'Cut low-value test cost while keeping meaningful coverage.', icon: 'FlaskConical', color: 'red', prompt: 'Cut low-value test cost while keeping meaningful coverage.' },
-  { id: 'flag-retirement', name: 'Flag retirement', description: 'Retire a stable feature flag safely and in stages.', icon: 'Flag', color: 'red', prompt: 'Retire a stable feature flag safely and in stages.' },
-  { id: 'qa', name: 'Q&A', description: 'Get quick answers and keep deeper research organized.', icon: 'MessagesSquare', color: 'neutral', prompt: 'Get quick answers and keep deeper research organized.' },
-];
+export const CLOUD_NOT_CONNECTED_CODE = 'cloud_not_connected';
 
-export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
-  {
-    title: 'Issue triage',
-    description: 'Review the latest GitHub issues and propose priorities and owners.',
-    values: { name: 'Issue triage', prompt: 'Review the latest GitHub issues and propose priorities and owners.', interval: 'daily', schedule_hour: 9 },
-  },
-  {
-    title: 'Changelog draft',
-    description: 'Summarize key merged PRs this week into a release-note draft.',
-    values: { name: 'Changelog draft', prompt: 'Summarize key merged PRs this week into a release-note draft.', interval: 'weekly', schedule_day: 1, schedule_hour: 10 },
-  },
-  {
-    title: 'Repo audit',
-    description: 'Audit open PRs and identify blockers or risky changes.',
-    values: { name: 'Repo audit', prompt: 'Audit open PRs and identify blockers or risky changes.', interval: 'manual' },
-  },
-  {
-    title: 'Telemetry review',
-    description: 'Review a PR for user-facing changes and suggest required telemetry events and properties.',
-    values: {
-      name: 'Telemetry review',
-      prompt:
-        'Review the current PR diff for user-facing product changes. Identify whether telemetry is required for new or changed feature usage, feature states, settings enablement, staff/non-staff analysis, unique-user analysis, and user-visible failure states. If telemetry is needed, draft concrete event names, safe low-cardinality properties, restricted properties for sensitive diagnostics, and the frontend or backend owner for each event. If telemetry is not needed, explain why.',
-      interval: 'manual',
-    },
-  },
-  {
-    title: 'Performance improvements',
-    description: 'Identify 10 performance improvements, then open a PR for the highest-impact, lowest-effort one.',
-    values: {
-      name: 'Performance improvements',
-      prompt: 'Identify 10 performance improvements, then open a PR for the highest-impact, lowest-effort one.',
-      interval: 'weekly',
-      schedule_day: 3,
-      schedule_hour: 9,
-    },
-  },
-  {
-    title: 'Accessibility audit',
-    description: 'Review PRs merged yesterday and summarize any accessibility issues.',
-    values: { name: 'Accessibility audit', prompt: 'Review PRs merged yesterday and summarize any accessibility issues.', interval: 'daily', schedule_hour: 8 },
-  },
-  {
-    title: 'Cost tips',
-    description: 'Get personalized tips to reduce token usage and cost.',
-    values: { name: 'Cost tips', prompt: '/chronicle cost-tips', interval: 'weekly', schedule_day: 1, schedule_hour: 9 },
-  },
-];
+export const CLOUD_NOT_CONNECTED_MESSAGE =
+  "Not connected. This local build doesn't have access to the GitHub Cloud API, so cloud automations, cloud projects, software factories, takeoff and dreaming are unavailable.";
+
+export const WORKFLOW_STEP_KIND_LABELS: Record<WorkflowStepKind, string> = {
+  prompt: 'Prompt',
+  run_command: 'Run command',
+};
+
+export const WORKFLOW_RUN_STEP_STATUS_LABELS: Record<WorkflowRunStepStatus, string> = {
+  pending: 'Pending',
+  running: 'Running',
+  succeeded: 'Succeeded',
+  failed: 'Failed',
+  skipped: 'Skipped',
+  cancelled: 'Cancelled',
+};
+
+export function workflowStepKindLabel(kind: WorkflowStepKind): string {
+  return WORKFLOW_STEP_KIND_LABELS[kind] ?? 'Prompt';
+}
+
+export function workflowRunStepStatusLabel(status: WorkflowRunStepStatus): string {
+  return WORKFLOW_RUN_STEP_STATUS_LABELS[status] ?? 'Pending';
+}
+
+export function effectiveWorkflowSteps(workflow: Pick<Workflow, 'prompt' | 'steps'>): WorkflowStep[] {
+  if (Array.isArray(workflow.steps) && workflow.steps.length > 0) return workflow.steps;
+  const prompt = workflow.prompt.trim();
+  return prompt ? [{ kind: 'prompt', prompt: workflow.prompt }] : [];
+}

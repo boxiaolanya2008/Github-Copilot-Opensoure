@@ -39,29 +39,6 @@ export interface SecurityView {
   widgetName: string;
 }
 
-export interface SecurityAlertStreamResult {
-  target: SecurityTarget;
-  data: SecurityAlertEntries | null;
-  error?: string;
-  loading?: boolean;
-}
-
-export interface SecurityAlertEntries {
-  entries?: SecurityAlertStreamEntry[];
-  hasNextPage?: boolean;
-  endCursor?: string;
-  truncated?: boolean;
-  [key: string]: unknown;
-}
-
-export interface SecurityAlertStreamEntry {
-  source: SecurityAlertSource;
-  alerts: SecurityAlert[];
-  error?: string;
-  truncated?: boolean;
-  hasNextPage?: boolean;
-}
-
 export const SECURITY_VIEW_TITLE = 'Security';
 export const SECURITY_VIEW_LABEL = 'Security views';
 export const SECURITY_WIDGET_NAME = 'Security alerts';

@@ -15,3 +15,18 @@ export type { TruncatedPathProps } from './TruncatedPath';
 export { tokenizeLines } from './highlight';
 export type { SyntaxToken, SyntaxTokenType } from './highlight';
 export { renderMarkdownToHtml } from './renderMarkdown';
+export {
+  listWorkspaceFiles,
+  readWorkspaceFile,
+  writeWorkspaceFile,
+  pickWorkspaceDirectory,
+  openWorkspaceFolder,
+  errorMessage as workspaceFileErrorMessage,
+} from './workspaceFiles';
+export { useWorkspaceFile } from './useWorkspaceFile';
+export type {
+  UseWorkspaceFileOptions,
+  UseWorkspaceFileResult,
+  LoadedWorkspaceFile,
+  FileSaveStatus,
+} from './useWorkspaceFile';

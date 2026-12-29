@@ -1,18 +1,23 @@
-import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { CommandContext, CommandRegistry } from '../registry';
+import { getGithubClient, type GithubClient, type GithubRequestOptions } from '../github/client';
+import { GITHUB_SIGN_IN_REQUIRED_MESSAGE, GithubApiError, normalizeGithubHost } from '../../../shared/src/domain/github';
 import {
   REPOSITORY_COMMANDS,
   type RepositoryActivityWeek,
+  type RepositoryAddResult,
+  type RepositoryCodeBase,
+  type RepositoryCodeResult,
   type RepositoryCommit,
   type RepositoryCommitDetail,
   type RepositoryCommitFile,
+  type RepositoryCommitMetadataEntry,
   type RepositoryCommitMetadataResult,
-  type RepositoryContributor,
   type RepositoryCoauthor,
-  type RepositoryCodeResult,
-  type RepositoryCreateInput,
+  type RepositoryContributor,
+  type RepositoryDeploymentItem,
   type RepositoryDirectoryResult,
+  type RepositoryFileContentResult,
   type RepositoryFileEntry,
   type RepositoryFileLastCommit,
   type RepositoryFileResult,
@@ -20,61 +25,62 @@ import {
   type RepositoryLatestCommit,
   type RepositoryListResult,
   type RepositoryMetadata,
+  type RepositoryRelease,
+  type RepositorySearchResponse,
+  type RepositoryStarResult,
+  type RepositorySubscription,
+  type RepositorySubscriptionResult,
   type RepositorySummary,
+  type RepositoryTreeEntry,
+  type RepositoryTreeResult,
+  type RepositoryVisibility,
 } from '../../../shared/src/domain/repositories';
-
-const COLLECTION = 'repositories';
-const GITHUB = 'https://github.com';
-const DEFAULT_BRANCH = 'main';
-const DAY_SECONDS = 86400;
-const WEEK_SECONDS = 7 * DAY_SECONDS;
-
-interface StoredFile {
-  path: string;
-  content: string;
-  encoding?: 'utf8' | 'base64';
-  mediaType?: string;
-}
-
-interface StoredChange {
-  path: string;
-  oldPath?: string;
-  status: RepositoryCommitFile['status'];
-  additions: number;
-  deletions: number;
-  patch: string;
-}
-
-interface StoredCommit {
-  sha: string;
-  message: string;
-  committedAt: string;
-  authorName: string;
-  authorLogin: string;
-  authorAvatarUrl: string;
-  coauthors?: RepositoryCoauthor[];
-  parentShas: string[];
-  pullRequestNumber?: number | null;
-  pullRequestBaseRef?: string | null;
-  signature?: { state: string } | null;
-  changes: StoredChange[];
-}
-
-interface StoredRepository {
-  summary: RepositorySummary;
-  homepageUrl: string | null;
-  topics: string[];
-  license: { name: string; spdxId: string | null } | null;
-  release: RepositoryMetadata['release'];
-  releaseCount: number;
-  files: StoredFile[];
-  commits: StoredCommit[];
-  branches: string[];
-  languages: RepositoryLanguage[];
-}
 
 type Params = Record<string, unknown>;
 type Handler = (params: Params, ctx: CommandContext) => unknown;
+type Json = Record<string, unknown>;
+
+const REPOSITORIES_COLLECTION = 'repositories';
+const DAY_SECONDS = 86400;
+const WEEK_SECONDS = 7 * DAY_SECONDS;
+const COMMITS_PER_PAGE = 20;
+const MAX_BRANCH_PAGES = 3;
+const ENTRY_CONCURRENCY = 6;
+
+const LANGUAGE_COLORS: Record<string, string> = {
+  TypeScript: '#3178c6',
+  JavaScript: '#f1e05a',
+  CSS: '#663399',
+  HTML: '#e34c26',
+  Markdown: '#083fa1',
+  JSON: '#292929',
+  Shell: '#89e051',
+  Python: '#3572A5',
+  Go: '#00ADD8',
+  Rust: '#dea584',
+  Java: '#b07219',
+  Ruby: '#701516',
+  C: '#555555',
+  'C++': '#f34b7d',
+  'C#': '#178600',
+  PHP: '#4F5D95',
+  Swift: '#F05138',
+  Kotlin: '#A97BFF',
+  Vue: '#41b883',
+  SCSS: '#c6538c',
+  MDX: '#fcb32c',
+};
+
+const IMAGE_MEDIA_TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  bmp: 'image/bmp',
+  ico: 'image/x-icon',
+  avif: 'image/avif',
+};
 
 function repoError(message: string, code = 'bad_request'): Error & { code: string } {
   const error = new Error(message) as Error & { code: string };
@@ -82,88 +88,40 @@ function repoError(message: string, code = 'bad_request'): Error & { code: strin
   return error;
 }
 
-function summaryFromRecord(record: Record<string, unknown>): RepositorySummary {
-  const owner = String(record.owner ?? record.githubOwner ?? '');
-  const name = String(record.name ?? record.githubRepo ?? '');
-  const fullName = typeof record.fullName === 'string' && record.fullName ? record.fullName : `${owner}/${name}`;
-  const updatedAt = typeof record.updatedAt === 'string' ? record.updatedAt : new Date().toISOString();
-  return {
-    id: typeof record.id === 'string' && record.id ? record.id : fullName,
-    name,
-    owner,
-    fullName,
-    description: typeof record.description === 'string' ? record.description : null,
-    defaultBranch: typeof record.defaultBranch === 'string' && record.defaultBranch ? record.defaultBranch : DEFAULT_BRANCH,
-    isPrivate: record.isPrivate === true || record.visibility === 'private' || record.private === true,
-    isArchived: record.isArchived === true || record.archived === true,
-    archivedAt: typeof record.archivedAt === 'string' ? record.archivedAt : null,
-    htmlUrl: typeof record.htmlUrl === 'string' && record.htmlUrl ? record.htmlUrl : `${GITHUB}/${fullName}`,
-    githubAccountId:
-      typeof record.githubAccountId === 'string'
-        ? record.githubAccountId
-        : typeof record.accountId === 'string'
-          ? record.accountId
-          : undefined,
-    githubHost: typeof record.githubHost === 'string' ? record.githubHost : 'github.com',
-    language: typeof record.language === 'string' ? record.language : null,
-    stars: typeof record.stars === 'number' ? record.stars : 0,
-    forks: typeof record.forks === 'number' ? record.forks : 0,
-    watching: typeof record.watching === 'number' ? record.watching : 0,
-    viewerHasStarred: record.viewerHasStarred === true,
-    viewerSubscription:
-      record.viewerSubscription === 'subscribed' || record.viewerSubscription === 'ignored' ? record.viewerSubscription : 'unsubscribed',
-    createdAt: typeof record.createdAt === 'string' ? record.createdAt : updatedAt,
-    updatedAt,
-  };
+function asRecord(value: unknown): Json | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : null;
 }
 
-function wrapLegacy(record: Record<string, unknown>): StoredRepository {
-  const summary = summaryFromRecord(record);
-  const now = summary.updatedAt;
-  const sha = makeSha(`${summary.fullName}:initial`);
-  return {
-    summary,
-    homepageUrl: null,
-    topics: [],
-    license: null,
-    release: null,
-    releaseCount: 0,
-    files: [{ path: 'README.md', content: `# ${summary.name}\n\n${summary.description ?? ''}\n` }],
-    commits: [
-      {
-        sha,
-        message: 'Initial commit',
-        committedAt: now,
-        authorName: summary.owner,
-        authorLogin: summary.owner,
-        authorAvatarUrl: '',
-        parentShas: [],
-        changes: [{ path: 'README.md', status: 'added', additions: 1, deletions: 0, patch: `+# ${summary.name}` }],
-      },
-    ],
-    branches: [summary.defaultBranch],
-    languages: [],
-  };
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
 
-function readAll(db: DatabaseSync): StoredRepository[] {
-  const rows = db
-    .prepare(`SELECT data FROM records WHERE collection = ? ORDER BY updated_at ASC`)
-    .all(COLLECTION) as Array<{ data: string }>;
-  return rows.map((row) => {
-    const parsed = JSON.parse(row.data) as Record<string, unknown>;
-    if (parsed && typeof parsed === 'object' && parsed.summary && typeof parsed.summary === 'object') {
-      return parsed as unknown as StoredRepository;
-    }
-    return wrapLegacy(parsed);
-  });
+function asNumber(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
-function writeRepository(db: DatabaseSync, repo: StoredRepository): void {
-  db.prepare(
-    `INSERT INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
-  ).run(COLLECTION, repo.summary.id, JSON.stringify(repo), new Date().toISOString());
+function firstString(...values: unknown[]): string | undefined {
+  for (const value of values) {
+    const text = asString(value)?.trim();
+    if (text) return text;
+  }
+  return undefined;
+}
+
+function arrayOf<T = unknown>(value: unknown): T[] {
+  return Array.isArray(value) ? (value as T[]) : [];
+}
+
+function enc(segment: string): string {
+  return encodeURIComponent(segment);
+}
+
+function encodePath(path: string): string {
+  return path
+    .split('/')
+    .filter(Boolean)
+    .map(encodeURIComponent)
+    .join('/');
 }
 
 function normalizePath(value: unknown): string {
@@ -173,969 +131,1063 @@ function normalizePath(value: unknown): string {
 }
 
 function normalizeSha(value: unknown): string {
-  return String(value ?? '').trim().toLowerCase();
+  return String(value ?? '')
+    .trim()
+    .toLowerCase();
 }
 
 function isSha(value: string): boolean {
-  return /^[0-9a-f]{7,64}$/.test(value);
+  return /^[0-9a-f]{7,40}$/.test(value);
 }
 
-function makeSha(seed: string): string {
-  return createHash('sha1').update(seed).digest('hex');
+function contentsPath(owner: string, repo: string, path: string): string {
+  const encoded = encodePath(path);
+  return `/repos/${enc(owner)}/${enc(repo)}/contents${encoded ? `/${encoded}` : ''}`;
 }
 
-function findRepository(all: StoredRepository[], params: Params): StoredRepository | undefined {
-  const id = typeof params.repository_id === 'string' ? params.repository_id.toLowerCase() : '';
-  if (id) {
-    const byId = all.find((repo) => repo.summary.id.toLowerCase() === id || repo.summary.fullName.toLowerCase() === id);
-    if (byId) return byId;
+function mediaTypeForPath(path: string): string | null {
+  const base = path.toLowerCase().split('/').pop() ?? '';
+  const dot = base.lastIndexOf('.');
+  if (dot < 0) return null;
+  return IMAGE_MEDIA_TYPES[base.slice(dot + 1)] ?? null;
+}
+
+function isBinaryBuffer(buffer: Buffer): boolean {
+  const limit = Math.min(buffer.length, 8000);
+  for (let index = 0; index < limit; index += 1) {
+    if (buffer[index] === 0) return true;
   }
-  const owner = String(params.github_owner ?? params.owner ?? '').toLowerCase();
-  const repo = String(params.github_repo ?? params.repo ?? '').toLowerCase();
-  if (!owner || !repo) return undefined;
-  return all.find((item) => item.summary.owner.toLowerCase() === owner && item.summary.name.toLowerCase() === repo);
+  return false;
 }
 
-function requireRepository(db: DatabaseSync, params: Params): StoredRepository {
-  const repo = findRepository(readAll(db), params);
-  if (!repo) throw repoError('Repository not found', 'not_found');
-  return repo;
+async function mapLimit<T, R>(items: T[], limit: number, loader: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor;
+      cursor += 1;
+      results[index] = await loader(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
 }
 
-function changeMatchesPath(changePath: string, path: string): boolean {
-  if (!path) return true;
-  return changePath === path || changePath.startsWith(`${path}/`);
+function parseLinks(headers: Record<string, string>): Map<string, string> {
+  const links = new Map<string, string>();
+  const header = headers.link;
+  if (!header) return links;
+  for (const part of header.split(',')) {
+    const match = /<([^>]+)>\s*;\s*rel="([^"]+)"/.exec(part);
+    if (match) links.set(match[2], match[1]);
+  }
+  return links;
 }
 
-function commitsForPath(repo: StoredRepository, path: string): StoredCommit[] {
-  if (!path) return repo.commits;
-  return repo.commits.filter((commit) => commit.changes.some((change) => changeMatchesPath(change.path, path)));
+function linkLastPage(headers: Record<string, string>): number | null {
+  const last = parseLinks(headers).get('last');
+  if (!last) return null;
+  try {
+    const page = Number(new URL(last).searchParams.get('page'));
+    return Number.isFinite(page) && page > 0 ? page : null;
+  } catch {
+    return null;
+  }
+}
+
+function hasNextLink(headers: Record<string, string>): boolean {
+  return parseLinks(headers).has('next');
+}
+
+function parseTarget(params: Params): { owner: string; repo: string } {
+  const owner = firstString(params.github_owner, params.owner, params.owner_login);
+  const repo = firstString(params.github_repo, params.repo, params.repo_name);
+  if (owner && repo) return { owner, repo: repo.replace(/\.git$/i, '') };
+  const combined = firstString(params.repository_id, params.full_name, params.fullName, params.repository, params.repo_full_name);
+  if (combined && combined.includes('/')) {
+    const [combinedOwner, combinedRepo] = combined.split('/');
+    if (combinedOwner && combinedRepo) return { owner: combinedOwner, repo: combinedRepo.replace(/\.git$/i, '') };
+  }
+  throw repoError('Repository owner and name are required.', 'bad_request');
+}
+
+function accountHost(db: DatabaseSync): string {
+  const account = getGithubClient({ db }).getActiveAccount();
+  return normalizeGithubHost(account?.host ?? 'github.com');
+}
+
+function mapRepository(raw: Json, host: string): RepositorySummary {
+  const ownerRecord = asRecord(raw.owner);
+  const fullName = firstString(raw.full_name, raw.fullName) ?? '';
+  const [fullOwner, fullRepo] = fullName.split('/');
+  const owner = firstString(ownerRecord?.login, raw.owner, fullOwner) ?? '';
+  const name = firstString(raw.name, fullRepo) ?? '';
+  const resolvedFullName = fullName || `${owner}/${name}`;
+  const updatedAt = firstString(raw.updated_at, raw.pushed_at) ?? new Date().toISOString();
+  return {
+    id: resolvedFullName,
+    name,
+    owner,
+    fullName: resolvedFullName,
+    description: asString(raw.description) ?? null,
+    defaultBranch: firstString(raw.default_branch) ?? 'main',
+    isPrivate: raw.private === true,
+    isArchived: raw.archived === true,
+    archivedAt: null,
+    htmlUrl: firstString(raw.html_url) ?? `https://${host}/${resolvedFullName}`,
+    githubHost: host,
+    language: asString(raw.language) ?? null,
+    stars: asNumber(raw.stargazers_count),
+    forks: asNumber(raw.forks_count),
+    watching: asNumber(raw.subscribers_count, asNumber(raw.watchers_count)),
+    viewerHasStarred: false,
+    viewerSubscription: 'unsubscribed',
+    createdAt: firstString(raw.created_at) ?? updatedAt,
+    updatedAt,
+  };
 }
 
 function stripPullRequestSuffix(message: string): string {
-  return message.replace(/\s*\(#\d+\)\s*$/, '');
+  return message.replace(/\s*\(#\d+\)\s*$/, '').trimEnd();
 }
 
-function toLastCommit(commit: StoredCommit): RepositoryFileLastCommit {
+function pullRequestNumberFromMessage(message: string): number | null {
+  const match = /\(#(\d+)\)\s*$/m.exec(message.split('\n')[0] ?? message);
+  return match ? Number(match[1]) : null;
+}
+
+function parseCoauthors(message: string): RepositoryCoauthor[] {
+  const coauthors: RepositoryCoauthor[] = [];
+  for (const match of message.matchAll(/^Co-authored-by:\s*(.+?)\s*<[^>\n]*>\s*$/gim)) {
+    const name = match[1]?.trim();
+    if (name) coauthors.push({ name, avatarUrl: null, user: null });
+  }
+  return coauthors;
+}
+
+function commitMessageOf(raw: Json): string {
+  const commit = asRecord(raw.commit) ?? {};
+  return asString(commit.message) ?? '';
+}
+
+function commitDateOf(raw: Json): string {
+  const commit = asRecord(raw.commit) ?? {};
+  const committer = asRecord(commit.committer);
+  const author = asRecord(commit.author);
+  return firstString(committer?.date, author?.date) ?? new Date().toISOString();
+}
+
+function commitAuthorNameOf(raw: Json): string | null {
+  const commit = asRecord(raw.commit) ?? {};
+  const author = asRecord(commit.author);
+  return firstString(author?.name) ?? null;
+}
+
+function commitAuthorLoginOf(raw: Json): string | null {
+  const author = asRecord(raw.author);
+  return firstString(author?.login) ?? null;
+}
+
+function commitAuthorAvatarOf(raw: Json): string | null {
+  const author = asRecord(raw.author);
+  return firstString(author?.avatar_url) ?? null;
+}
+
+function commitSignatureOf(raw: Json): { state: string } | null {
+  const commit = asRecord(raw.commit) ?? {};
+  const verification = asRecord(commit.verification);
+  if (!verification) return null;
+  if (verification.verified === true) return { state: 'VALID' };
+  const reason = firstString(verification.reason);
+  return reason ? { state: reason.toUpperCase() } : null;
+}
+
+function toRepositoryCommit(raw: Json): RepositoryCommit {
+  const message = commitMessageOf(raw);
   return {
-    message: stripPullRequestSuffix(commit.message.split('\n')[0] ?? commit.message),
-    committedAt: commit.committedAt,
-    pullRequestNumber: commit.pullRequestNumber ?? null,
+    sha: asString(raw.sha) ?? '',
+    message,
+    committedAt: commitDateOf(raw),
+    author: {
+      name: commitAuthorNameOf(raw),
+      avatarUrl: commitAuthorAvatarOf(raw),
+      user: commitAuthorLoginOf(raw) ? { login: commitAuthorLoginOf(raw) as string } : null,
+    },
+    coauthors: parseCoauthors(message),
+    pullRequestNumber: pullRequestNumberFromMessage(message),
+    signature: commitSignatureOf(raw),
   };
 }
 
-function toLatestCommit(repo: StoredRepository, path: string): RepositoryLatestCommit | null {
-  const commits = commitsForPath(repo, path);
-  const head = commits[0];
-  if (!head) return null;
+function toLastCommit(raw: Json): RepositoryFileLastCommit {
+  const message = commitMessageOf(raw);
+  const title = stripPullRequestSuffix(message.split('\n')[0] ?? message);
   return {
-    sha: head.sha,
-    message: stripPullRequestSuffix(head.message.split('\n')[0] ?? head.message),
-    committedAt: head.committedAt,
-    authorName: head.authorName,
-    authorLogin: head.authorLogin,
-    authorAvatarUrl: head.authorAvatarUrl,
-    coauthors: head.coauthors,
-    pullRequestNumber: head.pullRequestNumber ?? null,
-    commitCount: commits.length,
+    message: title,
+    committedAt: commitDateOf(raw),
+    pullRequestNumber: pullRequestNumberFromMessage(message),
   };
 }
 
-function resolveReference(repo: StoredRepository, params: Params): { reference: string; commitSha: string | null } {
-  const requestedRef = typeof params.ref_name === 'string' ? params.ref_name.trim() : '';
+function toLatestCommit(raw: Json, commitCount: number): RepositoryLatestCommit {
+  const message = commitMessageOf(raw);
+  return {
+    sha: asString(raw.sha) ?? '',
+    message: stripPullRequestSuffix(message.split('\n')[0] ?? message),
+    committedAt: commitDateOf(raw),
+    authorName: commitAuthorNameOf(raw),
+    authorLogin: commitAuthorLoginOf(raw),
+    authorAvatarUrl: commitAuthorAvatarOf(raw),
+    coauthors: parseCoauthors(message),
+    pullRequestNumber: pullRequestNumberFromMessage(message),
+    commitCount,
+  };
+}
+
+function normalizeCommitFileStatus(value: unknown): RepositoryCommitFile['status'] {
+  switch (value) {
+    case 'added':
+      return 'added';
+    case 'removed':
+    case 'deleted':
+      return 'deleted';
+    case 'renamed':
+      return 'renamed';
+    case 'copied':
+      return 'copied';
+    default:
+      return 'modified';
+  }
+}
+
+function toCommitDetail(raw: Json): RepositoryCommitDetail {
+  const message = commitMessageOf(raw);
+  const files: RepositoryCommitFile[] = arrayOf<Json>(raw.files).map((file) => ({
+    path: asString(file.filename) ?? asString(file.previous_filename) ?? '',
+    oldPath: asString(file.previous_filename),
+    status: normalizeCommitFileStatus(file.status),
+    additions: asNumber(file.additions),
+    deletions: asNumber(file.deletions),
+    patch: typeof file.patch === 'string' ? file.patch : '',
+  }));
+  const stats = asRecord(raw.stats) ?? {};
+  const parents = arrayOf<Json>(raw.parents)
+    .map((parent) => asString(parent.sha))
+    .filter((sha): sha is string => Boolean(sha));
+  return {
+    sha: asString(raw.sha) ?? '',
+    message,
+    committedAt: commitDateOf(raw),
+    authorName: commitAuthorNameOf(raw),
+    authorLogin: commitAuthorLoginOf(raw),
+    authorAvatarUrl: commitAuthorAvatarOf(raw),
+    coauthors: parseCoauthors(message),
+    parentCount: parents.length,
+    parentShas: parents,
+    pullRequestNumber: pullRequestNumberFromMessage(message),
+    pullRequestBaseRef: null,
+    signature: commitSignatureOf(raw),
+    files,
+    stats: {
+      insertions: asNumber(stats.insertions, files.reduce((sum, file) => sum + file.additions, 0)),
+      deletions: asNumber(stats.deletions, files.reduce((sum, file) => sum + file.deletions, 0)),
+    },
+  };
+}
+
+interface RevisionResolution {
+  defaultBranch: string;
+  reference: string;
+  commitSha: string | null;
+  repositoryUrl: string;
+  meta: Json;
+  empty: boolean;
+}
+
+async function fetchRepoMeta(api: GithubClient, owner: string, repo: string): Promise<Json> {
+  const response = await api.request<Json>({ path: `/repos/${enc(owner)}/${enc(repo)}` });
+  return asRecord(response.data) ?? {};
+}
+
+function isRepoEmptyError(error: unknown): boolean {
+  if (!(error instanceof GithubApiError)) return false;
+  if (error.status === 409) return true;
+  return /repository is empty|git repository is empty/i.test(error.message);
+}
+
+async function resolveRevision(api: GithubClient, owner: string, repo: string, params: Params): Promise<RevisionResolution> {
+  const meta = await fetchRepoMeta(api, owner, repo);
+  const defaultBranch = firstString(meta.default_branch) ?? 'main';
+  const repositoryUrl = firstString(meta.html_url) ?? `https://github.com/${owner}/${repo}`;
   const requestedSha = normalizeSha(params.commit_sha);
-  const branchNames = new Set([repo.summary.defaultBranch, ...repo.branches]);
-  if (requestedSha) {
-    const commit = repo.commits.find((item) => item.sha.startsWith(requestedSha));
-    if (!commit) throw repoError('This commit does not exist in the repository.', 'not_found');
-    return { reference: requestedRef || commit.sha, commitSha: commit.sha };
-  }
-  if (!requestedRef || requestedRef === 'HEAD') {
-    return { reference: repo.summary.defaultBranch, commitSha: repo.commits[0]?.sha ?? null };
-  }
-  if (branchNames.has(requestedRef)) {
-    return { reference: requestedRef, commitSha: repo.commits[0]?.sha ?? null };
-  }
-  if (isSha(requestedRef)) {
-    const commit = repo.commits.find((item) => item.sha.startsWith(requestedRef));
-    if (commit) return { reference: commit.sha, commitSha: commit.sha };
-  }
-  throw repoError('This branch does not exist in the repository.', 'not_found');
-}
+  const requestedRef = firstString(params.ref_name, params.reference, params.ref, params.branch);
+  let reference = defaultBranch;
+  let commitSha: string | null = null;
 
-function findFile(repo: StoredRepository, path: string): StoredFile | undefined {
-  return repo.files.find((file) => file.path === path);
-}
+  if (requestedSha && isSha(requestedSha)) {
+    reference = requestedSha;
+    commitSha = requestedSha;
+  } else if (requestedRef && requestedRef !== 'HEAD') {
+    reference = requestedRef;
+  }
 
-function isDirectory(repo: StoredRepository, path: string): boolean {
-  if (!path) return true;
-  const prefix = `${path}/`;
-  return repo.files.some((file) => file.path.startsWith(prefix));
-}
+  if (commitSha) {
+    return { defaultBranch, reference, commitSha, repositoryUrl, meta, empty: false };
+  }
 
-function buildEntries(repo: StoredRepository, path: string): RepositoryFileEntry[] {
-  const prefix = path ? `${path}/` : '';
-  const directories = new Map<string, string>();
-  const files = new Map<string, StoredFile>();
-  for (const file of repo.files) {
-    if (!file.path.startsWith(prefix)) continue;
-    const rest = file.path.slice(prefix.length);
-    if (!rest) continue;
-    const slash = rest.indexOf('/');
-    if (slash >= 0) {
-      const dirName = rest.slice(0, slash);
-      directories.set(dirName, prefix + dirName);
-    } else {
-      files.set(rest, file);
+  try {
+    const commit = await api.request<Json>({
+      path: `/repos/${enc(owner)}/${enc(repo)}/commits/${encodeURIComponent(reference)}`,
+      query: { per_page: 1 },
+    });
+    const sha = asString(asRecord(commit.data)?.sha) ?? null;
+    if (!sha) return { defaultBranch, reference, commitSha: null, repositoryUrl, meta, empty: true };
+    return { defaultBranch, reference, commitSha: sha, repositoryUrl, meta, empty: false };
+  } catch (error) {
+    if (isRepoEmptyError(error)) {
+      return { defaultBranch, reference, commitSha: null, repositoryUrl, meta, empty: true };
     }
+    if (error instanceof GithubApiError && (error.status === 404 || error.status === 422)) {
+      if (!requestedRef && meta.size === 0) {
+        return { defaultBranch, reference, commitSha: null, repositoryUrl, meta, empty: true };
+      }
+      if (requestedSha) throw repoError('This commit does not exist in the repository.', 'not_found');
+      throw repoError('This branch does not exist in the repository.', 'not_found');
+    }
+    throw error;
   }
-  const build = (name: string, entryPath: string, kind: RepositoryFileEntry['kind'], size: number | null): RepositoryFileEntry => {
-    const commits = commitsForPath(repo, entryPath);
-    const head = commits[0];
+}
+
+async function fetchCommitsPage(
+  api: GithubClient,
+  owner: string,
+  repo: string,
+  options: { sha?: string; path?: string; page?: number; perPage?: number },
+): Promise<{ response: Awaited<ReturnType<GithubClient['request']>>; data: Json[] }> {
+  const query: GithubRequestOptions['query'] = {
+    sha: options.sha,
+    path: options.path,
+    per_page: options.perPage ?? 1,
+    page: options.page,
+  };
+  const response = await api.request<Json[]>({
+    path: `/repos/${enc(owner)}/${enc(repo)}/commits`,
+    query,
+  });
+  return { response, data: arrayOf<Json>(response.data) };
+}
+
+async function fetchFirstCommit(api: GithubClient, owner: string, repo: string, sha: string, path: string): Promise<Json | null> {
+  const { data } = await fetchCommitsPage(api, owner, repo, { sha, path: path || undefined, perPage: 1 });
+  return data[0] ?? null;
+}
+
+async function fetchLatestCommit(
+  api: GithubClient,
+  owner: string,
+  repo: string,
+  sha: string,
+  path: string,
+): Promise<RepositoryLatestCommit | null> {
+  const { response, data } = await fetchCommitsPage(api, owner, repo, { sha, path: path || undefined, perPage: 1 });
+  const head = data[0];
+  if (!head) return null;
+  const count = linkLastPage(response.headers) ?? (hasNextLink(response.headers) ? 2 : 1);
+  return toLatestCommit(head, count);
+}
+
+function mapContentEntry(item: Json): RepositoryFileEntry {
+  const type = asString(item.type);
+  const kind: RepositoryFileEntry['kind'] =
+    type === 'dir' ? 'directory' : type === 'submodule' ? 'submodule' : type === 'symlink' ? 'symlink' : 'file';
+  const path = asString(item.path) ?? asString(item.name) ?? '';
+  return {
+    name: asString(item.name) ?? path.split('/').pop() ?? path,
+    path,
+    kind,
+    size: kind === 'file' ? asNumber(item.size, 0) : null,
+    lastCommit: null,
+    lastCommitUnavailable: false,
+  };
+}
+
+function sortEntries(entries: RepositoryFileEntry[]): RepositoryFileEntry[] {
+  return entries.sort((a, b) => {
+    if (a.kind === 'directory' && b.kind !== 'directory') return -1;
+    if (a.kind !== 'directory' && b.kind === 'directory') return 1;
+    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  });
+}
+
+async function buildDirectoryResult(
+  api: GithubClient,
+  base: RepositoryCodeBase,
+  items: Json[],
+  dirPath: string,
+  owner: string,
+  repo: string,
+  refSha: string,
+  includeLastCommit: boolean,
+): Promise<RepositoryDirectoryResult> {
+  const entries = sortEntries(items.map(mapContentEntry));
+  let latestCommit: RepositoryLatestCommit | null = null;
+  let latestCommitUnavailable: boolean | undefined;
+  if (includeLastCommit) {
+    try {
+      latestCommit = await fetchLatestCommit(api, owner, repo, refSha, dirPath);
+      latestCommitUnavailable = latestCommit === null;
+    } catch {
+      latestCommit = null;
+      latestCommitUnavailable = true;
+    }
+    await mapLimit(entries, ENTRY_CONCURRENCY, async (entry) => {
+      try {
+        const commit = await fetchFirstCommit(api, owner, repo, refSha, entry.path);
+        entry.lastCommit = commit ? toLastCommit(commit) : null;
+        entry.lastCommitUnavailable = false;
+      } catch {
+        entry.lastCommit = null;
+        entry.lastCommitUnavailable = true;
+      }
+    });
+  }
+  return {
+    ...base,
+    kind: 'directory',
+    truncated: false,
+    entries,
+    latestCommit,
+    latestCommitUnavailable,
+  };
+}
+
+function fileResultFromContent(base: RepositoryCodeBase, content: Json): RepositoryFileResult {
+  const size = asNumber(content.size, 0);
+  const encoding = asString(content.encoding);
+  const rawBase64 = typeof content.content === 'string' ? content.content.replace(/\s+/g, '') : '';
+  const path = asString(content.path) ?? '';
+  const mediaType = mediaTypeForPath(path);
+  if (encoding !== 'base64' || !rawBase64) {
     return {
-      name,
-      path: entryPath,
-      kind,
+      ...base,
+      kind: 'file',
       size,
-      lastCommit: head ? toLastCommit(head) : null,
+      preview: {
+        kind: 'unavailable',
+        reason: size > 1024 * 1024 ? 'This file is too large to preview here.' : 'This file cannot be previewed.',
+      },
     };
-  };
-  const entries: RepositoryFileEntry[] = [];
-  for (const [name, entryPath] of [...directories.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base' }))) {
-    entries.push(build(name, entryPath, 'directory', null));
   }
-  for (const [name, file] of [...files.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base' }))) {
-    entries.push(build(name, file.path, 'file', new TextEncoder().encode(file.content).length));
+  if (mediaType) {
+    return { ...base, kind: 'file', size: size || Math.floor(rawBase64.length * 0.75), preview: { kind: 'image', base64: rawBase64, mediaType } };
   }
-  return entries;
+  const buffer = Buffer.from(rawBase64, 'base64');
+  if (isBinaryBuffer(buffer)) {
+    return { ...base, kind: 'file', size: size || buffer.length, preview: { kind: 'unavailable', reason: 'This file cannot be previewed.' } };
+  }
+  return { ...base, kind: 'file', size: size || buffer.length, preview: { kind: 'text', text: buffer.toString('utf8') } };
 }
 
-function previewForFile(file: StoredFile): RepositoryFileResult['preview'] {
-  if (file.encoding === 'base64') {
-    return { kind: 'image', base64: file.content, mediaType: file.mediaType ?? 'application/octet-stream' };
-  }
-  if (file.mediaType && file.mediaType.startsWith('image/')) {
-    return { kind: 'unavailable', reason: 'This repository image cannot be previewed.' };
-  }
-  return { kind: 'text', text: file.content };
+function isTooLargeContentError(error: unknown): boolean {
+  return error instanceof GithubApiError && /blobs up to|1 MB|too large/i.test(error.message);
 }
 
-function languageColor(name: string): string | null {
-  const colors: Record<string, string> = {
-    TypeScript: '#3178c6',
-    JavaScript: '#f1e05a',
-    CSS: '#663399',
-    HTML: '#e34c26',
-    Markdown: '#083fa1',
-    JSON: '#292929',
-    Shell: '#89e051',
-  };
-  return colors[name] ?? null;
-}
-
-function languageForPath(path: string): { name: string; bytes: number } | null {
-  const lower = path.toLowerCase();
-  const base = lower.split('/').pop() ?? '';
-  if (base === 'readme.md' || base.endsWith('.md')) return { name: 'Markdown', bytes: 1 };
-  if (lower.endsWith('.ts') || lower.endsWith('.tsx')) return { name: 'TypeScript', bytes: 1 };
-  if (lower.endsWith('.js') || lower.endsWith('.jsx') || lower.endsWith('.mjs')) return { name: 'JavaScript', bytes: 1 };
-  if (lower.endsWith('.css')) return { name: 'CSS', bytes: 1 };
-  if (lower.endsWith('.html')) return { name: 'HTML', bytes: 1 };
-  if (lower.endsWith('.json')) return { name: 'JSON', bytes: 1 };
-  if (lower.endsWith('.sh')) return { name: 'Shell', bytes: 1 };
-  return null;
-}
-
-function computeLanguages(repo: StoredRepository): RepositoryLanguage[] {
-  if (repo.languages.length > 0) return repo.languages;
-  const totals = new Map<string, number>();
-  for (const file of repo.files) {
-    const detected = languageForPath(file.path);
-    if (!detected) continue;
-    const bytes = file.encoding === 'base64' ? Math.floor(file.content.length * 0.75) : new TextEncoder().encode(file.content).length;
-    totals.set(detected.name, (totals.get(detected.name) ?? 0) + bytes);
-  }
-  return [...totals.entries()]
-    .map(([name, size]) => ({ name, color: languageColor(name), size }))
+function mapLanguages(raw: unknown): RepositoryLanguage[] {
+  const record = asRecord(raw) ?? {};
+  return Object.entries(record)
+    .map(([name, size]) => ({ name, size: asNumber(size), color: LANGUAGE_COLORS[name] ?? null }))
+    .filter((language) => language.size > 0)
     .sort((a, b) => b.size - a.size);
 }
 
-function computeActivity(repo: StoredRepository): RepositoryActivityWeek[] {
+function mapRelease(raw: Json): RepositoryRelease {
+  return {
+    name: firstString(raw.name) ?? null,
+    tagName: firstString(raw.tag_name) ?? firstString(raw.name) ?? '',
+    url: firstString(raw.html_url) ?? '',
+    publishedAt: firstString(raw.published_at, raw.created_at) ?? null,
+    isPrerelease: raw.prerelease === true,
+    isDraft: raw.draft === true,
+  };
+}
+
+function mapDeployments(raw: unknown): RepositoryDeploymentItem[] {
+  return arrayOf<Json>(raw).slice(0, 10).map((item) => {
+    const creator = asRecord(item.creator);
+    return {
+      environment: firstString(item.environment) ?? 'default',
+      state: asString(item.state) ?? null,
+      environmentUrl: asString(item.environment_url) ?? null,
+      updatedAt: firstString(item.updated_at, item.created_at) ?? new Date().toISOString(),
+      creator: creator
+        ? {
+            login: firstString(creator.login) ?? 'unknown',
+            avatarUrl: firstString(creator.avatar_url) ?? '',
+            type: asString(creator.type),
+          }
+        : null,
+    };
+  });
+}
+
+function mapActivity(raw: unknown): RepositoryActivityWeek[] {
   const nowSeconds = Math.floor(Date.now() / 1000);
   const currentWeek = Math.floor(nowSeconds / WEEK_SECONDS) * WEEK_SECONDS;
-  const weeks: RepositoryActivityWeek[] = [];
+  const buckets = new Map<number, number[]>();
   for (let index = 25; index >= 0; index -= 1) {
-    const weekStart = currentWeek - index * WEEK_SECONDS;
-    weeks.push({ week: weekStart, total: 0, days: Array.from({ length: 7 }, () => 0) });
+    buckets.set(currentWeek - index * WEEK_SECONDS, Array.from({ length: 7 }, () => 0));
   }
-  const firstWeek = weeks[0]?.week ?? currentWeek;
-  for (const commit of repo.commits) {
-    const committed = Math.floor(new Date(commit.committedAt).getTime() / 1000);
-    if (!Number.isFinite(committed)) continue;
-    const weekStart = Math.floor(committed / WEEK_SECONDS) * WEEK_SECONDS;
-    if (weekStart < firstWeek || weekStart > currentWeek) continue;
-    const week = weeks.find((item) => item.week === weekStart);
-    if (!week) continue;
-    const day = Math.min(6, Math.max(0, Math.floor((committed - weekStart) / DAY_SECONDS)));
-    week.days[day] += 1;
-    week.total += 1;
+  for (const contributor of arrayOf<Json>(raw)) {
+    for (const week of arrayOf<Json>(contributor.weeks)) {
+      const start = Math.floor(asNumber(week.w) / WEEK_SECONDS) * WEEK_SECONDS;
+      const days = buckets.get(start);
+      if (!days) continue;
+      const weekDays = arrayOf<number>(week.days);
+      for (let index = 0; index < 7; index += 1) days[index] += asNumber(weekDays[index]);
+    }
   }
-  return weeks;
+  return [...buckets.entries()].map(([week, days]) => ({ week, total: days.reduce((sum, value) => sum + value, 0), days }));
 }
 
-function computeContributors(repo: StoredRepository): RepositoryContributor[] {
-  const counts = new Map<string, { count: number; avatarUrl: string }>();
-  for (const commit of repo.commits) {
-    const login = commit.authorLogin || commit.authorName || 'Unknown author';
-    const current = counts.get(login);
-    if (current) current.count += 1;
-    else counts.set(login, { count: 1, avatarUrl: commit.authorAvatarUrl });
-  }
-  return [...counts.entries()]
-    .sort((a, b) => b[1].count - a[1].count)
-    .map(([login, info]) => ({
-      login,
-      avatarUrl: info.avatarUrl,
-      url: `${GITHUB}/${login}`,
-    }));
-}
-
-function buildMetadata(repo: StoredRepository): RepositoryMetadata {
-  const languages = computeLanguages(repo);
-  const languageBytes = languages.reduce((sum, item) => sum + item.size, 0);
-  const contributors = computeContributors(repo);
-  return {
-    url: repo.summary.htmlUrl,
-    description: repo.summary.description,
-    homepageUrl: repo.homepageUrl,
-    hasIssuesEnabled: true,
-    topics: repo.topics,
-    stars: repo.summary.stars,
-    watching: repo.summary.watching,
-    forks: repo.summary.forks,
-    viewerHasStarred: repo.summary.viewerHasStarred,
-    viewerSubscription: repo.summary.viewerSubscription,
-    license: repo.license,
-    release: repo.release,
-    releaseCount: repo.releaseCount,
-    deployments: { status: 'ready', totalCount: 0, items: [] },
-    activity: { status: 'ready', weeks: computeActivity(repo) },
-    languages,
-    languageBytes,
-    contributors: { status: 'ready', hasMore: false, totalCount: contributors.length, items: contributors },
-  };
-}
-
-function toCommitSummary(commit: StoredCommit): RepositoryCommit {
-  return {
-    sha: commit.sha,
-    message: commit.message,
-    committedAt: commit.committedAt,
-    author: {
-      name: commit.authorName,
-      avatarUrl: commit.authorAvatarUrl,
-      user: commit.authorLogin ? { login: commit.authorLogin } : null,
-    },
-    coauthors: commit.coauthors,
-    pullRequestNumber: commit.pullRequestNumber ?? null,
-    signature: commit.signature,
-  };
-}
-
-function toCommitDetail(commit: StoredCommit): RepositoryCommitDetail {
-  const files: RepositoryCommitFile[] = commit.changes.map((change) => ({
-    path: change.path,
-    oldPath: change.oldPath,
-    status: change.status,
-    additions: change.additions,
-    deletions: change.deletions,
-    patch: change.patch,
-  }));
-  return {
-    sha: commit.sha,
-    message: commit.message,
-    committedAt: commit.committedAt,
-    authorName: commit.authorName,
-    authorLogin: commit.authorLogin,
-    authorAvatarUrl: commit.authorAvatarUrl,
-    coauthors: commit.coauthors ?? [],
-    parentCount: commit.parentShas.length,
-    parentShas: commit.parentShas,
-    pullRequestNumber: commit.pullRequestNumber ?? null,
-    pullRequestBaseRef: commit.pullRequestBaseRef ?? null,
-    signature: commit.signature,
-    files,
-    stats: {
-      insertions: files.reduce((sum, file) => sum + file.additions, 0),
-      deletions: files.reduce((sum, file) => sum + file.deletions, 0),
-    },
-  };
-}
-
-function seedRepositories(db: DatabaseSync): void {
-  const helloFiles: StoredFile[] = [
-    {
-      path: 'README.md',
-      content:
-        '# Hello World\n\nThis is a sample repository used to demonstrate the Copilot desktop repository browser.\n\n## Getting started\n\nClone the repository and open `src/hello.js` to see a greeting.\n',
-    },
-    {
-      path: 'CONTRIBUTING.md',
-      content: '# Contributing\n\n1. Fork the repository.\n2. Create a topic branch.\n3. Open a pull request with a clear description.\n',
-    },
-    {
-      path: 'LICENSE',
-      content: 'MIT License\n\nCopyright (c) 2026 octocat\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software.\n',
-    },
-    {
-      path: 'package.json',
-      content: '{\n  "name": "hello-world",\n  "version": "1.0.0",\n  "private": true,\n  "main": "src/hello.js"\n}\n',
-    },
-    {
-      path: 'src/hello.js',
-      content: "const { buildGreeting } = require('./greeting');\n\nfunction main() {\n  console.log(buildGreeting('world'));\n}\n\nmain();\n",
-    },
-    {
-      path: 'src/greeting.js',
-      content: "function buildGreeting(name) {\n  return `Hello, ${name}!`;\n}\n\nmodule.exports = { buildGreeting };\n",
-    },
-    {
-      path: 'docs/getting-started.md',
-      content: '# Getting started\n\nUse `node src/hello.js` to print a greeting.\n',
-    },
-  ];
-
-  const helloCommits: StoredCommit[] = [
-    {
-      sha: '7fd1a60b01f91b314f59955a4e4d4e80d8edf11d',
-      message: 'Add greeting module (#42)\n\nExtract greeting logic so it can be reused by tests and the CLI entry point.',
-      committedAt: '2026-11-18T15:24:08.000Z',
-      authorName: 'Mona Lisa',
-      authorLogin: 'octocat',
-      authorAvatarUrl: '',
-      parentShas: ['553c2077f0edc3d5dc5d17262f6aa498e69d6f8e'],
-      pullRequestNumber: 42,
-      signature: { state: 'VALID' },
-      changes: [
-        {
-          path: 'src/greeting.js',
-          status: 'added',
-          additions: 5,
-          deletions: 0,
-          patch: '+function buildGreeting(name) {\n+  return `Hello, ${name}!`;\n+}\n+\n+module.exports = { buildGreeting };',
-        },
-        {
-          path: 'src/hello.js',
-          status: 'modified',
-          additions: 4,
-          deletions: 4,
-          patch: "-console.log('Hello, world!');\n+const { buildGreeting } = require('./greeting');\n+\n+function main() {\n+  console.log(buildGreeting('world'));\n+}\n+\n+main();",
-        },
-      ],
-    },
-    {
-      sha: '553c2077f0edc3d5dc5d17262f6aa498e69d6f8e',
-      message: 'Document getting started',
-      committedAt: '2026-11-12T09:41:52.000Z',
-      authorName: 'Mona Lisa',
-      authorLogin: 'octocat',
-      authorAvatarUrl: '',
-      parentShas: ['b3d1f8c0d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9'],
-      changes: [
-        {
-          path: 'docs/getting-started.md',
-          status: 'added',
-          additions: 3,
-          deletions: 0,
-          patch: '+# Getting started\n+\n+Use `node src/hello.js` to print a greeting.',
-        },
-        {
-          path: 'README.md',
-          status: 'modified',
-          additions: 5,
-          deletions: 1,
-          patch: '-# Hello World\n+# Hello World\n+\n+This is a sample repository used to demonstrate the Copilot desktop repository browser.\n+\n+## Getting started\n+\n+Clone the repository and open `src/hello.js` to see a greeting.',
-        },
-      ],
-    },
-    {
-      sha: 'b3d1f8c0d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9',
-      message: 'Add package metadata and contribution guide',
-      committedAt: '2026-10-28T18:02:11.000Z',
-      authorName: 'Hubot',
-      authorLogin: 'hubot',
-      authorAvatarUrl: '',
-      parentShas: ['a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0'],
-      changes: [
-        {
-          path: 'package.json',
-          status: 'added',
-          additions: 7,
-          deletions: 0,
-          patch: '+{\n+  "name": "hello-world",\n+  "version": "1.0.0",\n+  "private": true,\n+  "main": "src/hello.js"\n+}',
-        },
-        {
-          path: 'CONTRIBUTING.md',
-          status: 'added',
-          additions: 5,
-          deletions: 0,
-          patch: '+# Contributing\n+\n+1. Fork the repository.\n+2. Create a topic branch.\n+3. Open a pull request with a clear description.',
-        },
-      ],
-    },
-    {
-      sha: 'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0',
-      message: 'Initial commit',
-      committedAt: '2026-10-20T12:00:00.000Z',
-      authorName: 'Mona Lisa',
-      authorLogin: 'octocat',
-      authorAvatarUrl: '',
-      parentShas: [],
-      changes: [
-        { path: 'README.md', status: 'added', additions: 1, deletions: 0, patch: '+# Hello World' },
-        { path: 'src/hello.js', status: 'added', additions: 1, deletions: 0, patch: "+console.log('Hello, world!');" },
-        { path: 'LICENSE', status: 'added', additions: 5, deletions: 0, patch: '+MIT License' },
-      ],
-    },
-  ];
-
-  const hello: StoredRepository = {
-    summary: {
-      id: 'octocat/hello-world',
-      name: 'hello-world',
-      owner: 'octocat',
-      fullName: 'octocat/hello-world',
-      description: 'My first repository on GitHub!',
-      defaultBranch: 'master',
-      isPrivate: false,
-      isArchived: false,
-      archivedAt: null,
-      htmlUrl: `${GITHUB}/octocat/hello-world`,
-      githubAccountId: 'github-octocat',
-      githubHost: 'github.com',
-      language: 'JavaScript',
-      stars: 2637,
-      forks: 1802,
-      watching: 149,
-      viewerHasStarred: false,
-      viewerSubscription: 'unsubscribed',
-      createdAt: '2011-01-26T19:01:12Z',
-      updatedAt: '2026-11-18T15:24:08Z',
-    },
-    homepageUrl: null,
-    topics: ['demo', 'hello-world'],
-    license: { name: 'MIT License', spdxId: 'MIT' },
-    release: null,
-    releaseCount: 0,
-    files: helloFiles,
-    commits: helloCommits,
-    branches: ['master', 'feature/greeting', 'fix/readme-typo'],
-    languages: [],
-  };
-
-  const spoonFiles: StoredFile[] = [
-    {
-      path: 'README.md',
-      content: '# Spoon-Knife\n\nThis repo is for demonstration purposes only.\n',
-    },
-    {
-      path: 'index.html',
-      content:
-        '<!doctype html>\n<html lang="en">\n  <head>\n    <meta charset="utf-8" />\n    <title>Spoon-Knife</title>\n    <link rel="stylesheet" href="styles.css" />\n  </head>\n  <body>\n    <h1>Spoon-Knife</h1>\n    <p>This repo is for demonstration purposes only.</p>\n  </body>\n</html>\n',
-    },
-    {
-      path: 'styles.css',
-      content: 'body {\n  font-family: system-ui, sans-serif;\n  margin: 2rem;\n}\n',
-    },
-  ];
-
-  const spoonCommits: StoredCommit[] = [
-    {
-      sha: '5a6f2c1e9b8d7a6c5b4e3d2f1a0b9c8d7e6f5a4b',
-      message: 'Refresh landing page styles',
-      committedAt: '2026-11-02T11:15:30.000Z',
-      authorName: 'Mona Lisa',
-      authorLogin: 'octocat',
-      authorAvatarUrl: '',
-      parentShas: ['4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c'],
-      changes: [
-        {
-          path: 'styles.css',
-          status: 'modified',
-          additions: 2,
-          deletions: 1,
-          patch: '-body {\n-  margin: 1rem;\n+body {\n+  font-family: system-ui, sans-serif;\n+  margin: 2rem;\n }',
-        },
-      ],
-    },
-    {
-      sha: '4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b3c',
-      message: 'Create index.html',
-      committedAt: '2026-10-15T08:30:00.000Z',
-      authorName: 'Mona Lisa',
-      authorLogin: 'octocat',
-      authorAvatarUrl: '',
-      parentShas: ['3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b'],
-      changes: [
-        {
-          path: 'index.html',
-          status: 'added',
-          additions: 14,
-          deletions: 0,
-          patch: '+<!doctype html>\n+<html lang="en">\n+  <head>\n+    <meta charset="utf-8" />\n+    <title>Spoon-Knife</title>\n+  </head>\n+  <body>\n+    <h1>Spoon-Knife</h1>\n+  </body>\n+</html>',
-        },
-        {
-          path: 'styles.css',
-          status: 'added',
-          additions: 4,
-          deletions: 0,
-          patch: '+body {\n+  margin: 1rem;\n+}',
-        },
-      ],
-    },
-    {
-      sha: '3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b',
-      message: 'Initial commit',
-      committedAt: '2026-10-01T10:00:00.000Z',
-      authorName: 'Mona Lisa',
-      authorLogin: 'octocat',
-      authorAvatarUrl: '',
-      parentShas: [],
-      changes: [{ path: 'README.md', status: 'added', additions: 3, deletions: 0, patch: '+# Spoon-Knife\n+\n+This repo is for demonstration purposes only.' }],
-    },
-  ];
-
-  const spoon: StoredRepository = {
-    summary: {
-      id: 'octocat/Spoon-Knife',
-      name: 'Spoon-Knife',
-      owner: 'octocat',
-      fullName: 'octocat/Spoon-Knife',
-      description: 'This repo is for demonstration purposes only.',
-      defaultBranch: 'main',
-      isPrivate: false,
-      isArchived: false,
-      archivedAt: null,
-      htmlUrl: `${GITHUB}/octocat/Spoon-Knife`,
-      githubAccountId: 'github-octocat',
-      githubHost: 'github.com',
-      language: 'HTML',
-      stars: 12804,
-      forks: 41022,
-      watching: 219,
-      viewerHasStarred: false,
-      viewerSubscription: 'unsubscribed',
-      createdAt: '2011-01-26T19:01:12Z',
-      updatedAt: '2026-11-02T11:15:30Z',
-    },
-    homepageUrl: null,
-    topics: [],
-    license: null,
-    release: null,
-    releaseCount: 0,
-    files: spoonFiles,
-    commits: spoonCommits,
-    branches: ['main', 'gh-pages'],
-    languages: [],
-  };
-
-  const toolFiles: StoredFile[] = [
-    {
-      path: 'README.md',
-      content:
-        '# 1t-code\n\nOpen source coding agent desktop client.\n\n## Development\n\n```sh\nnpm install\nnpm run dev\n```\n',
-    },
-    {
-      path: 'package.json',
-      content:
-        '{\n  "name": "1t-code",\n  "version": "0.2.0",\n  "private": true,\n  "workspaces": ["shared", "backend", "frontend"],\n  "scripts": {\n    "dev": "node scripts/dev.mjs"\n  }\n}\n',
-    },
-    {
-      path: 'src/index.ts',
-      content: "import { loadRepositories } from './repositories';\n\nexport function start() {\n  return loadRepositories();\n}\n",
-    },
-    {
-      path: 'src/repositories.ts',
-      content: "export function loadRepositories() {\n  return [];\n}\n",
-    },
-    {
-      path: 'docs/README.md',
-      content: '# Documentation\n\nEvery subsystem has a document under docs/subsystems.\n',
-    },
-  ];
-
-  const toolCommits: StoredCommit[] = [
-    {
-      sha: 'c9d8e7f6a5b4c3d2e1f0a9b8c7d6e5f4a3b2c1d0',
-      message: 'Document repository browser (#16)',
-      committedAt: '2026-12-08T16:45:00.000Z',
-      authorName: '1Titan',
-      authorLogin: '1Titan',
-      authorAvatarUrl: '',
-      parentShas: ['b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9'],
-      pullRequestNumber: 16,
-      changes: [
-        {
-          path: 'docs/README.md',
-          status: 'added',
-          additions: 3,
-          deletions: 0,
-          patch: '+# Documentation\n+\n+Every subsystem has a document under docs/subsystems.',
-        },
-        {
-          path: 'README.md',
-          status: 'modified',
-          additions: 6,
-          deletions: 1,
-          patch: '- # 1t-code\n+# 1t-code\n+\n+Open source coding agent desktop client.\n+\n+## Development\n+\n+```sh\n+npm install\n+npm run dev\n+```',
-        },
-      ],
-    },
-    {
-      sha: 'b8c7d6e5f4a3b2c1d0e9f8a7b6c5d4e3f2a1b0c9',
-      message: 'Add repository loader',
-      committedAt: '2026-12-01T10:20:41.000Z',
-      authorName: '1Titan',
-      authorLogin: '1Titan',
-      authorAvatarUrl: '',
-      parentShas: ['a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8'],
-      changes: [
-        {
-          path: 'src/repositories.ts',
-          status: 'added',
-          additions: 3,
-          deletions: 0,
-          patch: '+export function loadRepositories() {\n+  return [];\n+}',
-        },
-        {
-          path: 'src/index.ts',
-          status: 'modified',
-          additions: 5,
-          deletions: 1,
-          patch: "-console.log('hello');\n+import { loadRepositories } from './repositories';\n+\n+export function start() {\n+  return loadRepositories();\n+}",
-        },
-      ],
-    },
-    {
-      sha: 'a7b6c5d4e3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8',
-      message: 'Add workspace configuration',
-      committedAt: '2026-11-20T14:12:00.000Z',
-      authorName: 'Copilot',
-      authorLogin: 'copilot',
-      authorAvatarUrl: '',
-      parentShas: [],
-      changes: [
-        {
-          path: 'package.json',
-          status: 'added',
-          additions: 8,
-          deletions: 0,
-          patch: '+{\n+  "name": "1t-code",\n+  "version": "0.2.0",\n+  "private": true,\n+  "workspaces": ["shared", "backend", "frontend"]\n+}',
-        },
-        {
-          path: 'README.md',
-          status: 'added',
-          additions: 1,
-          deletions: 0,
-          patch: '+# 1t-code',
-        },
-      ],
-    },
-  ];
-
-  const tool: StoredRepository = {
-    summary: {
-      id: '1Titan/1t-code',
-      name: '1t-code',
-      owner: '1Titan',
-      fullName: '1Titan/1t-code',
-      description: 'Open source coding agent desktop client.',
-      defaultBranch: 'main',
-      isPrivate: false,
-      isArchived: false,
-      archivedAt: null,
-      htmlUrl: `${GITHUB}/1Titan/1t-code`,
-      githubAccountId: 'github-1titan',
-      githubHost: 'github.com',
-      language: 'TypeScript',
-      stars: 128,
-      forks: 14,
-      watching: 9,
-      viewerHasStarred: false,
-      viewerSubscription: 'subscribed',
-      createdAt: '2026-09-01T08:00:00Z',
-      updatedAt: '2026-12-08T16:45:00Z',
-    },
-    homepageUrl: 'https://1titan.github.io/1t-code',
-    topics: ['copilot', 'desktop', 'agent'],
-    license: { name: 'MIT License', spdxId: 'MIT' },
-    release: {
-      name: 'v0.2.0',
-      tagName: 'v0.2.0',
-      url: `${GITHUB}/1Titan/1t-code/releases/tag/v0.2.0`,
-      publishedAt: '2026-12-05T09:00:00Z',
-      isPrerelease: false,
-      isDraft: false,
-    },
-    releaseCount: 2,
-    files: toolFiles,
-    commits: toolCommits,
-    branches: ['main', 'feat/repositories'],
-    languages: [],
-  };
-
-  const existing = new Set(readAll(db).map((repo) => repo.summary.fullName.toLowerCase()));
-  for (const repo of [hello, spoon, tool]) {
-    if (!existing.has(repo.summary.fullName.toLowerCase())) writeRepository(db, repo);
-  }
+function probeRepoEmpty(meta: Json): boolean {
+  return asNumber(meta.size, 1) === 0 && !asString(meta.pushed_at);
 }
 
 export function registerCommands(registry: CommandRegistry, deps: { db: DatabaseSync; broadcast: (payload: unknown) => void }): void {
   const { db, broadcast } = deps;
-  seedRepositories(db);
+  const api = getGithubClient({ db });
 
   const registerIfAbsent = (type: string, handler: Handler): void => {
     if (!registry.has(type)) registry.register(type, handler);
   };
 
-  const list: Handler = (): RepositoryListResult => ({
-    repositories: readAll(db)
-      .map((repo) => repo.summary)
-      .sort((a, b) => a.owner.localeCompare(b.owner) || a.name.localeCompare(b.name)),
-  });
+  const host = () => accountHost(db);
 
-  const get: Handler = (params) => {
-    const repo = requireRepository(db, params);
-    return repo.summary;
+  const requireAccount = (): void => {
+    if (!api.getActiveAccount()?.token) {
+      throw new GithubApiError('github_unauthorized', GITHUB_SIGN_IN_REQUIRED_MESSAGE, { status: 401 });
+    }
   };
 
-  const code: Handler = (params): RepositoryCodeResult => {
-    const repo = requireRepository(db, params);
-    const { reference, commitSha } = resolveReference(repo, params);
-    const base = { defaultBranch: repo.summary.defaultBranch, reference, commitSha, repositoryUrl: repo.summary.htmlUrl };
-    if (repo.files.length === 0) {
-      return { kind: 'empty', defaultBranch: repo.summary.defaultBranch, reference, repositoryUrl: repo.summary.htmlUrl };
+  const list: Handler = async (params): Promise<RepositoryListResult> => {
+    const perPage = Math.min(100, Math.max(1, Number(params.per_page) || 100));
+    const page = Math.max(1, Number(params.page) || 1);
+    const response = await api.request<Json[]>({
+      path: '/user/repos',
+      query: { sort: 'updated', affiliation: 'owner,collaborator,organization_member', per_page: perPage, page },
+    });
+    const repositories = arrayOf<Json>(response.data).map((raw) => mapRepository(raw, host()));
+    return { repositories };
+  };
+
+  const get: Handler = async (params): Promise<RepositorySummary> => {
+    const { owner, repo } = parseTarget(params);
+    const raw = await fetchRepoMeta(api, owner, repo);
+    return mapRepository(raw, host());
+  };
+
+  const code: Handler = async (params): Promise<RepositoryCodeResult> => {
+    const { owner, repo } = parseTarget(params);
+    const revision = await resolveRevision(api, owner, repo, params);
+    const base: RepositoryCodeBase = {
+      defaultBranch: revision.defaultBranch,
+      reference: revision.reference,
+      commitSha: revision.commitSha,
+      repositoryUrl: revision.repositoryUrl,
+    };
+    if (revision.empty) {
+      return { kind: 'empty', defaultBranch: revision.defaultBranch, reference: revision.reference, repositoryUrl: revision.repositoryUrl };
     }
     const path = normalizePath(params.path);
+    const includeLastCommit = params.include_last_commit !== false;
+    const refForContent = revision.commitSha ?? revision.reference;
+
     if (path) {
-      const file = findFile(repo, path);
-      if (file) {
-        const result: RepositoryFileResult = {
-          ...base,
-          kind: 'file',
-          size: file.encoding === 'base64' ? Math.floor(file.content.length * 0.75) : new TextEncoder().encode(file.content).length,
-          preview: previewForFile(file),
-        };
-        return result;
+      let content: Json | Json[];
+      try {
+        const response = await api.request<Json | Json[]>({
+          path: contentsPath(owner, repo, path),
+          query: { ref: refForContent },
+        });
+        content = response.data as Json | Json[];
+      } catch (error) {
+        if (isTooLargeContentError(error)) {
+          return { ...base, kind: 'file', size: null, preview: { kind: 'unavailable', reason: 'This file is too large to preview here.' } };
+        }
+        if (error instanceof GithubApiError && (error.status === 404 || error.status === 422)) {
+          throw repoError('This path does not exist on the selected branch.', 'not_found');
+        }
+        throw error;
       }
-      if (!isDirectory(repo, path)) {
+      if (!Array.isArray(content)) {
+        const record = asRecord(content);
+        if (record && asString(record.type) === 'dir') {
+          return { ...base, kind: 'directory', truncated: false, entries: [], latestCommit: null, latestCommitUnavailable: false };
+        }
+        return fileResultFromContent(base, record ?? {});
+      }
+      return buildDirectoryResult(api, base, content as Json[], path, owner, repo, refForContent, includeLastCommit);
+    }
+
+    let root: Json | Json[];
+    try {
+      const response = await api.request<Json | Json[]>({ path: contentsPath(owner, repo, ''), query: { ref: refForContent } });
+      root = response.data as Json | Json[];
+    } catch (error) {
+      if (isRepoEmptyError(error) || (error instanceof GithubApiError && error.status === 404 && probeRepoEmpty(revision.meta))) {
+        return { kind: 'empty', defaultBranch: revision.defaultBranch, reference: revision.reference, repositoryUrl: revision.repositoryUrl };
+      }
+      if (error instanceof GithubApiError && (error.status === 404 || error.status === 422)) {
         throw repoError('This path does not exist on the selected branch.', 'not_found');
       }
+      throw error;
     }
-    const includeLastCommit = params.include_last_commit !== false;
-    const result: RepositoryDirectoryResult = {
-      ...base,
-      kind: 'directory',
-      truncated: false,
-      entries: buildEntries(repo, path),
-    };
-    if (includeLastCommit) {
-      result.latestCommit = toLatestCommit(repo, path);
-      result.latestCommitUnavailable = result.latestCommit === null;
+    if (!Array.isArray(root)) {
+      if (asRecord(root) && asString((root as Json).type) === 'file') {
+        return fileResultFromContent(base, root as Json);
+      }
+      return { ...base, kind: 'directory', truncated: false, entries: [], latestCommit: null, latestCommitUnavailable: false };
     }
-    return result;
+    return buildDirectoryResult(api, base, root as Json[], '', owner, repo, refForContent, includeLastCommit);
   };
 
-  const commitMetadata: Handler = (params): RepositoryCommitMetadataResult => {
-    const repo = requireRepository(db, params);
-    const commitSha = normalizeSha(params.commit_sha);
-    if (!commitSha) throw repoError('The repository revision is unavailable. Refresh to try again.', 'bad_request');
-    if (params.include_latest_commit !== false) {
+  const tree: Handler = async (params): Promise<RepositoryTreeResult> => {
+    const { owner, repo } = parseTarget(params);
+    const revision = await resolveRevision(api, owner, repo, params);
+    if (revision.empty || !revision.commitSha) {
+      return { owner, repo, reference: revision.reference, commitSha: null, truncated: false, entries: [] };
+    }
+    let response = await api.request<Json>({
+      path: `/repos/${enc(owner)}/${enc(repo)}/git/trees/${enc(revision.commitSha)}`,
+      query: { recursive: 1 },
+    });
+    const data = asRecord(response.data) ?? {};
+    const entries: RepositoryTreeEntry[] = arrayOf<Json>(data.tree).map((item) => {
+      const rawType = asString(item.type);
+      const type: RepositoryTreeEntry['type'] = rawType === 'tree' ? 'tree' : rawType === 'commit' ? 'commit' : 'blob';
       return {
-        latestCommit: toLatestCommit(repo, normalizePath(params.path)),
-        entries: [],
+        path: asString(item.path) ?? '',
+        mode: asString(item.mode) ?? '',
+        type,
+        sha: asString(item.sha) ?? '',
+        size: typeof item.size === 'number' ? item.size : null,
       };
-    }
-    const entryPaths = Array.isArray(params.entry_paths) ? params.entry_paths.map((entry) => normalizePath(entry)) : [];
+    });
     return {
-      entries: entryPaths.map((entryPath) => {
-        const head = commitsForPath(repo, entryPath)[0];
-        return { path: entryPath, lastCommit: head ? toLastCommit(head) : null };
-      }),
+      owner,
+      repo,
+      reference: revision.reference,
+      commitSha: asString(data.sha) ?? revision.commitSha,
+      truncated: data.truncated === true,
+      entries,
     };
   };
 
-  const filePaths: Handler = (params) => {
-    const repo = requireRepository(db, params);
-    resolveReference(repo, params);
-    return { paths: repo.files.map((file) => file.path), truncated: false };
+  const file: Handler = async (params): Promise<RepositoryFileContentResult> => {
+    const { owner, repo } = parseTarget(params);
+    const path = normalizePath(params.path);
+    if (!path) throw repoError('Path is required.', 'bad_request');
+    const revision = await resolveRevision(api, owner, repo, params);
+    if (revision.empty) throw repoError('This path does not exist on the selected branch.', 'not_found');
+    const refForContent = revision.commitSha ?? revision.reference;
+    let record: Json;
+    try {
+      const response = await api.request<Json | Json[]>({ path: contentsPath(owner, repo, path), query: { ref: refForContent } });
+      if (Array.isArray(response.data)) throw repoError('This path is a directory.', 'bad_request');
+      record = asRecord(response.data) ?? {};
+    } catch (error) {
+      if (error instanceof Error && (error as Error & { code?: string }).code === 'bad_request') throw error;
+      if (isTooLargeContentError(error)) {
+        return {
+          owner,
+          repo,
+          path,
+          reference: revision.reference,
+          sha: '',
+          size: 0,
+          contentType: null,
+          encoding: 'base64',
+          content: null,
+          base64: null,
+          isBinary: true,
+        };
+      }
+      if (error instanceof GithubApiError && (error.status === 404 || error.status === 422)) {
+        throw repoError('This path does not exist on the selected branch.', 'not_found');
+      }
+      throw error;
+    }
+    const rawBase64 = typeof record.content === 'string' ? record.content.replace(/\s+/g, '') : '';
+    const size = asNumber(record.size, 0) || Math.floor(rawBase64.length * 0.75);
+    const buffer = rawBase64 ? Buffer.from(rawBase64, 'base64') : Buffer.alloc(0);
+    const binary = mediaTypeForPath(path) !== null || isBinaryBuffer(buffer);
+    return {
+      owner,
+      repo,
+      path: asString(record.path) ?? path,
+      reference: revision.reference,
+      sha: asString(record.sha) ?? '',
+      size,
+      contentType: mediaTypeForPath(path),
+      encoding: 'base64',
+      content: binary || !rawBase64 ? (rawBase64 ? null : '') : buffer.toString('utf8'),
+      base64: rawBase64 || null,
+      isBinary: binary,
+    };
   };
 
-  const commits: Handler = (params) => {
-    const repo = requireRepository(db, params);
-    const requestedRef = typeof params.reference === 'string' && params.reference ? params.reference : repo.summary.defaultBranch;
-    const resolved = resolveReference(repo, { ref_name: requestedRef === 'HEAD' ? '' : requestedRef });
-    const reference = resolved.reference;
-    const commitSha = resolved.commitSha;
+  const commits: Handler = async (params) => {
+    const { owner, repo } = parseTarget(params);
+    const meta = await fetchRepoMeta(api, owner, repo);
+    const defaultBranch = firstString(meta.default_branch) ?? 'main';
+    const requestedRef = firstString(params.reference, params.ref_name, params.ref, params.branch);
+    const reference = requestedRef && requestedRef !== 'HEAD' ? requestedRef : defaultBranch;
     const path = normalizePath(params.path);
-    const filtered = commitsForPath(repo, path);
-    const offset = Number.parseInt(String(params.after ?? '0'), 10);
-    const start = Number.isFinite(offset) && offset > 0 ? offset : 0;
-    const pageSize = 20;
-    const page = filtered.slice(start, start + pageSize);
-    const nextCursor = start + pageSize < filtered.length ? String(start + pageSize) : null;
+    const afterRaw = typeof params.after === 'string' || typeof params.after === 'number' ? String(params.after) : '';
+    const page = Math.max(1, Number.parseInt(afterRaw || '1', 10) || 1);
+    let data: Json[] = [];
+    let nextCursor: string | null = null;
+    try {
+      const result = await fetchCommitsPage(api, owner, repo, {
+        sha: reference,
+        path: path || undefined,
+        perPage: COMMITS_PER_PAGE,
+        page,
+      });
+      data = result.data;
+      const next = hasNextLink(result.response.headers) || (!parseLinks(result.response.headers).size && data.length === COMMITS_PER_PAGE);
+      nextCursor = next ? String(page + 1) : null;
+    } catch (error) {
+      if (isRepoEmptyError(error)) {
+        return { commits: [], nextCursor: null, commitSha: null, reference };
+      }
+      if (error instanceof GithubApiError && (error.status === 404 || error.status === 422)) {
+        throw repoError('This branch does not exist in the repository.', 'not_found');
+      }
+      throw error;
+    }
     return {
-      commits: page.map(toCommitSummary),
+      commits: data.map(toRepositoryCommit),
       nextCursor,
-      commitSha,
+      commitSha: data[0] ? asString(data[0].sha) ?? null : null,
       reference,
     };
   };
 
-  const commit: Handler = (params): RepositoryCommitDetail => {
-    const repo = requireRepository(db, params);
+  const commit: Handler = async (params): Promise<RepositoryCommitDetail> => {
+    const { owner, repo } = parseTarget(params);
     const sha = normalizeSha(params.sha ?? params.commit_sha);
     if (!isSha(sha)) throw repoError('Commit not found', 'not_found');
-    const found = repo.commits.find((item) => item.sha.startsWith(sha));
-    if (!found) throw repoError('Commit not found', 'not_found');
-    return toCommitDetail(found);
+    try {
+      const response = await api.request<Json>({ path: `/repos/${enc(owner)}/${enc(repo)}/commits/${enc(sha)}` });
+      return toCommitDetail(asRecord(response.data) ?? {});
+    } catch (error) {
+      if (error instanceof GithubApiError && (error.status === 404 || error.status === 422)) {
+        throw repoError('Commit not found', 'not_found');
+      }
+      throw error;
+    }
   };
 
-  const branches: Handler = (params): string[] => {
-    const repo = requireRepository(db, params);
-    const query = String(params.query ?? '').trim().toLowerCase();
-    const names = [repo.summary.defaultBranch, ...repo.branches.filter((name) => name !== repo.summary.defaultBranch)];
-    if (!query) return names;
-    return names.filter((name) => name.toLowerCase().includes(query));
+  const commitMetadata: Handler = async (params): Promise<RepositoryCommitMetadataResult> => {
+    requireAccount();
+    const { owner, repo } = parseTarget(params);
+    const commitSha = normalizeSha(params.commit_sha);
+    if (!commitSha) throw repoError('The repository revision is unavailable. Refresh to try again.', 'bad_request');
+    if (params.include_latest_commit !== false) {
+      const path = normalizePath(params.path);
+      let latestCommit: RepositoryLatestCommit | null = null;
+      try {
+        latestCommit = await fetchLatestCommit(api, owner, repo, commitSha, path);
+      } catch {
+        latestCommit = null;
+      }
+      return { latestCommit, entries: [] };
+    }
+    const entryPaths = Array.isArray(params.entry_paths) ? params.entry_paths.map((entry) => normalizePath(entry)) : [];
+    const entries: RepositoryCommitMetadataEntry[] = await mapLimit(entryPaths, ENTRY_CONCURRENCY, async (entryPath) => {
+      try {
+        const raw = await fetchFirstCommit(api, owner, repo, commitSha, entryPath);
+        return { path: entryPath, lastCommit: raw ? toLastCommit(raw) : null };
+      } catch {
+        return { path: entryPath, lastCommit: null };
+      }
+    });
+    return { entries };
   };
 
-  const metadata: Handler = (params): RepositoryMetadata => {
-    const repo = requireRepository(db, params);
-    return buildMetadata(repo);
+  const filePaths: Handler = async (params) => {
+    const { owner, repo } = parseTarget(params);
+    const revision = await resolveRevision(api, owner, repo, params);
+    if (revision.empty || !revision.commitSha) return { paths: [], truncated: false };
+    const response = await api.request<Json>({
+      path: `/repos/${enc(owner)}/${enc(repo)}/git/trees/${enc(revision.commitSha)}`,
+      query: { recursive: 1 },
+    });
+    const data = asRecord(response.data) ?? {};
+    const paths = arrayOf<Json>(data.tree)
+      .filter((item) => asString(item.type) === 'blob')
+      .map((item) => asString(item.path) ?? '')
+      .filter(Boolean);
+    return { paths, truncated: data.truncated === true };
   };
 
-  const visibility: Handler = (params) => {
-    const repo = requireRepository(db, params);
-    return { private: repo.summary.isPrivate, archived: repo.summary.isArchived, archivedAt: repo.summary.archivedAt };
+  const branches: Handler = async (params): Promise<string[]> => {
+    const { owner, repo } = parseTarget(params);
+    const query = String(params.query ?? '')
+      .trim()
+      .toLowerCase();
+    const names: string[] = [];
+    let defaultBranch = '';
+    try {
+      const meta = await fetchRepoMeta(api, owner, repo);
+      defaultBranch = firstString(meta.default_branch) ?? '';
+      let page = 1;
+      while (page <= MAX_BRANCH_PAGES) {
+        const response = await api.request<Json[]>({
+          path: `/repos/${enc(owner)}/${enc(repo)}/branches`,
+          query: { per_page: 100, page },
+        });
+        const data = arrayOf<Json>(response.data);
+        for (const item of data) {
+          const name = asString(item.name);
+          if (name) names.push(name);
+        }
+        if (!hasNextLink(response.headers) || data.length === 0) break;
+        page += 1;
+      }
+    } catch (error) {
+      if (isRepoEmptyError(error)) return [];
+      throw error;
+    }
+    const ordered = [...new Set(names)].sort((a, b) => {
+      if (a === defaultBranch) return -1;
+      if (b === defaultBranch) return 1;
+      return a.localeCompare(b);
+    });
+    if (!query) return ordered;
+    return ordered.filter((name) => name.toLowerCase().includes(query));
   };
 
-  const setStarred: Handler = (params, ctx) => {
-    const repo = requireRepository(db, params);
+  const metadata: Handler = async (params): Promise<RepositoryMetadata> => {
+    const { owner, repo } = parseTarget(params);
+    const meta = await fetchRepoMeta(api, owner, repo);
+    const base = `/repos/${enc(owner)}/${enc(repo)}`;
+    const [languagesRes, releasesRes, contributorsRes, statsRes, deploymentsRes, starRes] = await Promise.allSettled([
+      api.request<Record<string, number>>({ path: `${base}/languages` }),
+      api.request<Json[]>({ path: `${base}/releases`, query: { per_page: 1 } }),
+      api.request<Json[]>({ path: `${base}/contributors`, query: { per_page: 100 } }),
+      api.request<Json[]>({ path: `${base}/stats/contributors` }),
+      api.request<Json[]>({ path: `${base}/deployments`, query: { per_page: 10 } }),
+      api.request<Json>({ path: `/user/starred/${enc(owner)}/${enc(repo)}`, etag: false }),
+    ]);
+
+    const languages = languagesRes.status === 'fulfilled' ? mapLanguages(languagesRes.value.data) : [];
+    const languageBytes = languages.reduce((sum, language) => sum + language.size, 0);
+
+    let release: RepositoryRelease | null = null;
+    let releaseCount = 0;
+    if (releasesRes.status === 'fulfilled') {
+      const items = arrayOf<Json>(releasesRes.value.data);
+      release = items[0] ? mapRelease(items[0]) : null;
+      releaseCount = linkLastPage(releasesRes.value.headers) ?? items.length;
+    }
+
+    let deployments: RepositoryMetadata['deployments'];
+    if (deploymentsRes.status === 'fulfilled') {
+      const items = mapDeployments(deploymentsRes.value.data);
+      deployments = { status: 'ready', totalCount: items.length, items };
+    } else {
+      const error = deploymentsRes.reason;
+      deployments = {
+        status: 'error',
+        error: error instanceof Error ? error.message : 'Deployments could not be loaded.',
+      };
+    }
+
+    let activity: RepositoryMetadata['activity'];
+    if (statsRes.status === 'fulfilled') {
+      activity = { status: 'ready', weeks: mapActivity(statsRes.value.data) };
+    } else {
+      activity = {
+        status: 'error',
+        error: statsRes.reason instanceof Error ? statsRes.reason.message : 'Activity could not be loaded.',
+      };
+    }
+
+    let contributors: RepositoryMetadata['contributors'];
+    if (contributorsRes.status === 'fulfilled') {
+      const items: RepositoryContributor[] = arrayOf<Json>(contributorsRes.value.data).map((item) => ({
+        login: firstString(item.login) ?? 'unknown',
+        avatarUrl: firstString(item.avatar_url) ?? '',
+        url: firstString(item.html_url) ?? `https://${host()}/${firstString(item.login) ?? 'unknown'}`,
+      }));
+      contributors = {
+        status: 'ready',
+        hasMore: hasNextLink(contributorsRes.value.headers),
+        totalCount: items.length,
+        items,
+      };
+    } else if (contributorsRes.reason instanceof GithubApiError && contributorsRes.reason.status === 403) {
+      contributors = { status: 'unavailable', reason: 'Contributors are not available for this repository.' };
+    } else {
+      contributors = {
+        status: 'error',
+        error: contributorsRes.reason instanceof Error ? contributorsRes.reason.message : 'Contributors could not be loaded.',
+      };
+    }
+
+    const viewerHasStarred = starRes.status === 'fulfilled';
+    const licenseRecord = asRecord(meta.license);
+
+    return {
+      url: firstString(meta.html_url) ?? `https://${host()}/${owner}/${repo}`,
+      description: asString(meta.description) ?? null,
+      homepageUrl: asString(meta.homepage) ?? null,
+      hasIssuesEnabled: meta.has_issues !== false,
+      topics: arrayOf<string>(meta.topics).filter((topic): topic is string => typeof topic === 'string'),
+      stars: asNumber(meta.stargazers_count),
+      watching: asNumber(meta.subscribers_count, asNumber(meta.watchers_count)),
+      forks: asNumber(meta.forks_count),
+      viewerHasStarred,
+      viewerSubscription: 'unsubscribed',
+      license: licenseRecord
+        ? { name: firstString(licenseRecord.name) ?? '', spdxId: firstString(licenseRecord.spdx_id) ?? null }
+        : null,
+      release,
+      releaseCount,
+      deployments,
+      activity,
+      languages,
+      languageBytes,
+      contributors,
+    };
+  };
+
+  const visibility: Handler = async (params): Promise<RepositoryVisibility> => {
+    const { owner, repo } = parseTarget(params);
+    const meta = await fetchRepoMeta(api, owner, repo);
+    return { private: meta.private === true, archived: meta.archived === true, archivedAt: null };
+  };
+
+  const setStarred: Handler = async (params, ctx): Promise<RepositoryStarResult> => {
+    const { owner, repo } = parseTarget(params);
     const starred = params.starred === true;
-    if (starred !== repo.summary.viewerHasStarred) {
-      repo.summary.viewerHasStarred = starred;
-      repo.summary.stars = Math.max(0, repo.summary.stars + (starred ? 1 : -1));
-      repo.summary.updatedAt = new Date().toISOString();
-      writeRepository(db, repo);
-      broadcast({ type: 'repository_updated', repository: repo.summary });
-    }
-    ctx.send({ type: 'repository_updated', repository: repo.summary });
-    return { starred: repo.summary.viewerHasStarred, stars: repo.summary.stars };
+    const path = `/user/starred/${enc(owner)}/${enc(repo)}`;
+    if (starred) await api.request({ method: 'PUT', path });
+    else await api.request({ method: 'DELETE', path });
+    const meta = await fetchRepoMeta(api, owner, repo);
+    const summary = { ...mapRepository(meta, host()), viewerHasStarred: starred };
+    broadcast({ type: 'repository_updated', repository: summary });
+    ctx.send({ type: 'repository_updated', repository: summary });
+    return { starred, stars: asNumber(meta.stargazers_count) };
   };
 
-  const setSubscription: Handler = (params, ctx) => {
-    const repo = requireRepository(db, params);
-    const subscription = params.subscription === 'subscribed' || params.subscription === 'ignored' ? params.subscription : 'unsubscribed';
-    const wasSubscribed = repo.summary.viewerSubscription === 'subscribed';
-    const isSubscribed = subscription === 'subscribed';
-    if (subscription !== repo.summary.viewerSubscription) {
-      repo.summary.viewerSubscription = subscription;
-      if (wasSubscribed !== isSubscribed) repo.summary.watching = Math.max(0, repo.summary.watching + (isSubscribed ? 1 : -1));
-      repo.summary.updatedAt = new Date().toISOString();
-      writeRepository(db, repo);
-      broadcast({ type: 'repository_updated', repository: repo.summary });
+  const setSubscription: Handler = async (params, ctx): Promise<RepositorySubscriptionResult> => {
+    const { owner, repo } = parseTarget(params);
+    const subscription: RepositorySubscription =
+      params.subscription === 'subscribed' || params.subscription === 'ignored' ? params.subscription : 'unsubscribed';
+    const path = `/repos/${enc(owner)}/${enc(repo)}/subscription`;
+    if (subscription === 'unsubscribed') {
+      await api.request({ method: 'DELETE', path });
+    } else {
+      await api.request({
+        method: 'PUT',
+        path,
+        body: { subscribed: subscription === 'subscribed', ignored: subscription === 'ignored' },
+      });
     }
-    ctx.send({ type: 'repository_updated', repository: repo.summary });
-    return { subscription: repo.summary.viewerSubscription, watching: repo.summary.watching };
+    const meta = await fetchRepoMeta(api, owner, repo);
+    const summary = { ...mapRepository(meta, host()), viewerSubscription: subscription };
+    broadcast({ type: 'repository_updated', repository: summary });
+    ctx.send({ type: 'repository_updated', repository: summary });
+    return { subscription, watching: asNumber(meta.subscribers_count, asNumber(meta.watchers_count)) };
   };
 
-  const create: Handler = (params, ctx) => {
-    const input = params as Partial<RepositoryCreateInput> & { private?: boolean; org?: string; path?: string };
-    const name = String(input.name ?? '').trim();
+  const create: Handler = async (params, ctx): Promise<RepositorySummary> => {
+    requireAccount();
+    const name = String(params.name ?? '').trim();
     if (!name) throw repoError('Repository name is required.', 'bad_request');
     if (!/^[a-zA-Z0-9._-]+$/.test(name)) {
       throw repoError('Name can only contain alphanumeric characters, hyphens, underscores, and periods.', 'bad_request');
     }
-    const owner = String(input.owner ?? input.org ?? 'octocat').trim() || 'octocat';
-    const all = readAll(db);
-    const duplicate = all.find(
-      (repo) => repo.summary.owner.toLowerCase() === owner.toLowerCase() && repo.summary.name.toLowerCase() === name.toLowerCase(),
-    );
-    if (duplicate) {
-      throw repoError('The owner you chose already has a repository with this name. Choose a different name, then try again.', 'repository_name_taken');
+    const requestedOwner = firstString(params.owner, params.org, params.organization);
+    const description = firstString(params.description) ?? null;
+    const isPrivate = params.private === true || params.isPrivate === true || params.is_private === true;
+    const autoInit = params.auto_init !== false && params.autoInit !== false;
+    let path = '/user/repos';
+    if (requestedOwner) {
+      const viewer = await api.request<Json>({ path: '/user' });
+      const viewerLogin = firstString(asRecord(viewer.data)?.login);
+      if (!viewerLogin || viewerLogin.toLowerCase() !== requestedOwner.toLowerCase()) {
+        path = `/orgs/${enc(requestedOwner)}/repos`;
+      }
     }
-    const now = new Date().toISOString();
-    const description = typeof input.description === 'string' && input.description.trim() ? input.description.trim() : null;
-    const isPrivate = input.isPrivate === true || input.private === true;
-    const autoInit = input.autoInit !== false;
-    const branch = DEFAULT_BRANCH;
-    const files: StoredFile[] = autoInit
-      ? [{ path: 'README.md', content: `# ${name}\n\n${description ?? ''}\n`.replace(/\n{3,}/g, '\n\n') }]
-      : [];
-    const sha = makeSha(`${owner}/${name}:${now}`);
-    const commits: StoredCommit[] = autoInit
-      ? [
-          {
-            sha,
-            message: 'Initial commit',
-            committedAt: now,
-            authorName: owner,
-            authorLogin: owner,
-            authorAvatarUrl: '',
-            parentShas: [],
-            changes: [{ path: 'README.md', status: 'added', additions: 1, deletions: 0, patch: `+# ${name}` }],
-          },
-        ]
-      : [];
-    const repo: StoredRepository = {
-      summary: {
-        id: `${owner}/${name}`,
-        name,
-        owner,
-        fullName: `${owner}/${name}`,
-        description,
-        defaultBranch: branch,
-        isPrivate,
-        isArchived: false,
-        archivedAt: null,
-        htmlUrl: `${GITHUB}/${owner}/${name}`,
-        githubAccountId: typeof input.githubAccountId === 'string' ? input.githubAccountId : undefined,
-        githubHost: 'github.com',
-        language: autoInit ? 'Markdown' : null,
-        stars: 0,
-        forks: 0,
-        watching: 0,
-        viewerHasStarred: false,
-        viewerSubscription: 'unsubscribed',
-        createdAt: now,
-        updatedAt: now,
-      },
-      homepageUrl: null,
-      topics: [],
-      license: null,
-      release: null,
-      releaseCount: 0,
-      files,
-      commits,
-      branches: [branch],
-      languages: [],
-    };
-    writeRepository(db, repo);
-    broadcast({ type: 'repository_created', repository: repo.summary });
-    ctx.send({ type: 'repository_created', repository: repo.summary });
-    return repo.summary;
+    const body: Record<string, unknown> = { name, private: isPrivate, auto_init: autoInit };
+    if (description) body.description = description;
+    const response = await api.request<Json>({ method: 'POST', path, body });
+    const summary = mapRepository(asRecord(response.data) ?? {}, host());
+    broadcast({ type: 'repository_created', repository: summary });
+    ctx.send({ type: 'repository_created', repository: summary });
+    return summary;
   };
 
-  const remove: Handler = (params) => {
-    const repo = requireRepository(db, params);
-    db.prepare(`DELETE FROM records WHERE collection = ? AND id = ?`).run(COLLECTION, repo.summary.id);
-    broadcast({ type: 'repository_deleted', repository_id: repo.summary.id });
+  const add: Handler = async (params): Promise<RepositoryAddResult> => {
+    const { owner, repo } = parseTarget(params);
+    const meta = await fetchRepoMeta(api, owner, repo);
+    const summary = mapRepository(meta, host());
+    db.prepare(
+      `INSERT INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+    ).run(REPOSITORIES_COLLECTION, summary.id, JSON.stringify(summary), new Date().toISOString());
+    return { repository: summary, added: true };
+  };
+
+  const remove: Handler = async (params) => {
+    const { owner, repo } = parseTarget(params);
+    const id = `${owner}/${repo}`;
+    await api.request({ method: 'DELETE', path: `/repos/${enc(owner)}/${enc(repo)}` });
+    db.prepare(`DELETE FROM records WHERE collection = ? AND id = ?`).run(REPOSITORIES_COLLECTION, id);
+    broadcast({ type: 'repository_deleted', repository_id: id });
     return { deleted: true };
   };
 
-  const access: Handler = () => ({ status: 'accessible' });
+  const search: Handler = async (params): Promise<RepositorySearchResponse> => {
+    requireAccount();
+    const q = firstString(params.query, params.q, params.text) ?? '';
+    if (!q) return { totalCount: 0, incompleteResults: false, repositories: [] };
+    const perPage = Math.min(100, Math.max(1, Number(params.per_page) || 30));
+    const response = await api.request<Json>({
+      path: '/search/repositories',
+      query: { q, per_page: perPage, sort: firstString(params.sort), order: firstString(params.order) },
+    });
+    const data = asRecord(response.data) ?? {};
+    const repositories = arrayOf<Json>(data.items).map((raw) => mapRepository(raw, host()));
+    return {
+      totalCount: asNumber(data.total_count, repositories.length),
+      incompleteResults: data.incomplete_results === true,
+      repositories,
+    };
+  };
+
+  const access: Handler = async (params) => {
+    const { owner, repo } = parseTarget(params);
+    await fetchRepoMeta(api, owner, repo);
+    return { status: 'accessible' };
+  };
 
   registerIfAbsent(REPOSITORY_COMMANDS.list, list);
+  registerIfAbsent(REPOSITORY_COMMANDS.get, get);
+  registerIfAbsent(REPOSITORY_COMMANDS.tree, tree);
+  registerIfAbsent(REPOSITORY_COMMANDS.file, file);
+  registerIfAbsent(REPOSITORY_COMMANDS.listBranches, branches);
+  registerIfAbsent(REPOSITORY_COMMANDS.listCommits, commits);
+  registerIfAbsent(REPOSITORY_COMMANDS.getCommit, commit);
+  registerIfAbsent(REPOSITORY_COMMANDS.search, search);
+  registerIfAbsent(REPOSITORY_COMMANDS.createRepository, create);
+  registerIfAbsent(REPOSITORY_COMMANDS.add, add);
+
   registerIfAbsent(REPOSITORY_COMMANDS.code, code);
   registerIfAbsent(REPOSITORY_COMMANDS.commitMetadata, commitMetadata);
   registerIfAbsent(REPOSITORY_COMMANDS.filePaths, filePaths);
@@ -1154,10 +1206,11 @@ export function registerCommands(registry: CommandRegistry, deps: { db: Database
 
   registerIfAbsent('repos_list', list);
   registerIfAbsent('repos_get', get);
-  registerIfAbsent('repos_tree', code);
-  registerIfAbsent('repos_file', code);
+  registerIfAbsent('repos_tree', tree);
+  registerIfAbsent('repos_file', file);
   registerIfAbsent('repos_commits', commits);
   registerIfAbsent('repos_commit', commit);
   registerIfAbsent('repos_branches', branches);
+  registerIfAbsent('repos_search', search);
   registerIfAbsent('repos_create', create);
 }

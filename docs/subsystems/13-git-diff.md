@@ -1,122 +1,105 @@
 # S13 Git / Diff 子系统
 
-负责范围：共享 diff 算法与契约、后端 Git/Diff 命令与演示数据、前端差异视图组件。视觉与 class 以 `docs/research/13-git-diff.md` 抽取的原版 `DiffSurfaceV4` / `DiffViewer` 为准。
+负责范围：共享 diff 算法与契约、后端真实本地 Git 命令、前端差异视图组件。视觉与 class 以 `docs/research/13-git-diff.md` 抽取的原版 `DiffSurfaceV4` / `DiffViewer` 为准。
+
+所有 Git 数据来自真实本地仓库：按 `workspace_id` 从 `records` 表 `workspaces` 集合读取记录的 `path`，用 `child_process.execFile('git', ...)` 执行命令。无演示仓库、无内联种子、无内存伪造提交。无 workspace / 非 Git 目录 / 无变更时返回明确错误或真实空态。
 
 ## 文件清单
 
 | 文件 | 职责 |
 |---|---|
-| `shared/src/domain/git.ts` | 领域类型（`GitStatus`、`GitBranch`、`GitCommit`、`GitFileChange`、`DiffDocumentManifest`、`DiffDocumentFile`、`DiffRow`、`DiffHunk`、`InlineReviewComment` 等）、命令名常量 `GIT_COMMANDS`、diff 纯函数 |
-| `backend/src/commands/git.ts` | `registerCommands(registry, { db, broadcast })`，注册 21 个 snake_case 命令；`records` 表存演示仓库与 diff 文档 |
+| `shared/src/domain/git.ts` | 领域类型（`GitStatus`、`GitBranch`、`GitCommit`、`GitFileChange`、`GitDiffResult`、`GitChangesResult`、`GitCheckoutResult`、`GitStageResult`、`GitDiscardResult`、`DiffDocumentManifest`、`DiffRow`、`ParsedFileDiff`、`InlineReviewComment` 等）、命令名常量 `GIT_COMMANDS`（含 `git.*` 别名）、diff 解析/构造纯函数 |
+| `backend/src/commands/git.ts` | `registerCommands(registry, { db, broadcast })`，注册真实 Git 命令，`registry.has` 守卫；评论持久化在 `records/git_review_comments`；diff 文档缓存在进程内 Map（最多 40 个） |
 | `frontend/src/features/diff/index.tsx` | 统一导出（`DiffViewer`、`DiffStat`、`DiffHunkView`、`InlineCommentCard`、`DiffFileList` 等）与默认导出 `DiffViewer` |
-| `frontend/src/features/diff/DiffViewer.tsx` | 数据加载（manifest + rows + comments）、加载/错误/空三态、文件列表 + 表面布局 |
+| `frontend/src/features/diff/DiffViewer.tsx` | 真实数据加载（manifest + rows + comments）、刷新按钮与 `git_status_result` 自动刷新、加载/错误/空态/未选工作区态、文件列表 + 表面布局 |
 | `frontend/src/features/diff/DiffSurface.tsx` | `.diff-surface-v4` 表面：吸顶文件头、hunk 折叠、行内评论挂载、横向滚动测量 |
-| `frontend/src/features/diff/DiffHunkView.tsx` / `DiffFileHeader.tsx` / `DiffFileList.tsx` / `DiffStat.tsx` / `DiffHorizontalScrollbar.tsx` / `InlineCommentCard.tsx` | 对应原版 DOM/class 的展示组件 |
+| `frontend/src/features/diff/DiffHunkView.tsx` / `DiffFileHeader.tsx` / `DiffFileList.tsx` / `DiffStat.tsx` / `DiffHorizontalScrollbar.tsx` / `InlineCommentCard.tsx` | 行号/±着色/hunk 折叠等展示组件 |
 | `frontend/src/features/diff/gitClient.ts` | `wsInvoke` 封装（`@/protocol/client`） |
 | `frontend/src/features/diff/README.md` | 模块说明 |
 
 ## 共享 diff 算法（`shared/src/domain/git.ts`）
 
-- `splitLines(text)`：归一化 `\r\n`/`\r`，空文本返回 `[]`，去掉末尾换行产生的空项。
-- `computeLineDiff(original, modified, { oldStartLine?, newStartLine?, ignoreWhitespace? })`：公共前后缀裁剪 + LCS（Uint32Array 动态规划），超过 4,000,000 单元时回退为整块删除+插入；返回 `DiffLine[]`（带 `kind`、`sign`、`oldLine`、`newLine`），删除排在新增之前。
-- `buildHunks(lines, contextLines = 3)`：按变更索引聚合（间距 `<= 2*context+1` 合并），生成 `DiffHunk`（`header` 为 git 风格 `@@ -a,b +c,d @@`，行数为 1 时省略 `,1`，0 行时输出 `,0`）。
-- `buildUnifiedDiff(original, modified, options)`：输出 `diff --git`、`new/deleted file mode`、`--- /dev/null` 或 `a/{oldPath}`、`+++ /dev/null` 或 `b/{newPath}`、hunks；两文本相等返回 `''`。
-- `parseUnifiedDiff(patch)`：状态机解析多文件补丁，按 hunk 头行数精确消费 body（`+`/`-`/空格/空行/`\` 标记），返回 `ParsedFileDiff[]`（`oldPath`/`newPath` 去除 `a/`、`b/` 前缀，`/dev/null` 归一为 `''`，统计 `additions`/`deletions`）。
-- `parseHunkHeader(header)`：解析 range 与 section 文本。
-- `buildDiffRowsForFile(filePath, original, modified, options)`：把文件 diff 转成 DiffSurfaceV4 行契约：`hunk_header` 行后跟 `code_line` 行（`old_line`/`new_line`/`sign`/`text`/`file_path`/`row_index` 连续编号）。
-- `diffStats`、`maxLineNumber`、`summarizeStats`、`hashText`（FNV-1a，输出 40 位十六进制串模拟 SHA）。
+- `splitLines(text)`、`computeLineDiff(original, modified, options)`、`buildHunks(lines, contextLines)`、`buildUnifiedDiff(original, modified, options)`：保留原有文本 diff 纯函数。
+- `parseUnifiedDiff(patch)`：状态机解析多文件补丁，按 hunk 头行数精确消费 body，返回 `ParsedFileDiff[]`（含 `hunks`、`lines` 行号、`additions`/`deletions`）。
+- `parseHunkHeader(header)`、`buildDiffRowsForFile(filePath, original, modified, options)`、`diffStats`、`maxLineNumber`、`summarizeStats`、`hashText`。
+- `buildDiffDocumentFromPatch(patch, statuses)`（新增）：把 `git diff` 原始补丁转成 `DiffDocumentFile[]` + `DiffRow[]`（`hunk_header` + `code_line`，保留 git 自己的 hunk 边界与行号），供 `DiffSurface` 直接渲染；`statuses` 提供文件状态映射。
 
 ## 后端命令（`backend/src/commands/git.ts`）
 
-所有命令均为 snake_case，参数与返回值对应 `GIT_COMMANDS` 及原版事件形状。注册时使用 `registry.has(type)` 防止并行成员重复实现同一命令导致加载失败。
+命令均为 snake_case，保留原命令名并新增 `git.*` 别名（同一处理函数）：
 
-命令归属约定（与并行成员协调后）：
-- `get_workspace_changes`、`subscribe_workspace_changes`、`unsubscribe_workspace_changes` 由 `backend/src/commands/workspaces.ts` 注册（`frontend/src/stores/workspaceStore.ts` 依赖其 `WorkspaceChangesSnapshot` 形状），本模块不再注册，仅保留内部 `buildWorkspaceChanges` 用于 `get_workspace_changes_summary` 与 `workspace_changes` 广播事件。
-- `get_inline_review_comments` 在原版 bundle 中是工作区作用域命令，本模块注册（`pullRequests.ts` 的同名注册带 `registry.has` 守卫，不会抛错；PR 评论通过 `pulls_get` 返回）。
-
-| 命令 | 行为 |
+| 命令（别名） | 行为 |
 |---|---|
-| `get_git_status` | 返回 `GitStatus`（`isClean`、`currentBranch`、`upstream`、`ahead`、`behind`、`operation`、`operationId`、`conflictPaths`、`hasUncommittedChanges`、`hasUnpushedCommits`、`files`） |
-| `get_branches` | 返回 `{ workspace_id, branches, default_branch, current_branch }`，支持 `query` 过滤 |
-| `get_workspace_changes_summary` | 按 `mode`（`branch`/`uncommitted`/`lastcommit`/`conflicts`/`all`）返回 `{ workspace_id, mode, status: 'ready', stats, changes, generated_at }` |
-| `get_diff_document_manifest` | 生成 diff 文档并持久化到 `git_documents`，返回 manifest（`document_id`、`revision_token`、`total_rows`、`chunk_size=200`、`generated_at`、`files[]`、`stats`、`initial_rows`、`expansion_ref:null`、`dynamic_blocks:[]`） |
-| `get_diff_document_rows` | 按 `row_start`/`row_end` 分页返回 `rows`（越界自动裁剪） |
-| `eager_load_diff_document_rows` | 按 `chunk_size` 预取行 |
-| `search_diff_document` | 在 `code_line` 行内大小写敏感/不敏感检索，支持 `excluded_file_path`，最多 500 条，返回 `{ request_id?, document_id, query, total_matches, matches }` |
-| `resolve_diff_anchor` | 支持 `file:<path>` / `path:<path>` / `row:<n>` / `hunk:<n>` / 纯数字，返回 `row_index` 与 `overscan` 范围 |
-| `get_expanded_diff_hunk` | 按 `direction`/`count` 重新生成更大上下文的文件行（`all` 为整文件） |
-| `get_workspace_file_diff` | 返回 `old_content`、`new_content`、`unified_diff`、`status`、`old_path`；带 `request_id` 时同时通过 `ctx.send` 发送 `workspace_file_diff` 事件 |
-| `commit_workspace_branch` / `commit_workspace_files` | 将未提交文件生成新 `GitCommit`（`ahead+1`，文件转为 `lastCommit`），无变更抛 `no_changes`；成功后广播 `git_status_result` 与各 `mode` 的 `workspace_changes` |
-| `push_workspace_branch` | `ahead` 归零并广播事件，返回 `pushed` |
-| `pull_workspace_branch` | `behind` 归零并广播事件，返回 `updated` |
-| `check_workspace_safety` | 返回 `{ safe, has_uncommitted_changes, has_unpushed_commits }` |
-| `list_workspace_commits` | 返回 `{ workspace_id, commits }`（支持 `limit`） |
-| `get_inline_review_comments` | 返回 `{ workspace_id, comments }`（支持 `path` 过滤） |
-| `save_inline_review_comment` | 新增评论或（带 `parent_id`）追回回复，返回 `{ comment }`（回复时附带 `reply`） |
-| `delete_inline_review_comment` | 删除评论，返回 `{ success }` |
-| `discard_workspace_file_draft` / `discard_all_workspace_file_drafts` | 丢弃未提交文件并广播状态/变更事件 |
+| `get_git_status`（`git.status`） | 真实 `git status --porcelain=v1 -z -uall` + `git diff --numstat HEAD`（未跟踪文件按行数计 additions）；返回 `GitStatus`（`currentBranch`、`upstream`、`ahead`/`behind` 来自 `rev-list --left-right --count`、`operation` 来自 `.git/MERGE_HEAD` 等、`conflictPaths`、`files`） |
+| `git.changes` | 返回 `{ workspace_id, mode, baseBranch, changes, stats }`；`mode`：`uncommitted`/`all`（工作区相对 HEAD）、`branch`（相对基线 `merge-base`，基线取 workspace.baseBranch、`origin/HEAD`、`main`、`master`）、`lastcommit`/`commit`（`diff-tree --root`，可带 `commit_sha`）、`conflicts`（未合并项） |
+| `get_workspace_changes_summary` | 同 `git.changes`，附加 `status:'ready'` 与 `generated_at` |
+| `git.diff` | `{ workspace_id, path?, paths?, staged?, mode?, commit_sha?, ignore_whitespace?, context_lines? }` → `GitDiffResult`：`unified_diff` 为真实 `git diff`/`git show` 输出（新增/未跟踪文件用 `buildUnifiedDiff('', content)` 合成），`files` 为 `parseUnifiedDiff` 解析出的 hunks；`staged:true` 走 `git diff --cached` |
+| `get_diff_document_manifest` | 按 `mode`/`commit_sha` 收集变更并逐文件生成补丁，`buildDiffDocumentFromPatch` 生成 `files`/`rows`，写入进程内文档缓存，返回 manifest（`document_id`、`revision_token`、`total_rows`、`chunk_size=200`、`initial_rows`） |
+| `get_diff_document_rows` / `eager_load_diff_document_rows` | 按 `row_start`/`row_end` 或 `chunk_size` 分页返回缓存文档行 |
+| `search_diff_document` | 在 `code_line` 行内检索（大小写可选、可排除文件、最多 500 条） |
+| `resolve_diff_anchor` | 解析 `file:<path>` / `path:<path>` / `row:<n>` / `hunk:<n>` / 纯数字，返回 `row_index` 与 `overscan` 范围 |
+| `get_expanded_diff_hunk` | 用更大 `-U` 上下文（`direction:'all'` 为整文件）重新获取该文件补丁并解析为行 |
+| `get_workspace_file_diff` | 返回 `old_content`（`git show HEAD:<oldPath>`）、`new_content`（工作区文件）、`unified_diff`、`status`、`old_path`；带 `request_id` 时通过 `ctx.send` 发送 `workspace_file_diff` 事件 |
+| `commit_workspace_branch` / `commit_workspace_files`（`git.commit`） | 真实 `git add -A [-- paths]` + `git commit -m <message>`；`user.name`/`user.email` 缺失时用参数 `author_name`/`author_email` 或 `Copilot <copilot@localhost>` 兜底（`-c` 传入）；无变更抛 `no_changes`；成功后广播 `git_status_result` 与 `workspace_changes` |
+| `push_workspace_branch` / `pull_workspace_branch` | 真实 `git push` / `git pull --ff-only`，失败时抛出 git stderr（无远程/无上游为明确错误） |
+| `check_workspace_safety` | 基于真实状态返回 `{ safe, has_uncommitted_changes, has_unpushed_commits }` |
+| `list_workspace_commits`（`git.log`） | 真实 `git log`（默认 30 条，最多 500），每条含 `sha`、`message`、`summary`、`author`、`authorEmail`、`date`、`parents` 与 `git show --numstat` 统计的 `filesChanged`/`additions`/`deletions`；空仓库返回 `[]` |
+| `get_branches`（`git.branches`） | `git for-each-ref refs/heads refs/remotes`，标注 `current`、`remote`、`isDefault`（`origin/HEAD` → `main`/`master` → 当前分支），支持 `query` 过滤 |
+| `git.checkout` | `git checkout <branch>`；`create:true` 时 `git checkout -b <branch>`；分支名校验；成功后广播状态 |
+| `git.stage` | `git add -A -- <paths>`；`staged:false`/`unstage:true` 时 `git reset HEAD -- <paths>`（无 HEAD 用 `git rm --cached`） |
+| `git.discard` | 未跟踪文件直接删除；已跟踪文件 `git restore --staged --worktree -- <path>`（回退 `git checkout` + `git reset`） |
+| `discard_workspace_file_draft` / `discard_all_workspace_file_drafts` | 调用 `git.discard` 逻辑丢弃单文件或全部未提交更改 |
+| `get_inline_review_comments` / `save_inline_review_comment` / `delete_inline_review_comment` | 评论持久化在 `records` 集合 `git_review_comments`（id = `workspace_id`）；支持新增、`parent_id` 回复、带 `id` 更新 `resolved`/`body`/`outdated`、删除 |
 
-### 持久化（SQLite `records` 表）
+`get_workspace_changes` / `subscribe_workspace_changes` / `unsubscribe_workspace_changes` 由 `backend/src/commands/workspaces.ts` 注册（返回 `WorkspaceChangesSnapshot`，同样基于真实 git 状态）；本模块通过 `git.changes` 提供 git 形状的变更列表。
 
-- `git_workspaces`（id = `workspace_id`）：`StoredWorkspaceGit`，含 `repository`、`baseBranch`、`currentBranch`、`upstream`、`ahead`、`behind`、`operation`、`operationId`、`conflictPaths`、`files[]`（`path`、`status`、`oldPath?`、`oldContent`、`newContent`、`uncommitted`、`lastCommit`）、`commits[]`、`branches[]`、`reviewComments[]`、`reviewedFiles[]`、`updatedAt`。
-- `git_documents`（id = `document_id`）：`{ manifest, rows }`，`document_id` 由 `workspace_id:mode:revision_token` 哈希得到（确定性，revision 变化即新文档）。
-- 任意 `workspace_id` 首次访问时懒 seeding（`createDemoWorkspace(workspaceId)`），因此其它领域传入的不同工作区 ID 都能直接拿到演示 diff。
+### 错误码
 
-### 演示仓库（`octocat/hello-world`，分支 `feature/diff-viewer`，基线 `main`）
-
-| 文件 | 状态 | 模式归属 |
-|---|---|---|
-| `src/lib/diffRenderer.ts` | modified（+6/-1） | uncommitted、branch |
-| `src/components/DiffViewer.tsx` | added（+19） | uncommitted、branch |
-| `src/utils/diffParser.ts` ← `src/utils/parseDiff.ts` | renamed（+11/-2） | uncommitted、branch |
-| `src/legacy/parsePatch.ts` | deleted（-7） | lastcommit、branch |
-| `README.md` | modified（+5） | lastcommit、branch |
-
-- 3 条演示提交（`Add diff viewer surface` / `Refactor diff renderer` / `Initial commit`）、4 个分支、2 条行内评审评论（1 条 bot）。
-- `conflicts` 模式在演示快照无冲突时返回空 diff，用于验证空态。
+- `invalid_params`：缺少 `workspace_id` 或参数非法（含 `../`、绝对路径、非法分支名）。
+- `workspace_not_found`：`records/workspaces` 中没有该 workspace。
+- `workspace_path_missing`：workspace 记录无 `path` 或目录不存在。
+- `not_a_git_repository`：`git rev-parse --show-toplevel` 失败（明确提示 `This folder is not a Git repository.`）。
+- `git_not_available`：PATH 上找不到 git。
+- `git_error`：git 命令非零退出（附清理后的 stderr）。
+- `no_changes`：提交时没有可提交变更。
+- `commit_not_found` / `not_found`（diff 文档或文件不在变更中）。
 
 ## 前端组件
 
 ### `DiffViewer({ workspaceId?, path?, mode?, commitSha?, ignoreWhitespace?, wrapLines?, className?, style? })`
 
-- 默认 `workspaceId = 'demo'`、`mode = 'branch'`。
-- 加载顺序：`get_diff_document_manifest` → 若 `initial_rows` 未覆盖 `total_rows` 则 `get_diff_document_rows` 补全 → 若传入 `path` 且不在 manifest 文件中则 `get_workspace_file_diff` + `buildDiffRowsForFile` 合成单文件视图 → `get_inline_review_comments`（失败降级为空列表）。
+- `mode` 默认 `uncommitted`；不再有 `'demo'` 默认工作区。
+- 未传 `workspaceId`：`data-state="no-workspace"` 空态（`No workspace selected` / `Open a local folder to view Git changes.`）。
+- 加载：`get_diff_document_manifest(workspaceId, mode, …)` → 若 `initial_rows` 未覆盖 `total_rows` 用 `get_diff_document_rows` 补全 → `get_inline_review_comments`（失败降级为空列表）。
 - 三态：
   - loading：`role="status" aria-label="Loading"`，12 条 `animate-pulse bg-muted` 骨架行。
-  - error：`Couldn't load changes.` + `Retry` 按钮（重跑加载）。
-  - empty：`mode === 'uncommitted'` → `No uncommitted changes.`；`conflicts` → `No changes`；其余 → `No files changed`；容器 `rounded-large border border-muted`。
-- 就绪：左侧 `DiffFileList`（`w-64`，未传 `path` 时显示）+ 右侧 `#changes-view.diff-surface` 内的 `DiffSurface`。
-- 评论回复调用 `save_inline_review_comment`（`parent_id`），成功后替换本地评论对象。
+  - error：`Couldn't load changes.` + 后端错误消息（如 `This folder is not a Git repository.`）+ `Retry`；`data-state="error"`。
+  - empty：`uncommitted`/`all` → `No uncommitted changes.`；`conflicts` → `No merge conflicts.`；其余 → `No files changed`；`data-state="empty"`。
+- 就绪：左侧 `DiffFileList`（未传 `path` 时）+ 右侧顶部摘要条（`N files changed +X -Y` 与 `Refresh` 按钮）+ `DiffSurface`。
+- 评论操作持久化：回复（`parent_id`）、Resolve/Unresolve（带 `id` 更新 `resolved`）、Delete 均调用真实命令并更新本地状态。
+- 监听服务端事件 `git_status_result` / `workspace_changed`（匹配 `workspace_id`）自动刷新。
 
 ### `DiffSurface`
 
 - 根节点复刻原版 `data-testid="diff-surface-v4"`、`data-selection-boundary="diff-content"`、`data-selectable="true"`、`data-select-all-scope=""`、`data-text-selection-mode="custom"`、`data-wrap`。
-- 每个文件渲染吸顶 `diff-sticky-file-header`（`position: sticky; top: 0`）+ `DiffFileHeader`；支持整文件折叠（`aria-label="Collapse|Expand {path}"`，`aria-expanded`）与 `Reviewed` 复选。
-- 每个 hunk 由 `DiffHunkView` 渲染：hunk 头行可点击/回车折叠（`role="button"`、`aria-expanded`、`▸/▾` 指示）；非 `@@` 文本加 `diff-row-hunk-notice`。
-- 行内评论按 `side` 与 `new_line`/`old_line` 匹配挂到对应代码行之后；未匹配的评论渲染在文件尾部；文件无行时显示 `No diff content.`。
-- 横向滚动：`useLayoutEffect` 测量所有 `[data-diff-text-cell]` 的 `scrollWidth - clientWidth` 最大值，驱动 `DiffHorizontalScrollbar`，通过 `--diff-file-scroll-left` 变量让 `.diff-code-scroll-text` 平移；`wrapLines` 时关闭（`data-wrap="on"`）。
-- `scrollToPath` 变化时调用 `scrollIntoView({ block: 'start' })` 定位文件。
+- 每个文件渲染吸顶 `diff-sticky-file-header` + `DiffFileHeader`；支持整文件折叠与 `Reviewed` 复选。
+- 每个 hunk 由 `DiffHunkView` 渲染：行号列（`old_line`/`new_line`）、± 行着色（`diff-row-add`/`diff-row-del`/`diff-row-ctx`）、hunk 头点击/回车折叠（`▸/▾`、`aria-expanded`）。
+- 传入 `onlyPath` 且没有对应文件时显示 `No changes for this file.`（`data-testid="diff-no-file-changes"`）。
+- 行内评论按 `side` 与 `new_line`/`old_line` 匹配挂到对应代码行之后；未匹配评论渲染在文件尾部；横向滚动条与原版一致。
 
 ### 组件契约
 
-- `DiffStat({ insertions, deletions, size?: 'small' | 'ui', className? })`：0/0 返回 `null`；`+N` `text-success`、`-N` `text-danger`。
-- `DiffHunkView({ header, headerRowIndex, rows, filePath?, collapsed?, onToggleCollapse?, displayIndexStart?, renderAfterRow? })`。
-- `DiffFileList({ files, selectedPath?, onSelect?, commentCounts?, className? })`：包含 `Filter files...` 搜索框（`aria-label="Search and filter files"`）、`data-testid="changed-files-scroll-container"`、`Changed files` listbox，条目含状态图标、basename + 目录、评论计数徽章、`DiffStat`。
-- `InlineCommentCard({ comment, isResolved?, onReply?, onResolveToggle?, onDelete?, className? })`：原版卡片结构、`Bot`/`Outdated`/`Resolved` 标记、回复列表与回复输入、`Reply`/`Resolve`/`Unresolve`/`Delete`/`Cancel` 按钮；时间格式逐字复刻 `time-ago-format`（`just now`、`Nm ago`、`Nh ago`、`Nd ago`、`Nmo ago`、`Ny ago`）。
-- `DiffHorizontalScrollbar({ visible, maxScrollPx, trackWidthPx, scrollLeftPx, label, onScrollLeftChange?, onVerticalWheel? })`。
+- `DiffStat({ insertions, deletions, size?: 'small' | 'ui', className? })`、`DiffHunkView(...)`、`DiffFileList(...)`、`DiffFileHeader(...)`、`InlineCommentCard(...)`、`DiffHorizontalScrollbar(...)` 保持既有 props。
+- `gitClient` 导出：`getDiffDocumentManifest`、`getDiffDocumentRows`、`getInlineReviewComments`、`getWorkspaceFileDiff`、`saveInlineReviewComment`、`deleteInlineReviewComment`、`getGitStatus`、`getBranches`、`getWorkspaceChanges`、`getWorkspaceChangesSummary`、`diffWorkspace`、`getWorkspaceCommits`、`stageWorkspacePaths`、`discardWorkspacePaths`、`discardWorkspaceFile`、`checkoutWorkspaceBranch`、`commitWorkspaceChanges`。
 
 ## 验证
 
-- `npx tsc --noEmit -p shared`：本域 `shared/src/domain/git.ts` 无报错（并行成员的 `flags.ts` 报错与本域无关）。
-- `npx tsc --noEmit -p backend`：其他成员文件存在报错时仍通过独立命令校验 `backend/src/commands/git.ts` 与 `shared/src/domain/git.ts`（`tsc --strict --moduleResolution Bundler --types node`）退出码 0。
-- `npx tsc --noEmit -p frontend`：`features/diff/**` 无报错（其余报错来自并行成员未完成文件）。
-- 运行时脚本验证（临时 `tsx --tsconfig` 外置脚本，不入库）：
-  - 共享函数：`@@ -1,4 +1,5 @@` hunks、`parseUnifiedDiff` 解析 additions/deletions 与路径（含新增/删除文件 `/dev/null`）、rows 连续编号。
-  - 后端内存库：21 个命令注册成功；`get_git_status`、`get_branches`、各 mode manifest、`get_diff_document_rows`、`search_diff_document`、`resolve_diff_anchor`、`get_workspace_file_diff`、评论回复、`commit_workspace_branch`、`push_workspace_branch`、`get_expanded_diff_hunk`、空提交 `no_changes` 均返回预期结构并触发广播事件。
-  - 全量后端启动冒烟（`bootstrap()`，`:memory:` 库）：20 个命令模块、386 个方法加载成功，无重复注册抛错。
+- `npx tsc --noEmit -p shared`、`-p backend` 均 0 错误；`-p frontend` 中 `features/diff/**` 0 错误。
+- 后端冒烟（tsx 临时脚本，临时 git 仓库 + `:memory:` 数据库）：`get_git_status`/`git.status` 干净状态 → 修改 + 未跟踪文件 → `git.changes`（additions/deletions 正确）→ `git.diff`（含 hunks、未跟踪合成 diff、staged `--cached` diff、unstage/restage）→ `get_diff_document_manifest`/`get_diff_document_rows`/`search_diff_document`/`get_workspace_file_diff`/`get_expanded_diff_hunk` → `git.commit` 只提交指定文件（`git.log` 统计正确、未跟踪保留）→ `commit_workspace_branch` 提交剩余并变干净 → 空提交抛 `no_changes` → `git.branches` / `git.checkout -b` → `git.discard` 还原已跟踪文件、丢弃未跟踪文件 → 评论新增/回复/resolve/删除持久化 → 非 git 目录 `not_a_git_repository`、未知 workspace `workspace_not_found`、缺 id `invalid_params`、`../` 路径 `invalid_path` → `branch`/`lastcommit` manifest。
+- 全量后端 `bootstrap()`（PORT=0，临时 DB）加载 26 个命令模块 / 473 个方法无注册冲突。
 
 ## 已知边界
 
-- 未实现原版虚拟化/编辑态 diff（`diff-file-editor-*`）、分屏 `<->` 切换、图片对比、行内词级高亮（`diff-intraline-highlight`）与语法着色；统一视图与 hunk 折叠、上下文折叠提示已覆盖。
-- `conflicts` 演示模式当前返回空 diff（无冲突操作状态），用于空态展示。
-- 后端 `resolve_workspace_file_diff_with_contents` / PR 文件内容命令不在本域（属于 PR/仓库领域）。
+- 未实现原版虚拟化/编辑态 diff、分屏 `<->` 切换、图片对比、词级高亮与语法着色；大文件 diff 仅受 git maxBuffer 限制。
+- `push`/`pull` 需要真实 remote/upstream，未配置时直接返回 git 错误而非模拟成功。
+- 冲突解析（选择 ours/theirs）未提供 UI；`conflicts` 模式仅列出未合并文件。

@@ -1,26 +1,31 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import {
-  DEFAULT_SPACE_ID,
+  BUILTIN_WIDGET_LABELS,
   DEFAULT_SPACE_LAYOUT,
-  DEFAULT_SPACE_NAME,
   MAX_DASHBOARD_NAME_LENGTH,
   NEW_DASHBOARD_NAME,
   SPACES_RECORD_COLLECTION,
   SPACE_COMMANDS,
+  WIDGET_DATASETS_KV_PREFIX,
+  WIDGET_NAME_MAX_LENGTH,
   WIDGET_SOURCES_KV_KEY,
+  createDefaultWidgetContent,
   createSpaceLayout,
-  defaultSpaceRecord,
   findWidget,
   isBuiltinWidgetKind,
+  normalizeWidgetContent,
+  normalizeWidgetSize,
   widgetCatalog,
   widgetIdsOf,
-  type SpaceBuiltinWidget,
   type SpaceCatalogEntry,
+  type SpaceCustomWidget,
   type SpaceGetResponse,
   type SpaceListItem,
   type SpaceRecord,
+  type SpaceRecordScope,
   type SpaceRecordWidget,
+  type SpaceBuiltinWidget,
   type SpaceSummary,
   type SpaceWidget,
   type SpaceWidgetCatalog,
@@ -28,12 +33,14 @@ import {
   type SpacesListResponse,
   type SpacesReorderResponse,
   type SpacesSaveResponse,
-  type WidgetChartSeries,
+  type WidgetActivityItem,
   type WidgetDataset,
   type WidgetSourceRef,
   type WidgetSourceServer,
 } from '../../../shared/src/domain/spaces';
+import { SESSION_STATE_PILL_LABELS, isSessionStatus } from '../../../shared/src/domain/sessions';
 import { readKv, writeKv } from '../db';
+import { getActiveAccount, getGithubClient } from '../github';
 import type { CommandRegistry } from '../registry';
 
 interface SpacesDeps {
@@ -41,12 +48,64 @@ interface SpacesDeps {
   broadcast: (payload: unknown) => void;
 }
 
+interface CachedDataset {
+  signature: string;
+  dataset: WidgetDataset;
+}
+
+type DatasetCache = Record<string, CachedDataset>;
+
+interface GithubSearchItem {
+  number?: number;
+  title?: string;
+  html_url?: string;
+  state?: string;
+  draft?: boolean;
+  updated_at?: string;
+  user?: { login?: string } | null;
+  labels?: Array<{ name?: string } | string>;
+  repository_url?: string;
+  pull_request?: { merged_at?: string | null } | null;
+}
+
+interface GithubSearchResponse {
+  total_count?: number;
+  items?: GithubSearchItem[];
+}
+
 const LAST_SPACE_KV_KEY = 'spaces:last-space-id';
-const SEEDED_KV_KEY = 'spaces:seeded';
 const ORDER_KV_KEY = 'spaces:order';
+const WORKSPACES_COLLECTION = 'workspaces';
+const SESSIONS_COLLECTION = 'sessions';
+const ACTIVITY_LIMIT = 12;
+const RECORD_LIMIT = 20;
+
+function commandError(message: string, code: string): Error & { code: string } {
+  const error = new Error(message) as Error & { code: string };
+  error.code = code;
+  return error;
+}
 
 function datasetsKey(spaceId: string): string {
-  return `spaces:datasets:${spaceId}`;
+  return `${WIDGET_DATASETS_KV_PREFIX}${spaceId}`;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function readAllRows(db: DatabaseSync, collection: string): Array<Record<string, unknown>> {
+  const rows = db.prepare('SELECT data FROM records WHERE collection = ?').all(collection) as Array<{ data: string }>;
+  const parsed: Array<Record<string, unknown>> = [];
+  for (const row of rows) {
+    try {
+      const value = JSON.parse(row.data) as unknown;
+      if (value && typeof value === 'object' && !Array.isArray(value)) parsed.push(value as Record<string, unknown>);
+    } catch {
+      continue;
+    }
+  }
+  return parsed;
 }
 
 function rowToSpace(row: { data: string }): SpaceRecord | null {
@@ -59,20 +118,103 @@ function rowToSpace(row: { data: string }): SpaceRecord | null {
   }
 }
 
-function normalizeSpaceRecord(space: SpaceRecord): SpaceRecord {
-  const widgets = Array.isArray(space.widgets) ? space.widgets : [];
-  const builtinWidgets = (Array.isArray(space.builtinWidgets) ? space.builtinWidgets : []).filter((widget) =>
-    isBuiltinWidgetKind(widget.kind),
-  );
-  const customWidgets = Array.isArray(space.customWidgets) ? space.customWidgets : [];
-  const layout = createSpaceLayout([...widgets, ...builtinWidgets, ...customWidgets], {
-    ...DEFAULT_SPACE_LAYOUT,
-    ...(space.layout ?? {}),
-    columns: space.layout?.columns?.length ? space.layout.columns : DEFAULT_SPACE_LAYOUT.columns,
-    columnWidths: space.layout?.columnWidths?.length ? space.layout.columnWidths : DEFAULT_SPACE_LAYOUT.columnWidths,
-    sizes: space.layout?.sizes ?? {},
-    weights: space.layout?.weights ?? {},
+function sanitizeRecordWidget(value: unknown): SpaceRecordWidget | null {
+  const raw = asRecord(value);
+  if (raw.type !== 'widget') return null;
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : '';
+  if (!id) return null;
+  const itemType = raw.itemType === 'issue' ? 'issue' : 'pr';
+  const viewRaw = asRecord(raw.view);
+  const scopeRaw = asRecord(viewRaw.scope);
+  const scope: SpaceRecordScope = { kind: 'global', itemType: scopeRaw.itemType === 'issue' ? 'issue' : itemType };
+  const repos = Array.isArray(raw.repos) ? raw.repos.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0) : [];
+  return {
+    type: 'widget',
+    id,
+    itemType,
+    repos,
+    view: {
+      id,
+      name: typeof viewRaw.name === 'string' && viewRaw.name.trim() ? viewRaw.name.trim().slice(0, WIDGET_NAME_MAX_LENGTH) : 'Widget',
+      query: typeof viewRaw.query === 'string' ? viewRaw.query.slice(0, 500) : '',
+      collapsed: viewRaw.collapsed === true,
+      scope,
+    },
+  };
+}
+
+function sanitizeBuiltinWidget(value: unknown): SpaceBuiltinWidget | null {
+  const raw = asRecord(value);
+  if (raw.type !== 'builtin' || !isBuiltinWidgetKind(raw.kind)) return null;
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : '';
+  if (!id) return null;
+  const kind = raw.kind;
+  const name =
+    typeof raw.name === 'string' && raw.name.trim()
+      ? raw.name.trim().slice(0, WIDGET_NAME_MAX_LENGTH)
+      : BUILTIN_WIDGET_LABELS[kind];
+  const content = normalizeWidgetContent(kind, raw.content ?? createDefaultWidgetContent(kind));
+  const defaultSize = raw.defaultSize ? normalizeWidgetSize(asRecord(raw.defaultSize)) : undefined;
+  return {
+    type: 'builtin',
+    id,
+    kind,
+    name,
+    ...(defaultSize ? { defaultSize } : {}),
+    ...(content ? { content } : {}),
+  };
+}
+
+function sanitizeCustomWidget(value: unknown): SpaceCustomWidget | null {
+  const raw = asRecord(value);
+  if (raw.type !== 'custom') return null;
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : '';
+  if (!id) return null;
+  const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, WIDGET_NAME_MAX_LENGTH) : 'Widget';
+  return {
+    type: 'custom',
+    id,
+    name,
+    ...(raw.spec && typeof raw.spec === 'object' ? { spec: raw.spec as SpaceCustomWidget['spec'] } : {}),
+    ...(typeof raw.restoreError === 'string' ? { restoreError: raw.restoreError } : {}),
+  };
+}
+
+function normalizeLayout(widgets: Array<Pick<SpaceWidget, 'id'> & { type?: SpaceWidget['type']; defaultSize?: SpaceBuiltinWidget['defaultSize'] }>, rawLayout: unknown) {
+  const layoutRaw = asRecord(rawLayout);
+  const columns = Array.isArray(layoutRaw.columns)
+    ? layoutRaw.columns.map((column) => (Array.isArray(column) ? column.filter((entry): entry is string => typeof entry === 'string') : []))
+    : DEFAULT_SPACE_LAYOUT.columns;
+  const columnWidths = Array.isArray(layoutRaw.columnWidths)
+    ? layoutRaw.columnWidths.map((width) => (typeof width === 'number' && Number.isFinite(width) && width > 0 ? width : 1))
+    : DEFAULT_SPACE_LAYOUT.columnWidths;
+  const sizesRaw = asRecord(layoutRaw.sizes);
+  const sizes: Record<string, ReturnType<typeof normalizeWidgetSize>> = {};
+  for (const [id, size] of Object.entries(sizesRaw)) sizes[id] = normalizeWidgetSize(asRecord(size));
+  const weightsRaw = asRecord(layoutRaw.weights);
+  const weights: Record<string, number> = {};
+  for (const [id, weight] of Object.entries(weightsRaw)) {
+    if (typeof weight === 'number' && Number.isFinite(weight) && weight > 0) weights[id] = weight;
+  }
+  return createSpaceLayout(widgets, {
+    columns: columns.length > 0 ? columns : DEFAULT_SPACE_LAYOUT.columns,
+    columnWidths: columnWidths.length > 0 ? columnWidths : DEFAULT_SPACE_LAYOUT.columnWidths,
+    sizes,
+    weights,
   });
+}
+
+function normalizeSpaceRecord(space: SpaceRecord): SpaceRecord {
+  const widgets = (Array.isArray(space.widgets) ? space.widgets : [])
+    .map((widget) => sanitizeRecordWidget(widget))
+    .filter((widget): widget is SpaceRecordWidget => widget !== null);
+  const builtinWidgets = (Array.isArray(space.builtinWidgets) ? space.builtinWidgets : [])
+    .map((widget) => sanitizeBuiltinWidget(widget))
+    .filter((widget): widget is SpaceBuiltinWidget => widget !== null);
+  const customWidgets = (Array.isArray(space.customWidgets) ? space.customWidgets : [])
+    .map((widget) => sanitizeCustomWidget(widget))
+    .filter((widget): widget is SpaceCustomWidget => widget !== null);
+  const layout = normalizeLayout([...widgets, ...builtinWidgets, ...customWidgets], space.layout);
   return {
     id: space.id,
     name: space.name,
@@ -122,29 +264,18 @@ function getSpaceRow(db: DatabaseSync, id: string): SpaceRecord | null {
   return row ? rowToSpace(row) : null;
 }
 
-function persistSpace(db: DatabaseSync, space: SpaceRecord): void {
+function persistSpace(db: DatabaseSync, space: SpaceRecord): SpaceRecord {
   const updatedAt = new Date().toISOString();
   const stored: SpaceRecord = { ...space, updatedAt };
   db.prepare(
     `INSERT INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
   ).run(SPACES_RECORD_COLLECTION, stored.id, JSON.stringify(stored), updatedAt);
+  return stored;
 }
 
 function deleteSpaceRow(db: DatabaseSync, id: string): void {
   db.prepare('DELETE FROM records WHERE collection = ? AND id = ?').run(SPACES_RECORD_COLLECTION, id);
-}
-
-function ensureSeeded(deps: SpacesDeps): SpaceRecord[] {
-  const existing = listSpaceRows(deps.db);
-  if (readKv<boolean>(deps.db, SEEDED_KV_KEY, false)) return existing;
-  const seed = defaultSpaceRecord(DEFAULT_SPACE_ID, DEFAULT_SPACE_NAME);
-  persistSpace(deps.db, seed);
-  const datasets = buildDatasets(seed, {});
-  writeKv(deps.db, datasetsKey(seed.id), datasets);
-  writeKv(deps.db, SEEDED_KV_KEY, true);
-  writeSpaceOrder(deps.db, [seed]);
-  return [seed];
 }
 
 function resolveLastSpaceId(db: DatabaseSync, spaces: SpaceRecord[]): string | null {
@@ -153,265 +284,213 @@ function resolveLastSpaceId(db: DatabaseSync, spaces: SpaceRecord[]): string | n
   return spaces[0]?.id ?? null;
 }
 
-const DEMO_REPOS = ['octo-org/copilot-desktop', 'octo-org/copilot-core', 'octo-org/copilot-web'];
-
-function demoRecords(widget: SpaceRecordWidget): SpaceListItem[] {
-  const query = widget.view.query.toLowerCase();
-  const repoFor = (index: number) => DEMO_REPOS[index % DEMO_REPOS.length];
-  if (widget.itemType === 'pr') {
-    const base: SpaceListItem[] = [
-      {
-        id: 'pr-482',
-        kind: 'pr',
-        number: 482,
-        title: 'Add dashboard widget layout persistence',
-        repoFullName: repoFor(0),
-        author: query.includes('author:@me') ? 'octocat' : 'hubot',
-        state: 'open',
-        labels: ['copilot', 'dashboard'],
-        updatedLabel: 'Updated 2 hours ago',
-        url: 'https://github.com/octo-org/copilot-desktop/pull/482',
-      },
-      {
-        id: 'pr-476',
-        kind: 'pr',
-        number: 476,
-        title: 'Fix WebSocket reconnect backoff when the transport drops',
-        repoFullName: repoFor(1),
-        author: query.includes('author:@me') ? 'octocat' : 'mona',
-        state: 'draft',
-        labels: ['transport'],
-        updatedLabel: 'Updated yesterday',
-        url: 'https://github.com/octo-org/copilot-core/pull/476',
-      },
-      {
-        id: 'pr-451',
-        kind: 'pr',
-        number: 451,
-        title: 'Render spaces contributions calendar with keyboard access',
-        repoFullName: repoFor(2),
-        author: query.includes('author:@me') ? 'octocat' : 'hubot',
-        state: 'open',
-        labels: ['accessibility'],
-        updatedLabel: 'Updated 3 days ago',
-        url: 'https://github.com/octo-org/copilot-web/pull/451',
-      },
-    ];
-    if (query.includes('review-requested')) {
-      return base.map((item, index) => ({ ...item, labels: ['review-requested', ...(item.labels ?? []).slice(0, 1)], description: index === 0 ? 'Review requested from @octocat' : undefined }));
-    }
-    return base;
+function readDatasetCache(db: DatabaseSync, spaceId: string): DatasetCache {
+  const raw = readKv<unknown>(db, datasetsKey(spaceId), {});
+  const cache: DatasetCache = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return cache;
+  for (const [widgetId, entry] of Object.entries(raw as Record<string, unknown>)) {
+    const record = asRecord(entry);
+    if (typeof record.signature !== 'string' || !record.dataset || typeof record.dataset !== 'object') continue;
+    cache[widgetId] = { signature: record.signature, dataset: record.dataset as WidgetDataset };
   }
-  return [
-    {
-      id: 'issue-311',
-      kind: 'issue',
-      number: 311,
-      title: 'Dashboard columns overflow when five columns are added',
-      repoFullName: repoFor(0),
-      author: query.includes('assignee:@me') ? 'octocat' : 'mona',
-      state: 'open',
-      labels: ['bug', 'dashboard'],
-      updatedLabel: 'Updated 4 hours ago',
-      url: 'https://github.com/octo-org/copilot-desktop/issues/311',
-    },
-    {
-      id: 'issue-298',
-      kind: 'issue',
-      number: 298,
-      title: 'Widget filters reset after reopening a dashboard',
-      repoFullName: repoFor(1),
-      author: query.includes('mentions:@me') ? 'hubot' : 'octocat',
-      state: 'open',
-      labels: ['dashboard'],
-      updatedLabel: 'Updated yesterday',
-      url: 'https://github.com/octo-org/copilot-core/issues/298',
-    },
-    {
-      id: 'issue-274',
-      kind: 'issue',
-      number: 274,
-      title: 'Restore saved widget layout after the app reconnects',
-      repoFullName: repoFor(2),
-      author: 'mona',
-      state: 'open',
-      labels: ['enhancement'],
-      updatedLabel: 'Updated 5 days ago',
-      url: 'https://github.com/octo-org/copilot-web/issues/274',
-    },
-  ];
+  return cache;
 }
 
-function demoChart(kind: string): WidgetChartSeries[] {
-  const values =
-    kind === 'ci-speed'
-      ? [14, 12, 16, 11, 13, 10, 9, 12, 11, 8, 10, 9]
-      : kind === 'pr-volume'
-        ? [4, 7, 5, 9, 6, 8, 11, 7, 9, 12, 10, 8]
-        : kind === 'backlog-aging'
-          ? [12, 13, 15, 14, 16, 18, 17, 16, 15, 14, 13, 12]
-          : [3, 6, 4, 7, 5, 8, 6, 5, 7, 6, 4, 5];
-  const closed = values.map((value, index) => Math.max(0, value - 2 - (index % 3)));
-  const labels = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const points = values.map((value, index) => ({ label: labels[index], value }));
-  if (kind === 'issue-flow') {
-    return [
-      { name: 'Opened', points },
-      { name: 'Closed', points: closed.map((value, index) => ({ label: labels[index], value })) },
-    ];
-  }
-  return [{ name: kind === 'ci-speed' ? 'Minutes' : kind === 'pr-volume' ? 'Pull requests' : 'Open issues', points }];
+function writeDatasetCache(db: DatabaseSync, spaceId: string, cache: DatasetCache): void {
+  writeKv(db, datasetsKey(spaceId), cache);
 }
 
-function demoDataset(widget: SpaceWidget, space: SpaceRecord): WidgetDataset {
-  if (widget.type === 'widget') {
-    const items = demoRecords(widget);
-    return { type: 'records', items, totalCount: items.length, query: widget.view.query };
-  }
-  if (widget.type === 'builtin') {
-    switch (widget.kind) {
-      case 'ci-speed':
-      case 'issue-flow':
-      case 'backlog-aging':
-      case 'pr-volume':
-        return { type: 'chart', series: demoChart(widget.kind), unit: widget.kind === 'ci-speed' ? 'Minutes' : undefined };
-      case 'automations':
-        return {
-          type: 'automations',
-          tasks: [
-            { id: 'automation-1', name: 'Triage new issues', workflow: 'triage.yml', status: 'enabled', lastRunLabel: 'Succeeded 3 hours ago' },
-            { id: 'automation-2', name: 'Update dependency PRs', workflow: 'dependencies.yml', status: 'paused', lastRunLabel: 'Paused yesterday' },
-          ],
-        };
-      case 'deployments':
-        return {
-          type: 'deployments',
-          deployments: [
-            { id: 'dep-1', environment: 'production', status: 'succeeded', sha: 'c5bb098', actor: 'octocat', createdLabel: '2 hours ago' },
-            { id: 'dep-2', environment: 'staging', status: 'running', sha: '4f2a91c', actor: 'hubot', createdLabel: '12 minutes ago' },
-            { id: 'dep-3', environment: 'preview', status: 'queued', sha: '9b71e04', actor: 'mona', createdLabel: '5 minutes ago' },
-          ],
-        };
-      case 'actions':
-        return {
-          type: 'actions',
-          runs: [
-            { id: 9001, workflow: 'CI', number: 1248, title: 'Add dashboard widget layout persistence', status: 'completed', conclusion: 'success', event: 'pull_request', branch: 'spaces-widgets', actor: 'octocat', createdLabel: '1 hour ago' },
-            { id: 9002, workflow: 'CI', number: 1247, title: 'Fix WebSocket reconnect backoff', status: 'in_progress', event: 'push', branch: 'transport-backoff', actor: 'hubot', createdLabel: '20 minutes ago' },
-            { id: 9003, workflow: 'Deploy', number: 512, title: 'Deploy staging', status: 'queued', event: 'workflow_dispatch', branch: 'main', actor: 'mona', createdLabel: '2 minutes ago' },
-          ],
-        };
-      case 'merge-queue':
-        return {
-          type: 'merge-queue',
-          configured: true,
-          entries: [
-            { id: 'mq-1', number: 482, title: 'Add dashboard widget layout persistence', author: 'octocat', state: 'QUEUED', estimatedLabel: 'Estimated merge shortly', repoFullName: DEMO_REPOS[0] },
-            { id: 'mq-2', number: 476, title: 'Fix WebSocket reconnect backoff', author: 'mona', state: 'MERGEABLE', estimatedLabel: 'Ready to merge', repoFullName: DEMO_REPOS[1] },
-          ],
-        };
-      case 'code-scanning':
-        return {
-          type: 'security-alerts',
-          alerts: [
-            { id: 'alert-1', kind: 'secret-scanning', severity: 'critical', state: 'open', title: 'GitHub personal access token exposed in source', repository: DEMO_REPOS[0], location: 'src/config.ts:14', number: 12 },
-            { id: 'alert-2', kind: 'code-scanning', severity: 'high', state: 'open', title: 'Potential prototype pollution', repository: DEMO_REPOS[1], location: 'src/lib/merge.ts:88', number: 7 },
-            { id: 'alert-3', kind: 'dependabot', severity: 'medium', state: 'open', title: 'Moderate severity vulnerability in ws', repository: DEMO_REPOS[2], location: 'package-lock.json', number: 34 },
-          ],
-        };
-      case 'trending-repositories':
-        return {
-          type: 'trending',
-          repositories: [
-            { owner: 'github', name: 'copilot-desktop', description: 'GitHub Copilot desktop application', language: 'TypeScript', stars: '12.4k', forks: '980', periodStars: '420 stars today', url: 'https://github.com/github/copilot-desktop' },
-            { owner: 'octo-org', name: 'widget-kit', description: 'Dashboard widgets for GitHub data', language: 'TypeScript', stars: '3.1k', forks: '214', periodStars: '150 stars today', url: 'https://github.com/octo-org/widget-kit' },
-          ],
-          developers: [],
-        };
-      case 'trending-developers':
-        return {
-          type: 'trending',
-          repositories: [],
-          developers: [
-            { username: 'octocat', name: 'The Octocat', popularRepository: 'octo-org/hello-world', popularRepositoryUrl: 'https://github.com/octo-org/hello-world', url: 'https://github.com/octocat' },
-            { username: 'mona', name: 'Mona Lisa', popularRepository: 'octo-org/widget-kit', popularRepositoryUrl: 'https://github.com/octo-org/widget-kit', url: 'https://github.com/mona' },
-          ],
-        };
-      case 'visual-timeline':
-        return {
-          type: 'visual-timeline',
-          items: [
-            { key: 'release-v2.4.0', kind: 'release', title: 'v2.4.0', tagName: 'v2.4.0', isPrerelease: false, author: 'octocat', createdLabel: 'Released 2 days ago', repoFullName: DEMO_REPOS[0] },
-            { key: 'commit-c5bb098', kind: 'commit', title: 'Add dashboard widget layout persistence', reference: 'c5bb098', author: 'mona', createdLabel: '3 days ago', repoFullName: DEMO_REPOS[0] },
-            { key: 'pr-482', kind: 'pr', title: 'Add dashboard widget layout persistence', reference: '#482', author: 'octocat', createdLabel: '4 days ago', repoFullName: DEMO_REPOS[0] },
-          ],
-        };
-      case 'contributions':
-        return { type: 'contributions', ...demoContributions(space) };
-    }
-  }
-  return demoCustomDataset(widget);
+function relativeTimeLabel(iso: string | undefined): string | undefined {
+  if (!iso) return undefined;
+  const timestamp = Date.parse(iso);
+  if (!Number.isFinite(timestamp)) return undefined;
+  const seconds = Math.max(0, Math.round((Date.now() - timestamp) / 1000));
+  if (seconds < 60) return 'Updated just now';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `Updated ${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `Updated ${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `Updated ${days}d ago`;
+  const months = Math.round(days / 30);
+  if (months < 12) return `Updated ${months}mo ago`;
+  return `Updated ${Math.round(months / 12)}y ago`;
 }
 
-function demoContributions(_space: SpaceRecord): {
-  login: string;
-  calendar: { totalContributions: number; weeks: Array<{ days: Array<{ date: string; count: number; level: 0 | 1 | 2 | 3 | 4 }> }> };
-  repositories: Array<{ nameWithOwner: string; count: number }>;
-} {
-  const weeks: Array<{ days: Array<{ date: string; count: number; level: 0 | 1 | 2 | 3 | 4 }> }> = [];
-  const start = Date.UTC(2025, 11, 29);
-  let total = 0;
-  for (let week = 0; week < 52; week += 1) {
-    const days: Array<{ date: string; count: number; level: 0 | 1 | 2 | 3 | 4 }> = [];
-    for (let day = 0; day < 7; day += 1) {
-      const date = new Date(start + (week * 7 + day) * 86_400_000).toISOString().slice(0, 10);
-      const count = (week * 7 + day) % 5 === 0 ? 0 : (week + day) % 6;
-      total += count;
-      const level = (count === 0 ? 0 : count <= 1 ? 1 : count <= 3 ? 2 : count <= 4 ? 3 : 4) as 0 | 1 | 2 | 3 | 4;
-      days.push({ date, count, level });
+function repoFullNameFromUrl(value: string | undefined): string {
+  if (!value) return '';
+  const match = /\/repos\/([^/]+)\/([^/]+)$/.exec(value);
+  return match ? `${match[1]}/${match[2]}` : '';
+}
+
+function buildSearchQuery(widget: SpaceRecordWidget, login: string): string {
+  const parts: string[] = [widget.itemType === 'pr' ? 'is:pr' : 'is:issue'];
+  const qualifierKeys = new Set(['state', 'author', 'assignee', 'mentions', 'review-requested', 'reviewed-by', 'involves', 'label', 'repo', 'org', 'user', 'is']);
+  const tokens = widget.view.query.split(/\s+/).filter(Boolean);
+  for (const token of tokens) {
+    const separator = token.indexOf(':');
+    if (separator > 0) {
+      const key = token.slice(0, separator).toLowerCase();
+      const rawValue = token.slice(separator + 1);
+      if (!rawValue) continue;
+      const value = rawValue === '@me' ? login : rawValue;
+      if (key === 'state') {
+        parts.push(value === 'closed' ? 'is:closed' : value === 'merged' ? 'is:merged' : 'is:open');
+      } else if (qualifierKeys.has(key) && key !== 'state' && key !== 'is') {
+        parts.push(`${key}:${value}`);
+      }
+    } else if (!token.startsWith('-')) {
+      parts.push(token);
     }
-    weeks.push({ days });
   }
+  for (const repo of widget.repos) {
+    const qualifier = `repo:${repo}`;
+    if (!parts.includes(qualifier)) parts.push(qualifier);
+  }
+  return Array.from(new Set(parts)).join(' ');
+}
+
+function mapSearchItem(item: GithubSearchItem, fallbackKind: SpaceRecordWidget['itemType']): SpaceListItem | null {
+  const number = typeof item.number === 'number' ? item.number : 0;
+  if (!number) return null;
+  const repoFullName = repoFullNameFromUrl(item.repository_url);
+  const isPr = Boolean(item.pull_request) || fallbackKind === 'pr';
+  let state: SpaceListItem['state'] = 'open';
+  if (item.pull_request?.merged_at) state = 'merged';
+  else if (item.state === 'closed') state = 'closed';
+  else if (item.draft === true) state = 'draft';
+  const labels = Array.isArray(item.labels)
+    ? item.labels
+        .map((label) => (typeof label === 'string' ? label : label?.name))
+        .filter((name): name is string => typeof name === 'string' && name.length > 0)
+    : [];
   return {
-    login: 'octocat',
-    calendar: { totalContributions: total, weeks },
-    repositories: [
-      { nameWithOwner: DEMO_REPOS[0], count: 128 },
-      { nameWithOwner: DEMO_REPOS[1], count: 74 },
-      { nameWithOwner: DEMO_REPOS[2], count: 41 },
-    ],
+    id: `${repoFullName || 'github'}#${number}`,
+    kind: isPr ? 'pr' : 'issue',
+    number,
+    title: typeof item.title === 'string' ? item.title : `#${number}`,
+    repoFullName,
+    author: item.user?.login ?? '',
+    state,
+    ...(labels.length > 0 ? { labels } : {}),
+    ...(relativeTimeLabel(item.updated_at) ? { updatedLabel: relativeTimeLabel(item.updated_at) } : {}),
+    ...(item.html_url ? { url: item.html_url } : {}),
   };
 }
 
-function demoCustomDataset(widget: Extract<SpaceWidget, { type: 'custom' }>): WidgetDataset {
-  const block = widget.spec?.blocks[0];
-  const id = block?.id ?? `${widget.id}-block`;
-  const kind = block?.kind ?? 'list';
-  if (block) {
-    if (kind === 'list' || kind === 'table') {
-      const items: SpaceListItem[] = [
-        { id: `${widget.id}-item-1`, kind: 'issue', number: 311, title: 'Dashboard columns overflow when five columns are added', repoFullName: DEMO_REPOS[0], author: 'octocat', state: 'open', labels: ['bug'], updatedLabel: 'Updated 4 hours ago' },
-        { id: `${widget.id}-item-2`, kind: 'pr', number: 482, title: 'Add dashboard widget layout persistence', repoFullName: DEMO_REPOS[1], author: 'hubot', state: 'open', labels: ['dashboard'], updatedLabel: 'Updated 2 hours ago' },
-      ];
-      return { type: 'custom', blocks: [{ id, kind, status: 'ok', title: block.title ?? widget.name, items }] };
-    }
-    return { type: 'custom', blocks: [{ id, kind, status: 'ok', title: block.title ?? widget.name, series: demoChart('pr-volume'), xLabels: [], unit: undefined }] };
+async function fetchRecordDataset(db: DatabaseSync, widget: SpaceRecordWidget): Promise<WidgetDataset> {
+  const query = widget.view.query;
+  const account = getActiveAccount(db);
+  if (!account?.token) {
+    return { type: 'records', items: [], totalCount: 0, query, signedIn: false };
   }
-  return { type: 'custom', blocks: [{ id, kind: 'list', status: 'ok', title: widget.name, items: [] }] };
+  const searchQuery = buildSearchQuery(widget, account.login);
+  try {
+    const response = await getGithubClient({ db }).request<GithubSearchResponse>({
+      path: '/search/issues',
+      query: { q: searchQuery, per_page: RECORD_LIMIT, sort: 'updated', order: 'desc' },
+      host: account.host,
+    });
+    const payload = response.data ?? {};
+    const rawItems = Array.isArray(payload.items) ? payload.items : [];
+    const items = rawItems
+      .map((item) => mapSearchItem(item, widget.itemType))
+      .filter((item): item is SpaceListItem => item !== null);
+    const totalCount = typeof payload.total_count === 'number' ? payload.total_count : items.length;
+    return { type: 'records', items, totalCount, query, signedIn: true };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Could not load data from GitHub.';
+    return { type: 'records', items: [], totalCount: 0, query, signedIn: true, error: message };
+  }
 }
 
-function buildDatasets(space: SpaceRecord, existing: SpaceWidgetDatasets): SpaceWidgetDatasets {
+function buildActivityDataset(db: DatabaseSync): WidgetDataset {
+  const items: WidgetActivityItem[] = [];
+  for (const workspace of readAllRows(db, WORKSPACES_COLLECTION)) {
+    const id = typeof workspace.id === 'string' ? workspace.id : '';
+    if (!id) continue;
+    const updatedAt =
+      typeof workspace.updatedAt === 'string'
+        ? workspace.updatedAt
+        : typeof workspace.lastOpenedAt === 'string'
+          ? workspace.lastOpenedAt
+          : typeof workspace.createdAt === 'string'
+            ? workspace.createdAt
+            : '';
+    const subtitle =
+      typeof workspace.path === 'string' && workspace.path
+        ? workspace.path
+        : typeof workspace.branch === 'string' && workspace.branch
+          ? workspace.branch
+          : typeof workspace.displayPath === 'string'
+            ? workspace.displayPath
+            : undefined;
+    items.push({
+      id: `workspace:${id}`,
+      kind: 'workspace',
+      title: typeof workspace.name === 'string' && workspace.name ? workspace.name : 'Workspace',
+      ...(subtitle ? { subtitle } : {}),
+      updatedAt,
+      ...(relativeTimeLabel(updatedAt) ? { updatedLabel: relativeTimeLabel(updatedAt) } : {}),
+      url: `/workspaces/${encodeURIComponent(id)}`,
+    });
+  }
+  for (const session of readAllRows(db, SESSIONS_COLLECTION)) {
+    const id = typeof session.id === 'string' ? session.id : '';
+    if (!id || session.archivedAt) continue;
+    const updatedAt =
+      typeof session.updatedAt === 'string'
+        ? session.updatedAt
+        : typeof session.createdAt === 'string'
+          ? session.createdAt
+          : '';
+    const title =
+      (typeof session.title === 'string' && session.title.trim()) ||
+      (typeof session.promptDerivedTitle === 'string' && session.promptDerivedTitle.trim()) ||
+      'Untitled session';
+    const statusValue = session.status;
+    const status = isSessionStatus(statusValue) ? SESSION_STATE_PILL_LABELS[statusValue] : typeof statusValue === 'string' ? statusValue : undefined;
+    items.push({
+      id: `session:${id}`,
+      kind: 'session',
+      title,
+      ...(typeof session.cwd === 'string' && session.cwd ? { subtitle: session.cwd } : {}),
+      ...(status ? { status } : {}),
+      updatedAt,
+      ...(relativeTimeLabel(updatedAt) ? { updatedLabel: relativeTimeLabel(updatedAt) } : {}),
+      url: `/chats/${encodeURIComponent(id)}`,
+    });
+  }
+  items.sort((left, right) => (right.updatedAt || '').localeCompare(left.updatedAt || ''));
+  return { type: 'activity', items: items.slice(0, ACTIVITY_LIMIT) };
+}
+
+async function buildDatasets(db: DatabaseSync, space: SpaceRecord, forceRefresh = false): Promise<SpaceWidgetDatasets> {
+  const cached = readDatasetCache(db, space.id);
+  const nextCache: DatasetCache = {};
   const datasets: SpaceWidgetDatasets = {};
   for (const id of widgetIdsOf(space)) {
     const widget = findWidget(space, id);
     if (!widget) continue;
-    datasets[id] = existing[id] ?? demoDataset(widget, space);
+    if (widget.type === 'widget') {
+      const signature = JSON.stringify({ itemType: widget.itemType, query: widget.view.query, repos: widget.repos });
+      const previous = cached[id];
+      if (!forceRefresh && previous && previous.signature === signature) {
+        datasets[id] = previous.dataset;
+        nextCache[id] = previous;
+      } else {
+        const dataset = await fetchRecordDataset(db, widget);
+        datasets[id] = dataset;
+        nextCache[id] = { signature, dataset };
+      }
+    } else if (widget.type === 'builtin' && widget.kind === 'activity') {
+      datasets[id] = buildActivityDataset(db);
+    } else if (widget.type === 'custom') {
+      datasets[id] = { type: 'custom', blocks: [] };
+    }
   }
+  writeDatasetCache(db, space.id, nextCache);
   return datasets;
-}
-
-function readDatasets(db: DatabaseSync, spaceId: string): SpaceWidgetDatasets {
-  return readKv<SpaceWidgetDatasets>(db, datasetsKey(spaceId), {});
 }
 
 function toSummary(space: SpaceRecord): SpaceSummary {
@@ -420,29 +499,36 @@ function toSummary(space: SpaceRecord): SpaceSummary {
 
 function requireSpace(db: DatabaseSync, id: string): SpaceRecord {
   const space = getSpaceRow(db, id);
-  if (!space) throw new Error('This dashboard no longer exists.');
+  if (!space) throw commandError('This dashboard no longer exists.', 'not_found');
   return space;
 }
 
 function requireSpaceId(params: Record<string, unknown>): string {
   const id = typeof params.spaceId === 'string' ? params.spaceId : typeof params.id === 'string' ? params.id : '';
-  if (!id) throw new Error('A dashboard id is required.');
+  if (!id) throw commandError('A dashboard id is required.', 'bad_request');
   return id;
 }
 
-function parseSpacePayload(params: Record<string, unknown>, spaceId: string): SpaceRecord {
-  const raw = (params.space ?? params) as Partial<SpaceRecord>;
-  const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, MAX_DASHBOARD_NAME_LENGTH) : NEW_DASHBOARD_NAME;
-  const widgets = Array.isArray(raw.widgets) ? raw.widgets : [];
-  const builtinWidgets = Array.isArray(raw.builtinWidgets) ? raw.builtinWidgets : [];
-  const customWidgets = Array.isArray(raw.customWidgets) ? raw.customWidgets.filter((widget): widget is Extract<SpaceWidget, { type: 'custom' }> => widget?.type === 'custom') : [];
+function parseSpacePayload(params: Record<string, unknown>, spaceId: string, fallbackName: string): SpaceRecord {
+  const raw = asRecord(params.space ?? params) as Partial<SpaceRecord>;
+  const rawName = typeof raw.name === 'string' ? raw.name.trim() : '';
+  const name = (rawName || fallbackName || NEW_DASHBOARD_NAME).slice(0, MAX_DASHBOARD_NAME_LENGTH);
+  const widgets = Array.isArray(raw.widgets)
+    ? raw.widgets.map((widget) => sanitizeRecordWidget(widget)).filter((widget): widget is SpaceRecordWidget => widget !== null)
+    : [];
+  const builtinWidgets = Array.isArray(raw.builtinWidgets)
+    ? raw.builtinWidgets.map((widget) => sanitizeBuiltinWidget(widget)).filter((widget): widget is SpaceBuiltinWidget => widget !== null)
+    : [];
+  const customWidgets = Array.isArray(raw.customWidgets)
+    ? raw.customWidgets.map((widget) => sanitizeCustomWidget(widget)).filter((widget): widget is SpaceCustomWidget => widget !== null)
+    : [];
   return normalizeSpaceRecord({
     id: spaceId,
     name,
-    widgets: widgets.filter((widget): widget is SpaceRecordWidget => widget?.type === 'widget'),
-    builtinWidgets: builtinWidgets.filter((widget): widget is SpaceBuiltinWidget => widget?.type === 'builtin'),
+    widgets,
+    builtinWidgets,
     customWidgets,
-    layout: raw.layout ?? DEFAULT_SPACE_LAYOUT,
+    layout: (raw.layout ?? DEFAULT_SPACE_LAYOUT) as SpaceRecord['layout'],
   });
 }
 
@@ -464,16 +550,15 @@ function catalogWithSources(db: DatabaseSync): SpaceWidgetCatalog {
     family: 'custom',
     title: server.label,
     sourceLabel: server.label,
-    description: 'Describe this widget',
+    description: 'Widget data from a configured source.',
   }));
   return { entries: [...catalog.entries, ...sourceEntries], sources };
 }
 
 function validateServer(value: unknown): WidgetSourceServer {
-  if (!value || typeof value !== 'object') throw new Error('A widget source is required.');
-  const server = value as Partial<WidgetSourceServer>;
-  if (typeof server.name !== 'string' || !server.name.trim()) throw new Error('An MCP server name is required.');
-  if (typeof server.label !== 'string' || !server.label.trim()) throw new Error('An MCP server label is required.');
+  const server = asRecord(value) as Partial<WidgetSourceServer>;
+  if (typeof server.name !== 'string' || !server.name.trim()) throw commandError('A widget source name is required.', 'bad_request');
+  if (typeof server.label !== 'string' || !server.label.trim()) throw commandError('A widget source label is required.', 'bad_request');
   return {
     name: server.name.trim(),
     label: server.label.trim(),
@@ -483,84 +568,85 @@ function validateServer(value: unknown): WidgetSourceServer {
 
 export function registerCommands(registry: CommandRegistry, deps: SpacesDeps): void {
   registry.register(SPACE_COMMANDS.listSpaces, (): SpacesListResponse => {
-    const spaces = ensureSeeded(deps);
+    const spaces = listSpaceRows(deps.db);
     return { spaces: spaces.map(toSummary), lastSpaceId: resolveLastSpaceId(deps.db, spaces) };
   });
 
-  registry.register(SPACE_COMMANDS.getSpace, (params): SpaceGetResponse => {
-    ensureSeeded(deps);
+  registry.register(SPACE_COMMANDS.getSpace, async (params): Promise<SpaceGetResponse> => {
     const requested = typeof params.spaceId === 'string' ? params.spaceId : typeof params.id === 'string' ? params.id : '';
-    const fallback = resolveLastSpaceId(deps.db, listSpaceRows(deps.db)) ?? DEFAULT_SPACE_ID;
-    const space = getSpaceRow(deps.db, requested || fallback);
-    if (!space) throw new Error('This dashboard no longer exists.');
-    const existing = readDatasets(deps.db, space.id);
-    const datasets = buildDatasets(space, existing);
-    writeKv(deps.db, datasetsKey(space.id), datasets);
+    const spaces = listSpaceRows(deps.db);
+    const fallback = resolveLastSpaceId(deps.db, spaces);
+    const targetId = requested || fallback;
+    if (!targetId) throw commandError('This dashboard no longer exists.', 'not_found');
+    const space = getSpaceRow(deps.db, targetId);
+    if (!space) throw commandError('This dashboard no longer exists.', 'not_found');
+    const datasets = await buildDatasets(deps.db, space, params.refresh === true);
     writeKv(deps.db, LAST_SPACE_KV_KEY, space.id);
     return { space, datasets };
   });
 
   registry.register(SPACE_COMMANDS.createSpace, (params): SpacesSaveResponse => {
-    ensureSeeded(deps);
     const rawName = typeof params.name === 'string' ? params.name.trim() : '';
     const name = (rawName || NEW_DASHBOARD_NAME).slice(0, MAX_DASHBOARD_NAME_LENGTH);
-    const space: SpaceRecord = {
+    const space = normalizeSpaceRecord({
       id: randomUUID(),
       name,
       widgets: [],
       builtinWidgets: [],
       customWidgets: [],
-      layout: { ...DEFAULT_SPACE_LAYOUT, columns: [[], [], []], columnWidths: [1, 1, 1] },
-    };
-    persistSpace(deps.db, space);
+      layout: DEFAULT_SPACE_LAYOUT,
+    });
+    const stored = persistSpace(deps.db, space);
     writeSpaceOrder(deps.db, listSpaceRows(deps.db));
-    const datasets: SpaceWidgetDatasets = {};
-    writeKv(deps.db, datasetsKey(space.id), datasets);
-    deps.broadcast({ type: 'space_created', space: toSummary(space) });
-    return { space, datasets };
+    writeKv(deps.db, datasetsKey(stored.id), {});
+    deps.broadcast({ type: 'space_created', space: toSummary(stored) });
+    return { space: stored, datasets: {} };
   });
 
-  registry.register(SPACE_COMMANDS.updateSpace, (params): SpacesSaveResponse => {
+  registry.register(SPACE_COMMANDS.updateSpace, async (params): Promise<SpacesSaveResponse> => {
     const id = requireSpaceId(params);
     const space = requireSpace(deps.db, id);
     let name = space.name;
     if (params.name !== undefined) {
-      if (typeof params.name !== 'string' || !params.name.trim()) throw new Error('A dashboard name cannot be empty.');
+      if (typeof params.name !== 'string' || !params.name.trim()) {
+        throw commandError('A dashboard name cannot be empty.', 'bad_request');
+      }
       const trimmed = params.name.trim();
-      if (Array.from(trimmed).length > MAX_DASHBOARD_NAME_LENGTH) throw new Error('A dashboard name must contain between 1 and 80 characters.');
+      if (Array.from(trimmed).length > MAX_DASHBOARD_NAME_LENGTH) {
+        throw commandError('A dashboard name must contain between 1 and 80 characters.', 'bad_request');
+      }
       name = trimmed;
     }
-    const updated = normalizeSpaceRecord({ ...space, name });
-    persistSpace(deps.db, updated);
-    const existing = readDatasets(deps.db, id);
-    const datasets = buildDatasets(updated, existing);
-    writeKv(deps.db, datasetsKey(id), datasets);
-    deps.broadcast({ type: 'space_updated', space: updated });
-    return { space: updated, datasets };
+    const stored = persistSpace(deps.db, normalizeSpaceRecord({ ...space, name }));
+    const datasets = await buildDatasets(deps.db, stored);
+    writeKv(deps.db, LAST_SPACE_KV_KEY, stored.id);
+    deps.broadcast({ type: 'space_updated', space: stored });
+    return { space: stored, datasets };
   });
 
-  registry.register(SPACE_COMMANDS.saveSpace, (params): SpacesSaveResponse => {
-    ensureSeeded(deps);
+  registry.register(SPACE_COMMANDS.saveSpace, async (params): Promise<SpacesSaveResponse> => {
     const requested = typeof params.spaceId === 'string' ? params.spaceId : typeof params.id === 'string' ? params.id : '';
-    const raw = (params.space ?? {}) as Partial<SpaceRecord>;
-    const spaceId = requested || (typeof raw.id === 'string' && raw.id) || DEFAULT_SPACE_ID;
+    const raw = asRecord(params.space ?? params) as Partial<SpaceRecord>;
+    const spaceId = requested || (typeof raw.id === 'string' && raw.id) || '';
+    if (!spaceId) throw commandError('A dashboard id is required.', 'bad_request');
     const existing = getSpaceRow(deps.db, spaceId);
-    if (!existing && !raw.id && spaceId !== DEFAULT_SPACE_ID) throw new Error('This dashboard no longer exists.');
-    const next = existing ? parseSpacePayload(params, spaceId) : parseSpacePayload({ ...params, space: { ...(params.space as object ?? {}), name: raw.name ?? NEW_DASHBOARD_NAME } }, spaceId);
-    persistSpace(deps.db, next);
-    const existingDatasets = readDatasets(deps.db, spaceId);
-    const datasets = buildDatasets(next, existingDatasets);
-    writeKv(deps.db, datasetsKey(spaceId), datasets);
+    if (!existing) throw commandError('This dashboard no longer exists.', 'not_found');
+    const next = parseSpacePayload(params, spaceId, existing.name);
+    if (Array.from(next.name).length > MAX_DASHBOARD_NAME_LENGTH) {
+      throw commandError('A dashboard name must contain between 1 and 80 characters.', 'bad_request');
+    }
+    const stored = persistSpace(deps.db, next);
+    const datasets = await buildDatasets(deps.db, stored);
     writeKv(deps.db, LAST_SPACE_KV_KEY, spaceId);
-    deps.broadcast({ type: 'space_updated', space: next });
-    return { space: next, datasets };
+    deps.broadcast({ type: 'space_updated', space: stored });
+    return { space: stored, datasets };
   });
 
   registry.register(SPACE_COMMANDS.deleteSpace, (params) => {
-    ensureSeeded(deps);
     const id = requireSpaceId(params);
     requireSpace(deps.db, id);
     deleteSpaceRow(deps.db, id);
+    writeKv(deps.db, datasetsKey(id), {});
     const spaces = listSpaceRows(deps.db);
     writeSpaceOrder(deps.db, spaces);
     const lastSpaceId = resolveLastSpaceId(deps.db, spaces);
@@ -570,16 +656,15 @@ export function registerCommands(registry: CommandRegistry, deps: SpacesDeps): v
   });
 
   registry.register(SPACE_COMMANDS.reorderSpaces, (params): SpacesReorderResponse => {
-    ensureSeeded(deps);
     const spaces = listSpaceRows(deps.db);
     const rawIds = params.ids ?? params.spaceIds;
     if (!Array.isArray(rawIds) || rawIds.some((id) => typeof id !== 'string')) {
-      throw new Error('Cannot reorder dashboards at invalid positions.');
+      throw commandError('Cannot reorder dashboards at invalid positions.', 'bad_request');
     }
     const ids = rawIds as string[];
     const knownIds = new Set(spaces.map((space) => space.id));
     if (ids.length !== knownIds.size || new Set(ids).size !== ids.length || ids.some((id) => !knownIds.has(id))) {
-      throw new Error('Cannot reorder dashboards at invalid positions.');
+      throw commandError('Cannot reorder dashboards at invalid positions.', 'bad_request');
     }
     writeSpaceOrder(deps.db, ids.map((id) => spaces.find((space) => space.id === id)!));
     const reordered = listSpaceRows(deps.db);
@@ -587,7 +672,7 @@ export function registerCommands(registry: CommandRegistry, deps: SpacesDeps): v
     return { spaces: reordered.map(toSummary) };
   });
 
-  registry.register(SPACE_COMMANDS.widgetsCatalog, () => catalogWithSources(deps.db));
+  registry.register(SPACE_COMMANDS.widgetsCatalog, (): SpaceWidgetCatalog => catalogWithSources(deps.db));
 
   registry.register(SPACE_COMMANDS.installWidgetSource, (params) => {
     const server = validateServer(params.server);
@@ -598,4 +683,3 @@ export function registerCommands(registry: CommandRegistry, deps: SpacesDeps): v
     return { sources: next.map((entry) => ({ server: entry })), catalog: catalogWithSources(deps.db) };
   });
 }
-

@@ -36,6 +36,19 @@ function DebugToolRow({ id, title }: { id: string; title: string }) {
   );
 }
 
+function TelemetryToggle() {
+  const enabled = useSetting<boolean>('telemetry.enabled');
+  return (
+    <div className="mt-4" data-subsetting-id="telemetry">
+      <SettingsSwitch
+        label="Share anonymous usage telemetry"
+        checked={enabled === true}
+        onCheckedChange={(checked) => void updateSetting('telemetry.enabled', checked)}
+      />
+    </div>
+  );
+}
+
 export function DevelopersSettingsView() {
   return (
     <div className="space-y-9">
@@ -45,6 +58,9 @@ export function DevelopersSettingsView() {
             <DebugToolRow key={tool.id} id={tool.id} title={tool.title} />
           ))}
         </div>
+      </SettingsSection>
+      <SettingsSection meta={sectionMeta('developers-telemetry')}>
+        <TelemetryToggle />
       </SettingsSection>
       <SettingsSection meta={sectionMeta('developers-copilot-quota')} />
       <SettingsSection meta={sectionMeta('developers-previews')} />

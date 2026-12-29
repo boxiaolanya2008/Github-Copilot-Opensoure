@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STYLES_DIR = path.join(ROOT, 'frontend', 'src', 'styles', 'original');
 const REL_STYLES_DIR = 'frontend/src/styles/original';
-const BASELINE_REF = 'HEAD';
+const BASELINE_REF = process.env.CSS_BASELINE_REF || 'css-baseline';
 const MANIFEST_FILE = 'index.css';
 const PART_PATTERN = /^(.+)\.part(\d+)\.css$/;
 

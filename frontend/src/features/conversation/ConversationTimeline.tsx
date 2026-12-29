@@ -8,6 +8,14 @@ import type { ConversationMessage } from './types';
 
 const DEFAULT_MAX_VISIBLE_TOOL_CALLS = 50;
 
+export const DEFAULT_EMPTY_TITLE = 'What would you like to work on?';
+export const DEFAULT_EMPTY_DESCRIPTION = 'Ask a question about your code, or start with a suggestion below.';
+export const DEFAULT_SUGGESTIONS: readonly string[] = [
+  'Explain how this project is structured',
+  'Find and fix a bug in the codebase',
+  'Write tests for a module',
+];
+
 export interface ConversationTimelineProps {
   messages: ConversationMessage[];
   streaming?: boolean;
@@ -15,7 +23,11 @@ export interface ConversationTimelineProps {
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
+  emptyTitle?: string;
+  emptyDescription?: string;
   emptyMessage?: string;
+  suggestions?: string[];
+  onSuggestionSelect?: (suggestion: string) => void;
   maxVisibleToolCalls?: number;
   className?: string;
 }
@@ -29,12 +41,74 @@ function isThoughtMessage(message: ConversationMessage): boolean {
   return message.role === 'assistant' && (message.kind === 'thought' || message.kind === 'reasoning' || message.kind === 'thinking');
 }
 
+function isErrorMessage(message: ConversationMessage): boolean {
+  return message.kind === 'error' || message.status === 'error' || message.status === 'failed';
+}
+
 function TimelineSpinner() {
   return (
     <svg className="size-3.5 shrink-0 animate-spin text-muted" viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
       <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
+  );
+}
+
+function RetryButton({ onRetry, label = 'Retry' }: { onRetry: () => void; label?: string }) {
+  return (
+    <button
+      type="button"
+      data-testid="conversation-retry-button"
+      onClick={onRetry}
+      className="rounded-medium border border-muted bg-default px-3 py-1.5 text-body-ui leading-body-ui text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+    >
+      {label}
+    </button>
+  );
+}
+
+function EmptyState({
+  title,
+  description,
+  message,
+  suggestions,
+  onSuggestionSelect,
+}: {
+  title: string;
+  description: string;
+  message?: string;
+  suggestions: readonly string[];
+  onSuggestionSelect?: (suggestion: string) => void;
+}) {
+  return (
+    <div
+      className="flex min-h-full flex-1 flex-col items-center justify-center gap-3 py-6 pr-6 pl-5"
+      data-conversation-empty-state=""
+      data-testid="conversation-empty-state"
+    >
+      <h2 className="max-w-[480px] text-center text-title-medium text-default">{message ?? title}</h2>
+      {message ? null : <p className="max-w-[480px] text-center text-body-ui leading-body-ui text-muted">{description}</p>}
+      {suggestions.length > 0 ? (
+        <div className="mt-2 flex max-w-[560px] flex-wrap items-center justify-center gap-2" data-testid="conversation-suggestions">
+          {suggestions.map((suggestion) =>
+            onSuggestionSelect ? (
+              <button
+                key={suggestion}
+                type="button"
+                onClick={() => onSuggestionSelect(suggestion)}
+                className="cursor-pointer rounded-full border border-muted bg-default px-3 py-1.5 text-body-small text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+              >
+                {suggestion}
+              </button>
+            ) : (
+              <span key={suggestion} className="rounded-full border border-muted px-3 py-1.5 text-body-small text-muted">
+                {suggestion}
+              </span>
+            ),
+          )}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -45,7 +119,11 @@ export function ConversationTimeline({
   loading = false,
   error = null,
   onRetry,
-  emptyMessage = 'Tool calls and agent activity will appear here once the session starts working.',
+  emptyTitle = DEFAULT_EMPTY_TITLE,
+  emptyDescription = DEFAULT_EMPTY_DESCRIPTION,
+  emptyMessage,
+  suggestions = [...DEFAULT_SUGGESTIONS],
+  onSuggestionSelect,
   maxVisibleToolCalls = DEFAULT_MAX_VISIBLE_TOOL_CALLS,
   className,
 }: ConversationTimelineProps) {
@@ -92,26 +170,27 @@ export function ConversationTimeline({
         role="alert"
       >
         <p className="max-w-[480px] text-center text-body-ui leading-body-ui text-danger">{error}</p>
-        {onRetry ? (
-          <button
-            type="button"
-            onClick={onRetry}
-            className="rounded-medium border border-muted bg-default px-3 py-1.5 text-body-ui leading-body-ui text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-          >
-            Retry
-          </button>
-        ) : null}
+        {onRetry ? <RetryButton onRetry={onRetry} /> : null}
       </div>
     );
   }
 
   if (!loading && messages.length === 0) {
     return (
-      <div
-        className={`flex min-h-full flex-1 items-center justify-center py-6 pr-6 pl-5 ${className ?? ''}`.trim()}
-        data-conversation-empty-state=""
-      >
-        <p className="max-w-[480px] text-center text-body-ui leading-body-ui text-muted">{emptyMessage}</p>
+      <div className={`flex min-h-full flex-1 flex-col items-center justify-center ${className ?? ''}`.trim()}>
+        <EmptyState
+          title={emptyTitle}
+          description={emptyDescription}
+          message={emptyMessage}
+          suggestions={suggestions}
+          onSuggestionSelect={onSuggestionSelect}
+        />
+        {error ? (
+          <div role="alert" className="flex flex-col items-center gap-2 pb-4">
+            <p className="max-w-[480px] text-center text-body-ui leading-body-ui text-danger">{error}</p>
+            {onRetry ? <RetryButton onRetry={onRetry} /> : null}
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -120,6 +199,8 @@ export function ConversationTimeline({
     setAnnouncement(`Showing ${hiddenToolCallCount} earlier tool calls`);
     setShowAllToolCalls(true);
   };
+
+  const lastMessageIsError = lastIndex >= 0 && isErrorMessage(visibleMessages[lastIndex]);
 
   return (
     <div
@@ -189,6 +270,20 @@ export function ConversationTimeline({
               />
             );
           })}
+          {error && messages.length > 0 ? (
+            <div
+              role="alert"
+              data-testid="conversation-error-banner"
+              className="flex flex-wrap items-center gap-2 rounded-medium border border-muted bg-default px-3 py-2 text-body-ui leading-body-ui text-danger"
+            >
+              <span className="min-w-0 flex-1">{error}</span>
+              {onRetry ? <RetryButton onRetry={onRetry} /> : null}
+            </div>
+          ) : lastMessageIsError && onRetry ? (
+            <div className="flex justify-start">
+              <RetryButton onRetry={onRetry} />
+            </div>
+          ) : null}
         </div>
       </div>
     </div>

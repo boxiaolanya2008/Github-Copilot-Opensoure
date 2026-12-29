@@ -1,25 +1,68 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, join, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { CommandRegistry } from '../registry';
 import {
   WORKSPACE_COLLECTION,
   WORKSPACE_COMMANDS,
   WORKSPACE_EVENTS,
-  type WorkspaceChangedFile,
+  type WorkspaceChangedFileStatus,
   type WorkspaceChangesSnapshot,
   type WorkspaceDiskUsage,
-  type WorkspaceFileEntry,
-  type WorkspaceLifecycleStatus,
-  type WorkspacePullRequestState,
+  type WorkspaceLayout,
   type WorkspaceSummary,
-  type WorkspaceType,
+  type WorkspaceTab,
+  type WorkspaceTabKind,
 } from '../../../shared/src/domain/workspaces';
+import {
+  computeDirectoryBytes,
+  deletePath,
+  listDirectory,
+  makeDirectory,
+  pickDirectory,
+  readTextFile,
+  resolveInside,
+  searchFiles,
+  toRelativePosix,
+  walkTree,
+  writeTextFile,
+} from '../workspace/fs';
+import {
+  checkoutBranch,
+  cloneRepository,
+  commitChanges,
+  createBranch,
+  detectBaseBranch,
+  discardFile,
+  getCurrentBranch,
+  getFileDiff,
+  getRemoteUrl,
+  getStatus,
+  isGitRepository,
+  listBranches,
+  parseRepoFullName,
+  renameBranch,
+  repoFullNameFromRemoteUrl,
+  validateBranchName,
+} from '../workspace/git';
 
-interface StoredWorkspace extends WorkspaceSummary {
-  changes?: WorkspaceChangesSnapshot;
-  filePaths?: string[];
-  directories?: string[];
-  diskUsage?: WorkspaceDiskUsage;
+interface WorkspaceRecord {
+  id: string;
+  name: string;
+  path: string;
+  isGit: boolean;
+  branch: string | null;
+  baseBranch: string | null;
+  remoteUrl: string | null;
+  repositoryFullName: string | null;
+  lastOpenedAt: string;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt: string | null;
+  pinned: boolean;
+  layout: WorkspaceLayout | null;
 }
 
 function commandError(message: string, code: string): Error & { code: string } {
@@ -32,265 +75,286 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-function readAll(db: DatabaseSync): StoredWorkspace[] {
+function workspacesHome(): string {
+  return process.env.COPILOT_WORKSPACES_DIR || join(homedir(), '.copilot-rebuild', 'workspaces');
+}
+
+function expandHome(input: string): string {
+  const trimmed = input.trim();
+  if (trimmed === '~') return homedir();
+  if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) return join(homedir(), trimmed.slice(2));
+  return trimmed;
+}
+
+function normalizeForCompare(target: string): string {
+  const resolved = resolve(target);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function isWorkspaceRecord(value: unknown): value is WorkspaceRecord {
+  if (typeof value !== 'object' || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return typeof record.id === 'string' && typeof record.path === 'string' && record.path.length > 0;
+}
+
+function readAllRecords(db: DatabaseSync): WorkspaceRecord[] {
   const rows = db.prepare(`SELECT data FROM records WHERE collection = ?`).all(WORKSPACE_COLLECTION) as Array<{ data: string }>;
-  return rows.map((row) => JSON.parse(row.data) as StoredWorkspace).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  const records: WorkspaceRecord[] = [];
+  for (const row of rows) {
+    try {
+      const parsed: unknown = JSON.parse(row.data);
+      if (isWorkspaceRecord(parsed)) records.push(normalizeRecord(parsed));
+    } catch {
+      // Ignore rows that are not valid workspace JSON.
+    }
+  }
+  records.sort((left, right) => {
+    if (Boolean(left.pinned) !== Boolean(right.pinned)) return left.pinned ? -1 : 1;
+    return left.lastOpenedAt < right.lastOpenedAt ? 1 : -1;
+  });
+  return records;
 }
 
-function readOne(db: DatabaseSync, id: string): StoredWorkspace | null {
-  const row = db
-    .prepare(`SELECT data FROM records WHERE collection = ? AND id = ?`)
-    .get(WORKSPACE_COLLECTION, id) as { data: string } | undefined;
-  return row ? (JSON.parse(row.data) as StoredWorkspace) : null;
+function normalizeRecord(raw: Partial<WorkspaceRecord> & { id: string; path: string }): WorkspaceRecord {
+  return {
+    id: raw.id,
+    name: typeof raw.name === 'string' && raw.name.trim().length > 0 ? raw.name : basename(raw.path) || raw.path,
+    path: raw.path,
+    isGit: raw.isGit === true,
+    branch: typeof raw.branch === 'string' && raw.branch.length > 0 ? raw.branch : null,
+    baseBranch: typeof raw.baseBranch === 'string' && raw.baseBranch.length > 0 ? raw.baseBranch : null,
+    remoteUrl: typeof raw.remoteUrl === 'string' && raw.remoteUrl.length > 0 ? raw.remoteUrl : null,
+    repositoryFullName: typeof raw.repositoryFullName === 'string' && raw.repositoryFullName.length > 0 ? raw.repositoryFullName : null,
+    lastOpenedAt: typeof raw.lastOpenedAt === 'string' ? raw.lastOpenedAt : typeof raw.updatedAt === 'string' ? raw.updatedAt : nowIso(),
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : nowIso(),
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : nowIso(),
+    archivedAt: typeof raw.archivedAt === 'string' ? raw.archivedAt : null,
+    pinned: raw.pinned === true,
+    layout: raw.layout && typeof raw.layout === 'object' ? raw.layout : null,
+  };
 }
 
-function writeOne(db: DatabaseSync, workspace: StoredWorkspace): void {
+function readOne(db: DatabaseSync, id: string): WorkspaceRecord | null {
+  const row = db.prepare(`SELECT data FROM records WHERE collection = ? AND id = ?`).get(WORKSPACE_COLLECTION, id) as
+    | { data: string }
+    | undefined;
+  if (!row) return null;
+  try {
+    const parsed: unknown = JSON.parse(row.data);
+    return isWorkspaceRecord(parsed) ? normalizeRecord(parsed) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeOne(db: DatabaseSync, record: WorkspaceRecord): void {
   db.prepare(
     `INSERT INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)
      ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
-  ).run(WORKSPACE_COLLECTION, workspace.id, JSON.stringify(workspace), workspace.updatedAt);
+  ).run(WORKSPACE_COLLECTION, record.id, JSON.stringify(record), record.updatedAt);
 }
 
 function removeOne(db: DatabaseSync, id: string): void {
   db.prepare(`DELETE FROM records WHERE collection = ? AND id = ?`).run(WORKSPACE_COLLECTION, id);
 }
 
-function publicWorkspace(workspace: StoredWorkspace): WorkspaceSummary {
-  const { changes: _changes, filePaths: _filePaths, directories: _directories, diskUsage: _diskUsage, ...summary } = workspace;
-  return summary;
+function toSummary(record: WorkspaceRecord): WorkspaceSummary {
+  const [owner, repo] = record.repositoryFullName ? record.repositoryFullName.split('/') : [null, null];
+  return {
+    id: record.id,
+    name: record.name,
+    path: record.path,
+    isGit: record.isGit,
+    remoteUrl: record.remoteUrl,
+    lastOpenedAt: record.lastOpenedAt,
+    workspaceType: record.isGit ? 'branch' : 'folder',
+    lifecycleStatus: record.archivedAt ? 'archived' : 'ready',
+    isInitialized: true,
+    displayPath: record.path,
+    repositoryId: record.repositoryFullName,
+    repositoryOwner: owner ?? null,
+    repositoryName: repo ?? null,
+    repositoryFullName: record.repositoryFullName,
+    baseBranch: record.baseBranch,
+    branch: record.branch,
+    parentWorkspaceId: null,
+    sessionId: null,
+    projectId: record.repositoryFullName,
+    hostId: 'local',
+    executionLocation: 'local',
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    archivedAt: record.archivedAt,
+    pinned: record.pinned,
+    unread: false,
+    needsInput: false,
+    worktreeMissing: !existsSync(record.path),
+    agentMergeEnabled: false,
+    pullRequest: null,
+    statusText: record.archivedAt ? 'Archived' : record.isGit ? 'Ready' : 'Folder',
+  };
+}
+
+function resolveGithubToken(db: DatabaseSync): string | null {
+  const rows = db.prepare(`SELECT data FROM records WHERE collection = ?`).all('accounts') as Array<{ data: string }>;
+  const accounts: Array<{ token?: unknown; isDefault?: unknown }> = [];
+  for (const row of rows) {
+    try {
+      const parsed: unknown = JSON.parse(row.data);
+      if (parsed && typeof parsed === 'object') accounts.push(parsed as { token?: unknown; isDefault?: unknown });
+    } catch {
+      // Tokens have been removed by the accounts command; ignore malformed rows.
+    }
+  }
+  const withToken = accounts.filter((account) => typeof account.token === 'string' && account.token.length > 0);
+  const preferred = withToken.find((account) => account.isDefault === true) ?? withToken[0];
+  return typeof preferred?.token === 'string' ? preferred.token : null;
 }
 
 function requireId(params: Record<string, unknown>): string {
-  const id = typeof params.workspace_id === 'string' ? params.workspace_id : typeof params.id === 'string' ? params.id : '';
+  const id =
+    typeof params.workspace_id === 'string'
+      ? params.workspace_id
+      : typeof params.workspaceId === 'string'
+        ? params.workspaceId
+        : typeof params.id === 'string'
+          ? params.id
+          : '';
   if (!id) throw commandError('Expected a workspace id.', 'invalid_params');
   return id;
 }
 
-function requireWorkspace(db: DatabaseSync, id: string): StoredWorkspace {
-  const workspace = readOne(db, id);
-  if (!workspace) throw commandError('This session is no longer available.', 'workspace_not_found');
-  return workspace;
+function requireRecord(db: DatabaseSync, id: string): WorkspaceRecord {
+  const record = readOne(db, id);
+  if (!record) throw commandError('Workspace not found.', 'workspace_not_found');
+  return record;
 }
 
-function isWorkspaceType(value: unknown): value is WorkspaceType {
-  return value === 'worktree' || value === 'branch' || value === 'folder' || value === 'cloud';
+function requireDirectory(record: WorkspaceRecord): string {
+  if (!existsSync(record.path) || !statSync(record.path).isDirectory()) {
+    throw commandError(`The folder for this workspace no longer exists: ${record.path}`, 'workspace_path_missing');
+  }
+  return record.path;
 }
 
 function emptyChanges(workspaceId: string, branch: string, baseBranch: string): WorkspaceChangesSnapshot {
   return { workspaceId, branch, baseBranch, files: [], insertions: 0, deletions: 0, updatedAt: nowIso() };
 }
 
-function recomputeTotals(changes: WorkspaceChangesSnapshot): WorkspaceChangesSnapshot {
-  let insertions = 0;
-  let deletions = 0;
-  for (const file of changes.files) {
-    insertions += file.insertions;
-    deletions += file.deletions;
+function sanitizeLayout(input: unknown): WorkspaceLayout {
+  if (typeof input !== 'object' || input === null) return {};
+  const raw = input as Record<string, unknown>;
+  const layout: WorkspaceLayout = {};
+  if (Array.isArray(raw.tabs)) {
+    layout.tabs = raw.tabs
+      .filter((tab): tab is Record<string, unknown> => typeof tab === 'object' && tab !== null)
+      .filter((tab) => typeof tab.id === 'string' && typeof tab.kind === 'string')
+      .map((tab) => ({
+        id: String(tab.id),
+        kind: String(tab.kind) as WorkspaceTabKind,
+        label: typeof tab.label === 'string' ? tab.label : String(tab.kind),
+        closeable: tab.closeable === true,
+        pinned: tab.pinned === true,
+      })) satisfies WorkspaceTab[];
   }
-  return { ...changes, insertions, deletions };
+  if (typeof raw.activeTabId === 'string') layout.activeTabId = raw.activeTabId;
+  else if (raw.activeTabId === null) layout.activeTabId = null;
+  if (typeof raw.splitRatio === 'number' && Number.isFinite(raw.splitRatio)) layout.splitRatio = raw.splitRatio;
+  if (typeof raw.isRightPanelOpen === 'boolean') layout.isRightPanelOpen = raw.isRightPanelOpen;
+  return layout;
 }
 
-function pullRequest(
-  number: number,
-  title: string,
-  state: WorkspacePullRequestState,
-  repositoryFullName: string,
-  extra: Partial<WorkspaceSummary['pullRequest']> = {},
-): NonNullable<WorkspaceSummary['pullRequest']> {
-  return {
-    number,
-    title,
-    url: `https://github.com/${repositoryFullName}/pull/${number}`,
-    state,
-    provider: 'github',
-    repositoryFullName,
-    ...extra,
-  };
+async function refreshGitMeta(record: WorkspaceRecord): Promise<WorkspaceRecord> {
+  if (!existsSync(record.path) || !statSync(record.path).isDirectory()) {
+    return { ...record, isGit: false, branch: null, remoteUrl: null };
+  }
+  const git = await isGitRepository(record.path);
+  if (!git) return { ...record, isGit: false, branch: null, remoteUrl: null };
+  const branch = await getCurrentBranch(record.path);
+  const remoteUrl = await getRemoteUrl(record.path);
+  const remoteFullName = repoFullNameFromRemoteUrl(remoteUrl) ?? record.repositoryFullName;
+  const baseBranch = record.baseBranch ?? (await detectBaseBranch(record.path, branch));
+  return { ...record, isGit: true, branch, remoteUrl, repositoryFullName: remoteFullName, baseBranch };
 }
 
-function seedWorkspaces(db: DatabaseSync): void {
-  const existing = db.prepare(`SELECT COUNT(*) AS count FROM records WHERE collection = ?`).get(WORKSPACE_COLLECTION) as { count: number };
-  if (existing.count > 0) return;
+async function openLocalDirectory(
+  db: DatabaseSync,
+  broadcast: (payload: unknown) => void,
+  rawPath: string,
+  options: { name?: string; repositoryFullName?: string | null } = {},
+): Promise<WorkspaceRecord> {
+  const input = expandHome(rawPath);
+  if (!input) throw commandError('Enter a folder path.', 'invalid_params');
+  const target = resolve(input);
+  if (!existsSync(target)) throw commandError(`Directory does not exist: ${target}`, 'directory_not_found');
+  if (!statSync(target).isDirectory()) throw commandError(`Not a directory: ${target}`, 'not_a_directory');
 
-  const base = Date.now();
-  const hour = 3600 * 1000;
-
-  const overview: StoredWorkspace = {
-    id: 'ws-1t-code-overview',
-    name: '1t-code Project Overview',
-    workspaceType: 'worktree',
-    lifecycleStatus: 'ready',
-    isInitialized: true,
-    displayPath: 'C:\\Users\\you\\repos\\1t-code',
-    repositoryId: '1Titan/1t-code',
-    repositoryOwner: '1Titan',
-    repositoryName: '1t-code',
-    repositoryFullName: '1Titan/1t-code',
-    baseBranch: 'main',
-    branch: 'copilot/workspace-overview',
-    sessionId: null,
-    projectId: '1Titan/1t-code',
-    hostId: 'local',
-    executionLocation: 'local',
-    createdAt: new Date(base - 48 * hour).toISOString(),
-    updatedAt: new Date(base - 2 * hour).toISOString(),
-    archivedAt: null,
-    pinned: true,
-    agentMergeEnabled: false,
-    pullRequest: null,
-    statusText: 'Ready',
-    changes: recomputeTotals({
-      workspaceId: 'ws-1t-code-overview',
-      branch: 'copilot/workspace-overview',
-      baseBranch: 'main',
-      files: [
-        { path: 'src/features/workspaces/WorkspaceView.tsx', status: 'added', insertions: 142, deletions: 0 },
-        { path: 'src/stores/workspaceStore.ts', status: 'modified', insertions: 36, deletions: 8 },
-      ],
-      insertions: 0,
-      deletions: 0,
-      updatedAt: new Date(base - 2 * hour).toISOString(),
-    }),
-    filePaths: [
-      'package.json',
-      'README.md',
-      'src/main.tsx',
-      'src/features/workspaces/WorkspaceView.tsx',
-      'src/stores/workspaceStore.ts',
-    ],
-    directories: ['src', 'src/features', 'src/features/workspaces', 'src/stores'],
-    diskUsage: { workspaceId: 'ws-1t-code-overview', filesBytes: 148 * 1024, chatBytes: 32 * 1024, totalBytes: 180 * 1024 },
-  };
-
-  const tabsFix: StoredWorkspace = {
-    id: 'ws-1t-code-tabs',
-    name: 'Fix duplicate session tabs',
-    workspaceType: 'worktree',
-    lifecycleStatus: 'ready',
-    isInitialized: true,
-    displayPath: 'C:\\Users\\you\\repos\\1t-code-worktrees\\fix-session-tabs',
-    repositoryId: '1Titan/1t-code',
-    repositoryOwner: '1Titan',
-    repositoryName: '1t-code',
-    repositoryFullName: '1Titan/1t-code',
-    baseBranch: 'main',
-    branch: 'fix/session-tabs',
-    sessionId: null,
-    projectId: '1Titan/1t-code',
-    hostId: 'local',
-    executionLocation: 'local',
-    createdAt: new Date(base - 26 * hour).toISOString(),
-    updatedAt: new Date(base - 5 * hour).toISOString(),
-    archivedAt: null,
-    pinned: false,
-    unread: true,
-    agentMergeEnabled: true,
-    pullRequest: pullRequest(42, 'Fix duplicate session tabs', 'open', '1Titan/1t-code', {
-      checksStatus: 'success',
-      insertions: 64,
-      deletions: 12,
-      filesChanged: 3,
-    }),
-    statusText: 'Ready',
-    changes: recomputeTotals({
-      workspaceId: 'ws-1t-code-tabs',
-      branch: 'fix/session-tabs',
-      baseBranch: 'main',
-      files: [
-        { path: 'src/shell/Sidebar.tsx', status: 'modified', insertions: 41, deletions: 12 },
-        { path: 'src/features/workspaces/workspaceTabs.ts', status: 'modified', insertions: 23, deletions: 0 },
-        { path: 'src/shell/__tests__/Sidebar.test.tsx', status: 'added', insertions: 18, deletions: 0 },
-      ],
-      insertions: 0,
-      deletions: 0,
-      updatedAt: new Date(base - 5 * hour).toISOString(),
-    }),
-    filePaths: [
-      'package.json',
-      'README.md',
-      'src/shell/Sidebar.tsx',
-      'src/features/workspaces/workspaceTabs.ts',
-      'src/shell/__tests__/Sidebar.test.tsx',
-    ],
-    directories: ['src', 'src/shell', 'src/shell/__tests__', 'src/features', 'src/features/workspaces'],
-    diskUsage: { workspaceId: 'ws-1t-code-tabs', filesBytes: 96 * 1024, chatBytes: 48 * 1024, totalBytes: 144 * 1024 },
-  };
-
-  const folder: StoredWorkspace = {
-    id: 'ws-chinese-ghapp',
-    name: 'chinese-ghapp',
-    workspaceType: 'folder',
-    lifecycleStatus: 'ready',
-    isInitialized: true,
-    displayPath: 'C:\\Users\\you\\projects\\chinese-ghapp',
-    repositoryId: null,
-    repositoryOwner: null,
-    repositoryName: null,
-    repositoryFullName: null,
-    baseBranch: null,
-    branch: null,
-    sessionId: null,
-    projectId: null,
-    hostId: 'local',
-    executionLocation: 'local',
-    createdAt: new Date(base - 72 * hour).toISOString(),
-    updatedAt: new Date(base - 24 * hour).toISOString(),
-    archivedAt: null,
-    pinned: false,
-    agentMergeEnabled: false,
-    pullRequest: null,
-    statusText: 'Ready',
-    changes: emptyChanges('ws-chinese-ghapp', '', ''),
-    filePaths: ['package.json', 'README.md'],
-    directories: [],
-    diskUsage: { workspaceId: 'ws-chinese-ghapp', filesBytes: 24 * 1024, chatBytes: 8 * 1024, totalBytes: 32 * 1024 },
-  };
-
-  const archived: StoredWorkspace = {
-    id: 'ws-update-dependencies',
-    name: 'Update dependencies',
-    workspaceType: 'branch',
-    lifecycleStatus: 'archived',
-    isInitialized: true,
-    displayPath: 'C:\\Users\\you\\repos\\1t-code',
-    repositoryId: '1Titan/1t-code',
-    repositoryOwner: '1Titan',
-    repositoryName: '1t-code',
-    repositoryFullName: '1Titan/1t-code',
-    baseBranch: 'main',
-    branch: 'chore/update-dependencies',
-    sessionId: null,
-    projectId: '1Titan/1t-code',
-    hostId: 'local',
-    executionLocation: 'local',
-    createdAt: new Date(base - 120 * hour).toISOString(),
-    updatedAt: new Date(base - 96 * hour).toISOString(),
-    archivedAt: new Date(base - 96 * hour).toISOString(),
-    pinned: false,
-    agentMergeEnabled: false,
-    pullRequest: pullRequest(31, 'chore: update dependencies', 'merged', '1Titan/1t-code', {
-      checksStatus: 'success',
-      insertions: 420,
-      deletions: 380,
-      filesChanged: 2,
-    }),
-    statusText: 'Merged',
-    changes: emptyChanges('ws-update-dependencies', 'chore/update-dependencies', 'main'),
-    filePaths: ['package-lock.json', 'package.json'],
-    directories: [],
-    diskUsage: { workspaceId: 'ws-update-dependencies', filesBytes: 12 * 1024, chatBytes: 4 * 1024, totalBytes: 16 * 1024 },
-  };
-
-  for (const workspace of [overview, tabsFix, folder, archived]) writeOne(db, workspace);
+  const existing = readAllRecords(db).find((record) => normalizeForCompare(record.path) === normalizeForCompare(target));
+  const timestamp = nowIso();
+  const base: WorkspaceRecord = existing
+    ? { ...existing, path: target, name: options.name?.trim() || existing.name, archivedAt: null, lastOpenedAt: timestamp, updatedAt: timestamp }
+    : {
+        id: `ws-${randomUUID().slice(0, 12)}`,
+        name: options.name?.trim() || basename(target) || target,
+        path: target,
+        isGit: false,
+        branch: null,
+        baseBranch: null,
+        remoteUrl: null,
+        repositoryFullName: options.repositoryFullName ?? null,
+        lastOpenedAt: timestamp,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        archivedAt: null,
+        pinned: false,
+        layout: null,
+      };
+  const refreshed = await refreshGitMeta(base);
+  if (options.repositoryFullName && !refreshed.repositoryFullName) {
+    refreshed.repositoryFullName = options.repositoryFullName;
+  }
+  writeOne(db, refreshed);
+  const summary = toSummary(refreshed);
+  broadcast({ type: WORKSPACE_EVENTS.created, workspace: summary });
+  broadcast({ type: WORKSPACE_EVENTS.changed, workspace: summary });
+  return refreshed;
 }
 
-function slugify(value: string): string {
-  const slug = value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return slug.length > 0 ? slug : 'session';
+async function openRepository(
+  db: DatabaseSync,
+  broadcast: (payload: unknown) => void,
+  repoInput: string,
+  branch?: string,
+): Promise<WorkspaceRecord> {
+  const parsed = parseRepoFullName(repoInput);
+  if (!parsed) throw commandError('Enter a repository as owner/name (for example octocat/Hello-World).', 'invalid_params');
+  const branchName = branch && branch.trim().length > 0 ? validateBranchName(branch) : undefined;
+  const targetDir = join(workspacesHome(), `${parsed.owner}__${parsed.repo}`);
+  const token = resolveGithubToken(db);
+  await cloneRepository({ owner: parsed.owner, repo: parsed.repo, targetDir, branch: branchName, token });
+  return openLocalDirectory(db, broadcast, targetDir, {
+    name: `${parsed.owner}/${parsed.repo}`,
+    repositoryFullName: `${parsed.owner}/${parsed.repo}`,
+  });
+}
+
+function filesPayload(record: WorkspaceRecord, relPath: unknown) {
+  const root = requireDirectory(record);
+  const path = typeof relPath === 'string' ? relPath : '';
+  return listDirectory(root, path);
+}
+
+function readPayload(record: WorkspaceRecord, relPath: unknown) {
+  const root = requireDirectory(record);
+  if (typeof relPath !== 'string' || relPath.trim().length === 0) throw commandError('Expected a file path.', 'invalid_params');
+  return readTextFile(root, relPath);
+}
+
+function writePayload(record: WorkspaceRecord, relPath: unknown, content: unknown) {
+  const root = requireDirectory(record);
+  if (typeof relPath !== 'string' || relPath.trim().length === 0) throw commandError('Expected a file path.', 'invalid_params');
+  if (typeof content !== 'string') throw commandError('Expected file content.', 'invalid_params');
+  return writeTextFile(root, relPath, content);
 }
 
 export function registerCommands(
@@ -298,309 +362,388 @@ export function registerCommands(
   deps: { db: DatabaseSync; broadcast: (payload: unknown) => void },
 ): void {
   const { db, broadcast } = deps;
-  seedWorkspaces(db);
 
   const register = (type: string, handler: (params: Record<string, unknown>) => unknown): void => {
     if (!registry.has(type)) registry.register(type, handler);
   };
 
-  register(WORKSPACE_COMMANDS.listWorkspaces, (params) => {
-    const includeArchived = params.include_archived !== false;
-    const workspaces = readAll(db)
-      .filter((workspace) => includeArchived || workspace.lifecycleStatus !== 'archived')
-      .map(publicWorkspace);
+  const listWorkspaces = (params: Record<string, unknown>) => {
+    const includeArchived = params.include_archived !== false && params.includeArchived !== false;
+    const workspaces = readAllRecords(db)
+      .filter((record) => includeArchived || !record.archivedAt)
+      .map(toSummary);
     return { workspaces };
-  });
+  };
 
-  register(WORKSPACE_COMMANDS.listWorkspacesAndChats, (params) => {
-    const includeArchived = params.include_archived !== false;
-    const workspaces = readAll(db)
-      .filter((workspace) => includeArchived || workspace.lifecycleStatus !== 'archived')
-      .map(publicWorkspace);
-    return { workspaces, chats: [] };
-  });
+  const handleOpen = async (params: Record<string, unknown>) => {
+    const repoInput =
+      typeof params.repoFullName === 'string'
+        ? params.repoFullName
+        : typeof params.repo_full_name === 'string'
+          ? params.repo_full_name
+          : typeof params.repository_id === 'string'
+            ? params.repository_id
+            : '';
+    const localPath = typeof params.path === 'string' ? params.path.trim() : '';
+    const branch = typeof params.branch === 'string' ? params.branch : typeof params.base_branch === 'string' ? params.base_branch : undefined;
+    if (localPath) {
+      const record = await openLocalDirectory(db, broadcast, localPath, {
+        name: typeof params.name === 'string' ? params.name : undefined,
+        repositoryFullName: repoInput || null,
+      });
+      return { workspace: toSummary(record) };
+    }
+    if (repoInput) {
+      const record = await openRepository(db, broadcast, repoInput, branch);
+      return { workspace: toSummary(record) };
+    }
+    throw commandError('Provide a local folder path or a GitHub repository (owner/name).', 'invalid_params');
+  };
 
-  register(WORKSPACE_COMMANDS.listManagedWorkspaces, () => ({ workspaces: readAll(db).map(publicWorkspace) }));
+  register(WORKSPACE_COMMANDS.open, handleOpen);
+  register('open_workspace', handleOpen);
 
-  register(WORKSPACE_COMMANDS.getWorkspace, (params) => {
-    const workspace = requireWorkspace(db, requireId(params));
-    return { workspace: publicWorkspace(workspace), session: null };
-  });
+  register(WORKSPACE_COMMANDS.list, listWorkspaces);
+  register(WORKSPACE_COMMANDS.listWorkspaces, listWorkspaces);
+  register(WORKSPACE_COMMANDS.listWorkspacesAndChats, (params) => ({ ...listWorkspaces(params), chats: [] }));
+  register(WORKSPACE_COMMANDS.listManagedWorkspaces, (params) => listWorkspaces(params));
 
-  register(WORKSPACE_COMMANDS.createWorkspace, (params) => {
+  const handleGet = (params: Record<string, unknown>) => {
+    const record = requireRecord(db, requireId(params));
+    return { workspace: toSummary(record), session: null };
+  };
+  register(WORKSPACE_COMMANDS.get, handleGet);
+  register(WORKSPACE_COMMANDS.getWorkspace, handleGet);
+
+  register(WORKSPACE_COMMANDS.createWorkspace, async (params) => {
     const existingId = typeof params.existing_workspace_id === 'string' ? params.existing_workspace_id : '';
     if (existingId) {
       const existing = readOne(db, existingId);
-      if (existing) return { workspace: publicWorkspace(existing) };
+      if (existing) return { workspace: toSummary(existing) };
     }
-
-    const requestedName = typeof params.name === 'string' ? params.name.trim() : '';
-    const repositoryId = typeof params.repository_id === 'string' && params.repository_id.length > 0 ? params.repository_id : null;
-    const [owner, repo] = repositoryId ? repositoryId.split('/') : [null, null];
-    const workspaceType: WorkspaceType = isWorkspaceType(params.workspace_type) ? params.workspace_type : repositoryId ? 'worktree' : 'folder';
-    const baseBranch = typeof params.base_branch === 'string' && params.base_branch.length > 0 ? params.base_branch : repositoryId ? 'main' : null;
-    const id = `ws-${slugify(requestedName || repo || 'session')}-${randomUUID().slice(0, 8)}`;
-    const name = requestedName || 'New session';
-    const branch = workspaceType === 'worktree' || workspaceType === 'branch' ? `copilot/${slugify(name)}` : null;
-    const timestamp = nowIso();
-
-    const workspace: StoredWorkspace = {
-      id,
-      name,
-      workspaceType,
-      lifecycleStatus: 'ready',
-      isInitialized: true,
-      displayPath: repositoryId ? `C:\\Users\\you\\repos\\${repo}\\worktrees\\${slugify(name)}` : `C:\\Users\\you\\projects\\${slugify(name)}`,
-      repositoryId,
-      repositoryOwner: owner,
-      repositoryName: repo,
-      repositoryFullName: repositoryId,
-      baseBranch,
-      branch,
-      parentWorkspaceId: typeof params.parent_workspace_id === 'string' ? params.parent_workspace_id : null,
-      sessionId: null,
-      projectId: repositoryId,
-      hostId: 'local',
-      executionLocation: 'local',
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      archivedAt: null,
-      pinned: false,
-      agentMergeEnabled: false,
-      pullRequest: null,
-      statusText: 'Ready',
-      changes: emptyChanges(id, branch ?? '', baseBranch ?? ''),
-      filePaths: [],
-      directories: [],
-      diskUsage: { workspaceId: id, filesBytes: 0, chatBytes: 0, totalBytes: 0 },
-    };
-    writeOne(db, workspace);
-    const summary = publicWorkspace(workspace);
-    broadcast({ type: WORKSPACE_EVENTS.created, workspace: summary });
-    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: summary });
-    return { workspace: summary };
+    return handleOpen(params);
   });
 
-  register(WORKSPACE_COMMANDS.deleteWorkspace, (params) => {
+  register(WORKSPACE_COMMANDS.close, (params) => {
     const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
+    const record = requireRecord(db, id);
     removeOne(db, id);
     broadcast({ type: WORKSPACE_EVENTS.deleted, workspace_id: id });
-    return { workspace_id: id, deleted: true, name: workspace.name };
+    return { workspace_id: id, closed: true, name: record.name };
   });
 
-  register(WORKSPACE_COMMANDS.archiveWorkspace, (params) => {
+  const handleDelete = (params: Record<string, unknown>) => {
     const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
+    const record = requireRecord(db, id);
+    removeOne(db, id);
+    broadcast({ type: WORKSPACE_EVENTS.deleted, workspace_id: id });
+    return { workspace_id: id, deleted: true, name: record.name };
+  };
+  register(WORKSPACE_COMMANDS.remove, handleDelete);
+  register(WORKSPACE_COMMANDS.deleteWorkspace, handleDelete);
+
+  const setArchived = (params: Record<string, unknown>, archived: boolean) => {
+    const id = requireId(params);
+    const record = requireRecord(db, id);
     const timestamp = nowIso();
-    const updated: StoredWorkspace = {
-      ...workspace,
-      lifecycleStatus: 'archived' as WorkspaceLifecycleStatus,
-      archivedAt: timestamp,
-      updatedAt: timestamp,
-    };
+    const updated: WorkspaceRecord = { ...record, archivedAt: archived ? timestamp : null, updatedAt: timestamp };
     writeOne(db, updated);
-    broadcast({ type: WORKSPACE_EVENTS.archived, workspace_id: id, delete_worktree: params.delete_worktree === true });
-    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: publicWorkspace(updated) });
-    return { workspace_id: id, workspace: publicWorkspace(updated) };
-  });
-
-  register(WORKSPACE_COMMANDS.restoreWorkspace, (params) => {
-    const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
-    const updated: StoredWorkspace = {
-      ...workspace,
-      lifecycleStatus: 'ready',
-      archivedAt: null,
-      updatedAt: nowIso(),
-    };
-    writeOne(db, updated);
-    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: publicWorkspace(updated) });
-    return { workspace_id: id, workspace: publicWorkspace(updated) };
-  });
+    broadcast({ type: WORKSPACE_EVENTS.archived, workspace_id: id, delete_worktree: false });
+    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: toSummary(updated) });
+    return { workspace_id: id, workspace: toSummary(updated) };
+  };
+  register(WORKSPACE_COMMANDS.archive, (params) => setArchived(params, params.archived !== false));
+  register(WORKSPACE_COMMANDS.archiveWorkspace, (params) => setArchived(params, true));
+  register(WORKSPACE_COMMANDS.restoreWorkspace, (params) => setArchived(params, false));
 
   register(WORKSPACE_COMMANDS.renameWorkspace, (params) => {
     const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
+    const record = requireRecord(db, id);
     const name = typeof params.name === 'string' ? params.name.trim() : '';
-    if (!name) throw commandError('Choose a session name.', 'invalid_params');
-    const updated: StoredWorkspace = { ...workspace, name, updatedAt: nowIso() };
+    if (!name) throw commandError('Choose a workspace name.', 'invalid_params');
+    const updated: WorkspaceRecord = { ...record, name, updatedAt: nowIso() };
     writeOne(db, updated);
-    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: publicWorkspace(updated) });
-    return { workspace_id: id, workspace: publicWorkspace(updated) };
+    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: toSummary(updated) });
+    return { workspace_id: id, workspace: toSummary(updated) };
   });
 
-  register(WORKSPACE_COMMANDS.renameWorkspaceBranch, (params) => {
+  register(WORKSPACE_COMMANDS.renameWorkspaceBranch, async (params) => {
     const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
+    const record = requireRecord(db, id);
     const name = typeof params.name === 'string' ? params.name.trim() : '';
     if (!name) throw commandError('Choose a branch name.', 'invalid_params');
-    if (name.length > 40 || !/^[A-Za-z0-9._/-]+$/.test(name)) {
-      throw commandError('Use a short name after the prefix (up to 40 letters, numbers, hyphens, or slashes).', 'invalid_params');
-    }
-    const updated: StoredWorkspace = {
-      ...workspace,
-      branch: name,
-      updatedAt: nowIso(),
-      ...(workspace.changes ? { changes: { ...workspace.changes, branch: name, updatedAt: nowIso() } } : {}),
-    };
+    if (!record.isGit) throw commandError('This folder is not a Git repository.', 'not_a_git_repository');
+    const root = requireDirectory(record);
+    const branch = await renameBranch(root, name);
+    const updated: WorkspaceRecord = { ...record, branch, updatedAt: nowIso() };
     writeOne(db, updated);
-    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: publicWorkspace(updated) });
-    return { workspace_id: id, branch: name, workspace: publicWorkspace(updated) };
+    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: toSummary(updated) });
+    return { workspace_id: id, branch, workspace: toSummary(updated) };
   });
 
   register(WORKSPACE_COMMANDS.setWorkspaceComparisonBase, (params) => {
     const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
+    const record = requireRecord(db, id);
     const baseBranch = typeof params.base_branch === 'string' ? params.base_branch.trim() : '';
     if (!baseBranch) throw commandError('Enter a branch name.', 'invalid_params');
-    const updated: StoredWorkspace = {
-      ...workspace,
-      baseBranch,
-      updatedAt: nowIso(),
-      ...(workspace.changes ? { changes: { ...workspace.changes, baseBranch, updatedAt: nowIso() } } : {}),
-    };
+    validateBranchName(baseBranch);
+    const updated: WorkspaceRecord = { ...record, baseBranch, updatedAt: nowIso() };
     writeOne(db, updated);
-    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: publicWorkspace(updated) });
-    return { workspace_id: id, base_branch: baseBranch, workspace: publicWorkspace(updated) };
+    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: toSummary(updated) });
+    return { workspace_id: id, base_branch: baseBranch, workspace: toSummary(updated) };
   });
 
   register(WORKSPACE_COMMANDS.setWorkspacePinned, (params) => {
     const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
-    const updated: StoredWorkspace = { ...workspace, pinned: params.pinned === true, updatedAt: nowIso() };
+    const record = requireRecord(db, id);
+    const updated: WorkspaceRecord = { ...record, pinned: params.pinned === true, updatedAt: nowIso() };
     writeOne(db, updated);
-    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: publicWorkspace(updated) });
-    return { workspace_id: id, pinned: updated.pinned === true };
+    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: toSummary(updated) });
+    return { workspace_id: id, pinned: updated.pinned };
   });
 
-  register(WORKSPACE_COMMANDS.retryWorkspaceInit, (params) => {
+  register(WORKSPACE_COMMANDS.retryWorkspaceInit, async (params) => {
     const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
-    if (workspace.workspaceType === 'cloud' || workspace.hostId === 'remote') {
-      throw commandError('Remote workspace recovery is managed by its host.', 'workspace_retry_unsupported');
+    const record = requireRecord(db, id);
+    if (!existsSync(record.path) || !statSync(record.path).isDirectory()) {
+      throw commandError(`The folder for this workspace no longer exists: ${record.path}`, 'workspace_path_missing');
     }
-    if (workspace.lifecycleStatus === 'ready' && workspace.isInitialized) {
-      throw commandError('Workspace initialization has not failed.', 'workspace_not_failed');
-    }
-    const updated: StoredWorkspace = { ...workspace, lifecycleStatus: 'ready', isInitialized: true, worktreeMissing: false, updatedAt: nowIso() };
+    const refreshed = await refreshGitMeta(record);
+    const updated: WorkspaceRecord = { ...refreshed, updatedAt: nowIso(), lastOpenedAt: nowIso() };
     writeOne(db, updated);
     broadcast({ type: WORKSPACE_EVENTS.ready, workspace_id: id });
-    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: publicWorkspace(updated) });
-    return { workspace_id: id, workspace: publicWorkspace(updated) };
+    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: toSummary(updated) });
+    return { workspace_id: id, workspace: toSummary(updated) };
   });
 
   register(WORKSPACE_COMMANDS.runWorkspaceSetup, (params) => {
     const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
-    if (workspace.lifecycleStatus === 'archived') throw commandError('This session is archived. Restore it to continue working on it.', 'workspace_archived');
+    const record = requireRecord(db, id);
+    if (record.archivedAt) throw commandError('This workspace is archived. Restore it to continue working on it.', 'workspace_archived');
     return { workspace_id: id, output: '' };
   });
 
-  register(WORKSPACE_COMMANDS.getWorkspaceChanges, (params) => {
-    const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
-    const changes =
-      workspace.changes ?? emptyChanges(id, workspace.branch ?? '', workspace.baseBranch ?? '');
-    return { changes: recomputeTotals(changes) };
+  const handlePickDirectory = (params: Record<string, unknown>) => {
+    const requested = typeof params.path === 'string' ? params.path : typeof params.directory === 'string' ? params.directory : '';
+    return pickDirectory(expandHome(requested));
+  };
+  register(WORKSPACE_COMMANDS.pickDirectory, handlePickDirectory);
+  register('pick_workspace_directory', handlePickDirectory);
+
+  const listFiles = (params: Record<string, unknown>) => filesPayload(requireRecord(db, requireId(params)), params.path);
+  register(WORKSPACE_COMMANDS.listFiles, listFiles);
+  register(WORKSPACE_COMMANDS.listWorkspaceDirectory, listFiles);
+  register('list_workspace_files', listFiles);
+
+  const readFile = (params: Record<string, unknown>) => readPayload(requireRecord(db, requireId(params)), params.path);
+  register(WORKSPACE_COMMANDS.readFile, readFile);
+  register(WORKSPACE_COMMANDS.readWorkspaceTextFile, readFile);
+  register('read_workspace_file', readFile);
+
+  const writeFile = (params: Record<string, unknown>) => writePayload(requireRecord(db, requireId(params)), params.path, params.content);
+  register(WORKSPACE_COMMANDS.writeFile, writeFile);
+  register(WORKSPACE_COMMANDS.writeWorkspaceTextFile, writeFile);
+  register('write_workspace_file', writeFile);
+
+  const deleteFile = (params: Record<string, unknown>) => {
+    const record = requireRecord(db, requireId(params));
+    const root = requireDirectory(record);
+    if (typeof params.path !== 'string' || params.path.trim().length === 0) throw commandError('Expected a file path.', 'invalid_params');
+    const deleted = deletePath(root, params.path);
+    return { ...deleted, deleted: true };
+  };
+  register(WORKSPACE_COMMANDS.deleteFile, deleteFile);
+  register(WORKSPACE_COMMANDS.deleteWorkspaceFile, deleteFile);
+
+  const mkdir = (params: Record<string, unknown>) => {
+    const record = requireRecord(db, requireId(params));
+    const root = requireDirectory(record);
+    if (typeof params.path !== 'string' || params.path.trim().length === 0) throw commandError('Expected a folder path.', 'invalid_params');
+    const created = makeDirectory(root, params.path);
+    return { ...created, created: true };
+  };
+  register(WORKSPACE_COMMANDS.mkdir, mkdir);
+  register(WORKSPACE_COMMANDS.createWorkspaceDirectory, mkdir);
+
+  const search = (params: Record<string, unknown>) => {
+    const record = requireRecord(db, requireId(params));
+    const root = requireDirectory(record);
+    const query = typeof params.query === 'string' ? params.query : '';
+    const maxResults = typeof params.maxResults === 'number' ? params.maxResults : typeof params.max_results === 'number' ? params.max_results : undefined;
+    return { query, matches: searchFiles(root, query, { maxResults, includeDirectories: true }) };
+  };
+  register(WORKSPACE_COMMANDS.searchFiles, search);
+  register(WORKSPACE_COMMANDS.searchWorkspaceFiles, search);
+
+  register(WORKSPACE_COMMANDS.listWorkspaceFilePaths, (params) => {
+    const record = requireRecord(db, requireId(params));
+    const root = requireDirectory(record);
+    const tree = walkTree(root);
+    return { paths: tree.files, directories: tree.directories, truncated: tree.truncated };
+  });
+
+  register(WORKSPACE_COMMANDS.createWorkspaceFile, (params) => {
+    const record = requireRecord(db, requireId(params));
+    return writePayload(record, params.path, typeof params.content === 'string' ? params.content : '');
+  });
+
+  const changesFor = async (record: WorkspaceRecord): Promise<{ changes: WorkspaceChangesSnapshot; isGit: boolean }> => {
+    const root = record.path;
+    if (!existsSync(root) || !statSync(root).isDirectory()) {
+      return { changes: emptyChanges(record.id, record.branch ?? '', record.baseBranch ?? ''), isGit: false };
+    }
+    if (!record.isGit && !(await isGitRepository(root))) {
+      return { changes: emptyChanges(record.id, '', record.baseBranch ?? ''), isGit: false };
+    }
+    const [branch, baseBranch] = await Promise.all([getCurrentBranch(root), record.baseBranch ?? detectBaseBranch(root, record.branch)]);
+    const summary = await getStatus(root);
+    const changes: WorkspaceChangesSnapshot = {
+      workspaceId: record.id,
+      branch: branch ?? record.branch ?? '',
+      baseBranch: baseBranch ?? 'main',
+      files: summary.files,
+      insertions: summary.insertions,
+      deletions: summary.deletions,
+      updatedAt: nowIso(),
+    };
+    return { changes, isGit: true };
+  };
+
+  const handleGetChanges = async (params: Record<string, unknown>) => {
+    const record = requireRecord(db, requireId(params));
+    return changesFor(record);
+  };
+  register(WORKSPACE_COMMANDS.getChanges, handleGetChanges);
+  register(WORKSPACE_COMMANDS.getWorkspaceChanges, handleGetChanges);
+
+  register(WORKSPACE_COMMANDS.fileDiff, async (params) => {
+    const record = requireRecord(db, requireId(params));
+    const root = requireDirectory(record);
+    const relPath = typeof params.path === 'string' ? params.path : '';
+    if (!relPath) throw commandError('Expected a file path.', 'invalid_params');
+    resolveInside(root, relPath);
+    if (!(await isGitRepository(root))) throw commandError('This folder is not a Git repository.', 'not_a_git_repository');
+    const status = typeof params.status === 'string' ? (params.status as WorkspaceChangedFileStatus) : undefined;
+    const normalized = toRelativePosix(root, resolveInside(root, relPath));
+    const diff = await getFileDiff(root, normalized, status);
+    return { path: normalized, diff };
+  });
+
+  register(WORKSPACE_COMMANDS.listBranches, async (params) => {
+    const record = requireRecord(db, requireId(params));
+    const root = requireDirectory(record);
+    if (!(await isGitRepository(root))) return { branches: [], current: null };
+    return listBranches(root);
+  });
+
+  register(WORKSPACE_COMMANDS.checkoutBranch, async (params) => {
+    const record = requireRecord(db, requireId(params));
+    const root = requireDirectory(record);
+    if (!record.isGit) throw commandError('This folder is not a Git repository.', 'not_a_git_repository');
+    const branch = typeof params.branch === 'string' ? params.branch : '';
+    if (!branch) throw commandError('Choose a branch.', 'invalid_params');
+    const current = await checkoutBranch(root, branch);
+    const updated: WorkspaceRecord = { ...record, branch: current, updatedAt: nowIso() };
+    writeOne(db, updated);
+    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: toSummary(updated) });
+    return { workspace: toSummary(updated), branch: current };
+  });
+
+  register(WORKSPACE_COMMANDS.createBranch, async (params) => {
+    const record = requireRecord(db, requireId(params));
+    const root = requireDirectory(record);
+    if (!record.isGit) throw commandError('This folder is not a Git repository.', 'not_a_git_repository');
+    const name = typeof params.name === 'string' ? params.name : typeof params.branch === 'string' ? params.branch : '';
+    const branch = await createBranch(root, name);
+    const updated: WorkspaceRecord = { ...record, branch, updatedAt: nowIso() };
+    writeOne(db, updated);
+    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: toSummary(updated) });
+    return { workspace: toSummary(updated), branch };
+  });
+
+  const handleCommit = async (params: Record<string, unknown>) => {
+    const record = requireRecord(db, requireId(params));
+    const root = requireDirectory(record);
+    if (!record.isGit) throw commandError('This folder is not a Git repository.', 'not_a_git_repository');
+    const message =
+      typeof params.message === 'string'
+        ? params.message
+        : typeof params.commit_message === 'string'
+          ? params.commit_message
+          : typeof params.summary === 'string'
+            ? params.summary
+            : '';
+    const rawPaths = Array.isArray(params.paths) ? params.paths.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0) : [];
+    const paths = rawPaths.map((entry) => toRelativePosix(root, resolveInside(root, entry)));
+    const outcome = await commitChanges(root, message, paths.length > 0 ? paths : undefined);
+    const updated: WorkspaceRecord = { ...record, updatedAt: nowIso(), lastOpenedAt: nowIso() };
+    writeOne(db, updated);
+    return outcome;
+  };
+  register(WORKSPACE_COMMANDS.commit, handleCommit);
+  register(WORKSPACE_COMMANDS.commitWorkspaceFiles, handleCommit);
+
+  register(WORKSPACE_COMMANDS.discardFile, async (params) => {
+    const record = requireRecord(db, requireId(params));
+    const root = requireDirectory(record);
+    if (!record.isGit) throw commandError('This folder is not a Git repository.', 'not_a_git_repository');
+    const relPath = typeof params.path === 'string' ? params.path : '';
+    if (!relPath) throw commandError('Expected a file path.', 'invalid_params');
+    const normalized = toRelativePosix(root, resolveInside(root, relPath));
+    await discardFile(root, normalized);
+    return { path: normalized, discarded: true };
+  });
+
+  register(WORKSPACE_COMMANDS.discardWorkspaceFileChanges, async (params) => {
+    const record = requireRecord(db, requireId(params));
+    const root = requireDirectory(record);
+    if (!record.isGit) throw commandError('This folder is not a Git repository.', 'not_a_git_repository');
+    const targets = Array.isArray(params.paths) ? params.paths.filter((entry): entry is string => typeof entry === 'string') : null;
+    const paths = targets && targets.length > 0 ? targets : (await getStatus(root)).files.map((file) => file.path);
+    const discarded: string[] = [];
+    for (const entry of paths) {
+      const normalized = toRelativePosix(root, resolveInside(root, entry));
+      await discardFile(root, normalized);
+      discarded.push(normalized);
+    }
+    return { workspace_id: record.id, discarded };
   });
 
   register(WORKSPACE_COMMANDS.getWorkspaceDiskUsage, (params) => {
     const ids = Array.isArray(params.workspace_ids) ? params.workspace_ids.filter((id): id is string => typeof id === 'string') : [];
     const usage: WorkspaceDiskUsage[] = [];
     for (const id of ids) {
-      const workspace = readOne(db, id);
-      if (!workspace) continue;
-      usage.push(workspace.diskUsage ?? { workspaceId: id, filesBytes: 0, chatBytes: 0, totalBytes: 0 });
+      const record = readOne(db, id);
+      if (!record) continue;
+      let filesBytes = 0;
+      try {
+        filesBytes = computeDirectoryBytes(record.path);
+      } catch {
+        filesBytes = 0;
+      }
+      usage.push({ workspaceId: id, filesBytes, chatBytes: 0, totalBytes: filesBytes });
     }
     return { usage };
   });
 
-  register(WORKSPACE_COMMANDS.listWorkspaceFilePaths, (params) => {
+  register(WORKSPACE_COMMANDS.saveLayout, (params) => {
     const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
-    return { paths: workspace.filePaths ?? [], directories: workspace.directories ?? [] };
-  });
-
-  register(WORKSPACE_COMMANDS.listWorkspaceDirectory, (params) => {
-    const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
-    const directory = typeof params.path === 'string' ? params.path.replace(/^\/+|\/+$/g, '') : '';
-    const prefix = directory ? `${directory}/` : '';
-    const entries: WorkspaceFileEntry[] = [];
-    for (const dir of workspace.directories ?? []) {
-      if (!dir.startsWith(prefix)) continue;
-      const rest = dir.slice(prefix.length);
-      if (!rest || rest.includes('/')) continue;
-      entries.push({ name: rest, path: dir, kind: 'directory' });
-    }
-    for (const file of workspace.filePaths ?? []) {
-      if (!file.startsWith(prefix)) continue;
-      const rest = file.slice(prefix.length);
-      if (!rest || rest.includes('/')) continue;
-      entries.push({ name: rest, path: file, kind: 'file' });
-    }
-    entries.sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'directory' ? -1 : 1));
-    return { path: directory, entries };
-  });
-
-  register(WORKSPACE_COMMANDS.createWorkspaceFile, (params) => {
-    const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
-    const path = typeof params.path === 'string' ? params.path.replace(/^\/+/, '') : '';
-    if (!path) throw commandError('Expected a file path.', 'invalid_params');
-    const filePaths = new Set(workspace.filePaths ?? []);
-    filePaths.add(path);
-    const changes = workspace.changes ?? emptyChanges(id, workspace.branch ?? '', workspace.baseBranch ?? '');
-    const files: WorkspaceChangedFile[] = changes.files.some((file) => file.path === path)
-      ? changes.files
-      : [...changes.files, { path, status: 'added', insertions: 0, deletions: 0 }];
-    const updated: StoredWorkspace = {
-      ...workspace,
-      filePaths: [...filePaths].sort(),
-      directories: addParentDirectories(workspace.directories ?? [], path),
-      changes: recomputeTotals({ ...changes, files, updatedAt: nowIso() }),
-      updatedAt: nowIso(),
-    };
+    const record = requireRecord(db, id);
+    const layout = sanitizeLayout(params.layout);
+    const updated: WorkspaceRecord = { ...record, layout, updatedAt: nowIso() };
     writeOne(db, updated);
-    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: publicWorkspace(updated) });
-    return { workspace_id: id, path };
+    return { workspace_id: id, layout };
   });
 
-  register(WORKSPACE_COMMANDS.createWorkspaceDirectory, (params) => {
+  register(WORKSPACE_COMMANDS.getLayout, (params) => {
     const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
-    const path = typeof params.path === 'string' ? params.path.replace(/^\/+|\/+$/g, '') : '';
-    if (!path) throw commandError('Expected a file path.', 'invalid_params');
-    const directories = new Set(workspace.directories ?? []);
-    directories.add(path);
-    const segments = path.split('/');
-    for (let index = 1; index < segments.length; index += 1) directories.add(segments.slice(0, index).join('/'));
-    const updated: StoredWorkspace = { ...workspace, directories: [...directories].sort(), updatedAt: nowIso() };
-    writeOne(db, updated);
-    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: publicWorkspace(updated) });
-    return { workspace_id: id, path };
-  });
-
-  register(WORKSPACE_COMMANDS.discardWorkspaceFileChanges, (params) => {
-    const id = requireId(params);
-    const workspace = requireWorkspace(db, id);
-    const targets = Array.isArray(params.paths) ? params.paths.filter((path): path is string => typeof path === 'string') : null;
-    const changes = workspace.changes ?? emptyChanges(id, workspace.branch ?? '', workspace.baseBranch ?? '');
-    const files = targets ? changes.files.filter((file) => !targets.includes(file.path)) : [];
-    const updated: StoredWorkspace = {
-      ...workspace,
-      changes: recomputeTotals({ ...changes, files, updatedAt: nowIso() }),
-      updatedAt: nowIso(),
-    };
-    writeOne(db, updated);
-    broadcast({ type: WORKSPACE_EVENTS.changed, workspace: publicWorkspace(updated) });
-    return { workspace_id: id, discarded: targets ?? changes.files.map((file) => file.path) };
+    const record = requireRecord(db, id);
+    return { workspace_id: id, layout: record.layout };
   });
 
   register(WORKSPACE_COMMANDS.subscribeWorkspaceChanges, (params) => {
     const id = requireId(params);
-    requireWorkspace(db, id);
+    requireRecord(db, id);
     return { workspace_id: id, subscribed: true };
   });
 
@@ -608,11 +751,4 @@ export function registerCommands(
     const id = requireId(params);
     return { workspace_id: id, subscribed: false };
   });
-}
-
-function addParentDirectories(existing: string[], filePath: string): string[] {
-  const directories = new Set(existing);
-  const segments = filePath.split('/');
-  for (let index = 1; index < segments.length; index += 1) directories.add(segments.slice(0, index).join('/'));
-  return [...directories].sort();
 }

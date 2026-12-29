@@ -14,19 +14,43 @@ export const SESSION_COMMANDS = {
   listSessionMessages: 'list_session_messages',
   getSessionMessages: 'get_session_messages',
   createSession: 'create_session',
+  updateSession: 'update_session',
   deleteSession: 'delete_session',
   renameSession: 'rename_session',
   archiveSession: 'archive_session',
   restoreSession: 'restore_session',
   forkSession: 'fork_session',
   abortSession: 'abort_session',
+  sendMessage: 'send_message',
   getSessionReadStates: 'get_session_read_states',
   setSessionReadState: 'set_session_read_state',
   setSessionReadStates: 'set_session_read_states',
   setSessionReadVisibility: 'set_session_read_visibility',
   setSessionPinned: 'set_session_pinned',
   markAllSessionsRead: 'mark_all_sessions_read',
+  sessionsList: 'sessions.list',
+  sessionsGet: 'sessions.get',
+  sessionsCreate: 'sessions.create',
+  sessionsUpdate: 'sessions.update',
+  sessionsDelete: 'sessions.delete',
+  sessionsSendMessage: 'sessions.send_message',
+  sessionsAbort: 'sessions.abort',
+  sessionsListMessages: 'sessions.list_messages',
+  sessionsModels: 'sessions.models',
+  sessionsActiveModel: 'sessions.active_model',
 } as const;
+
+export const NO_MODEL_PROVIDER_MESSAGE =
+  'No model provider configured. Add an API key in Settings → Model providers.';
+
+export type ChatEventType =
+  | 'user_message'
+  | 'message_delta'
+  | 'message_completed'
+  | 'tool_call'
+  | 'tool_result'
+  | 'status'
+  | 'error';
 
 export type SessionCommandName = (typeof SESSION_COMMANDS)[keyof typeof SESSION_COMMANDS];
 
@@ -274,6 +298,60 @@ export interface AbortSessionResponse {
 export interface DeleteSessionResponse {
   session_id: string;
   deleted: boolean;
+}
+
+export interface SendMessageParams {
+  session_id?: string;
+  sessionId?: string;
+  text?: string;
+  content?: string;
+  mode?: string;
+  model?: string;
+  model_id?: string;
+  modelId?: string;
+  workspaceId?: string;
+  workspace_id?: string;
+  attachments?: unknown[];
+}
+
+export interface SendMessageResponse {
+  session_id: string;
+  run_id: string;
+  user_message_id: string;
+  assistant_message_id: string;
+  model_id: string;
+  model: string;
+  status: 'running';
+}
+
+export interface UpdateSessionParams {
+  session_id?: string;
+  sessionId?: string;
+  title?: string;
+  model?: string;
+  model_id?: string;
+  modelId?: string;
+  workspaceId?: string;
+  workspace_id?: string;
+  cwd?: string;
+  pinned?: boolean;
+}
+
+export interface UpdateSessionResponse {
+  session_id: string;
+  session: SessionRecord;
+}
+
+export interface SessionModelInfo {
+  id: string;
+  name: string;
+  provider: string;
+  description: string;
+}
+
+export interface SessionsModelsResponse {
+  models: SessionModelInfo[];
+  active_model: string | null;
 }
 
 export interface SetSessionReadStateResponse {

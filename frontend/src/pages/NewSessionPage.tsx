@@ -1,61 +1,162 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { wsInvoke } from '@/protocol/client';
-import { MessageComposer } from '@/features/composer';
-import type { ComposerAttachment, ComposerMode, ComposerModelOption } from '@/features/composer';
+import { MODEL_PROVIDER_COMMANDS, NO_MODEL_PROVIDER_MESSAGE } from '@shared/domain/llm';
 import type { CreateSessionResponse } from '@shared/domain/sessions';
-
-const DEFAULT_MODELS: ComposerModelOption[] = [
-  { id: 'default', label: 'Default', description: 'Use the default model', isDefault: true },
-];
+import { wsInvoke } from '@/protocol/client';
+import { MessageComposer, extractActiveModelId } from '@/features/composer';
+import type { ComposerAttachment, ComposerMode, ComposerModelOption } from '@/features/composer';
+import { WorkspacePicker, prepareSettingsTab, type PickerWorkspace } from '@/features/workspacePicker';
 
 interface CatalogModel {
   id?: string;
   name?: string;
+  displayName?: string;
+  display_name?: string;
+  model?: string;
+  providerName?: string;
+  provider_name?: string;
   description?: string;
+  isDefault?: unknown;
+  is_default?: unknown;
+  default?: unknown;
+}
+
+interface ProviderLike {
+  kind?: unknown;
+  enabled?: unknown;
+  hasApiKey?: unknown;
+  apiKeyMasked?: unknown;
+  apiKey?: unknown;
+  has_secret?: unknown;
 }
 
 function makeRequestId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-function toModelOptions(response: unknown): ComposerModelOption[] | null {
-  if (!response || typeof response !== 'object') return null;
+function firstText(...values: Array<unknown>): string | null {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim().length > 0) return value.trim();
+  }
+  return null;
+}
+
+function toModelOptions(response: unknown): ComposerModelOption[] {
+  if (!response || typeof response !== 'object') return [];
   const models = (response as { models?: unknown }).models;
-  if (!Array.isArray(models)) return null;
-  const options: ComposerModelOption[] = [...DEFAULT_MODELS];
+  if (!Array.isArray(models)) return [];
+  const options: ComposerModelOption[] = [];
+  const seen = new Set<string>();
   for (const entry of models as CatalogModel[]) {
     if (!entry || typeof entry.id !== 'string' || entry.id.length === 0) continue;
+    if (seen.has(entry.id)) continue;
+    seen.add(entry.id);
+    const label = firstText(entry.displayName, entry.display_name, entry.name, entry.model) ?? entry.id;
+    const provider = firstText(entry.providerName, entry.provider_name);
+    const description = provider ?? firstText(entry.description);
+    const isDefault = entry.isDefault === true || entry.is_default === true || entry.default === true;
     options.push({
       id: entry.id,
-      label: typeof entry.name === 'string' && entry.name.length > 0 ? entry.name : entry.id,
-      description: typeof entry.description === 'string' ? entry.description : undefined,
+      label,
+      description: description && description !== label ? description : undefined,
+      ...(isDefault ? { isDefault: true } : {}),
     });
   }
-  return options.length > 1 ? options : null;
+  return options;
+}
+
+function parseProviderList(response: unknown): ProviderLike[] | null {
+  if (!response || typeof response !== 'object') return null;
+  const providers = (response as { providers?: unknown }).providers;
+  if (!Array.isArray(providers)) return null;
+  return providers.filter((entry): entry is ProviderLike => Boolean(entry) && typeof entry === 'object');
+}
+
+function hasConfiguredProvider(providers: ProviderLike[]): boolean {
+  return providers.some((provider) => {
+    if (provider.kind !== 'openai' && provider.kind !== 'anthropic') return false;
+    if (provider.enabled === false) return false;
+    if (typeof provider.apiKey === 'string' && provider.apiKey.trim().length > 0) return true;
+    if (typeof provider.apiKeyMasked === 'string' && provider.apiKeyMasked.trim().length > 0) return true;
+    return provider.hasApiKey === true || provider.has_secret === true;
+  });
 }
 
 export default function NewSessionPage() {
   const navigate = useNavigate();
-  const [models, setModels] = useState<ComposerModelOption[]>(DEFAULT_MODELS);
+  const [models, setModels] = useState<ComposerModelOption[]>([]);
+  const [selectedModelId, setSelectedModelId] = useState('');
+  const [noModelProvider, setNoModelProvider] = useState(false);
   const [mode, setMode] = useState<ComposerMode>('interactive');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draftRestore, setDraftRestore] = useState<{ text: string; seq: number } | null>(null);
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [workspace, setWorkspace] = useState<PickerWorkspace | null>(null);
 
   useEffect(() => {
     let alive = true;
-    wsInvoke<unknown>('list_models', {}, { timeoutMs: 5000 })
-      .then((response) => {
+    const load = async () => {
+      let options: ComposerModelOption[] = [];
+      let loaded = false;
+      try {
+        const response = await wsInvoke<unknown>(MODEL_PROVIDER_COMMANDS.listModels, {}, { timeoutMs: 5000 });
         if (!alive) return;
-        const options = toModelOptions(response);
-        if (options) setModels(options);
-      })
-      .catch(() => {});
+        options = toModelOptions(response);
+        loaded = true;
+      } catch {
+        loaded = false;
+      }
+      let activeId: string | undefined;
+      try {
+        const activeResponse = await wsInvoke<unknown>(MODEL_PROVIDER_COMMANDS.getActiveModel, {}, { timeoutMs: 5000 });
+        if (!alive) return;
+        activeId = extractActiveModelId(activeResponse);
+      } catch {
+        activeId = undefined;
+      }
+      if (!alive) return;
+      const preferred =
+        options.length === 0
+          ? ''
+          : activeId && options.some((option) => option.id === activeId)
+            ? activeId
+            : options.find((option) => option.isDefault)?.id ?? options[0].id;
+      setModels(options);
+      if (preferred) setSelectedModelId(preferred);
+      let configured: boolean | null = null;
+      try {
+        const providersResponse = await wsInvoke<unknown>(MODEL_PROVIDER_COMMANDS.listProviders, {}, { timeoutMs: 5000 });
+        if (!alive) return;
+        const providers = parseProviderList(providersResponse);
+        if (providers) configured = hasConfiguredProvider(providers);
+      } catch {
+        configured = null;
+      }
+      if (!alive) return;
+      if (configured === false) setNoModelProvider(true);
+      else if (configured === true) setNoModelProvider(options.length === 0);
+      else if (loaded) setNoModelProvider(options.length === 0);
+    };
+    void load();
     return () => {
       alive = false;
     };
   }, []);
+
+  const handleWorkspaceChange = useCallback((nextId: string | null, nextWorkspace?: PickerWorkspace | null) => {
+    setWorkspaceId(nextId);
+    setWorkspace(nextId ? nextWorkspace ?? null : null);
+  }, []);
+
+  const handleModelChange = useCallback((nextModelId: string) => {
+    setSelectedModelId(nextModelId);
+  }, []);
+
+  const openModelProviderSettings = useCallback(() => {
+    prepareSettingsTab('model-providers');
+    navigate('/settings');
+  }, [navigate]);
 
   const handleSend = useCallback(
     async (text: string, attachments?: ComposerAttachment[]) => {
@@ -67,7 +168,7 @@ export default function NewSessionPage() {
         const response = await wsInvoke<CreateSessionResponse>(
           'create_session',
           {
-            cwd: '/',
+            cwd: workspace?.path ?? '',
             session_type: 'general_chat',
             mode,
             prompt: text,
@@ -76,6 +177,9 @@ export default function NewSessionPage() {
             readable_working_directory: true,
             permission_mode: 'manual',
             permission_mode_inherited: true,
+            ...(workspaceId ? { workspaceId, workspace_id: workspaceId } : {}),
+            ...(workspace?.repoFullName ? { repository_id: workspace.repoFullName } : {}),
+            ...(selectedModelId ? { model: selectedModelId, model_id: selectedModelId } : {}),
             ...(attachments && attachments.length > 0
               ? {
                   attachments: attachments.map((attachment) => ({
@@ -95,7 +199,14 @@ export default function NewSessionPage() {
             ? response.session_id
             : response?.session?.id;
         if (typeof sessionId === 'string' && sessionId.length > 0) {
-          navigate(`/chats/${sessionId}`, { state: { initialPrompt: text, attachments } });
+          navigate(`/chats/${sessionId}`, {
+            state: {
+              initialPrompt: text,
+              attachments,
+              workspaceId: workspaceId ?? undefined,
+              workspacePath: workspace?.path ?? undefined,
+            },
+          });
         } else {
           setError('Session creation returned no session id.');
           setDraftRestore((previous) => ({ text, seq: (previous?.seq ?? 0) + 1 }));
@@ -107,7 +218,7 @@ export default function NewSessionPage() {
         setSubmitting(false);
       }
     },
-    [mode, navigate, submitting],
+    [mode, navigate, selectedModelId, submitting, workspace, workspaceId],
   );
 
   return (
@@ -137,15 +248,43 @@ export default function NewSessionPage() {
                   surface="home"
                   mode={mode}
                   onModeChange={setMode}
-                  models={models}
+                  models={models.length > 0 ? models : undefined}
+                  selectedModelId={selectedModelId || undefined}
+                  onModelChange={handleModelChange}
                   initialValue={draftRestore?.text ?? ''}
                   autoFocus
                   minRows={1}
                   disabled={submitting}
+                  footerStart={
+                    <div className="flex min-w-0 items-center gap-1">
+                      <WorkspacePicker
+                        value={workspaceId}
+                        onChange={handleWorkspaceChange}
+                        selectedWorkspace={workspace}
+                        placement="top"
+                        disabled={submitting}
+                      />
+                    </div>
+                  }
                   onSend={(text, attachments) => {
                     void handleSend(text, attachments);
                   }}
                 />
+                {noModelProvider ? (
+                  <div
+                    role="status"
+                    className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-medium border border-muted bg-muted px-3 py-2 text-body-small text-default"
+                  >
+                    <span>{NO_MODEL_PROVIDER_MESSAGE}</span>
+                    <button
+                      type="button"
+                      onClick={openModelProviderSettings}
+                      className="inline-flex h-7 shrink-0 cursor-pointer items-center rounded-medium border border-muted bg-transparent px-2.5 text-body-small text-default hover:bg-control-transparent-hover"
+                    >
+                      Open settings
+                    </button>
+                  </div>
+                ) : null}
                 {error ? (
                   <p role="alert" className="mt-2 text-body-small text-danger">
                     {error}

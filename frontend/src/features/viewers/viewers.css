@@ -177,3 +177,25 @@
   outline: 2px solid var(--border-color-focus-default, var(--color-focus-default, currentColor));
   outline-offset: -1px;
 }
+
+.directory-picker-path {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border-color-default);
+  border-radius: var(--radius-medium);
+  background-color: var(--background-color-default);
+  color: var(--text-color-default);
+  font-family: var(--font-mono);
+  font-size: var(--text-body-small);
+  line-height: 1.4;
+  outline: none;
+}
+
+.directory-picker-path::placeholder {
+  color: var(--text-color-control-placeholder, var(--text-color-muted));
+}
+
+.directory-picker-path:focus-visible {
+  outline: 2px solid var(--border-color-focus-default, var(--color-focus-default, currentColor));
+  outline-offset: -1px;
+}

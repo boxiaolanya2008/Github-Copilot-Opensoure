@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { VOICE_UNSUPPORTED_COPY } from '@shared/domain/voice';
 import {
   claimDispatchVoiceMicrophone,
-  createSpeechRecognizer,
   createDispatchVoiceSession,
-  releaseDispatchVoiceMicrophone,
+  createSpeechRecognizer,
   isSpeechRecognitionSupported,
+  releaseDispatchVoiceMicrophone,
+  transcribeVoiceText,
   type VoiceSpeechRecognizer,
 } from './voiceService';
 
@@ -19,7 +21,7 @@ export interface DispatchVoiceProps {
   onAnnounce?: (message: string) => void;
 }
 
-type DispatchVoiceStatus = 'Connecting' | 'Listening' | 'Processing' | 'Speaking' | null;
+type DispatchVoiceStatus = 'Connecting' | 'Listening' | null;
 
 const MAX_MODEL_ID_BYTES = 128;
 
@@ -28,9 +30,8 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
   const [modelId, setModelId] = useState('');
   const [status, setStatus] = useState<DispatchVoiceStatus>(null);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [input, setInput] = useState('');
-  const [output, setOutput] = useState('');
-  const [blocked, setBlocked] = useState(false);
 
   const descriptionId = useId();
   const providerLabelId = useId();
@@ -40,12 +41,9 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
 
   const statusRef = useRef<DispatchVoiceStatus>(null);
   const activeRun = useRef(0);
-  const abortRef = useRef<AbortController | null>(null);
   const recognizerRef = useRef<VoiceSpeechRecognizer | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const enableAudioRef = useRef<HTMLButtonElement>(null);
   const leaseIdRef = useRef<string | null>(null);
-  const timersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
 
   statusRef.current = status;
 
@@ -56,29 +54,15 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
   }, [providers, selectedProviderId]);
 
   useEffect(() => {
-    if (status) {
-      onAnnounce?.(status === 'Connecting' ? 'Connecting to Dispatch voice.' : 'Dispatch voice connected.');
-    }
+    if (status === 'Listening') onAnnounce?.('Dispatch voice is listening.');
   }, [status, onAnnounce]);
 
   useEffect(() => {
     if (error) onAnnounce?.(error);
   }, [error, onAnnounce]);
 
-  useEffect(() => {
-    if (blocked) onAnnounce?.('Playback is blocked. Use Enable audio to hear Dispatch.');
-  }, [blocked, onAnnounce]);
-
-  const clearTimers = () => {
-    for (const timer of timersRef.current) clearTimeout(timer);
-    timersRef.current = [];
-  };
-
   const stopVoice = (resumeTrigger = true) => {
     activeRun.current += 1;
-    clearTimers();
-    abortRef.current?.abort();
-    abortRef.current = null;
     recognizerRef.current?.abort();
     recognizerRef.current = null;
     const leaseId = leaseIdRef.current;
@@ -109,12 +93,14 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
 
   const startVoice = async () => {
     if (!provider || !canConnect) return;
+    if (!isSpeechRecognitionSupported()) {
+      setError(VOICE_UNSUPPORTED_COPY);
+      return;
+    }
     const run = (activeRun.current += 1);
-    abortRef.current = new AbortController();
     setError('');
+    setNotice('');
     setInput('');
-    setOutput('');
-    setBlocked(false);
     setStatus('Connecting');
     try {
       const lease = await claimDispatchVoiceMicrophone();
@@ -122,41 +108,41 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
       leaseIdRef.current = lease.leaseId;
       await createDispatchVoiceSession(provider.id, trimmedModel);
       if (run !== activeRun.current) return;
-      setStatus('Listening');
-      if (isSpeechRecognitionSupported()) {
-        const recognizer = createSpeechRecognizer('auto');
-        recognizerRef.current = recognizer;
-        if (recognizer) {
-          recognizer.onPartial = (text) => {
-            if (run === activeRun.current) setInput(text);
-          };
-          recognizer.onFinal = (text) => {
-            if (run !== activeRun.current) return;
-            setInput(text);
-            setStatus('Processing');
-            const timer = setTimeout(() => {
-              if (run !== activeRun.current) return;
-              setStatus('Speaking');
-              onAnnounce?.(`Dispatch received: ${text}`);
-            }, 600);
-            timersRef.current.push(timer);
-          };
-          recognizer.onError = (message) => {
-            if (run === activeRun.current && message) setError(message);
-          };
-          recognizer.start();
-        }
+      const recognizer = createSpeechRecognizer('auto');
+      if (!recognizer) {
+        setError(VOICE_UNSUPPORTED_COPY);
+        stopVoice();
+        return;
       }
+      recognizerRef.current = recognizer;
+      const startedAt = Date.now();
+      recognizer.onPartial = (text) => {
+        if (run === activeRun.current) setInput(text);
+      };
+      recognizer.onFinal = (text) => {
+        if (run !== activeRun.current) return;
+        setInput(text);
+        void transcribeVoiceText({ sessionId: null, text, durationMs: Date.now() - startedAt }).catch(() => undefined);
+        setNotice('Voice captured in your browser. No Dispatch voice reply backend is connected, so no reply was generated.');
+        stopVoice();
+      };
+      recognizer.onError = (message) => {
+        if (run !== activeRun.current) return;
+        if (message) setError(message);
+        stopVoice();
+      };
+      recognizer.onEnd = () => {
+        if (run !== activeRun.current) return;
+        stopVoice();
+      };
+      setStatus('Listening');
+      recognizer.start();
       void coordinatorId;
     } catch (err) {
       if (run !== activeRun.current) return;
       setError(err instanceof Error ? err.message : 'Could not start Dispatch voice.');
       stopVoice();
     }
-  };
-
-  const resumePlayback = () => {
-    setBlocked(false);
   };
 
   const handleToggle = () => {
@@ -170,8 +156,8 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
   return (
     <div className="flex flex-col gap-2">
       <p id={descriptionId}>
-        Dispatch sends mic audio to OpenAI using your API key. Voice sessions cannot run commands or respond to permission
-        prompts.
+        Dispatch captures your voice in the browser with the Web Speech API. Voice sessions cannot run commands or
+        respond to permission prompts.
       </p>
       {providers.length > 0 ? (
         <>
@@ -219,7 +205,7 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
           </div>
         </>
       ) : (
-        <p>Add an OpenAI API key in Settings → Model providers to start voice.</p>
+        <p>No OpenAI provider is configured. Add an API key in Settings → Model providers to start voice.</p>
       )}
       {disabledReason && !modelInvalid ? (
         <span id={hintId} hidden>
@@ -239,30 +225,16 @@ export function DispatchVoice({ coordinatorId, providers = [], onAnnounce }: Dis
           Dispatch voice
         </button>
         {status ? <span>{status}</span> : null}
-        {blocked ? (
-          <button
-            ref={enableAudioRef}
-            type="button"
-            className="inline-flex items-center rounded-small border border-muted px-2.5 py-1 text-body-small font-medium text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-            onClick={resumePlayback}
-          >
-            Enable audio
-          </button>
-        ) : null}
       </div>
       {error ? (
         <p className="text-danger" data-selectable="true">
           {error}
         </p>
       ) : null}
+      {notice ? <p className="text-muted">{notice}</p> : null}
       {input ? (
         <p className="break-words" data-selectable="true">
           <strong>You:</strong> {input}
-        </p>
-      ) : null}
-      {output ? (
-        <p className="break-words" data-selectable="true">
-          <strong>Dispatch:</strong> {output}
         </p>
       ) : null}
     </div>

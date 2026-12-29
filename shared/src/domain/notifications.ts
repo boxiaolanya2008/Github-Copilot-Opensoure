@@ -1,17 +1,18 @@
 export const NOTIFICATION_COMMANDS = {
   list: 'notifications_list',
-  push: 'notifications_push',
   markRead: 'notifications_mark_read',
+  markAllRead: 'notifications_mark_all_read',
   dismiss: 'notifications_dismiss',
 } as const;
 
 export const NOTIFICATION_EVENTS = {
-  pushed: 'notification_pushed',
   markedRead: 'notifications_marked_read',
   dismissed: 'notification_dismissed',
 } as const;
 
-export const NOTIFICATION_COLLECTION = 'notifications';
+export const NOTIFICATION_SOURCE_GITHUB = 'github';
+
+export const NOTIFICATION_SIGN_IN_REQUIRED_MESSAGE = 'Connect your GitHub account to see notifications.';
 
 export type ToastTone = 'default' | 'success' | 'error' | 'attention' | 'loading';
 
@@ -108,44 +109,48 @@ export function clampNotificationVolume(volume: number): number {
   return Math.max(0, Math.min(1, volume));
 }
 
+export type NotificationSubjectKind =
+  | 'pull_request'
+  | 'issue'
+  | 'discussion'
+  | 'release'
+  | 'commit'
+  | 'workflow'
+  | 'security'
+  | 'repository'
+  | 'other';
+
 export interface NotificationRecord {
   id: string;
+  threadId: string;
   title: string;
   description?: string;
   type: ToastTone;
   category: NotificationCategory;
-  source?: string;
+  source: string;
+  repository?: string;
+  reason?: string;
+  subjectKind?: NotificationSubjectKind;
   actionLabel?: string;
   actionTarget?: string;
   read: boolean;
   dismissed: boolean;
   createdAt: string;
+  updatedAt?: string;
   readAt?: string;
 }
 
 export interface NotificationListParams {
   includeDismissed?: boolean;
   limit?: number;
+  unreadOnly?: boolean;
 }
 
 export interface NotificationListResult {
   notifications: NotificationRecord[];
   unreadCount: number;
-}
-
-export interface NotificationPushParams {
-  title: string;
-  description?: string;
-  type?: ToastTone;
-  category?: NotificationCategory;
-  source?: string;
-  actionLabel?: string;
-  actionTarget?: string;
-}
-
-export interface NotificationPushResult {
-  notification: NotificationRecord;
-  unreadCount: number;
+  signedIn: boolean;
+  error?: string;
 }
 
 export interface NotificationMarkReadParams {
@@ -156,6 +161,8 @@ export interface NotificationMarkReadParams {
 export interface NotificationMarkReadResult {
   markedIds: string[];
   unreadCount: number;
+  signedIn: boolean;
+  error?: string;
 }
 
 export interface NotificationDismissParams {
@@ -165,12 +172,8 @@ export interface NotificationDismissParams {
 export interface NotificationDismissResult {
   dismissedId: string;
   unreadCount: number;
-}
-
-export interface NotificationPushedEvent {
-  type: typeof NOTIFICATION_EVENTS.pushed;
-  notification: NotificationRecord;
-  unreadCount: number;
+  signedIn: boolean;
+  error?: string;
 }
 
 export interface NotificationsMarkedReadEvent {

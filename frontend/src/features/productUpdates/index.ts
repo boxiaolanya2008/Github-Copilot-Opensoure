@@ -12,18 +12,6 @@ export {
   SHARE_URL,
 } from './ProductUpdateSlides';
 export type { ProductUpdateDef, ProductUpdateAction, SlideNavigationState, ProductUpdateSlidesProps } from './ProductUpdateSlides';
-export {
-  PRODUCT_UPDATE_CAMPAIGN_IDS,
-  ProductUpdateHighlights,
-  FeatureHighlightBanner,
-  YearInReviewHighlightArtwork,
-  CustomizeArtwork,
-  AutoTiersArtwork,
-  VoiceIntroArtwork,
-  createYearInReviewCampaign,
-  createCustomizeCampaign,
-  createAutoTiersCampaign,
-  createVoiceControlCampaign,
-  productUpdateArtworkSizeClass,
-} from './productHighlightCampaigns';
+export { ProductUpdateHighlights, FeatureHighlightBanner, productUpdateArtworkSizeClass } from './productHighlightCampaigns';
+export { ProductUpdatesPanel } from './ProductUpdatesPanel';
 export { AboutDialog } from './AboutDialog';

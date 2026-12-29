@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { RepositoryFilePreview, RepositorySummary } from '@shared/domain/repositories';
 import { formatBytes } from './format';
+import { MarkdownContent } from './MarkdownContent';
 import { CheckIcon, CopyIcon, LinkIcon } from './icons';
 import { Button, IconButton } from './ui';
 
@@ -54,7 +55,11 @@ export function FilePreview({ repository, path, preview, size, reference, commit
           />
         </div>
       </header>
-      {preview.kind === 'text' ? (
+      {preview.kind === 'text' && /\.(md|markdown)$/i.test(path) ? (
+        <div className="min-w-0 overflow-auto p-4">
+          <MarkdownContent text={preview.text} />
+        </div>
+      ) : preview.kind === 'text' ? (
         <pre className="min-w-0 overflow-auto py-2 font-mono text-body-small leading-[20px] text-default">
           <code className="block min-w-fit">
             {preview.text.split('\n').map((line, index) => (

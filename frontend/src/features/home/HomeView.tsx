@@ -1,11 +1,11 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { wsInvoke } from '@/protocol/client';
 import { MessageComposer, type ComposerMode } from '@/features/composer';
+import { loadSettings, settingsStore, useSetting } from '@/stores/settingsStore';
 import { HomeOnboardingChecklist } from './HomeOnboardingChecklist';
-import { HomePrereleaseNudgeBanner, type PrereleaseNudgeStatus } from './HomeBanners';
+import { HomeWorkSections } from './HomeWorkSections';
 import { InvertocatMark } from './icons';
-import { readFeatureFlag } from './useHomeFeatureFlag';
 
 const INVERTOCAT_GAP_PX = 80;
 const INVERTOCAT_SIZE_PX = 32;
@@ -78,12 +78,13 @@ export function HomeView() {
   const promptRef = useRef<HTMLDivElement>(null);
   const [invertocatTop, setInvertocatTop] = useState<number | null>(null);
   const [mode, setMode] = useState<ComposerMode>('interactive');
-  const [nudgeDismissed, setNudgeDismissed] = useState(false);
-  const [nudgeStatus, setNudgeStatus] = useState<PrereleaseNudgeStatus>('idle');
-  const [nudgeError, setNudgeError] = useState<string | undefined>(undefined);
   const [wallpaperPath] = useState(readWallpaperImagePath);
-  const showChecklist = readFeatureFlag('home_onboarding_checklist');
-  const showNudge = readFeatureFlag('prerelease_channel_nudge') && !nudgeDismissed;
+  const checklistEnabled = useSetting<boolean>('general.onboardingChecklist');
+  const showChecklist = checklistEnabled !== false;
+
+  useEffect(() => {
+    if (!settingsStore.getState().loaded) void loadSettings();
+  }, []);
 
   const measureInvertocat = useCallback(() => {
     const root = rootRef.current;
@@ -111,7 +112,7 @@ export function HomeView() {
       root.removeEventListener('scroll', measureInvertocat, { capture: true });
       window.removeEventListener('resize', measureInvertocat);
     };
-  }, [measureInvertocat, showChecklist, showNudge]);
+  }, [measureInvertocat, showChecklist]);
 
   const handleSubmit = async (value: string) => {
     const prompt = value.trim();
@@ -138,27 +139,6 @@ export function HomeView() {
     }
   };
 
-  const handleSwitchPrerelease = async () => {
-    setNudgeStatus('switching');
-    try {
-      await wsInvoke('set_update_channel', { channel: 'prerelease' }, { timeoutMs: 5000, queueIfDisconnected: false });
-      setNudgeStatus('switched');
-    } catch (error) {
-      setNudgeStatus('error');
-      setNudgeError(error instanceof Error ? error.message : undefined);
-    }
-  };
-
-  const handleNudgeDismiss = () => {
-    setNudgeDismissed(true);
-    try {
-      localStorage.setItem('home-prerelease-nudge-dismissed', 'true');
-    } catch {
-      return;
-    }
-  };
-
-  const hasBanner = showNudge;
   return (
     <div
       ref={rootRef}
@@ -173,9 +153,7 @@ export function HomeView() {
         <HomeTitleBar />
         <div className="flex-1 flex flex-col px-8">
           <div
-            className={`mx-auto flex w-full max-w-4xl flex-col items-center @container ${
-              hasBanner ? 'has-[[data-home-banner]]:pt-[calc(50vh-6.25rem)]' : ''
-            } pt-[calc(50vh-4.75rem)]`}
+            className="mx-auto flex w-full max-w-4xl flex-col items-center @container pt-[calc(50vh-4.75rem)]"
             data-home-prompt-container=""
           >
             <div className="pointer-events-auto w-full">
@@ -187,20 +165,12 @@ export function HomeView() {
                   onSend={handleSubmit}
                   autoFocus
                 />
-                {showNudge ? (
-                    <div className="relative z-raised mt-8" data-home-banner="true" data-testid="home-prerelease-nudge">
-                      <HomePrereleaseNudgeBanner
-                        status={nudgeStatus}
-                        errorMessage={nudgeError}
-                        onSwitch={handleSwitchPrerelease}
-                        onOpenSettings={() => navigate('/settings')}
-                        onDismiss={handleNudgeDismiss}
-                      />
-                    </div>
-                  ) : null}
                 {showChecklist ? <HomeOnboardingChecklist /> : null}
               </section>
             </div>
+          </div>
+          <div className="pointer-events-auto mx-auto mt-12 w-full max-w-4xl pb-4" data-home-work="">
+            <HomeWorkSections />
           </div>
           <div className="mt-auto pt-8">
             <p className="text-center text-body-small text-muted pb-8">

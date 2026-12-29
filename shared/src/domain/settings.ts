@@ -45,9 +45,16 @@ export const SETTINGS_RPC = {
 } as const;
 
 export const PROXY_RPC = {
+  get: 'get_proxy_credential',
   save: 'save_proxy_credential',
   remove: 'delete_proxy_credential',
 } as const;
+
+const SENSITIVE_SETTING_KEY_PATTERN = /(api[-_.]?key|token|secret|password|passwd|credential|authorization)/i;
+
+export function isSensitiveSettingKey(key: string): boolean {
+  return SENSITIVE_SETTING_KEY_PATTERN.test(key);
+}
 
 export interface ProxyCredentialInput {
   proxy: string;
@@ -204,6 +211,10 @@ const defaults = {
   'appearance.terminal.mode': 'system',
   'appearance.zoom': 1,
   'appearance.graphicsMode': 'default',
+  'general.launchAtLogin': false,
+  'general.onboardingChecklist': true,
+  'github.oauthClientId': '',
+  'telemetry.enabled': false,
   'confirmations.skipArchiveSession': false,
   'confirmations.skipDeleteSession': false,
   'confirmations.skipDeleteChat': false,
@@ -276,6 +287,119 @@ export function defaultSettingValue(key: string): SettingValue {
   return structuredCloneSafe(value);
 }
 
+const SETTING_STRING_ENUMS: Record<string, readonly string[]> = {
+  'appearance.theme.name': THEME_PALETTE_NAMES,
+  'appearance.theme.mode': ['system', 'light', 'dark'],
+  'appearance.theme.colorVisionProfile': ['none', 'protanopia', 'deuteranopia', 'tritanopia'],
+  'appearance.terminal.mode': ['system', 'light', 'dark'],
+  'updates.channel': ['stable', 'prerelease', 'nightly'],
+  'workspace.find.position': ['topLeft', 'topCenter', 'topRight', 'bottomLeft', 'bottomCenter', 'bottomRight'],
+  'notifications.sound.selected': ['builtin:success', 'builtin:notification', 'none'],
+  'notifications.sound.needsInput': ['builtin:success', 'builtin:notification', 'none'],
+  'conversation.verbosity': ['minimal', 'balanced', 'detailed'],
+  'sessions.defaultModel': ['latest-used', 'preferred'],
+  'sessions.autoApprove': ['manual', 'assisted', 'allow-all'],
+  'sessions.remoteControl': ['off', 'export', 'on'],
+  'sessions.worktreeLocationMode': ['global', 'inside', 'sibling'],
+  'accessibility.reduceMotion': ['system', 'always', 'never'],
+  'accessibility.differentiateWithoutColor': ['system', 'on', 'off'],
+};
+
+const NULLABLE_SETTING_TYPES: Record<string, 'string' | 'number' | 'boolean'> = {
+  'appearance.theme.image': 'string',
+  'terminal.fontFamily': 'string',
+  'terminal.webgl': 'boolean',
+  'sessions.defaultAgent': 'string',
+  'sessions.lifecycle.archiveAfterDays': 'number',
+  'sessions.lifecycle.deleteAfterDays': 'number',
+};
+
+export interface SettingValidationResult {
+  ok: boolean;
+  value?: SettingValue;
+  code?: string;
+  error?: string;
+}
+
+function reject(code: string, error: string): SettingValidationResult {
+  return { ok: false, code, error };
+}
+
+export function coerceSettingValue(key: string, raw: unknown): SettingValidationResult {
+  if (isSensitiveSettingKey(key)) {
+    return reject('sensitive_setting_key', 'Secrets are not stored in settings. Use the dedicated credential command instead.');
+  }
+  if (raw === undefined || typeof raw === 'function' || typeof raw === 'symbol' || typeof raw === 'bigint') {
+    return reject('invalid_setting_value', 'Invalid setting value.');
+  }
+  const hasDefault = Object.prototype.hasOwnProperty.call(SETTING_DEFAULTS, key);
+  if (!hasDefault) {
+    if (raw === null || typeof raw === 'string' || typeof raw === 'boolean') return { ok: true, value: raw };
+    if (typeof raw === 'number' && Number.isFinite(raw)) return { ok: true, value: raw };
+    return reject('invalid_setting_value', 'Unknown settings accept only string, number, boolean, or null values.');
+  }
+  const defaultValue = SETTING_DEFAULTS[key];
+  if (defaultValue === null) {
+    if (raw === null) return { ok: true, value: null };
+    const expected = NULLABLE_SETTING_TYPES[key];
+    if (expected === 'string' && typeof raw === 'string') return { ok: true, value: raw };
+    if (expected === 'number' && typeof raw === 'number' && Number.isFinite(raw)) return { ok: true, value: raw };
+    if (expected === 'boolean' && typeof raw === 'boolean') return { ok: true, value: raw };
+    return reject('invalid_setting_value', `Setting ${key} expects ${expected ?? 'a primitive'} or null.`);
+  }
+  if (typeof defaultValue === 'boolean') {
+    if (typeof raw === 'boolean') return { ok: true, value: raw };
+    if (raw === 'true' || raw === 'false') return { ok: true, value: raw === 'true' };
+    return reject('invalid_setting_value', `Setting ${key} expects a boolean.`);
+  }
+  if (typeof defaultValue === 'number') {
+    const numeric = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
+    if (!Number.isFinite(numeric)) return reject('invalid_setting_value', `Setting ${key} expects a number.`);
+    if (key === 'appearance.zoom' && (numeric < 0.5 || numeric > 4)) {
+      return reject('invalid_setting_value', 'Zoom must be between 0.5 and 4.');
+    }
+    if (key === 'notifications.sound.volume' && (numeric < 0 || numeric > 1)) {
+      return reject('invalid_setting_value', 'Volume must be between 0 and 1.');
+    }
+    return { ok: true, value: numeric };
+  }
+  if (typeof defaultValue === 'string') {
+    if (typeof raw !== 'string') return reject('invalid_setting_value', `Setting ${key} expects a string.`);
+    const allowed = SETTING_STRING_ENUMS[key];
+    if (allowed && !allowed.includes(raw)) {
+      return reject('invalid_setting_value', `Setting ${key} must be one of: ${allowed.join(', ')}.`);
+    }
+    return { ok: true, value: raw };
+  }
+  if (Array.isArray(defaultValue)) {
+    if (!Array.isArray(raw) || !raw.every((item) => typeof item === 'string')) {
+      return reject('invalid_setting_value', `Setting ${key} expects an array of strings.`);
+    }
+    if (key === 'notifications.github.reasons') {
+      const valid = new Set<string>(NOTIFICATION_REASONS.map((reason) => reason.reason));
+      const filtered = [...new Set(raw.filter((item) => valid.has(item)))].sort();
+      return { ok: true, value: filtered };
+    }
+    return { ok: true, value: [...raw] };
+  }
+  if (typeof defaultValue === 'object') {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return reject('invalid_setting_value', `Setting ${key} expects an object.`);
+    }
+    if (key === 'accessibility.announcements') {
+      const source = raw as Record<string, unknown>;
+      const next: SettingsMap = { ...defaultAnnouncements };
+      for (const announcementKey of ANNOUNCEMENT_KEYS) {
+        const candidate = source[announcementKey];
+        if (typeof candidate === 'boolean') next[announcementKey] = candidate;
+      }
+      return { ok: true, value: next };
+    }
+    return reject('invalid_setting_value', `Setting ${key} does not accept object values.`);
+  }
+  return reject('invalid_setting_value', 'Invalid setting value.');
+}
+
 function structuredCloneSafe<T>(value: T): T {
   if (value === null || typeof value !== 'object') return value;
   return JSON.parse(JSON.stringify(value)) as T;
@@ -301,8 +425,9 @@ export const SETTINGS_TABS: SettingsTabMeta[] = [
   { tab: 'cloud-projects', label: 'Cloud Projects', keywords: 'cloud projects takeoff agents hosted inbox needs you cap', badge: 'Preview', sectionIds: ['cloud-projects-connection', 'cloud-projects-autonomy', 'cloud-projects-inbox', 'cloud-projects-environments', 'cloud-projects-connectors', 'cloud-projects-notifications'] },
   { tab: 'voice', label: 'Voice dictation', keywords: 'voice dictation transcription microphone mic whisper shortcut audio record', sectionIds: ['voice-mode-input-device', 'voice-mode-shortcut', 'voice-mode-recording-behavior', 'voice-mode-pause-media', 'voice-mode-models', 'voice-mode-language'] },
   { tab: 'account', label: 'Accounts', keywords: 'account login', sectionIds: ['account-github-com', 'account-github-enterprise', 'account-github-enterprise-server'] },
+  { tab: 'github', label: 'GitHub', keywords: 'github oauth client id personal access token pat sign in device flow', sectionIds: ['github-oauth-client', 'github-pat-signin'] },
   { tab: 'experimental', label: 'Experimental', keywords: 'experimental labs experiments features beta preview early access', sectionIds: ['experimental-experiments'] },
-  { tab: 'developers', label: 'Debug tools', keywords: 'developer debug tools', badge: 'Dev', sectionIds: ['developers-debug-tools', 'developers-copilot-quota', 'developers-previews'] },
+  { tab: 'developers', label: 'Debug tools', keywords: 'developer debug tools telemetry usage events', badge: 'Dev', sectionIds: ['developers-debug-tools', 'developers-telemetry', 'developers-copilot-quota', 'developers-previews'] },
 ];
 
 export const SETTINGS_SECTION_META: Record<string, { title: string; description?: string }> = {
@@ -391,6 +516,8 @@ export const SETTINGS_SECTION_META: Record<string, { title: string; description?
   'account-github-enterprise': { title: 'GitHub Enterprise Cloud (*.ghe.com)', description: 'Connect your enterprise account to access repositories on ghe.com.' },
   'account-github-enterprise-server': { title: 'GitHub Enterprise Server', description: 'Connect your self-hosted server to access repositories and issues. Copilot requires a GitHub.com or Enterprise Cloud account.' },
   'managed-policies-access': { title: 'Your Copilot access', description: 'Your plan and the Copilot policies that GitHub reports for you.' },
+  'github-oauth-client': { title: 'OAuth client ID', description: 'Client ID used for GitHub device flow sign-in. Also read from the GITHUB_OAUTH_CLIENT_ID environment variable.' },
+  'github-pat-signin': { title: 'Sign in with a personal access token', description: 'Connect a GitHub account with a personal access token. The token is verified with GitHub and stored only in the local app database; it is never returned to the interface.' },
   'experimental-experiments': { title: 'Experiments' },
   'voice-mode-input-device': { title: 'Input device', description: 'Choose which microphone Voice dictation should use when recording.' },
   'test-microphone': { title: 'Test microphone', description: 'Check microphone input and play back a short recording.' },
@@ -406,6 +533,7 @@ export const SETTINGS_SECTION_META: Record<string, { title: string; description?
   'cloud-projects-connectors': { title: 'Connectors', description: 'Connect external services once to use them across your projects.' },
   'cloud-projects-notifications': { title: 'Notifications', description: 'Show a desktop notification when a project needs you. Applies to this device only.' },
   'developers-debug-tools': { title: 'Debug tools', description: 'Developer utilities for profiling and previewing app behavior.' },
+  'developers-telemetry': { title: 'Share anonymous usage telemetry', description: 'Record anonymous usage events in the local app database so recent activity can be inspected. Events are never sent to an external server.' },
   'developers-copilot-quota': { title: 'Copilot quota', description: 'Override the Copilot plan, entitlement, and upgrade eligibility to preview quota banner states.' },
   'developers-previews': { title: 'Previews and tuning', description: 'Preview app surfaces and tune developer-only overrides.' },
 };

@@ -11,7 +11,6 @@ export const FEATURE_HIGHLIGHT_SHOWN_TODAY_KEY = 'feature-highlight-shown-today'
 export const FEATURE_HIGHLIGHT_CAMPAIGN_IDS = {
   customizeLaunch: 'customize-launch-v1',
   yearInReview: 'year-in-review-2026-v1',
-  autoTiersLaunch: 'auto-tiers-launch-v1',
   voiceControlIntro: 'voice-control-intro-v1',
 } as const;
 
@@ -164,20 +163,11 @@ const VOICE_CONTROL_CONTENT: FeatureHighlightContent = {
   actionLabel: 'Try it',
 };
 
-function autoTiersContent(isUsingAuto: boolean): FeatureHighlightContent {
-  return {
-    name: 'Auto tiers',
-    title: 'New Auto tiers',
-    description: 'Steer how Auto balances cost and quality for your task, without switching models manually.',
-    actionLabel: isUsingAuto ? 'Choose a tier' : 'Switch to Auto',
-  };
-}
-
 export interface FeatureHighlightCampaignState extends FeatureHighlightCampaign {
   onDismiss: () => void;
 }
 
-export function useFeatureHighlightCampaigns(options: { isUsingAuto?: boolean; voiceSupported?: boolean } = {}): FeatureHighlightCampaignState[] {
+export function useFeatureHighlightCampaigns(options: { voiceSupported?: boolean } = {}): FeatureHighlightCampaignState[] {
   const navigate = useNavigate();
   const location = useLocation();
   const yearInReviewEnabled = useIsFeatureEnabled('year_in_review');
@@ -188,7 +178,6 @@ export function useFeatureHighlightCampaigns(options: { isUsingAuto?: boolean; v
     setShownToday(getShownHighlightsToday());
   }, [location.pathname]);
 
-  const isUsingAuto = options.isUsingAuto ?? false;
   const voiceEligible = voiceControlEnabled && options.voiceSupported !== false;
   const campaigns: FeatureHighlightCampaign[] = [
     {
@@ -208,12 +197,6 @@ export function useFeatureHighlightCampaigns(options: { isUsingAuto?: boolean; v
       displayOnRoute: ['home'],
       content: CUSTOMIZE_CONTENT,
       onPrimaryAction: () => navigate('/extensions'),
-    },
-    {
-      id: FEATURE_HIGHLIGHT_CAMPAIGN_IDS.autoTiersLaunch,
-      isEligible: false,
-      content: autoTiersContent(isUsingAuto),
-      onPrimaryAction: () => {},
     },
     {
       id: FEATURE_HIGHLIGHT_CAMPAIGN_IDS.voiceControlIntro,
@@ -330,8 +313,8 @@ export function FeatureHighlightBanner({
   );
 }
 
-export function HomeFeatureHighlight({ isUsingAuto, voiceSupported }: { isUsingAuto?: boolean; voiceSupported?: boolean }) {
-  const campaigns = useFeatureHighlightCampaigns({ isUsingAuto, voiceSupported });
+export function HomeFeatureHighlight({ voiceSupported }: { voiceSupported?: boolean }) {
+  const campaigns = useFeatureHighlightCampaigns({ voiceSupported });
   const campaign = campaigns[0];
   const primaryClick = useCallback(() => {
     campaign?.onPrimaryAction();

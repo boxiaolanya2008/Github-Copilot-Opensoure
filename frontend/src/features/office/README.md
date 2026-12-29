@@ -12,7 +12,7 @@ Office 文档画布模块，对应原版 bundle 中的 `OfficeCanvas-*`、`Unive
 
 ## 数据
 
-`demoData.ts` 提供 `DEMO_WORKBOOK`、`DEMO_DOCUMENT`、`DEMO_DECK` 与三个默认 artifact，所有组件在未传 `artifact` 时使用演示数据。类型定义见 `types.ts`，文档模型工具见 `documentModel.ts`。
+不包含演示数据。`blankArtifact.ts` 提供 `createBlankArtifact(type)`：未传 `artifact` 时生成空白工作簿 / 空白文档 / 空白演示文稿。编辑内容通过 `officeDocumentStorage.ts` 保存在本地 localStorage（键 `copilot-rebuild.office.<kind>.<id>`），重新打开同一文档时自动恢复。类型定义见 `types.ts`，文档模型工具见 `documentModel.ts`。
 
 ## 样式
 

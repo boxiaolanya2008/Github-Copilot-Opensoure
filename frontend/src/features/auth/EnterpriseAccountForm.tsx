@@ -1,8 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { requestAccountLogin } from '@/stores/accountStore';
 import { Button } from './Button';
-import { SpinnerIcon } from './icons';
 import {
   InvalidProtocolError,
   InvalidUrlError,
@@ -24,7 +22,6 @@ export function EnterpriseAccountForm({ kind, onBack, onAuthorizing }: Enterpris
   const [address, setAddress] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [blurredEmpty, setBlurredEmpty] = useState(false);
-  const [connecting, setConnecting] = useState(false);
 
   const isServer = kind === 'server';
   const title = isServer ? 'Add GitHub Enterprise Server account' : 'Add Enterprise Cloud account';
@@ -62,7 +59,7 @@ export function EnterpriseAccountForm({ kind, onBack, onAuthorizing }: Enterpris
     setError(validate(address));
   };
 
-  const onSubmit = async (event: FormEvent) => {
+  const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     const validationError = validate(address);
     if (validationError) {
@@ -70,18 +67,7 @@ export function EnterpriseAccountForm({ kind, onBack, onAuthorizing }: Enterpris
       return;
     }
     const normalized = isServer ? normalizeEnterpriseUrl(address, 'server') : validateEnterpriseCloudUrl(address);
-    const host = enterpriseHost(normalized);
-    setConnecting(true);
-    try {
-      await requestAccountLogin(isServer ? 'github_enterprise_server' : 'github', host);
-      onAuthorizing?.(host);
-    } catch (caught) {
-      const message = caught instanceof Error ? caught.message : String(caught);
-      setError(message);
-      if (announcerRef.current) announcerRef.current.textContent = `Authorization error: ${message}`;
-    } finally {
-      setConnecting(false);
-    }
+    onAuthorizing?.(enterpriseHost(normalized));
   };
 
   const invalid = Boolean(error) || blurredEmpty;
@@ -92,7 +78,7 @@ export function EnterpriseAccountForm({ kind, onBack, onAuthorizing }: Enterpris
         <h2 className="text-body-ui leading-body-ui font-semibold text-default">{title}</h2>
         <p className="mt-0.5 text-body-ui text-muted">{description}</p>
       </div>
-      <form onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-3">
+      <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <div className="space-y-2">
           <label htmlFor="enterprise-server-address" className="block text-body-small font-medium text-default">
             {fieldLabel}
@@ -104,7 +90,6 @@ export function EnterpriseAccountForm({ kind, onBack, onAuthorizing }: Enterpris
             onChange={(event) => onChange(event.target.value)}
             onBlur={onBlur}
             placeholder={placeholder}
-            disabled={connecting}
             autoFocus
             aria-required="true"
             aria-invalid={invalid}
@@ -129,15 +114,8 @@ export function EnterpriseAccountForm({ kind, onBack, onAuthorizing }: Enterpris
               Cancel
             </Button>
           )}
-          <Button type="submit" variant="primary" size="small" aria-disabled={connecting || undefined}>
-            {connecting ? (
-              <span className="flex items-center gap-2">
-                <SpinnerIcon size={16} className="shrink-0" />
-                <span className="ml-2">Connecting…</span>
-              </span>
-            ) : (
-              'Continue'
-            )}
+          <Button type="submit" variant="primary" size="small">
+            Continue
           </Button>
         </div>
       </form>

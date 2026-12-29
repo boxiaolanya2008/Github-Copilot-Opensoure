@@ -181,3 +181,9 @@ div[data-standalone-reasoning][data-entities="reasoning"]
 - 原版工具调用分组（`tool-group`、`office-file-group`、`view-group`、`image-group`）与任务卡未完全还原，重建按单条工具消息渲染折叠行。
 - 原版时间戳仅在悬停操作行中淡入；重建按需求常驻右对齐小字显示。
 - 原版 `Conversation` 含侧聊天、队列分隔、fork 原历史、任务时间线等复杂特性，重建聚焦会话详情核心时间线。
+
+## 7. v3 真实流式与工具卡片（feat-09）
+
+- 工具卡片对应原版 `tool-call-list-item` / `data-disclosure-row-button` 交互，新增真实工具名、参数 JSON、运行状态（Running/Completed/Failed/Cancelled）、结果与错误文本展示；`Data` 形状对齐 `backend/src/agent/tools.ts` 的 `executeTool` 返回值（`{ ok, output, error?, metadata? }`）。
+- 事件归约同时兼容原版 `assistant.message_delta` / `tool.execution_start` / `tool.execution_complete` 与 RUNTIME-SPEC 第 4 节的 `message_delta` / `message_completed` / `tool_call` / `tool_result` / `status` / `error`，负载可平铺或放在 `data` 中。
+- 空态与错误态：新会话欢迎 + 建议（可点击回填）、错误横幅/行内重试按钮；所见数据全部来自后端与 `session_event`，无演示消息。

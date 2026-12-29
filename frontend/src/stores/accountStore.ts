@@ -1,5 +1,5 @@
 import { createStore, useStore } from '@/lib/store';
-import { onServerEvent, wsInvoke } from '@/protocol/client';
+import { onServerEvent, onSocketStatus, wsInvoke } from '@/protocol/client';
 import {
   ACCOUNT_COMMANDS,
   ACCOUNT_EVENTS,
@@ -8,6 +8,10 @@ import {
   type Account,
   type AccountAuthIssue,
   type AccountsListPayload,
+  type PollLoginPayload,
+  type RefreshAccountAuthPayload,
+  type SignInPayload,
+  type StartLoginPayload,
 } from '@shared/domain/accounts';
 
 export interface AccountUser {
@@ -80,6 +84,7 @@ export interface AccountStoreState {
   copilotMetadataLoading: boolean;
   userCode: string | null;
   verificationUri: string | null;
+  loginExpiresAt: number | null;
   accounts: Account[];
   accountsLoaded: boolean;
   staffAggregateResolved: boolean;
@@ -88,7 +93,7 @@ export interface AccountStoreState {
   viewerVerifiedEmails: string[];
   startAuthenticating: () => void;
   startAccountAuthenticating: (accountId?: string | null, requestId?: string | null) => void;
-  setDeviceCode: (userCode: string, verificationUri: string) => void;
+  setDeviceCode: (userCode: string, verificationUri: string, expiresAt?: number | null) => void;
   setAuthenticated: (user?: AccountUser | null, metadata?: SetAuthenticatedMetadata | null) => void;
   setPermissionAuthIssue: (issue: AccountAuthIssue) => void;
   setAuthRequired: (issue: AccountAuthIssue) => void;
@@ -201,6 +206,7 @@ const INITIAL_ACCOUNT_STATE: Omit<AccountStoreState, keyof AccountStoreActions> 
   copilotMetadataLoading: false,
   userCode: null,
   verificationUri: null,
+  loginExpiresAt: null,
   accounts: [],
   accountsLoaded: false,
   staffAggregateResolved: false,
@@ -242,6 +248,7 @@ function createInitialState(): AccountStoreState {
         authError: null,
         userCode: null,
         verificationUri: null,
+        loginExpiresAt: null,
         isReauthDialogOpen: true,
         reauthDialogIssue: null,
         lastReauthorizedAccountId: null,
@@ -259,6 +266,7 @@ function createInitialState(): AccountStoreState {
           authError: null,
           userCode: null,
           verificationUri: null,
+          loginExpiresAt: null,
           lastReauthorizedAccountId: null,
           lastReauthorizedRequestId: null,
           authenticatingAccountId: accountId ?? null,
@@ -267,10 +275,17 @@ function createInitialState(): AccountStoreState {
           reauthDialogIssue: keepDialog ? source : null,
         };
       }),
-    setDeviceCode: (userCode, verificationUri) =>
+    setDeviceCode: (userCode, verificationUri, expiresAt) =>
       accountStore.setState((state) =>
         state.isAuthenticating
-          ? { userCode, verificationUri, authError: null, lastReauthorizedAccountId: null, lastReauthorizedRequestId: null }
+          ? {
+              userCode,
+              verificationUri,
+              loginExpiresAt: expiresAt ?? null,
+              authError: null,
+              lastReauthorizedAccountId: null,
+              lastReauthorizedRequestId: null,
+            }
           : {},
       ),
     setAuthenticated: (user, metadata) =>
@@ -293,6 +308,7 @@ function createInitialState(): AccountStoreState {
           reauthDialogIssue: keepDialog ? state.reauthDialogIssue : null,
           userCode: pendingAuth ? state.userCode : null,
           verificationUri: pendingAuth ? state.verificationUri : null,
+          loginExpiresAt: pendingAuth ? state.loginExpiresAt : null,
           hasCopilotAccess: metadata?.hasCopilotAccess ?? null,
           copilotPlan: metadata?.copilotPlan ?? null,
           canUpgradePlan: metadata?.canUpgradePlan ?? null,
@@ -435,7 +451,7 @@ function createInitialState(): AccountStoreState {
             : {}),
         };
       }),
-    setAuthLoaded: () => accountStore.setState({ isLoadingAuth: false }),
+    setAuthLoaded: () => accountStore.setState({ isLoadingAuth: false, accountsLoaded: true }),
     setAuthStartupError: () =>
       accountStore.setState((state) => (state.isLoadingAuth ? { isLoadingAuth: false, hasAuthStartupError: true } : {})),
     setAuthError: (message) =>
@@ -444,6 +460,7 @@ function createInitialState(): AccountStoreState {
         authError: message,
         userCode: null,
         verificationUri: null,
+        loginExpiresAt: null,
         lastReauthorizedAccountId: null,
         lastReauthorizedRequestId: null,
         authenticatingAccountId: null,
@@ -456,6 +473,7 @@ function createInitialState(): AccountStoreState {
               authError: 'Authorization was interrupted by a lost connection. Reconnect, then authorize again.',
               userCode: null,
               verificationUri: null,
+              loginExpiresAt: null,
               lastReauthorizedAccountId: null,
               lastReauthorizedRequestId: null,
             }
@@ -485,6 +503,7 @@ function createInitialState(): AccountStoreState {
           reauthDialogIssue: clearDialog ? null : state.reauthDialogIssue,
           userCode: matchesAuth ? null : state.userCode,
           verificationUri: matchesAuth ? null : state.verificationUri,
+          loginExpiresAt: matchesAuth ? null : state.loginExpiresAt,
           lastReauthorizedAccountId: matchesAuth ? accountId : state.lastReauthorizedAccountId,
           lastReauthorizedRequestId: matchesAuth ? state.authenticatingRequestId : state.lastReauthorizedRequestId,
           authenticatingAccountId: matchesAuth ? null : state.authenticatingAccountId,
@@ -503,6 +522,7 @@ function createInitialState(): AccountStoreState {
         authError: null,
         userCode: null,
         verificationUri: null,
+        loginExpiresAt: null,
         isReauthDialogOpen: false,
         reauthDialogIssue: null,
         lastReauthorizedAccountId: null,
@@ -552,6 +572,7 @@ function createInitialState(): AccountStoreState {
                 authError: null,
                 userCode: null,
                 verificationUri: null,
+                loginExpiresAt: null,
               }
             : {}),
           ...(state.isAuthenticated && user ? { user } : {}),
@@ -587,13 +608,51 @@ export function useAccountStore<T>(selector: (state: AccountStoreState) => T): T
 }
 
 export async function requestAccountsList(): Promise<AccountsListPayload> {
-  const payload = await wsInvoke<AccountsListPayload>(ACCOUNT_COMMANDS.listAccounts, {}, { queueIfDisconnected: false });
+  const payload = await wsInvoke<AccountsListPayload>(ACCOUNT_COMMANDS.listAccounts, {}, { queueIfDisconnected: true });
   accountStore.getState().applyAccountsPayload(payload.accounts ?? [], payload.gist_sharing_unavailable_reason ?? null);
   return payload;
 }
 
-export function requestAccountLogin(kind: string, host?: string): Promise<{ started: boolean }> {
-  return wsInvoke<{ started: boolean }>(ACCOUNT_COMMANDS.startLogin, host ? { kind, host } : { kind }, { queueIfDisconnected: false });
+let socketRefreshInFlight = false;
+
+onSocketStatus((status) => {
+  if (status !== 'open' || socketRefreshInFlight) return;
+  socketRefreshInFlight = true;
+  void requestAccountsList()
+    .catch(() => {})
+    .finally(() => {
+      socketRefreshInFlight = false;
+    });
+});
+
+export async function requestAccountLogin(kind: string, host?: string): Promise<StartLoginPayload> {
+  const payload = await wsInvoke<StartLoginPayload>(
+    ACCOUNT_COMMANDS.startLogin,
+    host ? { kind, host } : { kind },
+    { queueIfDisconnected: false },
+  );
+  if (payload && typeof payload.userCode === 'string' && typeof payload.verificationUri === 'string') {
+    const expiresAt = typeof payload.expiresIn === 'number' ? Date.now() + payload.expiresIn * 1000 : null;
+    accountStore.getState().setDeviceCode(payload.userCode, payload.verificationUri, expiresAt);
+  }
+  return payload;
+}
+
+export async function requestSignInWithToken(host: string | undefined, token: string): Promise<SignInPayload> {
+  const payload = await wsInvoke<SignInPayload>(
+    ACCOUNT_COMMANDS.signIn,
+    { host: host && host.trim().length > 0 ? host.trim() : 'github.com', token },
+    { queueIfDisconnected: false },
+  );
+  accountStore.getState().applyAccountsPayload(payload.accounts ?? [], payload.gist_sharing_unavailable_reason ?? null);
+  return payload;
+}
+
+export function requestPollLogin(deviceCode?: string, host?: string): Promise<PollLoginPayload> {
+  const params: Record<string, unknown> = {};
+  if (deviceCode) params.device_code = deviceCode;
+  if (host) params.host = host;
+  return wsInvoke<PollLoginPayload>(ACCOUNT_COMMANDS.pollLogin, params, { queueIfDisconnected: false });
 }
 
 export function requestCancelLogin(): Promise<{ cancelled: boolean }> {
@@ -608,12 +667,18 @@ export function requestSetDefaultAccount(accountId: string): Promise<AccountsLis
   return wsInvoke<AccountsListPayload>(ACCOUNT_COMMANDS.setDefaultGithubAccount, { account_id: accountId }, { queueIfDisconnected: false });
 }
 
-export function requestRefreshAccountAuth(accountId: string, requestId: string): Promise<{ started: boolean }> {
-  return wsInvoke<{ started: boolean }>(
+export function requestRefreshAccountAuth(accountId: string, requestId: string): Promise<RefreshAccountAuthPayload> {
+  return wsInvoke<RefreshAccountAuthPayload>(
     ACCOUNT_COMMANDS.refreshAccountAuth,
     { account_id: accountId, request_id: requestId },
     { queueIfDisconnected: false },
   );
+}
+
+export async function requestLogoutGithub(): Promise<{ ok: boolean }> {
+  const result = await wsInvoke<{ ok: boolean }>(ACCOUNT_COMMANDS.logoutGithub, {}, { queueIfDisconnected: false });
+  accountStore.getState().reset();
+  return result;
 }
 
 export function bindAccountEvents(): () => void {
@@ -629,7 +694,8 @@ export function bindAccountEvents(): () => void {
       }
       case ACCOUNT_EVENTS.loginProgress: {
         if (typeof event.user_code === 'string' && typeof event.verification_uri === 'string') {
-          state.setDeviceCode(event.user_code, event.verification_uri);
+          const expiresIn = typeof event.expires_in === 'number' ? event.expires_in : undefined;
+          state.setDeviceCode(event.user_code, event.verification_uri, expiresIn !== undefined ? Date.now() + expiresIn * 1000 : null);
         }
         break;
       }

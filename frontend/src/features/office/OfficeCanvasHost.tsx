@@ -1,5 +1,5 @@
 import { useId, useMemo } from 'react';
-import { createDemoArtifact } from './demoData';
+import { createBlankArtifact } from './blankArtifact';
 import { OfficeButton } from './OfficeButtons';
 import { PptxSlideCanvas } from './PptxSlideCanvas';
 import { SpreadsheetCanvas } from './SpreadsheetCanvas';
@@ -27,7 +27,7 @@ export function OfficeCanvasHost({
 }: OfficeCanvasHostProps) {
   const headingId = useId();
   const meta = OFFICE_KIND_META[type];
-  const resolvedArtifact = useMemo(() => artifact ?? createDemoArtifact(type), [artifact, type]);
+  const resolvedArtifact = useMemo(() => artifact ?? createBlankArtifact(type), [artifact, type]);
   const absolutePath = resolvedArtifact.metadata.absolutePath;
   const copyNote = workingCopyNote(resolvedArtifact.scope, absolutePath);
   const heading = title ?? resolvedArtifact.title ?? meta.label;

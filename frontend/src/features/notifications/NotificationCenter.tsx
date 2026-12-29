@@ -1,16 +1,22 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { NotificationRecord } from '@shared/domain/notifications';
 import { Button } from '@/components/feedback/Button';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { cx } from '@/components/feedback/buttonClasses';
+import { openExternalUrl } from '@/lib/native';
 import {
   dismissNotification,
   loadNotifications,
   markNotificationsRead,
   setNotificationCenterOpen,
+  showToast,
   useNotificationCenterOpen,
   useNotificationUnreadCount,
   useNotifications,
+  useNotificationsError,
+  useNotificationsLoading,
+  useNotificationsSignedIn,
 } from '@/stores/notificationStore';
 
 export interface NotificationCenterProps {
@@ -47,11 +53,12 @@ function CenterCloseIcon() {
 
 interface NotificationRowProps {
   notification: NotificationRecord;
-  onMarkRead: (ids: string[]) => void;
+  busy: boolean;
+  onOpen: (notification: NotificationRecord) => void;
   onDismiss: (id: string) => void;
 }
 
-function NotificationRow({ notification, onMarkRead, onDismiss }: NotificationRowProps) {
+function NotificationRow({ notification, busy, onOpen, onDismiss }: NotificationRowProps) {
   const toneClass =
     notification.type === 'error'
       ? 'text-danger'
@@ -63,11 +70,23 @@ function NotificationRow({ notification, onMarkRead, onDismiss }: NotificationRo
   return (
     <li className="border-b border-default last:border-b-0">
       <div
-        className={cx('flex items-start gap-2 px-3 py-2', !notification.read && 'bg-control-transparent-selected')}
+        role="button"
+        tabIndex={0}
+        className={cx(
+          'flex cursor-pointer items-start gap-2 px-3 py-2',
+          !notification.read && 'bg-control-transparent-selected',
+          busy && 'opacity-60',
+        )}
         data-read={notification.read ? 'true' : 'false'}
         data-type={notification.type}
-        onClick={() => {
-          if (!notification.read) onMarkRead([notification.id]);
+        data-reason={notification.reason ?? ''}
+        data-subject-kind={notification.subjectKind ?? 'other'}
+        onClick={() => onOpen(notification)}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          onOpen(notification);
         }}
       >
         <span
@@ -85,14 +104,13 @@ function NotificationRow({ notification, onMarkRead, onDismiss }: NotificationRo
             <time className="text-caption text-muted" dateTime={notification.createdAt}>
               {formatNotificationTime(notification.createdAt)}
             </time>
-            {notification.actionLabel && (
+            {notification.actionLabel && notification.actionTarget && (
               <Button
                 size="small"
                 variant="invisible"
                 onClick={(event) => {
                   event.stopPropagation();
-                  onMarkRead([notification.id]);
-                  if (notification.actionTarget) window.location.assign(notification.actionTarget);
+                  onOpen(notification);
                 }}
               >
                 {notification.actionLabel}
@@ -104,6 +122,7 @@ function NotificationRow({ notification, onMarkRead, onDismiss }: NotificationRo
           type="button"
           className={CENTER_CLOSE_BUTTON_CLASS}
           aria-label="Dismiss notification"
+          disabled={busy}
           onClick={(event) => {
             event.stopPropagation();
             onDismiss(notification.id);
@@ -117,10 +136,16 @@ function NotificationRow({ notification, onMarkRead, onDismiss }: NotificationRo
 }
 
 export function NotificationCenter({ open: openProp, onClose, className }: NotificationCenterProps) {
+  const navigate = useNavigate();
   const storeOpen = useNotificationCenterOpen();
   const open = openProp ?? storeOpen;
   const notifications = useNotifications();
   const unreadCount = useNotificationUnreadCount();
+  const signedIn = useNotificationsSignedIn();
+  const error = useNotificationsError();
+  const loading = useNotificationsLoading();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [markingAll, setMarkingAll] = useState(false);
 
   useEffect(() => {
     if (open) void loadNotifications();
@@ -131,6 +156,139 @@ export function NotificationCenter({ open: openProp, onClose, className }: Notif
   const requestClose = () => {
     if (onClose) onClose();
     else setNotificationCenterOpen(false);
+  };
+
+  const openNotification = async (notification: NotificationRecord) => {
+    if (busyId) return;
+    setBusyId(notification.id);
+    try {
+      if (!notification.read) {
+        const result = await markNotificationsRead({ ids: [notification.id] });
+        if (!result || result.error) {
+          showToast({
+            type: 'error',
+            title: "Couldn't mark notification as read",
+            description: result?.error ?? 'The GitHub request failed.',
+          });
+          return;
+        }
+      }
+      if (!notification.actionTarget) return;
+      if (notification.actionTarget.startsWith('/')) {
+        navigate(notification.actionTarget);
+      } else {
+        await openExternalUrl(notification.actionTarget);
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const dismiss = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      const result = await dismissNotification(id);
+      if (!result || result.error) {
+        showToast({
+          type: 'error',
+          title: "Couldn't dismiss notification",
+          description: result?.error ?? 'The GitHub request failed.',
+        });
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const markAllRead = async () => {
+    if (markingAll) return;
+    setMarkingAll(true);
+    try {
+      const result = await markNotificationsRead({ all: true });
+      if (!result || result.error) {
+        showToast({
+          type: 'error',
+          title: "Couldn't mark notifications as read",
+          description: result?.error ?? 'The GitHub request failed.',
+        });
+      }
+    } finally {
+      setMarkingAll(false);
+    }
+  };
+
+  const renderBody = () => {
+    if (signedIn === false) {
+      return (
+        <EmptyState
+          size="small"
+          border={false}
+          roundedTop={false}
+          roundedBottom={false}
+          title="Connect your GitHub account"
+          description="Sign in to GitHub to see your notifications."
+          actions={
+            <Button size="small" variant="primary" onClick={() => navigate('/settings?section=account')}>
+              Connect GitHub
+            </Button>
+          }
+        />
+      );
+    }
+    if (error) {
+      return (
+        <EmptyState
+          size="small"
+          border={false}
+          roundedTop={false}
+          roundedBottom={false}
+          title="Couldn't load notifications"
+          description={error}
+          actions={
+            <Button size="small" onClick={() => void loadNotifications()}>
+              Retry
+            </Button>
+          }
+        />
+      );
+    }
+    if ((loading || signedIn === null) && notifications.length === 0) {
+      return (
+        <EmptyState
+          size="small"
+          border={false}
+          roundedTop={false}
+          roundedBottom={false}
+          title="Loading notifications…"
+        />
+      );
+    }
+    if (notifications.length === 0) {
+      return (
+        <EmptyState
+          size="small"
+          border={false}
+          roundedTop={false}
+          roundedBottom={false}
+          title="No notifications"
+          description="You're all caught up."
+        />
+      );
+    }
+    return (
+      <ul className="m-0 max-h-96 list-none overflow-y-auto p-0">
+        {notifications.map((notification) => (
+          <NotificationRow
+            key={notification.id}
+            notification={notification}
+            busy={busyId === notification.id}
+            onOpen={(entry) => void openNotification(entry)}
+            onDismiss={(id) => void dismiss(id)}
+          />
+        ))}
+      </ul>
+    );
   };
 
   return (
@@ -144,15 +302,15 @@ export function NotificationCenter({ open: openProp, onClose, className }: Notif
       <header className="flex items-center justify-between gap-2 border-b border-default px-3 py-2">
         <h2 className="m-0 flex items-center gap-2 text-title-small font-semibold text-default">
           Notifications
-          {unreadCount > 0 && (
+          {signedIn !== false && unreadCount > 0 && (
             <span className="inline-flex items-center rounded-medium bg-accent-muted px-1.5 py-px text-caption font-mono text-accent">
               {unreadCount}
             </span>
           )}
         </h2>
         <div className="flex items-center gap-1">
-          {unreadCount > 0 && (
-            <Button size="small" variant="invisible" onClick={() => void markNotificationsRead({ all: true })}>
+          {signedIn !== false && unreadCount > 0 && (
+            <Button size="small" variant="invisible" disabled={markingAll} onClick={() => void markAllRead()}>
               Mark all as read
             </Button>
           )}
@@ -161,27 +319,7 @@ export function NotificationCenter({ open: openProp, onClose, className }: Notif
           </button>
         </div>
       </header>
-      {notifications.length === 0 ? (
-        <EmptyState
-          size="small"
-          border={false}
-          roundedTop={false}
-          roundedBottom={false}
-          title="No notifications"
-          description="You're all caught up."
-        />
-      ) : (
-        <ul className="m-0 max-h-96 list-none overflow-y-auto p-0">
-          {notifications.map((notification) => (
-            <NotificationRow
-              key={notification.id}
-              notification={notification}
-              onMarkRead={(ids) => void markNotificationsRead({ ids })}
-              onDismiss={(id) => void dismissNotification(id)}
-            />
-          ))}
-        </ul>
-      )}
+      {renderBody()}
     </div>
   );
 }

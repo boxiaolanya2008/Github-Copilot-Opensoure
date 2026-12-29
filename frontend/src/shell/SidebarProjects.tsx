@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { cx } from '@/lib/utils';
 import {
   GHOST_ICON_BUTTON_CLASS,
@@ -11,6 +10,7 @@ import {
   TREE_EMPTY_ROW_CLASS,
 } from './classes';
 import { ChevronDownIcon, PlusIcon } from './icons';
+import { sidebarActions, useSidebarStore } from './sidebarStore';
 import type { SidebarProjectRow } from './useSidebarData';
 
 export interface SidebarProjectsProps {
@@ -19,8 +19,8 @@ export interface SidebarProjectsProps {
 
 export function SidebarProjects({ projects }: SidebarProjectsProps) {
   const navigate = useNavigate();
-  const [expanded, setExpanded] = useState(true);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const { pathname } = useLocation();
+  const expanded = useSidebarStore((state) => state.projectsExpanded);
 
   return (
     <div data-sidebar-projects-list="">
@@ -31,7 +31,7 @@ export function SidebarProjects({ projects }: SidebarProjectsProps) {
               type="button"
               aria-expanded={expanded}
               className={SECTION_DISCLOSURE_BUTTON_CLASS}
-              onClick={() => setExpanded((value) => !value)}
+              onClick={() => sidebarActions.setProjectsExpanded(!expanded)}
             >
               <span className="truncate">Projects</span>
               <ChevronDownIcon size={12} className={SECTION_DISCLOSURE_CHEVRON_CLASS} />
@@ -44,7 +44,7 @@ export function SidebarProjects({ projects }: SidebarProjectsProps) {
             data-variant="invisible"
             data-size="small"
             className={GHOST_ICON_BUTTON_CLASS}
-            onClick={() => navigate('/projects')}
+            onClick={() => navigate('/workspaces')}
           >
             <span className="flex items-center justify-center" aria-hidden="true">
               <PlusIcon size={16} />
@@ -75,7 +75,8 @@ export function SidebarProjects({ projects }: SidebarProjectsProps) {
               </li>
             ) : (
               projects.map((project, index) => {
-                const selected = activeId === project.id;
+                const href = `/workspaces/${encodeURIComponent(project.workspaceId)}`;
+                const selected = pathname === href;
                 return (
                   <li
                     key={project.id}
@@ -91,11 +92,9 @@ export function SidebarProjects({ projects }: SidebarProjectsProps) {
                       type="button"
                       data-selected={selected}
                       aria-current={selected ? 'page' : undefined}
+                      title={project.path ?? project.name}
                       className={cx(SIDEBAR_ROW_CONTENT_CLASS, '!rounded-[6px]')}
-                      onClick={() => {
-                        setActiveId(project.id);
-                        navigate(`/projects/${encodeURIComponent(project.id)}`);
-                      }}
+                      onClick={() => navigate(href)}
                     >
                       <div
                         data-leading-visual="true"

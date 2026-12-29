@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import type { CanvasHostMode } from '@shared/domain/canvases';
-import { canvasActions, useCanvasStore } from '@/stores/canvasStore';
+import { canvasActions, canvasStore, useCanvasStore } from '@/stores/canvasStore';
 import { AppCanvasView } from './AppCanvasView';
 
 export interface CanvasHostProps {
@@ -21,10 +21,14 @@ export function CanvasHost({ instanceId, mode = 'route', className }: CanvasHost
   const instanceOrder = useCanvasStore((state) => state.instanceOrder);
 
   useEffect(() => {
+    if (!canvasStore.getState().hydrated) canvasActions.hydrate();
+  }, []);
+
+  useEffect(() => {
     if (!activeInstanceId) return;
     if (instances[activeInstanceId]) return;
-    void canvasActions.refreshInstances();
-  }, [activeInstanceId]);
+    void canvasActions.loadInstance(activeInstanceId);
+  }, [activeInstanceId, instances]);
 
   if (mode === 'window' || mode === 'embedded') {
     if (!activeInstanceId) return null;

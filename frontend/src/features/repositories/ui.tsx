@@ -146,6 +146,47 @@ export function ErrorState({ title, description, actionLabel, onAction, children
   );
 }
 
+export function SignInRequiredState({ onSignIn, onRetry }: { onSignIn: () => void; onRetry?: () => void }) {
+  return (
+    <div role="alert" className="flex flex-1 flex-col items-center justify-center px-8 text-center">
+      <h2 className="text-title-small font-semibold text-default">Connect your GitHub account</h2>
+      <p className="mt-1.5 max-w-md break-words text-body-ui text-muted">
+        Sign in to GitHub to continue. Your repositories, branches, and commits appear here once your account is connected.
+      </p>
+      <div className="mt-4 flex gap-2">
+        <Button variant="primary" onClick={onSignIn}>
+          Connect GitHub account
+        </Button>
+        {onRetry ? <Button onClick={onRetry}>Retry</Button> : null}
+      </div>
+    </div>
+  );
+}
+
+export function RepositoryEmptyState({
+  title,
+  description,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  description: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
+      <h2 className="text-title-small font-semibold text-default">{title}</h2>
+      <p className="mt-1.5 max-w-md break-words text-body-ui text-muted">{description}</p>
+      {actionLabel && onAction ? (
+        <div className="mt-4">
+          <Button onClick={onAction}>{actionLabel}</Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export type BannerTone = 'info' | 'warning' | 'error';
 
 const BANNER_TONE: Record<BannerTone, string> = {

@@ -1,30 +1,35 @@
-import { useCallback, useMemo, useState } from 'react';
-import { useStore } from '@/lib/store';
-import { workItemsStore } from '@/features/workItems/workItemsStore';
-import type { SavedWorkView } from '@shared/domain/workItems';
+import { useCallback, useState } from 'react';
+import type { WorkViewTab } from './WorkViewTabs';
 
 const CUSTOM_VIEWS_KEY = 'github-my-work-views';
 
-function readCustomViews(): SavedWorkView[] {
+export const BUILT_IN_MY_WORK_VIEWS: WorkViewTab[] = [
+  { id: 'all', name: 'All', query: '', builtIn: true },
+  { id: 'assigned', name: 'Assigned to me', query: 'group:assigned', builtIn: true },
+  { id: 'review-requested', name: 'Review requested', query: 'group:review_requested', builtIn: true },
+  { id: 'authored', name: 'Authored by me', query: 'group:authored', builtIn: true },
+  { id: 'notifications', name: 'Notifications', query: 'group:notifications', builtIn: true },
+];
+
+function isViewTab(entry: unknown): entry is WorkViewTab {
+  if (!entry || typeof entry !== 'object') return false;
+  const candidate = entry as Partial<WorkViewTab>;
+  return typeof candidate.id === 'string' && typeof candidate.name === 'string' && typeof candidate.query === 'string';
+}
+
+function readCustomViews(): WorkViewTab[] {
   try {
     const raw = localStorage.getItem(CUSTOM_VIEWS_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (entry): entry is SavedWorkView =>
-        Boolean(entry) &&
-        typeof entry === 'object' &&
-        typeof (entry as SavedWorkView).id === 'string' &&
-        typeof (entry as SavedWorkView).name === 'string' &&
-        typeof (entry as SavedWorkView).query === 'string',
-    );
+    return parsed.filter(isViewTab).map((view) => ({ id: view.id, name: view.name, query: view.query, builtIn: false }));
   } catch {
     return [];
   }
 }
 
-function writeCustomViews(views: SavedWorkView[]): void {
+function writeCustomViews(views: WorkViewTab[]): void {
   try {
     localStorage.setItem(CUSTOM_VIEWS_KEY, JSON.stringify(views));
   } catch {
@@ -32,7 +37,7 @@ function writeCustomViews(views: SavedWorkView[]): void {
   }
 }
 
-function uniqueViewName(base: string, existing: SavedWorkView[]): string {
+function uniqueViewName(base: string, existing: WorkViewTab[]): string {
   const names = new Set(existing.map((view) => view.name));
   if (!names.has(base)) return base;
   let index = 2;
@@ -41,34 +46,26 @@ function uniqueViewName(base: string, existing: SavedWorkView[]): string {
 }
 
 export function useMyWorkViews() {
-  const serverViews = useStore(workItemsStore, (state) => state.views);
-  const [customViews, setCustomViews] = useState<SavedWorkView[]>(() => readCustomViews());
+  const [customViews, setCustomViews] = useState<WorkViewTab[]>(() => readCustomViews());
 
-  const views = useMemo(() => {
-    const serverIds = new Set(serverViews.map((view) => view.id));
-    return [...serverViews, ...customViews.filter((view) => !serverIds.has(view.id))];
-  }, [serverViews, customViews]);
+  const views: WorkViewTab[] = [...BUILT_IN_MY_WORK_VIEWS, ...customViews];
 
-  const createView = useCallback(
-    (name: string, query: string): SavedWorkView => {
-      const next: SavedWorkView = {
-        id: `view-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-        name,
-        itemType: 'issue',
-        query,
-        builtIn: false,
-      };
-      setCustomViews((current) => {
-        const trimmed = name.trim() || 'New view';
-        const named = { ...next, name: uniqueViewName(trimmed, [...serverViews, ...current]) };
-        const updated = [...current, named];
-        writeCustomViews(updated);
-        return updated;
-      });
-      return next;
-    },
-    [serverViews],
-  );
+  const createView = useCallback((name: string, query: string): WorkViewTab => {
+    const trimmed = name.trim() || 'New view';
+    const created: WorkViewTab = {
+      id: `view-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+      name: trimmed,
+      query,
+      builtIn: false,
+    };
+    setCustomViews((current) => {
+      const named = { ...created, name: uniqueViewName(trimmed, [...BUILT_IN_MY_WORK_VIEWS, ...current]) };
+      const updated = [...current, named];
+      writeCustomViews(updated);
+      return updated;
+    });
+    return created;
+  }, []);
 
   const deleteView = useCallback((id: string) => {
     setCustomViews((current) => {

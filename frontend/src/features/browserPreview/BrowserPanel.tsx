@@ -36,6 +36,8 @@ function openInBrowserWindow(url: string): void {
   if (typeof window !== 'undefined') window.open(url, '_blank', 'noopener,noreferrer');
 }
 
+const FRAME_LOAD_TIMEOUT_MS = 15000;
+
 export function BrowserPanel({ className, showTabs = true, onOpenInBrowser }: BrowserPanelProps) {
   const state = useBrowserPreviewState((snapshot) => snapshot);
   const activeTab = getActiveBrowserTab(state);
@@ -44,6 +46,8 @@ export function BrowserPanel({ className, showTabs = true, onOpenInBrowser }: Br
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState('');
   const [frameFailed, setFrameFailed] = useState(false);
+  const [frameLoaded, setFrameLoaded] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [openGithubLinksInApp, setOpenGithubLinksInApp] = useState(false);
   const optionsRef = useRef<HTMLDivElement | null>(null);
 
@@ -54,7 +58,14 @@ export function BrowserPanel({ className, showTabs = true, onOpenInBrowser }: Br
   useEffect(() => {
     setAddress(activeTab?.url ?? '');
     setFrameFailed(false);
+    setFrameLoaded(false);
   }, [activeTab?.id, activeTab?.url]);
+
+  useEffect(() => {
+    if (!activeTab || !isPreviewableHttpUrl(activeTab.url) || frameLoaded || frameFailed) return;
+    const timer = window.setTimeout(() => setFrameFailed(true), FRAME_LOAD_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [activeTab, frameLoaded, frameFailed, reloadKey]);
 
   useEffect(() => {
     if (!optionsOpen) return;
@@ -83,7 +94,13 @@ export function BrowserPanel({ className, showTabs = true, onOpenInBrowser }: Br
   };
 
   const historyAction = (action: 'back' | 'forward' | 'reload') => {
-    if (activeTab) void state.history(activeTab.id, action);
+    if (!activeTab) return;
+    if (action === 'reload') {
+      setFrameFailed(false);
+      setFrameLoaded(false);
+      setReloadKey((key) => key + 1);
+    }
+    void state.history(activeTab.id, action);
   };
 
   const adjustZoom = (delta: number) => {
@@ -372,11 +389,13 @@ export function BrowserPanel({ className, showTabs = true, onOpenInBrowser }: Br
                 data-browser-preview-url={activeTab.url}
               >
                 <iframe
+                  key={`${activeTab.id}:${activeTab.url}:${reloadKey}`}
                   title={activeTab.title || activeTab.url}
                   src={activeTab.url}
                   className="block size-full border-0"
                   sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-downloads"
                   referrerPolicy="no-referrer"
+                  onLoad={() => setFrameLoaded(true)}
                   onError={() => setFrameFailed(true)}
                 />
               </section>

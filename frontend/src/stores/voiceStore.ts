@@ -1,12 +1,9 @@
 import { createStore, useStore } from '@/lib/store';
 import { onServerEvent, wsInvoke } from '@/protocol/client';
 import {
-  VOICE_DEFAULT_INPUT_DEVICES,
-  VOICE_DEFAULT_MODELS,
   VOICE_EVENTS,
   defaultVoiceSettings,
   isDictationLanguageSupported,
-  isMultilingualVoiceModelAlias,
   isRecordingModeValue,
   type DispatchCoordinator,
   type DispatchDigest,
@@ -27,8 +24,10 @@ import {
   fetchVoiceLanguages,
   fetchVoiceModels,
   fetchVoiceSupported,
+  getVoiceMicrophoneStatus,
   listVoiceInputDevices,
   saveVoiceSettings,
+  type MicrophonePermissionState,
 } from '@/features/voice/voiceService';
 
 export type VoiceModelsStatus = 'idle' | 'loading' | 'ready' | 'error' | 'unsupported';
@@ -50,6 +49,8 @@ export interface VoiceStoreState {
   switchingModelId: string | null;
   deletingModelId: string | null;
   settings: VoiceSettingsSnapshot;
+  settingsError: string | null;
+  microphoneStatus: MicrophonePermissionState;
   devices: VoiceInputDevice[];
   devicesStatus: VoiceDevicesStatus;
   devicesError: string | null;
@@ -117,8 +118,6 @@ function writeStoredSettings(settings: VoiceSettingsSnapshot): void {
   }
 }
 
-const DEFAULT_COORDINATOR: DispatchCoordinator = { id: 'my-copilot', label: 'My Copilot', project: 'My Copilot' };
-
 const IDLE_CONTROL_LINE: VoiceControlLine = { kind: 'idle', message: '', announce: false, sequence: 0 };
 
 export const voiceStore = createStore<VoiceStoreState>({
@@ -130,7 +129,9 @@ export const voiceStore = createStore<VoiceStoreState>({
   switchingModelId: null,
   deletingModelId: null,
   settings: readStoredSettings(),
-  devices: [VOICE_DEFAULT_INPUT_DEVICES[0]],
+  settingsError: null,
+  microphoneStatus: 'unknown',
+  devices: [],
   devicesStatus: 'idle',
   devicesError: null,
   languages: [],
@@ -145,16 +146,9 @@ export const voiceStore = createStore<VoiceStoreState>({
   isCapturingShortcut: false,
   dispatchOpen: false,
   dispatchVoiceOpen: false,
-  dispatchCoordinatorId: DEFAULT_COORDINATOR.id,
-  dispatchCoordinators: [DEFAULT_COORDINATOR],
-  dispatchDigests: {
-    [DEFAULT_COORDINATOR.id]: {
-      sessions: [],
-      latestCoordinatorReply: null,
-      newestResults: [],
-      answerable: [],
-    },
-  },
+  dispatchCoordinatorId: null,
+  dispatchCoordinators: [],
+  dispatchDigests: {},
   dispatchMessages: [],
   dispatchLease: { leaseId: null, owner: null, active: false, expiresAt: null },
   hydrated: false,
@@ -177,8 +171,10 @@ export function selectVoiceModelByAlias(state: VoiceStoreState, alias: string | 
 export function updateVoiceSettings(patch: Partial<VoiceSettingsSnapshot>): void {
   const next = { ...voiceStore.getState().settings, ...patch };
   writeStoredSettings(next);
-  voiceStore.setState({ settings: next });
-  saveVoiceSettings(patch).catch(() => undefined);
+  voiceStore.setState({ settings: next, settingsError: null });
+  saveVoiceSettings(patch).catch((err) => {
+    voiceStore.setState({ settingsError: err instanceof Error ? err.message : String(err) });
+  });
 }
 
 export function setVoiceSettings(patch: Partial<VoiceSettingsSnapshot>): void {
@@ -275,14 +271,11 @@ export async function refreshVoiceModels(): Promise<VoiceModel[]> {
   voiceStore.setState({ modelsStatus: 'loading', modelsError: null });
   try {
     const models = await fetchVoiceModels();
-    if (models.length === 0) {
-      voiceStore.setState({ models: VOICE_DEFAULT_MODELS, modelsStatus: 'ready' });
-      return VOICE_DEFAULT_MODELS;
-    }
     voiceStore.setState({ models, modelsStatus: 'ready' });
     return models;
   } catch (err) {
     voiceStore.setState({
+      models: [],
       modelsStatus: 'error',
       modelsError: err instanceof Error ? err.message : String(err),
     });
@@ -294,14 +287,20 @@ export async function refreshVoiceDevices(): Promise<void> {
   voiceStore.setState({ devicesStatus: 'loading', devicesError: null });
   try {
     const devices = await listVoiceInputDevices();
-    voiceStore.setState({ devices: devices.length > 0 ? devices : [VOICE_DEFAULT_INPUT_DEVICES[0]], devicesStatus: 'ready' });
+    voiceStore.setState({ devices, devicesStatus: 'ready' });
   } catch (err) {
     voiceStore.setState({
-      devices: [VOICE_DEFAULT_INPUT_DEVICES[0]],
+      devices: [],
       devicesStatus: 'error',
       devicesError: err instanceof Error ? err.message : String(err),
     });
   }
+}
+
+export async function refreshVoiceMicrophoneStatus(): Promise<MicrophonePermissionState> {
+  const status = await getVoiceMicrophoneStatus();
+  voiceStore.setState({ microphoneStatus: status });
+  return status;
 }
 
 export async function refreshVoiceLanguages(): Promise<void> {
@@ -322,14 +321,14 @@ export async function refreshVoiceHistory(): Promise<void> {
   }
 }
 
-export async function downloadAndSelectVoiceModel(modelId: string): Promise<boolean> {
+export async function downloadAndSelectVoiceModel(modelId: string): Promise<string | null> {
   const state = voiceStore.getState();
-  if (state.switchingModelId || state.activeDownload) return false;
+  if (state.switchingModelId || state.activeDownload) return 'Another voice model change is already in progress.';
   const target = state.models.find((model) => model.id === modelId);
-  if (!target) return false;
+  if (!target) return 'That voice model is not configured.';
   if (target.isDownloaded) {
     setVoiceModelAlias(target.alias);
-    return true;
+    return null;
   }
   voiceStore.setState({ switchingModelId: target.id, activeDownload: { modelId: target.id, percent: 0 } });
   try {
@@ -339,17 +338,20 @@ export async function downloadAndSelectVoiceModel(modelId: string): Promise<bool
     );
     voiceStore.setState({ models });
     setVoiceModelAlias(target.alias);
-    return true;
-  } catch {
-    return false;
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
   } finally {
     voiceStore.setState({ switchingModelId: null, activeDownload: null });
   }
 }
 
-export async function deleteAndRefreshVoiceModel(modelId: string): Promise<boolean> {
+export async function deleteAndRefreshVoiceModel(modelId: string): Promise<string | null> {
   const state = voiceStore.getState();
-  if (state.recording || state.deletingModelId || state.switchingModelId || state.activeDownload) return false;
+  if (state.recording) return 'Stop Voice dictation before deleting a model.';
+  if (state.deletingModelId || state.switchingModelId || state.activeDownload) {
+    return 'Another voice model change is already in progress.';
+  }
   voiceStore.setState({ deletingModelId: modelId });
   try {
     await deleteVoiceModelRequest(modelId);
@@ -357,9 +359,9 @@ export async function deleteAndRefreshVoiceModel(modelId: string): Promise<boole
       model.id === modelId ? { ...model, isDownloaded: false, isLoaded: false } : model,
     );
     voiceStore.setState({ models });
-    return true;
-  } catch {
-    return false;
+    return null;
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err);
   } finally {
     voiceStore.setState({ deletingModelId: null });
   }
@@ -367,17 +369,19 @@ export async function deleteAndRefreshVoiceModel(modelId: string): Promise<boole
 
 export async function refreshVoiceState(): Promise<void> {
   const supported = await fetchVoiceSupported();
-  if (!supported) {
-    voiceStore.setState({
-      supported: false,
-      modelsStatus: 'unsupported',
-      models: VOICE_DEFAULT_MODELS,
-      hydrated: true,
-    });
-    return;
+  voiceStore.setState({ supported });
+  if (supported) {
+    await Promise.all([
+      refreshVoiceModels(),
+      refreshVoiceDevices(),
+      refreshVoiceLanguages(),
+      refreshVoiceHistory(),
+      refreshVoiceMicrophoneStatus(),
+    ]);
+  } else {
+    voiceStore.setState({ modelsStatus: 'unsupported', models: [] });
+    await Promise.all([refreshVoiceDevices(), refreshVoiceLanguages(), refreshVoiceMicrophoneStatus()]);
   }
-  voiceStore.setState({ supported: true });
-  await Promise.all([refreshVoiceModels(), refreshVoiceDevices(), refreshVoiceLanguages(), refreshVoiceHistory()]);
   try {
     const response = await wsInvoke<{ settings?: Partial<VoiceSettingsSnapshot> }>('get_voice_settings', {}, { timeoutMs: 2500 });
     const remote = response?.settings;
@@ -389,7 +393,7 @@ export async function refreshVoiceState(): Promise<void> {
         dictationLanguage: isDictationLanguageSupported(String(remote.dictationLanguage ?? ''))
           ? String(remote.dictationLanguage)
           : local.dictationLanguage,
-        model: typeof remote.model === 'string' ? remote.model : local.model,
+        model: typeof remote.model === 'string' || remote.model === null ? remote.model : local.model,
         inputDevice: typeof remote.inputDevice === 'string' ? remote.inputDevice : local.inputDevice,
         shortcut: remote.shortcut ?? local.shortcut,
       };
@@ -430,9 +434,6 @@ export function ensureVoiceSubscriptions(): void {
           if (current.model !== payload.modelAlias) {
             voiceStore.setState({ settings: { ...current, model: payload.modelAlias } });
           }
-        }
-        if (isMultilingualVoiceModelAlias(payload.modelAlias ?? '')) {
-          voiceStore.setState({ switchingModelId: null });
         }
         voiceStore.setState(patch);
         break;

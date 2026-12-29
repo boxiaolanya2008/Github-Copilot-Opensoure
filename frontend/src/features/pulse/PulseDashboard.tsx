@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ReorderViewsDialog } from '@/features/security/ReorderViewsDialog';
 import { SecurityAlertsWidget } from '@/features/security/SecurityAlertsWidget';
 import { PlusIcon } from '@/features/security/SecurityIcons';
-import { loadRepositoryActivity, type RepositoryActivityState } from '@/features/activity/activityData';
+import { GithubSignInPrompt, GITHUB_SIGN_IN_MESSAGE } from '@/features/activity/GithubSignInPrompt';
 import { PulseRepositoryHeader } from './PulseRepositoryHeader';
 import {
   PULSE_WIDGET_CATALOG,
@@ -55,7 +55,7 @@ export interface PulseDashboardProps {
 }
 
 export function PulseDashboard({ owner, repo }: PulseDashboardProps) {
-  const scopeKey = `${owner ?? 'octo-org'}/${repo ?? 'copilot-desktop'}`;
+  const scopeKey = `${owner ?? 'all'}/${repo ?? 'all'}`;
   const [views, setViews] = useState<PulseView[] | null>(null);
   const [loadedScope, setLoadedScope] = useState<string | null>(null);
   const [requestedViewId, setRequestedViewId] = useState<string | null>(() => readPulseViewParam());
@@ -67,9 +67,8 @@ export function PulseDashboard({ owner, repo }: PulseDashboardProps) {
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [pulseData, setPulseData] = useState<PulseData | null>(null);
-  const [activity, setActivity] = useState<RepositoryActivityState | null>(null);
   const [loading, setLoading] = useState(true);
-  const [nowSeconds] = useState(() => Math.floor(Date.now() / 1000));
+  const [reloadToken, setReloadToken] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
   const addMenuRef = useRef<HTMLDivElement>(null);
   const renameInputRef = useRef<HTMLInputElement>(null);
@@ -86,16 +85,20 @@ export function PulseDashboard({ owner, repo }: PulseDashboardProps) {
   }, [views, owner, repo, loadedScope, scopeKey]);
 
   useEffect(() => {
+    if (!owner || !repo) {
+      setPulseData(null);
+      setLoading(false);
+      return;
+    }
     const controller = new AbortController();
     setLoading(true);
-    void Promise.all([loadPulseData(owner, repo, controller.signal), loadRepositoryActivity(owner, repo, controller.signal)]).then(([data, activityResult]) => {
+    void loadPulseData(owner, repo, controller.signal).then((data) => {
       if (controller.signal.aborted) return;
       setPulseData(data);
-      setActivity(activityResult.activity);
       setLoading(false);
     });
     return () => controller.abort();
-  }, [owner, repo]);
+  }, [owner, repo, reloadToken]);
 
   useEffect(() => {
     const handlePopState = () => setRequestedViewId(readPulseViewParam());
@@ -249,7 +252,15 @@ export function PulseDashboard({ owner, repo }: PulseDashboardProps) {
       return <PulseListWidget key={widget.id} widgetId={widget.id} kind="pull-requests" items={pulseData?.pullRequests ?? []} owner={owner} repo={repo} />;
     }
     if (widget.kind === 'repository-activity') {
-      return <PulseActivityWidget key={widget.id} widgetId={widget.id} activity={activity} nowSeconds={nowSeconds} />;
+      return (
+        <PulseActivityWidget
+          key={widget.id}
+          widgetId={widget.id}
+          points={pulseData?.points ?? []}
+          total={pulseData?.activityTotal ?? 0}
+          reason={pulseData?.partial ? pulseData?.reason : undefined}
+        />
+      );
     }
     return (
       <div key={widget.id} className="flex min-h-[280px] flex-col">
@@ -435,9 +446,44 @@ export function PulseDashboard({ owner, repo }: PulseDashboardProps) {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col pt-2">
-        {loading ? (
+        {!owner || !repo ? (
+          <div
+            data-space-empty=""
+            className="flex min-h-0 min-w-0 flex-1 items-center justify-center rounded-large border border-dashed border-default p-8 text-center text-body-ui text-muted"
+          >
+            <div className="flex max-w-lg flex-col items-center gap-2">
+              <LayoutGridIcon size={24} className="text-muted" />
+              <p className="m-0 text-title-small font-semibold text-default">Select a repository</p>
+              <p className="m-0">Select a repository to view its Pulse.</p>
+            </div>
+          </div>
+        ) : loading || pulseData === null ? (
           <div className="flex flex-1 items-center justify-center p-8">
             <p className="text-body-ui text-muted">Loading Dashboards...</p>
+          </div>
+        ) : pulseData.error ? (
+          <div className="flex flex-1 items-start justify-center p-8">
+            <div
+              role="alert"
+              className="flex w-full max-w-lg items-start gap-3 rounded-medium border border-danger-muted bg-danger-muted px-3 py-2 text-body-ui text-default"
+            >
+              <p className="m-0 min-w-0 flex-1 break-words">{pulseData.error}</p>
+              <button
+                type="button"
+                onClick={() => setReloadToken((value) => value + 1)}
+                className="shrink-0 rounded-small px-2 py-0.5 text-body-small font-medium text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+              >
+                Retry
+              </button>
+            </div>
+          </div>
+        ) : !pulseData.signedIn ? (
+          <div className="flex flex-1 items-center justify-center p-8">
+            <GithubSignInPrompt
+              className="w-full max-w-lg"
+              message={pulseData.reason ?? GITHUB_SIGN_IN_MESSAGE}
+              description="Connect your GitHub account to load repository Pulse metrics from GitHub."
+            />
           </div>
         ) : !activeView || activeView.widgets.length === 0 ? (
           <div
@@ -448,18 +494,35 @@ export function PulseDashboard({ owner, repo }: PulseDashboardProps) {
               <LayoutGridIcon size={24} className="text-muted" />
               <p className="m-0 text-title-small font-semibold text-default">No widgets yet</p>
               <p className="m-0">
-                This dashboard is empty. GitHub widgets stay scoped to {owner ?? 'octo-org'}/{repo ?? 'copilot-desktop'}.
+                This dashboard is empty. GitHub widgets stay scoped to {owner}/{repo}.
               </p>
             </div>
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto px-3 pb-3">
-            {columns.map((column, columnIndex) => (
-              <div key={columnIndex} className="flex min-h-0 min-w-[320px] flex-1 flex-col gap-3">
-                {column.map(renderWidget)}
+          <>
+            {pulseData.partial && pulseData.reason ? (
+              <div
+                role="alert"
+                className="mx-3 mb-2 flex items-start gap-3 rounded-medium border border-danger-muted bg-danger-muted px-3 py-2 text-body-ui text-default"
+              >
+                <p className="m-0 min-w-0 flex-1 break-words">{pulseData.reason}</p>
+                <button
+                  type="button"
+                  onClick={() => setReloadToken((value) => value + 1)}
+                  className="shrink-0 rounded-small px-2 py-0.5 text-body-small font-medium text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+                >
+                  Retry
+                </button>
               </div>
-            ))}
-          </div>
+            ) : null}
+            <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto px-3 pb-3">
+              {columns.map((column, columnIndex) => (
+                <div key={columnIndex} className="flex min-h-0 min-w-[320px] flex-1 flex-col gap-3">
+                  {column.map(renderWidget)}
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </div>
 

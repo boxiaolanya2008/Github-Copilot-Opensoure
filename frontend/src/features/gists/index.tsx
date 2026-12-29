@@ -1,5 +1,17 @@
 export { GistsCanvas } from './GistsCanvas';
-export { DEMO_GISTS } from './demoGists';
+export {
+  GIST_COMMANDS,
+  createGist,
+  deleteGist,
+  getGist,
+  gistErrorMessage,
+  isGistAuthError,
+  listGists,
+  updateGist,
+  type GistCreateInput,
+  type GistFilePatch,
+  type GistUpdateInput,
+} from './gistsApi';
 export {
   DEFAULT_GISTS_CANVAS_STATE,
   GISTS_CANVAS_STORAGE_KEY,

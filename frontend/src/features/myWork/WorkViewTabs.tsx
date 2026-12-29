@@ -1,17 +1,23 @@
 import { useState, type ReactNode } from 'react';
-import type { SavedWorkView } from '@shared/domain/workItems';
+
+export interface WorkViewTab {
+  id: string;
+  name: string;
+  query: string;
+  builtIn?: boolean;
+}
 
 export interface WorkViewTabsProps {
-  views: SavedWorkView[];
+  views: WorkViewTab[];
   activeViewId: string | null;
-  onSelect: (view: SavedWorkView) => void;
+  onSelect: (view: WorkViewTab) => void;
   activeQuery?: string;
   onCreateView?: (name: string, query: string) => void;
   ariaLabel?: string;
   trailing?: ReactNode;
 }
 
-export function WorkViewTabs({ views, activeViewId, onSelect, activeQuery = 'state:open', onCreateView, ariaLabel = 'My work filters', trailing }: WorkViewTabsProps) {
+export function WorkViewTabs({ views, activeViewId, onSelect, activeQuery = '', onCreateView, ariaLabel = 'My work filters', trailing }: WorkViewTabsProps) {
   const [creating, setCreating] = useState(false);
   const [draftName, setDraftName] = useState('');
 

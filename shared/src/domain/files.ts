@@ -282,6 +282,39 @@ export function countFileLines(content: string): number {
   return content.split(/\r\n|\r|\n/).length;
 }
 
+export const FILE_COMMANDS = {
+  listDir: 'list_dir',
+  readFile: 'read_file',
+  writeFile: 'write_file',
+  deleteFile: 'delete_file',
+  renameFile: 'rename_file',
+  searchFiles: 'search_files',
+} as const;
+
+export type FileCommandName = (typeof FILE_COMMANDS)[keyof typeof FILE_COMMANDS];
+
+export interface LocalDirEntry {
+  name: string;
+  path: string;
+  kind: 'file' | 'directory';
+  size?: number;
+}
+
+export interface LocalFileContent {
+  path: string;
+  content: string;
+  size: number;
+  binary: boolean;
+  truncated: boolean;
+  language: FileLanguageId;
+}
+
+export interface LocalFileSearchMatch {
+  path: string;
+  name: string;
+  kind: 'file' | 'directory';
+}
+
 export function shortenFilePath(path: string, maxLength: number): string {
   const normalized = normalizeFilePath(path);
   if (maxLength <= 0 || normalized.length <= maxLength) return normalized;

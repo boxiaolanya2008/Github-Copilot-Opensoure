@@ -190,6 +190,11 @@ export function DiffSurface({
         data-testid="diff-viewport-proxy"
       >
         <div className="diff-viewport-content-layer" data-testid="diff-viewport-content-layer" style={contentStyle}>
+          {sections.length === 0 && (
+            <div className="px-3 py-4 text-body-ui text-muted" data-testid="diff-no-file-changes">
+              No changes for this file.
+            </div>
+          )}
           {sections.map(({ file, fileRows, blocks }) => {
             const fileCollapsed = collapsedFiles.has(file.path);
             const fileComments = commentsByFile.get(file.path) ?? [];

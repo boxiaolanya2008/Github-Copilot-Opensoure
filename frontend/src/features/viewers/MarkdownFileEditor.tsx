@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
+import { formatFileSize } from '@shared/domain/files';
 import { renderMarkdownToHtml } from './renderMarkdown';
 import { ViewerButton } from './buttons';
+import { errorMessage } from './workspaceFiles';
+import { useWorkspaceFile, type FileSaveStatus } from './useWorkspaceFile';
 
 export interface MarkdownFileEditorProps {
-  value: string;
+  value?: string;
   onChange?: (value: string) => void;
   readOnly?: boolean;
-  onSave?: () => void;
+  onSave?: () => void | Promise<void>;
+  onSaved?: (content: string) => void;
+  workspaceId?: string | null;
+  path?: string;
 }
 
 type MarkdownMode = 'edit' | 'split' | 'preview';
@@ -58,19 +64,69 @@ export function MarkdownFileEditor({
   onChange,
   readOnly = false,
   onSave,
+  onSaved,
+  workspaceId,
+  path,
 }: MarkdownFileEditorProps) {
-  const [draft, setDraft] = useState(value);
+  const remote = Boolean(workspaceId && path) && value === undefined;
+  const { file, loading, loadError, reload, saving, saveStatus, saveError, save, resetSaveStatus } = useWorkspaceFile({
+    workspaceId,
+    path: path ?? '',
+    enabled: remote,
+  });
+  const [localSaving, setLocalSaving] = useState(false);
+  const [localSaved, setLocalSaved] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const localTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const binary = remote && file?.binary === true;
+  const truncated = remote && file?.truncated === true;
+  const baseValue = remote ? (file && !file.binary ? file.content : '') : value ?? '';
+  const editable = !readOnly && !binary && !truncated;
+  const canSave = Boolean((onSave || remote) && editable);
+  const savingState = onSave ? localSaving : saving;
+  const status: FileSaveStatus = onSave
+    ? localSaving
+      ? 'saving'
+      : localError
+        ? 'error'
+        : localSaved
+          ? 'saved'
+          : 'idle'
+    : saveStatus;
+  const statusError = onSave ? localError : saveError;
+
+  const [draft, setDraft] = useState(baseValue);
   const [mode, setMode] = useState<MarkdownMode>('split');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    setDraft(value);
-  }, [value]);
+    setDraft(baseValue);
+  }, [baseValue, path]);
+
+  useEffect(
+    () => () => {
+      if (localTimer.current) clearTimeout(localTimer.current);
+    },
+    [],
+  );
 
   const previewHtml = useMemo(() => renderMarkdownToHtml(draft), [draft]);
+  const dirty = editable && draft !== baseValue;
+
+  const clearFeedback = () => {
+    if (localTimer.current) {
+      clearTimeout(localTimer.current);
+      localTimer.current = null;
+    }
+    setLocalError(null);
+    setLocalSaved(false);
+    if (!onSave) resetSaveStatus();
+  };
 
   const updateDraft = (next: string) => {
     setDraft(next);
+    if (localError !== null || localSaved || saveStatus === 'error' || saveStatus === 'saved') clearFeedback();
     onChange?.(next);
   };
 
@@ -84,7 +140,7 @@ export function MarkdownFileEditor({
   };
 
   const applyAction = (action: ToolbarAction) => {
-    if (readOnly) return;
+    if (!editable) return;
     const textarea = textareaRef.current;
     const selectionStart = textarea?.selectionStart ?? draft.length;
     const selectionEnd = textarea?.selectionEnd ?? draft.length;
@@ -125,21 +181,139 @@ export function MarkdownFileEditor({
     restoreSelection(urlStart, urlStart + 3);
   };
 
-  const handleSave = () => {
-    if (readOnly) return;
-    onSave?.();
-  };
-
-  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && onSave && !readOnly) {
-      event.preventDefault();
-      handleSave();
+  const handleSave = async () => {
+    if (!editable) return;
+    if (onSave) {
+      if (localTimer.current) {
+        clearTimeout(localTimer.current);
+        localTimer.current = null;
+      }
+      setLocalSaving(true);
+      setLocalError(null);
+      setLocalSaved(false);
+      try {
+        await onSave();
+        onChange?.(draft);
+        setLocalSaving(false);
+        setLocalSaved(true);
+        localTimer.current = setTimeout(() => {
+          localTimer.current = null;
+          setLocalSaved(false);
+        }, 2500);
+      } catch (error) {
+        setLocalSaving(false);
+        setLocalError(errorMessage(error));
+      }
+      return;
+    }
+    if (remote) {
+      const saved = await save(draft);
+      if (saved) onSaved?.(draft);
     }
   };
 
-  const showEditor = mode === 'edit' || mode === 'split';
-  const showPreview = mode === 'preview' || mode === 'split';
-  const formattingDisabled = readOnly;
+  const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's' && canSave) {
+      event.preventDefault();
+      void handleSave();
+    }
+  };
+
+  const showEditor = (mode === 'edit' || mode === 'split') && !binary && !loading && !loadError;
+  const showPreview = (mode === 'preview' || mode === 'split') && !binary && !loading && !loadError;
+  const formattingDisabled = !editable;
+
+  const statusText =
+    status === 'error'
+      ? statusError ?? 'Save failed.'
+      : status === 'saving'
+        ? 'Saving…'
+        : dirty
+          ? 'Unsaved changes'
+          : status === 'saved'
+            ? 'Saved'
+            : '';
+
+  let body: ReactNode;
+  if (loading) {
+    body = (
+      <div
+        className="flex min-h-0 flex-1 items-center justify-center px-4 text-body-ui text-muted"
+        data-testid="markdown-file-loading"
+      >
+        Loading file…
+      </div>
+    );
+  } else if (loadError) {
+    body = (
+      <div
+        className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-4 text-center"
+        data-testid="markdown-file-error"
+      >
+        <p className="text-body-ui text-default">{loadError}</p>
+        <ViewerButton onClick={reload}>Retry</ViewerButton>
+      </div>
+    );
+  } else if (binary) {
+    body = (
+      <div
+        className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 px-4 text-center"
+        data-testid="markdown-file-binary"
+      >
+        <p className="text-body-ui text-default">This file is binary and cannot be edited as Markdown.</p>
+        {file && file.size > 0 ? <p className="text-caption text-muted">{formatFileSize(file.size)}</p> : null}
+      </div>
+    );
+  } else {
+    body = (
+      <>
+        {truncated ? (
+          <div
+            className="border-b border-muted bg-muted px-3 py-1.5 text-caption text-muted"
+            data-testid="markdown-file-truncated"
+          >
+            This file is too large to edit safely. Showing a truncated preview
+            {file && file.size > 0 ? ` (${formatFileSize(file.size)} total)` : ''}.
+          </div>
+        ) : null}
+        <div className="_writingSpace_1on8c_19 flex min-h-0 flex-1">
+          {showEditor ? (
+            <div
+              className={[
+                'relative flex min-h-0 min-w-0 flex-1 flex-col',
+                mode === 'split' ? 'border-r border-default' : '',
+              ].join(' ')}
+              data-canvas-markdown-editor=""
+            >
+              <textarea
+                ref={textareaRef}
+                className="markdown-source-input"
+                value={draft}
+                onChange={(event) => updateDraft(event.target.value)}
+                readOnly={!editable}
+                spellCheck={false}
+                placeholder="Write notes"
+                aria-label="Canvas Markdown editor"
+                wrap="on"
+              />
+            </div>
+          ) : null}
+          {showPreview ? (
+            <div
+              className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto overscroll-contain py-3"
+              data-canvas-markdown-preview-scroller=""
+            >
+              <div
+                className="_sectionRhythm_1on8c_35 _centeredContent_1on8c_7 prose prose-sm max-w-none py-3 text-body-medium text-default"
+                data-selectable="true"
+                dangerouslySetInnerHTML={{ __html: previewHtml }}
+              />
+            </div>
+          ) : null}
+        </div>
+      </>
+    );
+  }
 
   return (
     <div
@@ -192,46 +366,24 @@ export function MarkdownFileEditor({
               ))}
             </div>
           ) : null}
-          {onSave && !readOnly ? (
-            <ViewerButton onClick={handleSave}>Save</ViewerButton>
+          {statusText ? (
+            <span
+              role={status === 'error' ? 'alert' : 'status'}
+              data-testid="markdown-file-status"
+              className={`max-w-[240px] shrink-0 truncate px-1 text-caption ${status === 'error' ? 'text-attention' : 'text-muted'}`}
+              title={statusText}
+            >
+              {statusText}
+            </span>
+          ) : null}
+          {canSave ? (
+            <ViewerButton onClick={() => void handleSave()} disabled={savingState}>
+              {savingState ? 'Saving…' : 'Save'}
+            </ViewerButton>
           ) : null}
         </div>
       </div>
-      <div className="_writingSpace_1on8c_19 flex min-h-0 flex-1">
-        {showEditor ? (
-          <div
-            className={[
-              'relative flex min-h-0 min-w-0 flex-1 flex-col',
-              mode === 'split' ? 'border-r border-default' : '',
-            ].join(' ')}
-            data-canvas-markdown-editor=""
-          >
-            <textarea
-              ref={textareaRef}
-              className="markdown-source-input"
-              value={draft}
-              onChange={(event) => updateDraft(event.target.value)}
-              readOnly={readOnly}
-              spellCheck={false}
-              placeholder="Write notes"
-              aria-label="Canvas Markdown editor"
-              wrap="on"
-            />
-          </div>
-        ) : null}
-        {showPreview ? (
-          <div
-            className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-auto overscroll-contain py-3"
-            data-canvas-markdown-preview-scroller=""
-          >
-            <div
-              className="_sectionRhythm_1on8c_35 _centeredContent_1on8c_7 prose prose-sm max-w-none py-3 text-body-medium text-default"
-              data-selectable="true"
-              dangerouslySetInnerHTML={{ __html: previewHtml }}
-            />
-          </div>
-        ) : null}
-      </div>
+      {body}
     </div>
   );
 }

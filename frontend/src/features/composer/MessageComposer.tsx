@@ -9,13 +9,12 @@ import {
   type ClipboardEvent,
   type DragEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react';
 import type {
   ComposerAttachment,
   ComposerAttachmentKind,
-  ComposerEnvironmentOption,
   ComposerMode,
-  ComposerModelOption,
   ComposerTriggerState,
   MessageComposerProps,
 } from './types';
@@ -39,6 +38,9 @@ import { applyTriggerSelection, defaultMentionItems, filterMentionItems, findCom
 import { attachmentsFromFileList, extractTransferFiles, hasFileTransfer } from './attachments';
 import { ComposerMenu, ComposerMenuItem } from './ComposerMenu';
 import { useAutoGrow } from './useAutoGrow';
+import { useComposerModels } from './useComposerModels';
+import { useWorkspaceOptions } from './useWorkspaces';
+import { useWorkspacePickerComponent } from './workspacePickerLoader';
 import {
   ArrowUpIcon,
   CheckIcon,
@@ -59,15 +61,24 @@ interface PopupItem {
   insertText: string;
 }
 
-const FALLBACK_MODELS: ComposerModelOption[] = [{ id: 'default', label: 'Default', description: 'Use the default model', isDefault: true }];
-const FALLBACK_ENVIRONMENTS: ComposerEnvironmentOption[] = [{ id: 'local', label: 'Computer' }];
-
 const TRIGGER_ICON = { '/': SlashIcon, '@': FileIcon, '#': CommentIcon, '&': CommentIcon } as const;
+
+function MenuNote({ children, tone }: { children: ReactNode; tone?: 'danger' }) {
+  return (
+    <div className={joinClassNames('px-2 py-1.5 text-body-small', tone === 'danger' ? 'text-danger' : 'text-muted')}>
+      {children}
+    </div>
+  );
+}
 
 export function MessageComposer({
   onSend,
   disabled = false,
   models,
+  sessionId,
+  selectedModelId,
+  onModelChange,
+  onOpenSettings,
   initialValue = '',
   placeholder,
   surface = 'home',
@@ -81,6 +92,10 @@ export function MessageComposer({
   environments,
   selectedEnvironmentId,
   onEnvironmentChange,
+  workspaceId,
+  onWorkspaceChange,
+  workspacePicker,
+  error = null,
   repositoryLabel = 'Chat',
   footerStart,
   minRows = 1,
@@ -92,35 +107,64 @@ export function MessageComposer({
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [internalMode, setInternalMode] = useState<ComposerMode>('interactive');
   const activeMode = mode ?? internalMode;
-  const modelOptions = models && models.length > 0 ? models : FALLBACK_MODELS;
-  const environmentOptions = environments && environments.length > 0 ? environments : FALLBACK_ENVIRONMENTS;
-  const [modelId, setModelId] = useState(() => modelOptions.find((option) => option.isDefault)?.id ?? modelOptions[0]?.id ?? 'default');
-  const [environmentId, setEnvironmentId] = useState(selectedEnvironmentId ?? environmentOptions[0]?.id ?? 'local');
+  const modelCatalog = useComposerModels({ models, sessionId });
+  const modelOptions = modelCatalog.models;
+  const environmentOptions = environments ?? [];
+  const [modelId, setModelId] = useState(() => selectedModelId ?? '');
+  const [environmentId, setEnvironmentId] = useState(selectedEnvironmentId ?? environmentOptions[0]?.id ?? '');
+  const [internalWorkspaceId, setInternalWorkspaceId] = useState<string | null>(workspaceId ?? null);
   const [trigger, setTrigger] = useState<ComposerTriggerState | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [openMenu, setOpenMenu] = useState<'add' | 'model' | 'mode' | 'environment' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'add' | 'model' | 'mode' | 'environment' | 'workspace' | null>(null);
   const [isFocusWithin, setIsFocusWithin] = useState(false);
   const [isDropTarget, setIsDropTarget] = useState(false);
 
   const dragDepthRef = useRef(0);
+  const modelTouchedRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const hintId = useId();
   const { textareaRef, resize } = useAutoGrow(value, minRows);
+
+  const pickerComponent = useWorkspacePickerComponent();
+  const activeWorkspaceId = workspaceId !== undefined ? workspaceId : internalWorkspaceId;
+  const usesCustomPicker = Boolean(workspacePicker) || pickerComponent !== null;
+  const fallbackWorkspaces = useWorkspaceOptions(showFooter && !footerStart && !usesCustomPicker);
 
   useEffect(() => {
     setValue(initialValue);
   }, [initialValue]);
 
   useEffect(() => {
-    if (!modelOptions.some((option) => option.id === modelId)) {
-      setModelId(modelOptions.find((option) => option.isDefault)?.id ?? modelOptions[0]?.id ?? 'default');
+    if (selectedModelId !== undefined) setModelId(selectedModelId);
+  }, [selectedModelId]);
+
+  useEffect(() => {
+    if (modelOptions.length === 0) {
+      if (modelId !== '') setModelId('');
+      return;
     }
-  }, [modelOptions, modelId]);
+    if (selectedModelId !== undefined && modelOptions.some((option) => option.id === selectedModelId)) {
+      if (modelId !== selectedModelId) setModelId(selectedModelId);
+      return;
+    }
+    if (modelCatalog.loading) return;
+    if (modelTouchedRef.current && modelOptions.some((option) => option.id === modelId)) return;
+    const fallback = modelOptions.some((option) => option.id === modelCatalog.defaultModelId)
+      ? modelCatalog.defaultModelId
+      : modelOptions[0].id;
+    if (modelId === fallback) return;
+    setModelId(fallback);
+    onModelChange?.(fallback);
+  }, [modelOptions, modelId, selectedModelId, modelCatalog.defaultModelId, modelCatalog.loading, onModelChange]);
 
   useEffect(() => {
     if (selectedEnvironmentId) setEnvironmentId(selectedEnvironmentId);
   }, [selectedEnvironmentId]);
+
+  useEffect(() => {
+    if (workspaceId !== undefined) setInternalWorkspaceId(workspaceId);
+  }, [workspaceId]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -296,7 +340,15 @@ export function MessageComposer({
   };
 
   const handleModelSelect = (nextModelId: string) => {
+    modelTouchedRef.current = true;
     setModelId(nextModelId);
+    onModelChange?.(nextModelId);
+    setOpenMenu(null);
+  };
+
+  const handleWorkspaceSelect = (nextWorkspaceId: string | null) => {
+    if (workspaceId === undefined) setInternalWorkspaceId(nextWorkspaceId);
+    onWorkspaceChange?.(nextWorkspaceId);
     setOpenMenu(null);
   };
 
@@ -308,7 +360,10 @@ export function MessageComposer({
 
   const placeholderText = resolveComposerPlaceholder(activeMode, surface, placeholder);
   const selectedModel = modelOptions.find((option) => option.id === modelId) ?? modelOptions[0];
+  const selectedModelLabel = selectedModel?.label ?? (modelCatalog.loading ? 'Loading models…' : 'No models configured');
   const selectedEnvironment = environmentOptions.find((option) => option.id === environmentId) ?? environmentOptions[0];
+  const selectedWorkspace = fallbackWorkspaces.workspaces.find((workspace) => workspace.id === activeWorkspaceId);
+  const DynamicWorkspacePicker = pickerComponent;
   const canSend = !disabled && !busy && value.trim().length > 0;
   const stopping = busy && Boolean(onStop);
   const TriggerIcon = trigger ? TRIGGER_ICON[trigger.trigger] : PlusIcon;
@@ -505,34 +560,93 @@ export function MessageComposer({
             <div className="flex min-w-0 items-center gap-1">
               {footerStart ?? (
                 <>
-                  <div className="relative">
-                    <button
-                      type="button"
-                      aria-label={`Environment: ${selectedEnvironment?.label ?? 'Computer'}`}
-                      aria-haspopup="menu"
-                      aria-expanded={openMenu === 'environment'}
-                      onClick={() => setOpenMenu(openMenu === 'environment' ? null : 'environment')}
-                      className="flex h-7 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
-                    >
-                      <MonitorIcon size={16} />
-                      <span className="truncate">{selectedEnvironment?.label ?? 'Computer'}</span>
-                    </button>
-                    <ComposerMenu open={openMenu === 'environment'} onClose={() => setOpenMenu(null)} side="top" align="start" ariaLabel="Environment" className="w-64">
-                      {environmentOptions.map((option) => (
-                        <ComposerMenuItem
-                          key={option.id}
-                          role="menuitemradio"
-                          ariaChecked={option.id === environmentId}
-                          active={option.id === environmentId}
-                          description={option.description}
-                          leadingVisual={option.id === environmentId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
-                          onSelect={() => handleEnvironmentSelect(option.id)}
+                  {workspacePicker ??
+                    (DynamicWorkspacePicker ? (
+                      <DynamicWorkspacePicker value={activeWorkspaceId ?? null} onChange={handleWorkspaceSelect} />
+                    ) : (
+                      <div className="relative">
+                        <button
+                          type="button"
+                          data-testid="composer-workspace-button"
+                          aria-label={`Workspace: ${selectedWorkspace?.name ?? 'No workspace'}`}
+                          aria-haspopup="menu"
+                          aria-expanded={openMenu === 'workspace'}
+                          onClick={() => setOpenMenu(openMenu === 'workspace' ? null : 'workspace')}
+                          className="flex h-7 max-w-48 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
                         >
-                          {option.label}
-                        </ComposerMenuItem>
-                      ))}
-                    </ComposerMenu>
-                  </div>
+                          <FolderIcon size={16} />
+                          <span className="truncate">{selectedWorkspace?.name ?? 'No workspace'}</span>
+                        </button>
+                        <ComposerMenu
+                          open={openMenu === 'workspace'}
+                          onClose={() => setOpenMenu(null)}
+                          side="top"
+                          align="start"
+                          ariaLabel="Workspace"
+                          className="w-72"
+                        >
+                          <ComposerMenuItem
+                            role="menuitemradio"
+                            ariaChecked={!activeWorkspaceId}
+                            active={!activeWorkspaceId}
+                            leadingVisual={!activeWorkspaceId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
+                            onSelect={() => handleWorkspaceSelect(null)}
+                          >
+                            No workspace
+                          </ComposerMenuItem>
+                          {fallbackWorkspaces.loading ? <MenuNote>Loading workspaces…</MenuNote> : null}
+                          {fallbackWorkspaces.error ? <MenuNote tone="danger">{fallbackWorkspaces.error}</MenuNote> : null}
+                          {!fallbackWorkspaces.loading && !fallbackWorkspaces.error && fallbackWorkspaces.workspaces.length === 0 ? (
+                            <MenuNote>No workspaces yet. Open a folder from Workspaces to add one.</MenuNote>
+                          ) : null}
+                          {fallbackWorkspaces.workspaces.map((workspace) => (
+                            <ComposerMenuItem
+                              key={workspace.id}
+                              role="menuitemradio"
+                              ariaChecked={workspace.id === activeWorkspaceId}
+                              active={workspace.id === activeWorkspaceId}
+                              description={workspace.path}
+                              leadingVisual={
+                                workspace.id === activeWorkspaceId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />
+                              }
+                              onSelect={() => handleWorkspaceSelect(workspace.id)}
+                            >
+                              {workspace.name}
+                            </ComposerMenuItem>
+                          ))}
+                        </ComposerMenu>
+                      </div>
+                    ))}
+                  {environmentOptions.length > 0 ? (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        aria-label={`Environment: ${selectedEnvironment?.label ?? ''}`}
+                        aria-haspopup="menu"
+                        aria-expanded={openMenu === 'environment'}
+                        onClick={() => setOpenMenu(openMenu === 'environment' ? null : 'environment')}
+                        className="flex h-7 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                      >
+                        <MonitorIcon size={16} />
+                        <span className="truncate">{selectedEnvironment?.label}</span>
+                      </button>
+                      <ComposerMenu open={openMenu === 'environment'} onClose={() => setOpenMenu(null)} side="top" align="start" ariaLabel="Environment" className="w-64">
+                        {environmentOptions.map((option) => (
+                          <ComposerMenuItem
+                            key={option.id}
+                            role="menuitemradio"
+                            ariaChecked={option.id === environmentId}
+                            active={option.id === environmentId}
+                            description={option.description}
+                            leadingVisual={option.id === environmentId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
+                            onSelect={() => handleEnvironmentSelect(option.id)}
+                          >
+                            {option.label}
+                          </ComposerMenuItem>
+                        ))}
+                      </ComposerMenu>
+                    </div>
+                  ) : null}
                   <div className="relative">
                     <button
                       type="button"
@@ -551,23 +665,41 @@ export function MessageComposer({
               <div className="relative">
                 <button
                   type="button"
-                  aria-label={`Model: ${selectedModel?.label ?? 'Default'}`}
+                  data-testid="composer-model-button"
+                  aria-label={`Model: ${selectedModelLabel}`}
                   aria-haspopup="menu"
                   aria-expanded={openMenu === 'model'}
                   onClick={() => setOpenMenu(openMenu === 'model' ? null : 'model')}
-                  className="flex h-7 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                  className="flex h-7 max-w-64 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
                 >
                   <ModelChipIcon size={16} />
-                  <span className="truncate">{selectedModel?.label ?? 'Default'}</span>
+                  <span className="truncate">{selectedModelLabel}</span>
                 </button>
                 <ComposerMenu open={openMenu === 'model'} onClose={() => setOpenMenu(null)} side="top" align="end" ariaLabel="Model" className="w-64">
+                  {modelCatalog.loading ? <MenuNote>Loading models…</MenuNote> : null}
+                  {!modelCatalog.loading && modelCatalog.error ? <MenuNote tone="danger">{modelCatalog.error}</MenuNote> : null}
+                  {!modelCatalog.loading && !modelCatalog.error && modelOptions.length === 0 ? (
+                    <>
+                      <MenuNote>No models configured. Add an API key in Settings → Model providers.</MenuNote>
+                      {onOpenSettings ? (
+                        <ComposerMenuItem leadingVisual={<ModelChipIcon size={16} />} onSelect={() => { setOpenMenu(null); onOpenSettings(); }}>
+                          Open Settings
+                        </ComposerMenuItem>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {!modelCatalog.loading && modelCatalog.error ? (
+                    <ComposerMenuItem leadingVisual={<ModelChipIcon size={16} />} onSelect={() => modelCatalog.reload()}>
+                      Retry
+                    </ComposerMenuItem>
+                  ) : null}
                   {modelOptions.map((option) => (
                     <ComposerMenuItem
                       key={option.id}
                       role="menuitemradio"
                       ariaChecked={option.id === modelId}
                       active={option.id === modelId}
-                      description={option.description}
+                      description={option.description ?? option.providerName}
                       leadingVisual={option.id === modelId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
                       onSelect={() => handleModelSelect(option.id)}
                     >
@@ -605,6 +737,12 @@ export function MessageComposer({
               </div>
             </div>
           </div>
+        ) : null}
+
+        {error ? (
+          <p role="alert" data-testid="composer-error" className="mt-1 px-2 text-body-small text-danger">
+            {error}
+          </p>
         ) : null}
 
         <span id={hintId} className="sr-only">

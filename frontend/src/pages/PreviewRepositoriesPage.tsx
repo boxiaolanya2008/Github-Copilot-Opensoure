@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import type { RepositorySummary } from '@shared/domain/repositories';
-import { loadRepositories, useRepositoryStore } from '@/stores/repositoryStore';
+import { isGithubAuthError, loadRepositories, useRepositoryStore } from '@/stores/repositoryStore';
 import { CreateRepoDialog } from '@/features/repositories/dialogs/CreateRepoDialog';
 import { RepoPicker, type RepoPickerItem } from '@/features/repositories/dialogs/RepoPicker';
 import { RepositoryCodeView } from '@/features/repositories/RepositoryCodeView';
 import { RepositoryHeader } from '@/features/repositories/RepositoryHeader';
-import { ErrorState, RepositoryLoading } from '@/features/repositories/ui';
+import {
+  ErrorState,
+  RepositoryEmptyState,
+  RepositoryLoading,
+  SignInRequiredState,
+} from '@/features/repositories/ui';
 import { codePath } from '@/features/repositories/format';
 
 function resolvePreviewRepository(name: string, repositories: RepositorySummary[]): RepositorySummary | undefined {
@@ -39,7 +44,9 @@ export default function PreviewRepositoriesPage() {
   const { name = '' } = useParams();
   const navigate = useNavigate();
   const loaded = useRepositoryStore((state) => state.loaded);
+  const loading = useRepositoryStore((state) => state.loading);
   const error = useRepositoryStore((state) => state.error);
+  const errorCode = useRepositoryStore((state) => state.errorCode);
   const repositories = useRepositoryStore((state) => state.repositories);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -56,12 +63,48 @@ export default function PreviewRepositoriesPage() {
     );
   }
 
+  if (error && repositories.length === 0) {
+    if (isGithubAuthError(error, errorCode)) {
+      return (
+        <div className="flex h-full flex-col bg-default">
+          <SignInRequiredState
+            onSignIn={() => navigate('/settings?section=account')}
+            onRetry={() => void loadRepositories(true)}
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="flex h-full flex-col bg-default">
+        <ErrorState
+          title="Repositories couldn't be loaded"
+          description={error}
+          actionLabel="Retry"
+          onAction={() => void loadRepositories(true)}
+        />
+      </div>
+    );
+  }
+
   const repository = resolvePreviewRepository(name, repositories);
   if (repository) {
     return (
       <div className="flex h-full min-h-0 min-w-0 flex-col bg-default text-default">
         <RepositoryHeader repository={repository} activeItem="code" />
         <RepositoryCodeView repository={repository} path="" />
+      </div>
+    );
+  }
+
+  if (loaded && repositories.length === 0) {
+    return (
+      <div className="flex h-full flex-col bg-default">
+        <RepositoryEmptyState
+          title="No repositories yet"
+          description="Repositories from your connected GitHub account will appear here. Create a repository on GitHub, then refresh."
+          actionLabel={loading ? 'Refreshing…' : 'Refresh'}
+          onAction={() => void loadRepositories(true)}
+        />
       </div>
     );
   }

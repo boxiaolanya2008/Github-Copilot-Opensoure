@@ -1,26 +1,23 @@
 import { randomUUID } from 'node:crypto';
-import type { CommandRegistry } from '../registry';
+import { CommandError, type CommandRegistry } from '../registry';
 import { openDatabase, readKv, writeKv } from '../db';
 import {
   VOICE_ALIAS_RPC,
-  VOICE_DEFAULT_INPUT_DEVICES,
-  VOICE_DEFAULT_MODELS,
+  VOICE_AUTO_LANGUAGE,
+  VOICE_DICTATION_LANGUAGES,
   VOICE_EVENTS,
   VOICE_RPC,
-  VOICE_DICTATION_LANGUAGES,
   defaultVoiceSettings,
   isDictationLanguageSupported,
+  matchDispatchNavigation,
   selectVoiceModel,
   type DispatchAction,
   type DispatchContext,
   type DispatchContextCoordinator,
   type DispatchVoiceLease,
   type DispatchVoiceSession,
-  type VoiceControlDecideResult,
-  type VoiceDeviceTestResult,
   type VoiceDownloadProgress,
   type VoiceHistoryEntry,
-  type VoiceInputDevice,
   type VoiceModel,
   type VoiceRecordingMode,
   type VoiceSessionOwner,
@@ -41,7 +38,7 @@ interface CommandDeps {
 
 interface LiveVoiceSession {
   sessionId: string;
-  modelAlias: string;
+  modelAlias: string | null;
   language: string;
   inputDeviceId: string;
   owner: VoiceSessionOwner;
@@ -55,24 +52,19 @@ interface TranscriptEntry {
   at: string;
 }
 
-interface DispatchMessage {
-  id: string;
-  coordinatorId: string;
-  text: string;
-  sentAt: string;
-}
-
 const KV_SETTINGS = 'voice.settings';
 const KV_MODELS = 'voice.models';
 const KV_HISTORY = 'voice.history';
 const KV_TRACE = 'voice.trace';
 const KV_MAIN_TRANSCRIPT = 'voice.main_transcript';
-const KV_DISPATCH_MESSAGES = 'voice.dispatch_messages';
 const MAX_DISPATCH_TEXT_BYTES = 4096;
 const MAX_HISTORY_ENTRIES = 200;
 const MAX_TRACE_LINES = 200;
 
 const SESSION_OWNERS: VoiceSessionOwner[] = ['control', 'composer', 'shortcut', 'dispatch'];
+
+const NO_MODEL_SOURCE_MESSAGE =
+  "No speech-to-text model source is configured. Voice input uses your browser's built-in speech recognition.";
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -114,7 +106,7 @@ function readSettings(db: VoiceDb): VoiceSettingsSnapshot {
     dictationLanguage: isDictationLanguageSupported(readString(stored.dictationLanguage))
       ? readString(stored.dictationLanguage)
       : defaults.dictationLanguage,
-    model: typeof stored.model === 'string' ? stored.model : defaults.model,
+    model: typeof stored.model === 'string' ? stored.model : null,
     inputDevice: typeof stored.inputDevice === 'string' ? stored.inputDevice : defaults.inputDevice,
     shortcut: sanitizeShortcut(stored.shortcut, defaults.shortcut),
   };
@@ -128,12 +120,11 @@ function writeSettings(db: VoiceDb, patch: Partial<VoiceSettingsSnapshot>): Voic
 
 function readModels(db: VoiceDb): VoiceModel[] {
   const stored = readKv<VoiceModel[] | null>(db, KV_MODELS, null);
-  if (!Array.isArray(stored) || stored.length === 0) return VOICE_DEFAULT_MODELS.map((model) => ({ ...model }));
-  return stored;
-}
-
-function writeModels(db: VoiceDb, models: VoiceModel[]): void {
-  writeKv(db, KV_MODELS, models);
+  if (!Array.isArray(stored)) return [];
+  return stored.filter(
+    (model): model is VoiceModel =>
+      !!model && typeof model === 'object' && typeof model.id === 'string' && typeof model.alias === 'string',
+  );
 }
 
 function readHistory(db: VoiceDb): VoiceHistoryEntry[] {
@@ -146,15 +137,10 @@ function appendHistory(db: VoiceDb, entry: VoiceHistoryEntry): void {
   writeKv(db, KV_HISTORY, next);
 }
 
-function readDispatchMessages(db: VoiceDb): DispatchMessage[] {
-  const stored = readKv<DispatchMessage[] | null>(db, KV_DISPATCH_MESSAGES, null);
-  return Array.isArray(stored) ? stored : [];
-}
-
 export function registerCommands(registry: CommandRegistry, deps: CommandDeps): void {
   const { db } = deps;
   const sessions = new Map<string, LiveVoiceSession>();
-  let activeDownload: VoiceDownloadProgress | null = null;
+  const activeDownload: VoiceDownloadProgress | null = null;
   let lease: DispatchVoiceLease = { leaseId: null, owner: null, active: false, expiresAt: null };
 
   const activeSession = (): LiveVoiceSession | null => sessions.values().next().value ?? null;
@@ -165,8 +151,9 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
     const models = readModels(db);
     const selected = selectVoiceModel(models, settings.model);
     return {
-      supported: true,
-      available: true,
+      // Recognition runs in the browser through the Web Speech API; the backend has no transcription engine.
+      supported: false,
+      available: false,
       recording: current !== null,
       recordingMode: settings.recordingMode,
       sessionId: current?.sessionId ?? null,
@@ -188,7 +175,6 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
     deps.broadcast({
       type: VOICE_EVENTS.dispatchState,
       reason,
-      messages: readDispatchMessages(db).slice(-20),
       lease,
     });
   };
@@ -198,17 +184,15 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
     if (sessionId) {
       const found = sessions.get(sessionId);
       if (!found) {
-        const error = new Error('That voice transcription session is no longer running.') as Error & { code?: string };
-        error.code = 'voice_session_not_found';
-        throw error;
+        throw new CommandError('That voice transcription session is no longer running.', {
+          code: 'voice_session_not_found',
+        });
       }
       return found;
     }
     const current = activeSession();
     if (!current) {
-      const error = new Error('No voice transcription session is running.') as Error & { code?: string };
-      error.code = 'voice_session_not_running';
-      throw error;
+      throw new CommandError('No voice transcription session is running.', { code: 'voice_session_not_running' });
     }
     return current;
   };
@@ -219,27 +203,23 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
     const models = readModels(db);
     const requestedModel = readString(input.modelAlias, settings.model ?? '');
     const model = selectVoiceModel(models, requestedModel);
-    if (!model || !model.isDownloaded) {
-      const error = new Error('Download a voice model before starting transcription.') as Error & { code?: string };
-      error.code = 'voice_model_unavailable';
-      throw error;
-    }
-    const existing = [...sessions.values()].find((session) => session.owner === 'control' || session.owner === 'dispatch');
     const owner = isSessionOwner(input.owner) ? input.owner : 'composer';
-    if (existing && existing.owner !== owner) {
-      const error = new Error('Another voice recording is already running.') as Error & { code?: string };
-      error.code = 'voice_session_busy';
-      throw error;
+    for (const existing of sessions.values()) {
+      if (existing.owner !== owner) {
+        throw new CommandError('Another voice recording is already running.', { code: 'voice_session_busy' });
+      }
+      sessions.delete(existing.sessionId);
     }
     const sessionId = `voice-${randomUUID()}`;
     const startedAt = nowIso();
-    const language = isDictationLanguageSupported(readString(input.language, settings.dictationLanguage))
-      ? readString(input.language, settings.dictationLanguage)
-      : settings.dictationLanguage;
-    const inputDeviceId = readString(input.inputDeviceId, settings.inputDevice);
+    const requestedLanguage = readString(input.language, settings.dictationLanguage);
+    const language = isDictationLanguageSupported(requestedLanguage)
+      ? requestedLanguage
+      : settings.dictationLanguage || VOICE_AUTO_LANGUAGE;
+    const inputDeviceId = readString(input.inputDeviceId, settings.inputDevice) || settings.inputDevice;
     const session: LiveVoiceSession = {
       sessionId,
-      modelAlias: model.alias,
+      modelAlias: model?.alias ?? null,
       language,
       inputDeviceId,
       owner,
@@ -251,7 +231,7 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
     emitState('session_started');
     return {
       sessionId,
-      modelAlias: model.alias,
+      modelAlias: session.modelAlias,
       language,
       inputDeviceId,
       owner,
@@ -273,7 +253,8 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
     const current = input.sessionId ? sessions.get(readString(input.sessionId)) ?? null : activeSession();
     const modelAlias = current?.modelAlias ?? selectVoiceModel(models, settings.model)?.alias ?? null;
     const language = current?.language ?? settings.dictationLanguage;
-    const text = readString(input.text).replace(/\s+/g, ' ').trim();
+    const rawText = typeof input.text === 'string' ? input.text : '';
+    const text = rawText.replace(/\s+/g, ' ').trim();
     const endedAt = nowIso();
     if (text) {
       appendHistory(db, {
@@ -293,67 +274,28 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
 
   const listModels = (): VoiceModel[] => readModels(db);
 
-  const downloadModel = (params: Record<string, unknown>): { modelId: string; isDownloaded: true } => {
+  const downloadModel = (params: Record<string, unknown>): never => {
     const modelId = readString(asRecord(params).modelId);
-    const models = readModels(db);
-    const target = selectVoiceModel(models, modelId);
+    const target = selectVoiceModel(readModels(db), modelId);
     if (!target) {
-      const error = new Error('That voice model is not in the catalog.') as Error & { code?: string };
-      error.code = 'voice_model_not_found';
-      throw error;
+      throw new CommandError('That voice model is not configured.', { code: 'voice_model_not_found' });
     }
-    if (activeDownload) {
-      const error = new Error('A voice model is downloading or switching.') as Error & { code?: string };
-      error.code = 'voice_download_busy';
-      throw error;
-    }
-    activeDownload = { modelId: target.id, percent: 0 };
-    emitState('model_download_started');
-    const updated = models.map((model) => (model.id === target.id ? { ...model, isDownloaded: true, isLoaded: true } : model));
-    writeModels(db, updated);
-    activeDownload = null;
-    emitState('model_download_complete');
-    return { modelId: target.id, isDownloaded: true };
+    throw new CommandError(NO_MODEL_SOURCE_MESSAGE, { code: 'voice_model_download_unavailable' });
   };
 
-  const deleteModel = (params: Record<string, unknown>): { modelId: string; isDownloaded: false } => {
+  const deleteModel = (params: Record<string, unknown>): never => {
     const modelId = readString(asRecord(params).modelId);
-    const models = readModels(db);
-    const target = selectVoiceModel(models, modelId);
+    const target = selectVoiceModel(readModels(db), modelId);
     if (!target) {
-      const error = new Error('That voice model is not in the catalog.') as Error & { code?: string };
-      error.code = 'voice_model_not_found';
-      throw error;
+      throw new CommandError('That voice model is not configured.', { code: 'voice_model_not_found' });
     }
-    if ([...sessions.values()].some((session) => session.modelAlias === target.alias)) {
-      const error = new Error('Stop Voice dictation before changing models.') as Error & { code?: string };
-      error.code = 'voice_model_in_use';
-      throw error;
-    }
-    writeModels(
-      db,
-      models.map((model) => (model.id === target.id ? { ...model, isDownloaded: false, isLoaded: false } : model)),
-    );
-    emitState('model_deleted');
-    return { modelId: target.id, isDownloaded: false };
+    throw new CommandError(NO_MODEL_SOURCE_MESSAGE, { code: 'voice_model_delete_unavailable' });
   };
 
-  const testInputDevice = (params: Record<string, unknown>): VoiceDeviceTestResult => {
-    const inputDeviceId = readString(asRecord(params).inputDeviceId, 'default') || 'default';
-    const device: VoiceInputDevice =
-      VOICE_DEFAULT_INPUT_DEVICES.find((candidate) => candidate.id === inputDeviceId) ?? VOICE_DEFAULT_INPUT_DEVICES[0];
-    return {
-      inputDeviceId: device.id,
-      inputDeviceLabel: device.label,
-      sampleRate: 16000,
-      channels: 1,
-      sampleFormat: 's16le',
-      samples: 16000,
-      rms: 0.112,
-      peak: 0.418,
-      signalDetected: true,
-      audioDataUrl: '',
-    };
+  const testInputDevice = (): never => {
+    throw new CommandError('Microphone testing runs in the browser. Open Settings and use Test mic.', {
+      code: 'voice_device_test_browser_only',
+    });
   };
 
   const decideAction = (coordinatorId: string, text: string, context: DispatchContext): DispatchAction => {
@@ -384,8 +326,10 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
         };
       }
     }
+    const navigation = matchDispatchNavigation(trimmed);
+    if (navigation) return { tool: 'navigate', id: navigation.id, path: navigation.path, label: navigation.label };
     void coordinatorId;
-    return { tool: 'send_to_coordinator', text: trimmed };
+    return { tool: 'not_matched', text: trimmed };
   };
 
   const normalizeContext = (value: unknown): DispatchContext => {
@@ -420,53 +364,48 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
     const input = asRecord(params);
     const text = readString(input.text);
     if (!text.trim() || new TextEncoder().encode(text).byteLength > MAX_DISPATCH_TEXT_BYTES) {
-      throw new Error('Enter a nonempty Dispatch message of at most 4 KiB.');
+      throw new CommandError('Enter a nonempty Dispatch message of at most 4 KiB.', { code: 'invalid_request' });
     }
     const coordinatorId = readString(input.coordinatorId);
     const context = normalizeContext(input.context);
     return decideAction(coordinatorId, text, context);
   };
 
-  const sendToCoordinator = (params: Record<string, unknown>): DispatchMessage => {
-    const input = asRecord(params);
-    const text = readString(input.text).trim();
-    if (!text) throw new Error('Enter a Dispatch message first.');
-    const message: DispatchMessage = {
-      id: `dispatch-message-${randomUUID()}`,
-      coordinatorId: readString(input.coordinatorId),
-      text,
-      sentAt: nowIso(),
-    };
-    writeKv(db, KV_DISPATCH_MESSAGES, [...readDispatchMessages(db), message].slice(-200));
-    emitDispatchState('message_sent');
-    return message;
+  const controlDecide = (): never => {
+    throw new CommandError(
+      'Voice control does not use a server-side model. Spoken commands run in the browser with the Web Speech API.',
+      { code: 'voice_control_unavailable' },
+    );
   };
 
-  const voiceSupported = (): boolean => true;
-
-  const handleControlDecide = (params: Record<string, unknown>): VoiceControlDecideResult => {
-    const request = asRecord((asRecord(params).request ?? {}) as Record<string, unknown>);
-    const transcript = readString(request.transcript);
-    if (!transcript.trim()) {
-      return { kind: 'none', model: 'local-dispatch', reply: { kind: 'none', ms: 0, failure: 'empty-transcript' } };
-    }
-    return { kind: 'none', model: 'local-dispatch', reply: { kind: 'none', ms: 0, failure: 'no-candidates' } };
-  };
+  const voiceSupported = (): boolean => false;
 
   registry.register(VOICE_RPC.isSupported, () => voiceSupported());
-  registry.register(VOICE_RPC.listInputDevices, () => VOICE_DEFAULT_INPUT_DEVICES.map((device) => ({ ...device })));
-  registry.register(VOICE_RPC.testInputDevice, (params) => testInputDevice(params));
-  registry.register(VOICE_RPC.microphoneStatus, () => 'granted');
-  registry.register(VOICE_RPC.requestMicrophoneAccess, () => 'granted');
-  registry.register(VOICE_RPC.openMicrophonePreferences, () => ({ ok: true }));
+  registry.register(VOICE_RPC.listInputDevices, () => []);
+  registry.register(VOICE_RPC.testInputDevice, () => testInputDevice());
+  registry.register(VOICE_RPC.microphoneStatus, () => {
+    throw new CommandError('Microphone access is managed by the browser, not the backend.', {
+      code: 'voice_microphone_browser_only',
+    });
+  });
+  registry.register(VOICE_RPC.requestMicrophoneAccess, () => {
+    throw new CommandError('Microphone access is managed by the browser, not the backend.', {
+      code: 'voice_microphone_browser_only',
+    });
+  });
+  registry.register(VOICE_RPC.openMicrophonePreferences, () => {
+    throw new CommandError('Microphone preferences are managed by the browser, not the backend.', {
+      code: 'voice_microphone_browser_only',
+    });
+  });
   registry.register(VOICE_RPC.listModels, () => listModels());
   registry.register(VOICE_RPC.downloadModel, (params) => downloadModel(params));
   registry.register(VOICE_RPC.deleteModel, (params) => deleteModel(params));
   registry.register(VOICE_RPC.listLanguages, () => VOICE_DICTATION_LANGUAGES.map((language) => language.value));
   registry.register(VOICE_RPC.startSession, (params) => startSession(params));
   registry.register(VOICE_RPC.stopSession, (params) => stopSession(params));
-  registry.register(VOICE_RPC.controlDecide, (params) => handleControlDecide(params));
-  registry.register(VOICE_RPC.controlWarmDecide, () => ({ warmed: true }));
+  registry.register(VOICE_RPC.controlDecide, () => controlDecide());
+  registry.register(VOICE_RPC.controlWarmDecide, () => ({ warmed: false }));
   registry.register(VOICE_RPC.controlAppendTrace, (params) => {
     const line = readString(asRecord(params).line);
     if (!line) return { ok: false };
@@ -476,7 +415,12 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
   });
   registry.register(VOICE_RPC.controlState, () => emitState('snapshot'));
   registry.register(VOICE_RPC.dispatchDecide, (params) => decideDispatch(params));
-  registry.register(VOICE_RPC.dispatchSendToCoordinator, (params) => sendToCoordinator(params));
+  registry.register(VOICE_RPC.dispatchSendToCoordinator, () => {
+    throw new CommandError(
+      'No Dispatch coordinator is connected. Dispatch can navigate the app, but there is no coordinator transport to deliver messages.',
+      { code: 'dispatch_coordinator_unavailable' },
+    );
+  });
   registry.register(VOICE_RPC.dispatchVoiceLeaseStatus, () => lease);
   registry.register(VOICE_RPC.dispatchVoiceClaim, () => {
     if (lease.active && lease.owner === 'dispatch') return { ...lease, granted: true };
@@ -533,10 +477,14 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
     if (typeof input.dictationLanguage === 'string' && isDictationLanguageSupported(input.dictationLanguage)) {
       patch.dictationLanguage = input.dictationLanguage;
     }
-    if (typeof input.model === 'string') {
+    if (input.model === null || input.model === '') {
+      patch.model = null;
+    } else if (typeof input.model === 'string') {
       const model = selectVoiceModel(readModels(db), input.model);
-      if (!model) throw new Error('That voice model is not in the catalog.');
-      if (!model.isDownloaded) throw new Error('Download that voice model before switching to it.');
+      if (!model) throw new CommandError('That voice model is not configured.', { code: 'voice_model_not_found' });
+      if (!model.isDownloaded) {
+        throw new CommandError('Download that voice model before switching to it.', { code: 'voice_model_unavailable' });
+      }
       patch.model = model.alias;
     }
     if (typeof input.inputDevice === 'string') patch.inputDevice = input.inputDevice;

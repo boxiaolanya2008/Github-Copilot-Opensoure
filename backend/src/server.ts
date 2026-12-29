@@ -14,6 +14,7 @@ export interface ServerOptions {
 export interface RunningServer {
   port: number;
   broadcast: (payload: unknown) => void;
+  connectionCount: () => number;
   close: () => Promise<void>;
 }
 
@@ -118,6 +119,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   return {
     port,
     broadcast,
+    connectionCount: () => sockets.size,
     close: () =>
       new Promise<void>((resolve) => {
         for (const socket of sockets.values()) socket.terminate();

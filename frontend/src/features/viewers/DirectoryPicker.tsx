@@ -1,25 +1,18 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { buildFileTree, getAncestorFolderPaths, type FileTreeNode } from '@shared/domain/files';
+import { getAncestorFolderPaths, type FileTreeNode } from '@shared/domain/files';
+import type { WorkspacePickDirectoryResult } from '@shared/domain/workspaces';
 import { ChevronRightIcon, FileIcon, FolderIcon, SearchIcon } from './icons';
+import { ViewerButton } from './buttons';
+import { errorMessage, openWorkspaceFolder, pickWorkspaceDirectory } from './workspaceFiles';
 
 export interface DirectoryPickerProps {
   value?: string;
   onChange?: (path: string) => void;
   nodes?: FileTreeNode[];
+  initialPath?: string;
+  onOpenFolder?: (path: string) => void | Promise<void>;
 }
-
-const DEFAULT_DIRECTORY_TREE = buildFileTree([
-  'src/components/Button.tsx',
-  'src/features/viewers/index.tsx',
-  'src/App.tsx',
-  'src/main.tsx',
-  'docs/README.md',
-  'public/favicon.png',
-  'package.json',
-  'README.md',
-  'tsconfig.json',
-]);
 
 function filterTree(nodes: FileTreeNode[], query: string): FileTreeNode[] {
   if (!query) return nodes;
@@ -36,9 +29,17 @@ function filterTree(nodes: FileTreeNode[], query: string): FileTreeNode[] {
   return result;
 }
 
-export function DirectoryPicker({ value, onChange, nodes }: DirectoryPickerProps) {
-  const tree = useMemo(() => nodes ?? DEFAULT_DIRECTORY_TREE, [nodes]);
-  const [query, setQuery] = useState('');
+function ControlledTreePicker({
+  value,
+  onChange,
+  nodes,
+  query,
+}: {
+  value?: string;
+  onChange?: (path: string) => void;
+  nodes: FileTreeNode[];
+  query: string;
+}) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(getAncestorFolderPaths(value ?? '')));
 
   useEffect(() => {
@@ -52,9 +53,6 @@ export function DirectoryPicker({ value, onChange, nodes }: DirectoryPickerProps
       return next;
     });
   }, [value]);
-
-  const normalizedQuery = query.trim();
-  const visibleNodes = useMemo(() => filterTree(tree, normalizedQuery), [tree, normalizedQuery]);
 
   const toggleFolder = (path: string) => {
     setExpanded((previous) => {
@@ -73,7 +71,7 @@ export function DirectoryPicker({ value, onChange, nodes }: DirectoryPickerProps
     >
       {entries.map((node) => {
         const isFolder = node.type === 'folder';
-        const isExpanded = isFolder && (normalizedQuery.length > 0 || expanded.has(node.path));
+        const isExpanded = isFolder && (query.length > 0 || expanded.has(node.path));
         const isSelected = value === node.path;
         return (
           <li role="none" key={`${node.type}:${node.path}`}>
@@ -128,6 +126,95 @@ export function DirectoryPicker({ value, onChange, nodes }: DirectoryPickerProps
     </ul>
   );
 
+  const visibleNodes = useMemo(() => filterTree(nodes, query), [nodes, query]);
+  return (
+    <div
+      className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+      data-testid="directory-picker-scroll-container"
+    >
+      {visibleNodes.length > 0 ? (
+        renderNodes(visibleNodes, 0)
+      ) : (
+        <div className="px-3 py-4 text-center text-muted">
+          {query ? 'No results found' : 'No files found'}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function DirectoryPicker({ value, onChange, nodes, initialPath, onOpenFolder }: DirectoryPickerProps) {
+  const [query, setQuery] = useState('');
+  const controlled = nodes !== undefined;
+  const [listing, setListing] = useState<WorkspacePickDirectoryResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pathInput, setPathInput] = useState(initialPath ?? value ?? '');
+  const [opening, setOpening] = useState(false);
+  const [openError, setOpenError] = useState<string | null>(null);
+  const generationRef = useRef(0);
+  const initialRequestRef = useRef(initialPath ?? value);
+
+  const load = useCallback(async (target?: string) => {
+    generationRef.current += 1;
+    const generation = generationRef.current;
+    setLoading(true);
+    setError(null);
+    setOpenError(null);
+    try {
+      const result = await pickWorkspaceDirectory(target);
+      if (generation !== generationRef.current) return;
+      setListing(result);
+      setPathInput(result.path);
+    } catch (err) {
+      if (generation !== generationRef.current) return;
+      setListing(null);
+      setError(errorMessage(err));
+    } finally {
+      if (generation === generationRef.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (controlled) return;
+    void load(initialPath ?? initialRequestRef.current);
+  }, [controlled, initialPath, load]);
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleDirectories = useMemo(() => {
+    const directories = listing?.directories ?? [];
+    if (!normalizedQuery) return directories;
+    return directories.filter(
+      (entry) => entry.name.toLowerCase().includes(normalizedQuery) || entry.path.toLowerCase().includes(normalizedQuery),
+    );
+  }, [listing, normalizedQuery]);
+
+  const handleOpenFolder = async () => {
+    const target = (listing?.path ?? pathInput).trim();
+    if (!target) return;
+    setOpening(true);
+    setOpenError(null);
+    try {
+      if (onOpenFolder) await onOpenFolder(target);
+      else await openWorkspaceFolder(target);
+      onChange?.(target);
+    } catch (err) {
+      setOpenError(errorMessage(err));
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  const handlePathKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void load(pathInput.trim() || undefined);
+    }
+  };
+
+  const currentPath = listing?.path ?? pathInput;
+  const hasListing = listing !== null;
+
   return (
     <div className="flex h-full min-h-0 flex-col" data-testid="directory-picker">
       <div className="shrink-0 px-1 pt-1 pb-1">
@@ -138,7 +225,7 @@ export function DirectoryPicker({ value, onChange, nodes }: DirectoryPickerProps
           <input
             type="search"
             role="combobox"
-            aria-expanded={visibleNodes.length > 0}
+            aria-expanded={controlled ? (nodes?.length ?? 0) > 0 : visibleDirectories.length > 0}
             aria-label="Search and filter files"
             placeholder="Filter files..."
             autoComplete="off"
@@ -151,18 +238,140 @@ export function DirectoryPicker({ value, onChange, nodes }: DirectoryPickerProps
           />
         </div>
       </div>
-      <div
-        className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
-        data-testid="directory-picker-scroll-container"
-      >
-        {visibleNodes.length > 0 ? (
-          renderNodes(visibleNodes, 0)
-        ) : (
-          <div className="px-3 py-4 text-center text-muted">
-            {normalizedQuery ? 'No results found' : 'No files found'}
+      {controlled ? (
+        <ControlledTreePicker value={value} onChange={onChange} nodes={nodes} query={query.trim()} />
+      ) : (
+        <>
+          <div className="flex shrink-0 items-center gap-1 border-b border-muted px-1 pb-1">
+            <button
+              type="button"
+              aria-label="Parent folder"
+              title="Parent folder"
+              disabled={!listing?.parent || loading}
+              onClick={() => {
+                if (listing?.parent) void load(listing.parent);
+              }}
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-small text-muted hover:bg-control-transparent-hover hover:text-default disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <ChevronRightIcon size={14} style={{ transform: 'rotate(180deg)' }} />
+            </button>
+            <input
+              type="text"
+              aria-label="Folder path"
+              placeholder="Enter folder path..."
+              value={pathInput}
+              onChange={(event) => setPathInput(event.target.value)}
+              onKeyDown={handlePathKeyDown}
+              spellCheck={false}
+              autoComplete="off"
+              className="directory-picker-path min-w-0 flex-1"
+            />
+            <ViewerButton
+              aria-label="Go to folder"
+              disabled={loading || !pathInput.trim()}
+              onClick={() => void load(pathInput.trim() || undefined)}
+            >
+              Go
+            </ViewerButton>
+            <ViewerButton
+              variant="primary"
+              aria-label="Open folder"
+              disabled={loading || opening || !currentPath.trim()}
+              onClick={() => void handleOpenFolder()}
+            >
+              {opening ? 'Opening…' : 'Open folder'}
+            </ViewerButton>
           </div>
-        )}
-      </div>
+          {listing && listing.roots.length > 0 ? (
+            <div className="flex shrink-0 flex-wrap items-center gap-1 px-1 py-1" data-testid="directory-picker-roots">
+              {listing.roots.map((root) => (
+                <button
+                  key={root.path}
+                  type="button"
+                  title={root.path}
+                  disabled={loading}
+                  onClick={() => void load(root.path)}
+                  className={[
+                    'inline-flex h-6 items-center rounded-small px-1.5 text-body-small',
+                    listing.path === root.path
+                      ? 'bg-control-transparent-selected text-default'
+                      : 'text-muted hover:bg-control-transparent-hover hover:text-default',
+                  ].join(' ')}
+                >
+                  {root.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {error ? (
+            <div
+              className="flex shrink-0 items-center justify-between gap-2 border-b border-muted px-2 py-1 text-caption text-default"
+              role="alert"
+              data-testid="directory-picker-error"
+            >
+              <span className="min-w-0 truncate">{error}</span>
+              <ViewerButton aria-label="Retry" onClick={() => void load(pathInput.trim() || undefined)}>
+                Retry
+              </ViewerButton>
+            </div>
+          ) : null}
+          {openError ? (
+            <div
+              className="flex shrink-0 items-center gap-2 border-b border-muted px-2 py-1 text-caption text-default"
+              role="alert"
+              data-testid="directory-picker-open-error"
+            >
+              <span className="min-w-0 truncate">{openError}</span>
+            </div>
+          ) : null}
+          <div
+            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
+            data-testid="directory-picker-scroll-container"
+          >
+            {loading && !hasListing ? (
+              <div className="px-3 py-4 text-center text-muted" data-testid="directory-picker-loading">
+                Loading folders…
+              </div>
+            ) : !hasListing ? (
+              <div className="px-3 py-4 text-center text-muted" data-testid="directory-picker-empty">
+                {error ? 'Unable to list folders.' : 'Enter a folder path to browse.'}
+              </div>
+            ) : visibleDirectories.length === 0 ? (
+              <div className="px-3 py-4 text-center text-muted" data-testid="directory-picker-empty">
+                {normalizedQuery ? 'No results found' : 'No folders found'}
+              </div>
+            ) : (
+              <ul role="listbox" aria-label="Folders" className="m-0 list-none px-0 py-px">
+                {visibleDirectories.map((directory) => {
+                  const selected = value === directory.path;
+                  return (
+                    <li role="none" key={directory.path}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={selected}
+                        data-current={selected ? 'true' : undefined}
+                        data-directory-path={directory.path}
+                        title={directory.path}
+                        className="group relative flex w-full cursor-default items-center gap-2 rounded-[6px] py-1 pr-2 pl-2 text-left text-body-medium text-default hover:bg-control-transparent-hover data-[current=true]:bg-control-transparent-selected focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+                        onClick={() => {
+                          onChange?.(directory.path);
+                          void load(directory.path);
+                        }}
+                      >
+                        <span className="flex size-4 shrink-0 items-center justify-center text-muted" aria-hidden="true">
+                          <FolderIcon size={14} />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{directory.name}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

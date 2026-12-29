@@ -1,34 +1,29 @@
+import { onServerEvent } from '@/protocol/client';
 import { createStore, useStore } from '@/lib/store';
-import type { CloudWorkflow, CloudWorkflowRun, Workflow, WorkflowGroup, WorkflowRun } from '@shared/domain/workflows';
+import { WORKFLOW_EVENTS, type Workflow, type WorkflowGroup, type WorkflowRun } from '@shared/domain/workflows';
 import * as api from './workflowApi';
 
 export interface WorkflowDomainState {
   workflows: Workflow[];
-  cloudWorkflows: CloudWorkflow[];
   runs: Record<string, WorkflowRun[]>;
-  cloudRunsByWorkflow: Record<string, CloudWorkflowRun[]>;
   groups: WorkflowGroup[];
   hasLoaded: boolean;
   isLoading: boolean;
-  isCloudLoading: boolean;
   groupsLoading: boolean;
   loadError: string | null;
-  cloudError: string | null;
+  runsError: string | null;
   groupError: string | null;
 }
 
 const initialState: WorkflowDomainState = {
   workflows: [],
-  cloudWorkflows: [],
   runs: {},
-  cloudRunsByWorkflow: {},
   groups: [],
   hasLoaded: false,
   isLoading: false,
-  isCloudLoading: false,
   groupsLoading: false,
   loadError: null,
-  cloudError: null,
+  runsError: null,
   groupError: null,
 };
 
@@ -42,6 +37,41 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function sortRuns(runs: WorkflowRun[]): WorkflowRun[] {
+  return [...runs].sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt));
+}
+
+function upsertRun(runs: Record<string, WorkflowRun[]>, run: WorkflowRun): Record<string, WorkflowRun[]> {
+  const existing = runs[run.workflowId] ?? [];
+  const index = existing.findIndex((item) => item.id === run.id);
+  const next = index === -1 ? [run, ...existing] : existing.map((item) => (item.id === run.id ? run : item));
+  return { ...runs, [run.workflowId]: sortRuns(next) };
+}
+
+onServerEvent((event) => {
+  const record = event as Record<string, unknown>;
+  if (typeof record.type !== 'string') return;
+  if (record.type === WORKFLOW_EVENTS.workflowRunDeleted) {
+    const runId = typeof record.runId === 'string' ? record.runId : '';
+    if (!runId) return;
+    workflowStore.setState((state) => ({
+      runs: Object.fromEntries(
+        Object.entries(state.runs).map(([workflowId, runs]) => [workflowId, runs.filter((run) => run.id !== runId)]),
+      ),
+    }));
+    return;
+  }
+  const run = record.run as WorkflowRun | undefined;
+  if (!run || typeof run.id !== 'string' || typeof run.workflowId !== 'string') return;
+  if (
+    record.type === WORKFLOW_EVENTS.workflowRunStarted ||
+    record.type === WORKFLOW_EVENTS.workflowRunUpdated ||
+    record.type === WORKFLOW_EVENTS.workflowRunCompleted
+  ) {
+    workflowStore.setState((state) => ({ runs: upsertRun(state.runs, run) }));
+  }
+});
+
 export async function loadWorkflows(): Promise<void> {
   workflowStore.setState({ isLoading: true, loadError: null });
   try {
@@ -49,16 +79,6 @@ export async function loadWorkflows(): Promise<void> {
     workflowStore.setState({ workflows, isLoading: false, hasLoaded: true, loadError: null });
   } catch (error) {
     workflowStore.setState({ isLoading: false, hasLoaded: true, loadError: errorMessage(error) });
-  }
-}
-
-export async function loadCloudWorkflows(): Promise<void> {
-  workflowStore.setState({ isCloudLoading: true, cloudError: null });
-  try {
-    const cloudWorkflows = await api.listCloudWorkflows();
-    workflowStore.setState({ cloudWorkflows, isCloudLoading: false, cloudError: null });
-  } catch (error) {
-    workflowStore.setState({ isCloudLoading: false, cloudError: errorMessage(error) });
   }
 }
 
@@ -75,9 +95,9 @@ export async function loadGroups(): Promise<void> {
 export async function loadRuns(workflowId: string): Promise<void> {
   try {
     const runs = await api.listWorkflowRuns(workflowId);
-    workflowStore.setState((state) => ({ runs: { ...state.runs, [workflowId]: runs } }));
-  } catch {
-    workflowStore.setState((state) => ({ runs: { ...state.runs, [workflowId]: state.runs[workflowId] ?? [] } }));
+    workflowStore.setState((state) => ({ runs: { ...state.runs, [workflowId]: runs }, runsError: null }));
+  } catch (error) {
+    workflowStore.setState({ runsError: errorMessage(error) });
   }
 }
 
@@ -86,33 +106,24 @@ export async function loadAllRuns(): Promise<void> {
     const runs = await api.listWorkflowRuns();
     const grouped: Record<string, WorkflowRun[]> = {};
     for (const run of runs) (grouped[run.workflowId] ??= []).push(run);
-    workflowStore.setState({ runs: grouped });
-  } catch {
-    // Keep previously loaded runs when the request fails.
-  }
-}
-
-export async function loadCloudRuns(workflowId: string): Promise<CloudWorkflowRun[]> {
-  try {
-    const runs = await api.listCloudWorkflowRuns(workflowId);
-    workflowStore.setState((state) => ({ cloudRunsByWorkflow: { ...state.cloudRunsByWorkflow, [workflowId]: runs } }));
-    return runs;
-  } catch {
-    return workflowStore.getState().cloudRunsByWorkflow[workflowId] ?? [];
+    workflowStore.setState({ runs: grouped, runsError: null });
+  } catch (error) {
+    workflowStore.setState({ runsError: errorMessage(error) });
   }
 }
 
 export async function refreshWorkflowDomain(): Promise<void> {
-  await Promise.all([loadWorkflows(), loadCloudWorkflows(), loadGroups(), loadAllRuns()]);
+  await Promise.all([loadWorkflows(), loadGroups(), loadAllRuns()]);
 }
 
 export async function createWorkflow(input: Record<string, unknown>): Promise<Workflow> {
   const result = await api.createWorkflow(input);
-  if (result.workflow && 'source' in result.workflow) {
-    workflowStore.setState((state) => ({ workflows: [result.workflow as Workflow, ...state.workflows] }));
-  } else {
-    await loadCloudWorkflows();
-  }
+  workflowStore.setState((state) => {
+    const exists = state.workflows.some((item) => item.id === result.workflow.id);
+    const workflows = exists ? state.workflows.map((item) => (item.id === result.workflow.id ? result.workflow : item)) : [...state.workflows, result.workflow];
+    const runs = result.run ? upsertRun(state.runs, result.run) : state.runs;
+    return { workflows, runs };
+  });
   return result.workflow;
 }
 
@@ -121,21 +132,10 @@ export async function updateWorkflowById(id: string, patch: Record<string, unkno
   workflowStore.setState((state) => ({ workflows: state.workflows.map((w) => (w.id === id ? updated : w)) }));
 }
 
-export async function updateCloudWorkflowById(id: string, patch: Record<string, unknown>): Promise<void> {
-  const updated = await api.updateCloudWorkflow(id, patch);
-  workflowStore.setState((state) => ({ cloudWorkflows: state.cloudWorkflows.map((w) => (w.id === id ? updated : w)) }));
-}
-
 export async function toggleWorkflowEnabled(id: string): Promise<void> {
   const workflow = workflowStore.getState().workflows.find((w) => w.id === id);
   if (!workflow) return;
   await updateWorkflowById(id, { disabled: !workflow.disabled });
-}
-
-export async function toggleCloudWorkflowEnabled(id: string): Promise<void> {
-  const workflow = workflowStore.getState().cloudWorkflows.find((w) => w.id === id);
-  if (!workflow) return;
-  await updateCloudWorkflowById(id, { disabled: !workflow.disabled });
 }
 
 export async function removeWorkflow(id: string): Promise<void> {
@@ -147,47 +147,19 @@ export async function removeWorkflow(id: string): Promise<void> {
   }));
 }
 
-export async function removeCloudWorkflow(id: string): Promise<void> {
-  await api.deleteCloudWorkflow(id);
-  workflowStore.setState((state) => ({
-    cloudWorkflows: state.cloudWorkflows.filter((w) => w.id !== id),
-    cloudRunsByWorkflow: Object.fromEntries(Object.entries(state.cloudRunsByWorkflow).filter(([key]) => key !== id)),
-  }));
-}
-
 export async function runWorkflow(id: string): Promise<WorkflowRun> {
   const run = await api.runWorkflowNow(id);
   workflowStore.setState((state) => ({
-    runs: { ...state.runs, [id]: [run, ...(state.runs[id] ?? [])] },
+    runs: upsertRun(state.runs, run),
+    workflows: state.workflows.map((w) => (w.id === id ? { ...w, lastRunAt: run.startedAt } : w)),
   }));
   return run;
 }
 
-export async function runCloudWorkflow(id: string): Promise<CloudWorkflowRun> {
-  const run = await api.runCloudWorkflowNow(id);
-  workflowStore.setState((state) => ({
-    cloudRunsByWorkflow: { ...state.cloudRunsByWorkflow, [id]: [run, ...(state.cloudRunsByWorkflow[id] ?? [])] },
-  }));
-  return run;
-}
-
-export async function stopRun(runId: string, workflowId: string, cloud = false): Promise<void> {
+export async function stopRun(runId: string): Promise<WorkflowRun> {
   const run = await api.cancelWorkflowRun(runId);
-  if (cloud) {
-    workflowStore.setState((state) => ({
-      cloudRunsByWorkflow: {
-        ...state.cloudRunsByWorkflow,
-        [workflowId]: (state.cloudRunsByWorkflow[workflowId] ?? []).map((item) => (item.id === runId ? { ...item, status: run.status } : item)),
-      },
-    }));
-  } else {
-    workflowStore.setState((state) => ({
-      runs: {
-        ...state.runs,
-        [workflowId]: (state.runs[workflowId] ?? []).map((item) => (item.id === runId ? { ...item, status: run.status, finishedAt: run.finishedAt } : item)),
-      },
-    }));
-  }
+  workflowStore.setState((state) => ({ runs: upsertRun(state.runs, run) }));
+  return run;
 }
 
 export async function removeRun(runId: string, workflowId: string): Promise<void> {

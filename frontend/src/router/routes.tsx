@@ -41,7 +41,7 @@ import TakeoffPage from '../pages/TakeoffPage';
 import DreamingPage from '../pages/DreamingPage';
 import SettingsPage from '../pages/SettingsPage';
 import NotFoundPage from '../features/navigation/NotFoundPage';
-import { CanvasHost } from '@/features/canvas';
+import { CanvasGalleryPage, CanvasHost } from '@/features/canvas';
 
 const SETTINGS_ROUTE_PATH = '/settings';
 const DEFAULT_BACKGROUND_LOCATION: Location = {
@@ -72,6 +72,7 @@ export function AppRoutes() {
         <Route path="workspaces" element={<WorkspacesPage />} />
         <Route path="workspaces/:workspaceId" element={<WorkspaceDetailPage />} />
         <Route path="spaces/:spaceId?" element={<SpacesPage />} />
+        <Route path="canvases" element={<CanvasGalleryPage />} />
         <Route path="app-canvases/builtin/:instanceId" element={<CanvasHost mode="route" />} />
         <Route path="app-canvases/:instanceId" element={<CanvasHost mode="route" />} />
         <Route path="canvas-window/:instanceId" element={<CanvasHost mode="window" />} />

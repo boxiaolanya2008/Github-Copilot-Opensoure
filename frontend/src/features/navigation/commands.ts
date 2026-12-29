@@ -91,6 +91,39 @@ export const NAVIGATION_COMMANDS: readonly NavigationCommandDefinition[] = [
     route: '/chats',
   },
   {
+    id: 'navigation.new-session',
+    label: 'New session',
+    description: 'Start a new session.',
+    keywords: ['new', 'new session', 'start', 'create'],
+    route: '/new',
+  },
+  {
+    id: 'navigation.search',
+    label: 'Search…',
+    description: 'Search sessions, workspaces, and GitHub.',
+    keywords: ['search', 'find', 'go-to-search'],
+    route: '/search',
+  },
+  {
+    id: 'navigation.workspaces',
+    label: 'Open workspace',
+    description: 'Open the workspaces view.',
+    keywords: ['workspace', 'workspaces', 'open workspace'],
+    route: '/workspaces',
+  },
+  {
+    id: 'app.workspace.open-folder',
+    label: 'Open folder…',
+    description: 'Open a local folder in a new session.',
+    keywords: ['open folder', 'folder', 'directory', 'local'],
+  },
+  {
+    id: 'navigation.right-panel.toggle',
+    label: 'Toggle right panel',
+    description: 'Show or hide the right side panel.',
+    keywords: ['panel', 'right panel', 'toggle panel'],
+  },
+  {
     id: 'navigation.history.back',
     label: 'Go back',
     description: 'Navigate to the previous location.',
@@ -233,14 +266,29 @@ export function getNavigationCommand(commandId: string): NavigationCommandDefini
   return NAVIGATION_COMMAND_BY_ID.get(commandId);
 }
 
+export const PALETTE_ACTION_COMMAND_IDS = [
+  'navigation.new-session',
+  'app.workspace.open-folder',
+  'navigation.workspaces',
+  'navigation.search',
+] as const;
+
+export const PALETTE_VIEW_COMMAND_IDS = [
+  'navigation.sidebar.toggle',
+  'navigation.right-panel.toggle',
+] as const;
+
 export const PALETTE_NAVIGATION_COMMAND_IDS = [
   'navigation.home',
-  'navigation.customize',
+  'navigation.my-copilot',
+  'navigation.manage-sessions',
   'navigation.issues',
   'navigation.pulls',
   'navigation.automations',
+  'navigation.security',
+  'navigation.dashboards',
+  'navigation.customize',
   'app.settings.open',
-  'navigation.manage-sessions',
 ] as const;
 
 export const SESSION_NAVIGATION_COMMAND_IDS = [

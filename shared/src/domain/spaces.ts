@@ -10,8 +10,6 @@ export const SPACE_COMMANDS = {
   installWidgetSource: 'spaces_install_widget_source',
 } as const;
 
-export const DEFAULT_SPACE_ID = 'default';
-export const DEFAULT_SPACE_NAME = 'My Work';
 export const NEW_DASHBOARD_NAME = 'New dashboard';
 export const MAX_DASHBOARD_NAME_LENGTH = 80;
 export const MAX_SPACE_COLUMNS = 5;
@@ -22,48 +20,36 @@ export const WIDGET_NAME_MAX_LENGTH = 80;
 
 export const SPACES_RECORD_COLLECTION = 'spaces';
 export const WIDGET_SOURCES_KV_KEY = 'spaces:widget-sources';
+export const WIDGET_DATASETS_KV_PREFIX = 'spaces:datasets:v2:';
 
-export const BUILTIN_WIDGET_KINDS = [
-  'ci-speed',
-  'issue-flow',
-  'backlog-aging',
-  'pr-volume',
-  'automations',
-  'merge-queue',
-  'actions',
-  'deployments',
-  'visual-timeline',
-  'code-scanning',
-  'trending-repositories',
-  'trending-developers',
-  'contributions',
-] as const;
+export const BUILTIN_WIDGET_KINDS = ['notes', 'todo', 'clock', 'quick-links', 'activity'] as const;
 
 export type BuiltinWidgetKind = (typeof BUILTIN_WIDGET_KINDS)[number];
 
+export type LocalWidgetKind = Exclude<BuiltinWidgetKind, 'activity'>;
+
 export const BUILTIN_WIDGET_LABELS: Record<BuiltinWidgetKind, string> = {
-  'ci-speed': 'CI speed',
-  'issue-flow': 'Issue flow',
-  'backlog-aging': 'Backlog aging',
-  'pr-volume': 'PR volume',
-  automations: 'Automations',
-  'merge-queue': 'Merge queue',
-  actions: 'Actions',
-  deployments: 'Deployments',
-  'visual-timeline': 'Changelog',
-  'code-scanning': 'Code scanning',
-  'trending-repositories': 'Trending repositories',
-  'trending-developers': 'Trending developers',
-  contributions: 'Contributions',
+  notes: 'Notes',
+  todo: 'To-do list',
+  clock: 'Clock',
+  'quick-links': 'Quick links',
+  activity: 'Activity',
 };
 
-export const TRENDING_WIDGET_KINDS: ReadonlySet<BuiltinWidgetKind> = new Set<BuiltinWidgetKind>([
-  'trending-repositories',
-  'trending-developers',
-]);
+export const BUILTIN_WIDGET_DESCRIPTIONS: Record<BuiltinWidgetKind, string> = {
+  notes: 'Write notes that stay with this space.',
+  todo: 'Track tasks with a checklist.',
+  clock: 'Show the current time for a timezone.',
+  'quick-links': 'Keep links to the pages you open most.',
+  activity: 'Recent workspaces and sessions from this app.',
+};
 
 export function isBuiltinWidgetKind(value: unknown): value is BuiltinWidgetKind {
   return typeof value === 'string' && (BUILTIN_WIDGET_KINDS as readonly string[]).includes(value);
+}
+
+export function isLocalWidgetKind(kind: BuiltinWidgetKind): kind is LocalWidgetKind {
+  return kind !== 'activity';
 }
 
 export type SpaceItemType = 'issue' | 'pr';
@@ -95,9 +81,7 @@ export interface SpaceRecordWidget {
   id: string;
   itemType: SpaceItemType;
   repos: string[];
-  unreadOnly?: boolean;
   listRenderMode?: SpaceListRenderMode;
-  awaitingFilters?: boolean;
   view: SpaceRecordView;
 }
 
@@ -106,26 +90,43 @@ export interface SpaceWidgetSize {
   rows: number;
 }
 
-export interface SpaceActivityFilters {
-  scope?: 'author' | 'repository' | 'all';
-  author?: string;
-  repository?: string;
-  interval?: 'day' | 'week';
-  ciGroup?: string;
+export interface SpaceNotesContent {
+  text: string;
 }
 
-export interface SpaceContributionSettings {
-  accountId?: string;
-  range?: 'last-year' | number;
-  repositories?: string[];
-  generatedName?: string | null;
+export interface SpaceTodoItem {
+  id: string;
+  text: string;
+  done: boolean;
 }
 
-export interface SpaceCodeScanningFilters {
-  severity?: string[];
-  state?: string[];
-  query?: string;
+export interface SpaceTodoContent {
+  items: SpaceTodoItem[];
 }
+
+export interface SpaceClockContent {
+  /** IANA timezone name, or empty string for the browser's local timezone. */
+  timezone: string;
+  format: '12h' | '24h';
+}
+
+export interface SpaceQuickLink {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface SpaceQuickLinksContent {
+  links: SpaceQuickLink[];
+}
+
+export type SpaceWidgetContent = SpaceNotesContent | SpaceTodoContent | SpaceClockContent | SpaceQuickLinksContent;
+
+export const MAX_NOTE_LENGTH = 20000;
+export const MAX_TODO_ITEMS = 200;
+export const MAX_TODO_TEXT_LENGTH = 500;
+export const MAX_QUICK_LINKS = 100;
+export const MAX_LINK_TITLE_LENGTH = 120;
 
 export interface SpaceBuiltinWidget {
   type: 'builtin';
@@ -133,16 +134,7 @@ export interface SpaceBuiltinWidget {
   kind: BuiltinWidgetKind;
   name: string;
   defaultSize?: SpaceWidgetSize;
-  listRenderMode?: Exclude<SpaceListRenderMode, 'board'>;
-  repositories?: string[];
-  aggregateRepositories?: boolean;
-  securityAlertSource?: 'code-scanning' | 'secret-scanning' | 'dependabot' | 'security-alerts';
-  securityAlertSeverity?: string[];
-  codeScanningFilters?: SpaceCodeScanningFilters;
-  contributionSettings?: SpaceContributionSettings;
-  activityFilters?: SpaceActivityFilters;
-  chartType?: 'line' | 'bar' | 'spark' | 'stacked';
-  workflowRunFilters?: Record<string, unknown>;
+  content?: SpaceWidgetContent;
 }
 
 export interface SpaceCustomWidgetSource {
@@ -233,119 +225,15 @@ export interface SpaceListItem {
   metadata?: string;
 }
 
-export interface WidgetChartPoint {
-  label: string;
-  timestamp?: number;
-  value: number;
-  gapBefore?: boolean;
-}
-
-export interface WidgetChartSeries {
-  name: string;
-  points: WidgetChartPoint[];
-}
-
-export interface WidgetAutomationRow {
+export interface WidgetActivityItem {
   id: string;
-  name: string;
-  workflow: string;
-  status: 'enabled' | 'paused' | 'failed' | 'idle';
-  lastRunLabel: string;
-}
-
-export interface WidgetDeploymentRow {
-  id: string;
-  environment: string;
-  status: 'succeeded' | 'failed' | 'running' | 'queued' | 'timed_out' | 'paused';
-  sha: string;
-  actor: string;
-  createdLabel: string;
-  description?: string;
-}
-
-export interface WidgetWorkflowRunRow {
-  id: number;
-  workflow: string;
-  number: number;
+  kind: 'workspace' | 'session';
   title: string;
-  status: 'queued' | 'in_progress' | 'completed' | 'waiting' | 'requested' | 'pending';
-  conclusion?: 'success' | 'failure' | 'cancelled' | 'skipped' | 'action_required' | 'neutral' | 'stale' | 'startup_failure' | 'timed_out';
-  event: string;
-  branch: string;
-  actor: string;
-  createdLabel: string;
-}
-
-export interface WidgetMergeQueueEntry {
-  id: string;
-  number: number;
-  title: string;
-  author: string;
-  state: 'QUEUED' | 'MERGEABLE' | 'UNMERGEABLE' | 'LOCKED';
-  estimatedLabel?: string;
-  repoFullName: string;
-}
-
-export interface WidgetSecurityAlert {
-  id: string;
-  kind: 'code-scanning' | 'secret-scanning' | 'dependabot';
-  severity: 'critical' | 'high' | 'medium' | 'low' | 'note' | 'error' | 'warning';
-  state: 'open' | 'dismissed' | 'fixed';
-  title: string;
-  repository: string;
-  location?: string;
-  number?: number;
-}
-
-export interface WidgetTrendingRepository {
-  owner: string;
-  name: string;
-  description: string;
-  language?: string;
-  stars: string;
-  forks: string;
-  periodStars?: string;
-  url?: string;
-}
-
-export interface WidgetTrendingDeveloper {
-  username: string;
-  name?: string;
-  popularRepository?: string;
-  popularRepositoryUrl?: string;
-  url?: string;
-}
-
-export interface WidgetTimelineItem {
-  key: string;
-  kind: 'release' | 'commit' | 'pr';
-  title: string;
-  reference?: string;
-  tagName?: string;
-  isPrerelease?: boolean;
-  author?: string;
-  createdLabel?: string;
-  repoFullName: string;
-}
-
-export interface WidgetContributionDay {
-  date: string;
-  count: number;
-  level: 0 | 1 | 2 | 3 | 4;
-}
-
-export interface WidgetContributionWeek {
-  days: WidgetContributionDay[];
-}
-
-export interface WidgetContributionCalendar {
-  totalContributions: number;
-  weeks: WidgetContributionWeek[];
-}
-
-export interface WidgetContributionRepository {
-  nameWithOwner: string;
-  count: number;
+  subtitle?: string;
+  status?: string;
+  updatedAt: string;
+  updatedLabel?: string;
+  url: string;
 }
 
 export interface WidgetCustomBlockResult {
@@ -355,29 +243,11 @@ export interface WidgetCustomBlockResult {
   title?: string;
   message?: string;
   items?: SpaceListItem[];
-  series?: WidgetChartSeries[];
-  xLabels?: string[];
-  unit?: string;
-  total?: number;
 }
 
 export type WidgetDataset =
-  | { type: 'records'; items: SpaceListItem[]; totalCount?: number; query?: string }
-  | { type: 'chart'; title?: string; series: WidgetChartSeries[]; xLabels?: string[]; unit?: string }
-  | { type: 'automations'; tasks: WidgetAutomationRow[] }
-  | { type: 'deployments'; deployments: WidgetDeploymentRow[] }
-  | { type: 'actions'; runs: WidgetWorkflowRunRow[] }
-  | { type: 'merge-queue'; entries: WidgetMergeQueueEntry[]; configured: boolean }
-  | { type: 'security-alerts'; alerts: WidgetSecurityAlert[] }
-  | { type: 'trending'; repositories: WidgetTrendingRepository[]; developers: WidgetTrendingDeveloper[] }
-  | { type: 'visual-timeline'; items: WidgetTimelineItem[] }
-  | {
-      type: 'contributions';
-      login: string;
-      calendar: WidgetContributionCalendar;
-      repositories: WidgetContributionRepository[];
-      restricted?: number;
-    }
+  | { type: 'records'; items: SpaceListItem[]; totalCount?: number; query?: string; signedIn?: boolean; error?: string }
+  | { type: 'activity'; items: WidgetActivityItem[] }
   | { type: 'custom'; blocks: WidgetCustomBlockResult[] };
 
 export type SpaceWidgetDatasets = Record<string, WidgetDataset>;
@@ -437,8 +307,8 @@ export interface SpacesSaveResponse {
 
 export const DEFAULT_COLUMN_WIDTH = 1;
 export const DEFAULT_SPACE_LAYOUT: SpaceLayout = {
-  columns: [[], [], []],
-  columnWidths: [DEFAULT_COLUMN_WIDTH, DEFAULT_COLUMN_WIDTH, DEFAULT_COLUMN_WIDTH],
+  columns: [[]],
+  columnWidths: [DEFAULT_COLUMN_WIDTH],
   sizes: {},
   weights: {},
 };
@@ -448,6 +318,7 @@ export const RECORD_WIDGET_TEMPLATES: readonly SpaceCatalogEntry[] = [
     id: 'section-pulls-authored',
     family: 'record',
     title: 'Pulls created',
+    description: 'Open pull requests you authored.',
     itemType: 'pr',
     defaultView: { name: 'Pulls created', query: 'state:open author:@me', collapsed: false, scope: { kind: 'global', itemType: 'pr' } },
   },
@@ -455,6 +326,7 @@ export const RECORD_WIDGET_TEMPLATES: readonly SpaceCatalogEntry[] = [
     id: 'pulls-mentioning',
     family: 'record',
     title: 'Pulls mentioned',
+    description: 'Pull requests that mention you.',
     itemType: 'pr',
     defaultView: { name: 'Pulls mentioned', query: 'state:open mentions:@me', collapsed: false, scope: { kind: 'global', itemType: 'pr' } },
   },
@@ -462,6 +334,7 @@ export const RECORD_WIDGET_TEMPLATES: readonly SpaceCatalogEntry[] = [
     id: 'section-issues-assigned',
     family: 'record',
     title: 'Issues assigned',
+    description: 'Open issues assigned to you.',
     itemType: 'issue',
     defaultView: { name: 'Issues assigned', query: 'state:open assignee:@me', collapsed: false, scope: { kind: 'global', itemType: 'issue' } },
   },
@@ -469,6 +342,7 @@ export const RECORD_WIDGET_TEMPLATES: readonly SpaceCatalogEntry[] = [
     id: 'section-issues-mentioning',
     family: 'record',
     title: 'Issues mentioned',
+    description: 'Issues that mention you.',
     itemType: 'issue',
     defaultView: { name: 'Issues mentioned', query: 'state:open mentions:@me', collapsed: false, scope: { kind: 'global', itemType: 'issue' } },
   },
@@ -476,10 +350,75 @@ export const RECORD_WIDGET_TEMPLATES: readonly SpaceCatalogEntry[] = [
     id: 'section-pulls-review-requests',
     family: 'record',
     title: 'Requested reviews',
+    description: 'Pull requests waiting for your review.',
     itemType: 'pr',
     defaultView: { name: 'Requested reviews', query: 'state:open review-requested:@me', collapsed: false, scope: { kind: 'global', itemType: 'pr' } },
   },
 ];
+
+function isValidHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function createDefaultWidgetContent(kind: BuiltinWidgetKind): SpaceWidgetContent | undefined {
+  switch (kind) {
+    case 'notes':
+      return { text: '' };
+    case 'todo':
+      return { items: [] };
+    case 'clock':
+      return { timezone: '', format: '24h' };
+    case 'quick-links':
+      return { links: [] };
+    default:
+      return undefined;
+  }
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+export function normalizeWidgetContent(kind: BuiltinWidgetKind, raw: unknown): SpaceWidgetContent | undefined {
+  if (!isLocalWidgetKind(kind)) return undefined;
+  const record = asRecord(raw);
+  if (kind === 'notes') {
+    const text = typeof record.text === 'string' ? record.text.slice(0, MAX_NOTE_LENGTH) : '';
+    return { text };
+  }
+  if (kind === 'todo') {
+    const rawItems = Array.isArray(record.items) ? record.items : [];
+    const items: SpaceTodoItem[] = [];
+    rawItems.slice(0, MAX_TODO_ITEMS).forEach((entry, index) => {
+      const item = asRecord(entry);
+      const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim().slice(0, 80) : `todo-${index + 1}`;
+      const text = typeof item.text === 'string' ? item.text.slice(0, MAX_TODO_TEXT_LENGTH) : '';
+      items.push({ id, text, done: item.done === true });
+    });
+    return { items };
+  }
+  if (kind === 'clock') {
+    const timezone = typeof record.timezone === 'string' ? record.timezone.trim().slice(0, 64) : '';
+    const format = record.format === '12h' ? '12h' : '24h';
+    return { timezone, format };
+  }
+  const rawLinks = Array.isArray(record.links) ? record.links : [];
+  const links: SpaceQuickLink[] = [];
+  rawLinks.slice(0, MAX_QUICK_LINKS).forEach((entry, index) => {
+    const link = asRecord(entry);
+    const url = typeof link.url === 'string' ? link.url.trim() : '';
+    if (!isValidHttpUrl(url)) return;
+    const id = typeof link.id === 'string' && link.id.trim() ? link.id.trim().slice(0, 80) : `link-${index + 1}`;
+    const titleRaw = typeof link.title === 'string' ? link.title.trim().slice(0, MAX_LINK_TITLE_LENGTH) : '';
+    links.push({ id, title: titleRaw || url, url });
+  });
+  return { links };
+}
 
 export function normalizeWidgetSize(size?: Partial<SpaceWidgetSize>): SpaceWidgetSize {
   const rows = Number.isFinite(size?.rows) ? Math.trunc(size!.rows!) : DEFAULT_WIDGET_ROWS;
@@ -500,12 +439,14 @@ export function createRecordWidget(entry: SpaceCatalogEntry, id = entry.id): Spa
 
 export function createBuiltinWidget(entry: SpaceCatalogEntry, id: string): SpaceBuiltinWidget | null {
   if (entry.family !== 'builtin' || !entry.widgetKind) return null;
+  const content = normalizeWidgetContent(entry.widgetKind, createDefaultWidgetContent(entry.widgetKind) ?? {});
   return {
     type: 'builtin',
     id,
     kind: entry.widgetKind,
     name: entry.title,
     defaultSize: entry.defaultSize,
+    ...(content ? { content } : {}),
   };
 }
 
@@ -578,27 +519,68 @@ export function compactLayout(layout: SpaceLayout): SpaceLayout {
   };
 }
 
-export function defaultSpaceRecord(id = DEFAULT_SPACE_ID, name = DEFAULT_SPACE_NAME): SpaceRecord {
-  const widgets = RECORD_WIDGET_TEMPLATES.map((entry) => createRecordWidget(entry)).filter(
-    (widget): widget is SpaceRecordWidget => widget !== null,
-  );
-  const layout = createSpaceLayout(widgets, {
-    columns: [
-      ['section-pulls-authored', 'section-pulls-mentioning'],
-      ['section-issues-assigned', 'section-issues-mentioning'],
-      ['section-pulls-review-requests'],
-    ],
-    columnWidths: [DEFAULT_COLUMN_WIDTH, DEFAULT_COLUMN_WIDTH, DEFAULT_COLUMN_WIDTH],
-    sizes: { 'section-pulls-authored': { columns: 1, rows: 3 }, 'section-issues-assigned': { columns: 1, rows: 2 } },
-    weights: { 'section-pulls-authored': 3, 'section-issues-assigned': 2 },
-  });
+export function replaceSpaceWidget(space: SpaceRecord, updated: SpaceWidget): SpaceRecord {
+  return {
+    ...space,
+    widgets: space.widgets.map((widget) => (widget.id === updated.id && updated.type === 'widget' ? updated : widget)),
+    builtinWidgets: space.builtinWidgets.map((widget) => (widget.id === updated.id && updated.type === 'builtin' ? updated : widget)),
+    customWidgets: space.customWidgets.map((widget) => (widget.id === updated.id && updated.type === 'custom' ? updated : widget)),
+  };
+}
+
+export function renameSpaceWidget(space: SpaceRecord, widgetId: string, name: string): SpaceRecord {
+  const widget = findWidget(space, widgetId);
+  if (!widget) return space;
+  if (widget.type === 'widget') {
+    return replaceSpaceWidget(space, { ...widget, view: { ...widget.view, name } });
+  }
+  return replaceSpaceWidget(space, { ...widget, name });
+}
+
+export function removeSpaceWidget(space: SpaceRecord, widgetId: string): SpaceRecord {
+  const widgets = space.widgets.filter((widget) => widget.id !== widgetId);
+  const builtinWidgets = space.builtinWidgets.filter((widget) => widget.id !== widgetId);
+  const customWidgets = space.customWidgets.filter((widget) => widget.id !== widgetId);
+  const layout = createSpaceLayout([...widgets, ...builtinWidgets, ...customWidgets], space.layout);
+  return { ...space, widgets, builtinWidgets, customWidgets, layout };
+}
+
+export function addSpaceWidget(space: SpaceRecord, widget: SpaceWidget): SpaceRecord {
+  const widgets = widget.type === 'widget' ? [...space.widgets, widget] : space.widgets;
+  const builtinWidgets = widget.type === 'builtin' ? [...space.builtinWidgets, widget] : space.builtinWidgets;
+  const customWidgets = widget.type === 'custom' ? [...space.customWidgets, widget] : space.customWidgets;
+  const layout = createSpaceLayout([...widgets, ...builtinWidgets, ...customWidgets], space.layout);
+  return { ...space, widgets, builtinWidgets, customWidgets, layout };
+}
+
+export function cloneWidgetWithId(widget: SpaceWidget, id: string): SpaceWidget {
+  if (widget.type === 'widget') return { ...widget, id, view: { ...widget.view, id } };
+  return { ...widget, id };
+}
+
+export function duplicateSpaceRecord(source: SpaceRecord, id: string, name: string): SpaceRecord {
+  const suffix = id.slice(0, 6);
+  const sourceWidgets: SpaceWidget[] = [...source.widgets, ...source.builtinWidgets, ...source.customWidgets];
+  const idMap = new Map(sourceWidgets.map((widget) => [widget.id, `${widget.id}-${suffix}`]));
+  const remap = (widget: SpaceWidget): SpaceWidget => cloneWidgetWithId(widget, idMap.get(widget.id) ?? `${widget.id}-${suffix}`);
+  const widgets = source.widgets.map((widget) => remap(widget)) as SpaceRecord['widgets'];
+  const builtinWidgets = source.builtinWidgets.map((widget) => remap(widget)) as SpaceRecord['builtinWidgets'];
+  const customWidgets = source.customWidgets.map((widget) => remap(widget)) as SpaceRecord['customWidgets'];
+  const columns = source.layout.columns.map((column) => column.map((entry) => idMap.get(entry) ?? entry));
+  const sizes = Object.fromEntries(Object.entries(source.layout.sizes).map(([key, value]) => [idMap.get(key) ?? key, value]));
+  const weights = Object.fromEntries(Object.entries(source.layout.weights).map(([key, value]) => [idMap.get(key) ?? key, value]));
   return {
     id,
     name,
     widgets,
-    builtinWidgets: [],
-    customWidgets: [],
-    layout,
+    builtinWidgets,
+    customWidgets,
+    layout: createSpaceLayout([...widgets, ...builtinWidgets, ...customWidgets], {
+      columns,
+      columnWidths: [...source.layout.columnWidths],
+      sizes,
+      weights,
+    }),
   };
 }
 
@@ -607,8 +589,9 @@ export function widgetCatalog(): SpaceWidgetCatalog {
     id: `builtin-${kind}`,
     family: 'builtin',
     title: BUILTIN_WIDGET_LABELS[kind],
+    description: BUILTIN_WIDGET_DESCRIPTIONS[kind],
     widgetKind: kind,
-    defaultSize: { columns: 1, rows: kind === 'contributions' || kind === 'visual-timeline' ? 4 : 3 },
+    defaultSize: { columns: 1, rows: kind === 'notes' || kind === 'todo' ? 4 : 3 },
   }));
   return {
     entries: [...RECORD_WIDGET_TEMPLATES, ...builtinEntries],

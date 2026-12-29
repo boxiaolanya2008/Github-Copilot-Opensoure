@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { GHOST_ICON_BUTTON_CLASS, SIDEBAR_FOOTER_USER_ROW_CLASS } from './classes';
-import { MessageCircleHeartIcon, SettingsIcon } from './icons';
+import { MessageCircleHeartIcon, SettingsIcon, UserRoundIcon } from './icons';
 import type { SidebarUser } from './useSidebarData';
 
 export interface SidebarFooterProps {
@@ -12,7 +12,13 @@ const AVATAR_STYLE = { '--avatar-size': '20px', fontSize: 9 } as CSSProperties;
 
 export function SidebarFooter({ user }: SidebarFooterProps) {
   const navigate = useNavigate();
-  const userName = user.name;
+  const signedIn = user.signedIn;
+  const displayName = signedIn ? user.name || user.login || 'GitHub account' : 'Sign in';
+  const initial = (user.name || user.login || 'G').slice(0, 1).toUpperCase();
+
+  const openAccount = () => {
+    navigate(signedIn ? '/settings' : '/onboarding');
+  };
 
   return (
     <nav
@@ -27,11 +33,12 @@ export function SidebarFooter({ user }: SidebarFooterProps) {
           <button
             type="button"
             className={SIDEBAR_FOOTER_USER_ROW_CLASS}
-            aria-label={`${userName}, open user menu`}
+            aria-label={signedIn ? `${displayName}, open account settings` : 'Sign in to GitHub'}
             tabIndex={0}
-            aria-haspopup="menu"
-            aria-expanded={false}
-            onClick={() => navigate('/settings')}
+            aria-haspopup={signedIn ? undefined : 'dialog'}
+            aria-expanded={signedIn ? undefined : false}
+            data-signed-in={signedIn}
+            onClick={openAccount}
           >
             <span className="relative flex shrink-0 items-center">
               <span
@@ -39,14 +46,18 @@ export function SidebarFooter({ user }: SidebarFooterProps) {
                 data-component="Avatar"
                 style={AVATAR_STYLE}
               >
-                {user.avatarUrl ? (
-                  <img className="object-cover" alt="" width={20} height={20} src={user.avatarUrl} />
+                {signedIn ? (
+                  user.avatarUrl ? (
+                    <img className="object-cover" alt="" width={20} height={20} src={user.avatarUrl} />
+                  ) : (
+                    <span aria-hidden="true">{initial}</span>
+                  )
                 ) : (
-                  <span aria-hidden="true">{(userName || 'G').slice(0, 1).toUpperCase()}</span>
+                  <UserRoundIcon size={14} className="text-muted" />
                 )}
               </span>
             </span>
-            <span className="min-w-0 flex-1 truncate">{userName}</span>
+            <span className="min-w-0 flex-1 truncate">{displayName}</span>
           </button>
         </div>
         <div className="flex shrink-0 items-center">

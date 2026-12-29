@@ -1,102 +1,119 @@
 # 11 — 工作区（Workspaces）
 
-工作区（会话）视图、右侧面板标签壳、Changes/Files/PR 标签内容、悬停预览与会话列表。
-视觉与文案逐字来自 `WorkspaceView-*`、`WorkspaceViewHost-*`、`WorkspaceRightDrawer-*`、`WorkspaceDiffViewMenu-*`、
-`WorkspaceHoverPreviewCard-*`、`WorkspacePrOverviewContent-*`、`WorkspaceAgentConversationTab-*`、`RecentWorkspacesView-*` 分块与原版 CSS。
+工作区从一个真实本地目录（Git 仓库或普通文件夹）建立，记录保存在 SQLite `records` 集合 `workspaces`。
+所有文件、变更、分支、提交操作都直接作用于磁盘与 `git` CLI；没有任何演示工作区，首次启动列表为空。
+未打开任何目录时页面显示真实空态并提供「Open folder / Open GitHub repo」入口。
 
 ## 文件
 
 | 文件 | 职责 |
 |---|---|
-| `shared/src/domain/workspaces.ts` | 类型（`WorkspaceSummary`、`WorkspaceTab`、`WorkspaceChangesSnapshot` 等）、`WORKSPACE_COMMANDS`、`WORKSPACE_EVENTS`、`WORKSPACE_ADD_TO_PANEL_ITEMS`、`WORKSPACE_TAB_LABELS`、共享标签与工具函数 |
-| `backend/src/commands/workspaces.ts` | SQLite `records` 集合 `workspaces` 的真实读写、种子数据、全部工作区命令与广播 |
-| `frontend/src/stores/workspaceStore.ts` | `createStore/useStore` 状态层：工作区映射与顺序、每个工作区的右侧面板标签、抽屉开关、分割比例、changes/文件/磁盘用量缓存、事件订阅 |
-| `frontend/src/features/workspaces/WorkspaceView.tsx` | 主视图：头部、分支工具栏、`workspace-split-grid`、左栏对话槽位、右栏面板、归档横幅、会话菜单、PR 抽屉 |
-| `frontend/src/features/workspaces/WorkspaceHeader.tsx` | 原版 `workspace-header`（标题触发、PR 徽章、头部动作） |
-| `frontend/src/features/workspaces/WorkspaceRightPanel.tsx` | 原版右侧面板标签壳（`Workspace tabs`、`tab-shell-*`、`Add to panel`）与标签内容路由 |
-| `frontend/src/features/workspaces/WorkspacePanelAddMenu.tsx` | 原版 `Add to panel` 菜单（Built-in 搜索、`Add to panel…`、`Discover more`） |
-| `frontend/src/features/workspaces/WorkspaceChangesPane.tsx` | Changes 标签：范围切换、基准分支编辑、文件列表与 diff 占位 |
-| `frontend/src/features/workspaces/WorkspaceDiffViewMenu.tsx` | 变更文件 tree/flat 列表与过滤输入（`Filter files...`） |
-| `frontend/src/features/workspaces/WorkspaceFilesPane.tsx` | Files 标签：Repository/Artifacts 切换与会话文件树 |
-| `frontend/src/features/workspaces/WorkspacePrOverviewContent.tsx` | PR 标签/抽屉内容（PR 概览、检查、变更统计） |
-| `frontend/src/features/workspaces/WorkspaceHoverPreviewCard.tsx` | 会话悬停预览卡（`Resume session`、`Agent state:` 等） |
-| `frontend/src/features/workspaces/WorkspaceRightDrawer.tsx` | 右侧抽屉（Dialog `position="right"`、`width="xlarge"`、`padding="none"`） |
-| `frontend/src/features/workspaces/WorkspaceAgentConversationTab.tsx` | 嵌入视图的 `Chat` / `Changes` / `PR #n` 切换（`Agent views`） |
-| `frontend/src/features/workspaces/WorkspaceIcon.tsx` | 16px 内联图标（与 ICON 组件同形） |
-| `frontend/src/pages/WorkspacesPage.tsx` | `/workspaces` 列表页（RecentWorkspacesView 表格式列表、搜索、生命周期筛选、磁盘用量、归档/恢复/删除） |
+| `shared/src/domain/workspaces.ts` | 类型（`WorkspaceSummary`（含 `path`/`isGit`/`remoteUrl`/`lastOpenedAt`）、`WorkspaceChangesSnapshot`、`WorkspacePickDirectoryResult`、`WorkspaceReadFileResult` 等）、`WORKSPACE_COMMANDS`（`workspaces.*` 新命令 + 兼容旧 snake_case 名）、`WORKSPACE_EVENTS`、标签与工具函数 |
+| `shared/src/domain/files.ts` | `FILE_COMMANDS`（`list_dir`/`read_file`/`write_file`/`delete_file`/`rename_file`/`search_files`）及 `LocalDirEntry`/`LocalFileContent`/`LocalFileSearchMatch`；语言检测与路径工具 |
+| `backend/src/workspace/fs.ts` | 路径沙箱 `resolveInside(root, rel)`（拒绝绝对路径、`..` 越界、符号链接逃逸 → `path_outside_workspace`）、目录列举、文本读写、删除、mkdir、rename、递归搜索、目录大小遍历、目录选择器 `pickDirectory` |
+| `backend/src/workspace/git.ts` | `git` CLI（`execFile`，无 shell）：仓库检测、当前分支、remote、porcelain `status -z` + `--numstat -z`、未跟踪文件 diff 合成、`git diff`、分支列举/切换/创建/重命名、提交、丢弃、带 token 的 `git clone`（token 通过 `GIT_CONFIG_*` 环境变量传递）、`owner/name` 解析 |
+| `backend/src/commands/workspaces.ts` | 工作区全部命令（真实目录/git 操作），`registry.has` 守卫防重名 |
+| `backend/src/commands/files.ts` | files-viewer 通用本地文件命令（`workspaceId` + 相对 `path`，越界拒绝） |
+| `frontend/src/stores/workspaceStore.ts` | 状态层：工作区映射/顺序、当前工作区、每工作区标签与布局持久化（`save_workspace_layout`/`get_workspace_layout`）、changes/isGit 缓存、全部命令封装（open/pickDirectory/文件读写/git）与事件订阅 |
+| `frontend/src/features/workspaces/WorkspaceView.tsx` | `/workspaces/:id` 主视图：`WorkspaceHeader`、标签栏（Files / Changes / Terminal / PR）、分支下拉（切换/创建分支）、路径、操作菜单（Rename/Refresh/Archive/Restore/Remove from list）、右侧详情抽屉与 PR 抽屉 |
+| `frontend/src/features/workspaces/WorkspaceHeader.tsx` | 标题（重命名）、PR 徽章、打开 changes/terminal、切换详情抽屉 |
+| `frontend/src/features/workspaces/WorkspaceFilesPane.tsx` | Files 标签：真实目录树（`workspaces.list_files`）、面包屑/Up、过滤、递归搜索（`workspaces.search_files`）、新建文件/文件夹、删除文件、`CodeFileViewer` 读取/编辑/保存（`workspaces.read_file`/`write_file`） |
+| `frontend/src/features/workspaces/WorkspaceChangesPane.tsx` | Changes 标签：真实 `git status` 变更列表、基准分支、逐文件 unified diff（`workspaces.file_diff`）、提交框（`workspaces.commit`）、单文件丢弃（`workspaces.discard_file`）；非 git 目录显示说明 |
+| `frontend/src/features/workspaces/WorkspaceDiffViewMenu.tsx` | 变更文件 tree/flat 列表与过滤输入 |
+| `frontend/src/features/workspaces/WorkspaceOpenDialogs.tsx` | `OpenFolderDialog`（路径输入 + `workspaces.pickDirectory` 目录浏览，Windows 盘符根）与 `OpenGithubRepoDialog`（`owner/name` + 可选分支，克隆到 `~/.copilot-rebuild/workspaces/<owner>__<repo>`） |
+| `frontend/src/features/workspaces/WorkspacePrOverviewContent.tsx` | PR 标签/抽屉内容（当前工作区没有关联 PR 时显示空态） |
+| `frontend/src/features/workspaces/WorkspaceRightDrawer.tsx` | 右侧抽屉（基于 `@/components/ui/Dialog`，`position="right"`） |
+| `frontend/src/features/workspaces/WorkspaceHoverPreviewCard.tsx` / `WorkspaceAgentConversationTab.tsx` | 会话悬停预览卡、嵌入视图切换器（保留导出） |
+| `frontend/src/features/workspaces/WorkspaceIcon.tsx` | 16px 内联图标 |
+| `frontend/src/pages/WorkspacesPage.tsx` | `/workspaces` 列表页：真实工作区表格（Name/Branch/Git/Status/Folder/Last opened）、搜索、状态筛选、Pin/Archive/Restore/Remove、空态引导与两个打开弹窗 |
 | `frontend/src/pages/WorkspaceDetailPage.tsx` | `/workspaces/:workspaceId`，渲染 `WorkspaceView` |
 
-## 后端命令（snake_case，原版命令名）
+## 后端命令
 
-响应形状为 JSON 对象，成功走 `{ request_id, data }`，失败走 `{ error, error_code, data: null }`。
+新命令使用 `workspaces.*` 命名，同时注册旧 snake_case 名作为兼容别名（相同处理器，`registry.has` 守卫）。
 
-| 命令 | 参数 | data |
+| 命令 | 参数 | data / 说明 |
 |---|---|---|
-| `list_workspaces` | `include_archived?` | `{ workspaces: WorkspaceSummary[] }` |
-| `list_workspaces_and_chats` | `include_archived?` | `{ workspaces, chats: [] }` |
-| `list_managed_workspaces` | — | `{ workspaces }` |
-| `get_workspace` | `workspace_id` | `{ workspace, session: null }` |
-| `create_workspace` | `name?`、`repository_id?`、`workspace_type?`、`base_branch?`、`parent_workspace_id?`、`existing_workspace_id?` | `{ workspace }`，广播 `workspace_created`、`workspace_changed` |
-| `delete_workspace` | `workspace_id`、`force_remote_delete?` | `{ workspace_id, deleted: true, name }`，广播 `workspace_deleted` |
-| `archive_workspace` | `workspace_id`、`delete_worktree?` | `{ workspace_id, workspace }`，广播 `workspace_archived`、`workspace_changed` |
-| `restore_workspace` | `workspace_id` | `{ workspace_id, workspace }`，广播 `workspace_changed` |
-| `rename_workspace` | `workspace_id`、`name` | `{ workspace_id, workspace }`，广播 `workspace_changed` |
-| `rename_workspace_branch` | `workspace_id`、`name` | `{ workspace_id, branch, workspace }`，校验 40 字符内 `[A-Za-z0-9._/-]` |
-| `set_workspace_comparison_base` | `workspace_id`、`base_branch` | `{ workspace_id, base_branch, workspace }` |
-| `set_workspace_pinned` | `workspace_id`、`pinned` | `{ workspace_id, pinned }` |
-| `retry_workspace_init` | `workspace_id` | 仅初始化失败可重试；广播 `workspace_ready`、`workspace_changed` |
-| `run_workspace_setup` | `workspace_id` | `{ workspace_id, output: '' }` |
-| `get_workspace_changes` | `workspace_id` | `{ changes: WorkspaceChangesSnapshot }` |
-| `get_workspace_disk_usage` | `workspace_ids: string[]` | `{ usage: WorkspaceDiskUsage[] }` |
-| `list_workspace_file_paths` | `workspace_id` | `{ paths: string[], directories: string[] }` |
-| `list_workspace_directory` | `workspace_id`、`path?` | `{ path, entries: WorkspaceFileEntry[] }` |
-| `create_workspace_file` | `workspace_id`、`path` | `{ workspace_id, path }`，同步 changes 与目录 |
-| `create_workspace_directory` | `workspace_id`、`path` | `{ workspace_id, path }` |
-| `discard_workspace_file_changes` | `workspace_id`、`paths?` | `{ workspace_id, discarded }` |
-| `subscribe_workspace_changes` / `unsubscribe_workspace_changes` | `workspace_id` | `{ workspace_id, subscribed }` |
+| `workspaces.open`（别名 `open_workspace`、`create_workspace`） | `{ path, name? }` 或 `{ repoFullName, branch? }` | 本地路径必须是已存在目录，记录 `{ id, name, path, isGit, branch, baseBranch, remoteUrl, repositoryFullName, lastOpenedAt, createdAt, ... }`；同一路径重新打开复用原 id 并取消归档。仓库模式用 active 账号 token `git clone` 到 `~/.copilot-rebuild/workspaces/<owner>__<repo>`。广播 `workspace_created`/`workspace_changed`。 |
+| `workspaces.list`（`list_workspaces`、`list_workspaces_and_chats`、`list_managed_workspaces`） | `include_archived?` | `{ workspaces }`，按 pinned、lastOpenedAt 排序；仅返回带真实 `path` 的记录 |
+| `workspaces.get`（`get_workspace`） | `id`/`workspace_id` | `{ workspace, session: null }` |
+| `workspaces.close` | `id` | 移除记录（不删目录），广播 `workspace_deleted`；`{ workspace_id, closed: true }` |
+| `workspaces.delete`（`delete_workspace`） | `id` | 仅移除记录，不删除磁盘目录；广播 `workspace_deleted` |
+| `workspaces.archive` / `archive_workspace` / `restore_workspace` | `id`, `archived?` | 设置/清除 `archivedAt`，广播 `workspace_archived` + `workspace_changed` |
+| `workspaces.pickDirectory`（`pick_workspace_directory`） | `path?` | `{ path, parent, roots, directories: [{ name, path }] }`；无 `path` 时返回用户主目录与盘符/根列表 |
+| `workspaces.list_files`（`list_workspace_files`、`list_workspace_directory`） | `id`, `path?` | `{ path, entries: [{ name, path, kind, size? }] }`，跳过 `.git`、`node_modules` |
+| `workspaces.read_file`（`read_workspace_file`、`read_workspace_text_file`） | `id`, `path` | `{ path, content, size, binary, truncated, language }`；二进制返回 `binary:true`；>2MB 截断；越界 → `path_outside_workspace` |
+| `workspaces.write_file`（`write_workspace_file`、`write_workspace_text_file`、`create_workspace_file`） | `id`, `path`, `content` | 自动创建父目录，`{ path, size }` |
+| `workspaces.delete_file`（`delete_workspace_file`） | `id`, `path` | 文件或目录（递归）删除，`{ path, kind, deleted: true }` |
+| `workspaces.mkdir`（`create_workspace_directory`） | `id`, `path` | `{ path, created: true }` |
+| `workspaces.search_files`（`search_workspace_files`） | `id`, `query`, `maxResults?` | `{ query, matches: [{ path, name, kind }] }`，跳过构建产物目录与 `.git`/`node_modules` |
+| `workspaces.get_changes`（`get_workspace_changes`） | `id` | `{ changes: WorkspaceChangesSnapshot, isGit }`：真实 `git status --porcelain=v1 -z` + `--numstat`，untracked 计行数；非 git 目录返回空变更 + `isGit:false` |
+| `workspaces.file_diff` | `id`, `path`, `status?` | `{ path, diff }`，untracked 合成 unified diff，否则 `git diff HEAD -- path` |
+| `workspaces.list_branches` | `id` | `{ branches: [{ name, current }], current }` |
+| `workspaces.checkout_branch` | `id`, `branch` | `git checkout <branch>`，更新记录 branch，广播 `workspace_changed` |
+| `workspaces.create_branch` | `id`, `name` | `git checkout -b <name>`，更新记录 branch，广播 `workspace_changed` |
+| `workspaces.commit`（`commit_workspace_files`） | `id`, `message`, `paths?` | 带 `paths` 时 `git add -- <paths>`，否则 `git add -A`；`git commit -m`；返回 `{ hash, message, output }`；无变更 → `nothing_to_commit` |
+| `workspaces.discard_file`（`discard_workspace_file_changes` 批量） | `id`, `path` | untracked 删除文件；已跟踪 `git checkout HEAD -- <path>` |
+| `save_workspace_layout` / `get_workspace_layout` | `workspace_id`, `layout` | 保存/读取每工作区标签布局（tabs、activeTabId、splitRatio、isRightPanelOpen）到记录 |
+| `rename_workspace` / `rename_workspace_branch` / `set_workspace_comparison_base` / `set_workspace_pinned` | 旧参数 | 重命名记录名、真实 `git branch -m`、更新 baseBranch、置顶 |
+| `retry_workspace_init` / `run_workspace_setup` / `get_workspace_disk_usage` / `list_workspace_file_paths` / `subscribe_workspace_changes` / `unsubscribe_workspace_changes` | 旧参数 | 重新探测目录与 git 元数据、空输出、真实目录字节数、递归文件路径、订阅占位 |
 
-事件：`workspace_created` / `workspace_changed` 携带 `{ workspace }`；`workspace_deleted` / `workspace_archived` / `workspace_ready` 携带 `{ workspace_id }`。
+### 通用本地文件命令（`backend/src/commands/files.ts`）
+
+| 命令 | 参数 | 说明 |
+|---|---|---|
+| `list_dir` | `workspaceId`, `path?` | `{ path, entries }` |
+| `read_file` | `workspaceId`, `path` | `LocalFileContent` |
+| `write_file` | `workspaceId`, `path`, `content` | `{ path, size }` |
+| `delete_file` | `workspaceId`, `path` | `{ path, kind, deleted: true }` |
+| `rename_file` | `workspaceId`, `path`, `newPath` | `{ path, oldPath, newPath }` |
+| `search_files` | `workspaceId`, `query`, `maxResults?` | `{ query, matches }` |
+
+参数 `workspaceId` 亦可写作 `workspace_id` 或 `id`；所有路径相对工作区根目录，越界一律 `path_outside_workspace`。
+
+### 事件
+
+`workspace_created` / `workspace_changed` 携带 `{ workspace }`；`workspace_deleted` / `workspace_archived` / `workspace_ready` 携带 `{ workspace_id }`。
 `workspaceStore.applyWorkspaceEvent` 与 `subscribeWorkspaceEvents()` 消费这些事件。
 
 ### SQLite 存储
 
-表 `records`，集合 `workspaces`，`id` 为工作区 id，`data` 为 `WorkspaceSummary` JSON 加内部字段
-（`changes`、`filePaths`、`directories`、`diskUsage`，对外响应时剥离）。首次加载时若集合为空则写入 4 条种子工作区：
-`ws-1t-code-overview`（worktree，2 个变更文件，pinned）、`ws-1t-code-tabs`（worktree，open PR #42）、
-`ws-chinese-ghapp`（folder）、`ws-update-dependencies`（branch，archived，merged PR #31）。
-所有写命令直接 `INSERT ... ON CONFLICT(collection,id) DO UPDATE` / `DELETE` 操作 `records`。
+表 `records`，集合 `workspaces`，`id` 为工作区 id，`data` 为：
+
+```
+{ id, name, path, isGit, branch, baseBranch, remoteUrl, repositoryFullName,
+  lastOpenedAt, createdAt, updatedAt, archivedAt, pinned, layout }
+```
+
+不写入任何种子工作区；缺少 `path` 的旧记录在列表中被忽略。
 
 ## 前端状态
 
 `workspaceStore` 字段：`workspacesById`、`workspaceOrder`、`activeWorkspaceId`、`hasLoaded`、`isLoading`、`error`、
-`tabsByWorkspace`、`activeTabByWorkspace`、`isRightPanelOpen`（默认 true）、`splitRatio`（默认 0.38，
-范围 0.2–0.75）、`changesByWorkspace`、`filePathsByWorkspace`、`directoriesByWorkspace`、`diskUsageByWorkspace`、
-`hoverPreviewWorkspaceId`、`searchQuery`、`lifecycleFilter`（`all | active | archived`）、`agentViewByWorkspace`。
-
-每个工作区默认右侧标签：`Changes`、`Terminal`、[有 PR 时 `PR`]、`Files`；`Changes`/`Terminal`/`PR` 固定不可关，
-其余标签可通过关闭按钮移除；`Add to panel` 可追加 `Overview`/`Library`/`Automations`/`Browser`/`Cloud Computer`/
-`Side chat`/`Gists`/`Plan`/`My work`/`Insights` 等原版内建项。`Terminal` 标签接入 `@/features/terminal` 的 `TerminalPane`。
+`tabsByWorkspace`、`activeTabByWorkspace`、`isRightPanelOpen`、`splitRatio`、`changesByWorkspace`、`isGitByWorkspace`、
+`hoverPreviewWorkspaceId`、`searchQuery`、`lifecycleFilter`、`agentViewByWorkspace`。
+每个工作区默认标签：`Files`、`Changes`、`Terminal`（有 PR 时 `PR`）；`openTab`/`setActiveTab` 后调用 `save_workspace_layout` 持久化布局。
 
 ## 路由
 
-- `/workspaces` → `WorkspacesPage`（默认导出）：`Sessions` 标题、`New` 入口、`Search sessions` 搜索框、`Status` 筛选、
-  表头 `Name / Repository / Branch / Status / Pinned / Environment / Path / Files (Disk) / Chat (Disk)`，行内打开、固定、归档、恢复、删除。
-- `/workspaces/:workspaceId` → `WorkspaceDetailPage`（默认导出）：渲染 `WorkspaceView`，按 `workspaceId` 加载并订阅事件。
+- `/workspaces` → `WorkspacesPage`：真实列表、`Open folder` / `Open GitHub repo` 弹窗、空态引导。
+- `/workspaces/:workspaceId` → `WorkspaceDetailPage`：渲染 `WorkspaceView`（Files/Changes/Terminal/PR 标签 + 右侧详情抽屉）。
 
-## 与原版的差异说明
+## 与其他模块的协作
 
-- 原版左侧对话时间线、composer、diff 渲染分别由 R09/R10/R13 负责；本模块在 `conversation-timeline-column` / Changes 区域内保留原版 class 与文案的占位槽位
-  （`Preparing session…`、`Delegate a task...`、`Restore the session to view this conversation.`、`Initialization failed`、`Open a file`），待对应模块存在后可直接替换内容组件。
-- `WorkspaceRightDrawer` 的 issue status 编辑逻辑依赖 `get_issue_status_options` / `set_issue_status`（属于 workItems 领域），本模块只重建抽屉壳与 PR 概览内容。
-- 原版 `WorkspaceView` 还包含 Library/Artifacts/Canvas/Plan/Insights/Cloud Computer、内联评审、脚本运行等大型子视图（由其他领域覆盖或在本次重建范围外），本模块保留其标签入口与 `Add to panel` 菜单项。
-- 原版 `create_workspace` 由会话创建流程调用并返回工作区；本后端以 `create_workspace` 独立注册，接受原版 payload 字段并生成确定性结构。
-- 与 R13（`git.ts`）共享 `get_workspace_changes` / `subscribe_workspace_changes` / `unsubscribe_workspace_changes` 三个命令名：本模块注册统一走 `registry.has(type)` 守卫，先加载者生效、后加载者跳过且不再抛错；`workspaceStore.loadWorkspaceChanges` 同时兼容本模块的 `{ changes: WorkspaceChangesSnapshot }` 与 git 域的 `{ changes: GitFileChange[], stats, result: { Ok } }` 两种响应形状。
-- 后端启动时 `seed.ts`（v2/v3）先写入 `workspaces` 集合（3 条 `WorkspaceSummary` 种子），本模块 `seedWorkspaces` 仅在集合为空时补 4 条演示工作区，不会与 seed 重复。
+- `features/viewers/workspaceFiles.ts` 直接调用 `workspaces.read_file` / `write_file` / `list_files` / `pickDirectory` / `open`。
+- `features/rightPanel/rightPanelApi.ts` 调用 `workspaces.list` / `get` / `list_files` / `read_file` / `get_changes` / `file_diff`。
+- `features/workspacePicker/api.ts` 调用 `workspaces.open` 与 `workspaces.pickDirectory`。
+- 终端（`features/terminal`）接收 `workspaceId` 与 `cwd = workspace.path`。
+- 右侧边栏（`features/rightPanel`，见 `docs/subsystems/12-right-panel.md`）：`WorkspaceView` 在主内容 `.workspace-split-grid` 右侧挂载 `<RightPanel workspaceId={workspaceId} />`（Files/Changes/Terminal/Context 标签，宽度可拖拽并持久化），标题栏锚点挂 `<RightPanelToggle tab="changes" testId="workspace-right-panel-toggle" />`。
+
+## 与旧版差异
+
+- 删除了 4 条演示工作区种子（`seedWorkspaces`）、`WorkspaceRightPanel` / `WorkspacePanelAddMenu`（原版标签壳被新的主标签栏 + 详情抽屉取代）。
+- `list_workspace_directory` / `create_workspace_file` / `create_workspace_directory` / `discard_workspace_file_changes` 等旧命令改为真实磁盘/git 操作并保留原名。
+- `backend/src/seed.ts` 仍可能写入 `workspaces` 集合的旧演示记录，列表命令只接受带 `path` 的真实记录，因此不会显示。
 
 ## 验证
 
-- `npx tsc --noEmit -p shared/tsconfig.json`、`-p backend/tsconfig.json`、`-p frontend/tsconfig.json` 中本模块文件零错误。
-- 后端命令通过内存 SQLite 冒烟脚本验证：`list_workspaces`（4 条种子）、`create_workspace`、`rename_workspace`、
-  `rename_workspace_branch`、`set_workspace_comparison_base`、`create_workspace_file`、`get_workspace_changes`、
-  `list_workspace_directory`、`list_workspace_file_paths`、`get_workspace_disk_usage`、`archive_workspace`、
-  `restore_workspace`、`get_workspace`、`delete_workspace` 与事件广播顺序全部通过。
+- `npx tsc --noEmit -p shared/tsconfig.json`、`-p backend/tsconfig.json`（`workspace`/`commands/workspaces`/`commands/files` 零错误）、`-p frontend/tsconfig.json`（本模块文件零错误）。
+- 临时 git 仓库冒烟（`tsx` 脚本，内存 SQLite）：`workspaces.open`、list、list_files、read/write、越界拒绝（相对 `../` 与绝对路径）、mkdir、search_files、get_changes（untracked/modified）、file_diff、commit、discard_file、list/create/checkout branch、pickDirectory、files 命令组（list_dir/read/write/rename/delete/search/越界）、非 git 目录 `isGit:false`、delete/close 只删记录不删目录、archive/restore、layout 存取，全部通过。

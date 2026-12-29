@@ -1,42 +1,13 @@
 import { wsInvoke } from '@/protocol/client';
 import { formatMonthDayRange } from './formatRelativeTime';
 
-export interface ActivityWeek {
-  week: number;
-  days: number[];
-  total: number;
-}
-
 export interface ActivityChartPoint {
   label: string;
   timestamp: number;
   value: number;
 }
 
-const DAY_SECONDS = 86400;
-const WEEKS_SHOWN = 26;
-
-export function buildActivityChartPoints(weeks: ActivityWeek[], nowSeconds: number): ActivityChartPoint[] {
-  return weeks
-    .slice(-WEEKS_SHOWN)
-    .filter((week) => week.week < nowSeconds)
-    .map((week) => {
-      const endDay = Math.min(week.week + (week.days.length - 1) * DAY_SECONDS, nowSeconds - DAY_SECONDS);
-      const label = formatMonthDayRange(week.week * 1000, endDay * 1000);
-      const value =
-        week.week + week.days.length * DAY_SECONDS <= nowSeconds
-          ? week.total
-          : week.days.reduce((sum, count, index) => (week.week + index * DAY_SECONDS < nowSeconds ? sum + count : sum), 0);
-      return { label, timestamp: week.week * 1000, value };
-    });
-}
-
-export type RepositoryActivityState =
-  | { status: 'processing' }
-  | { status: 'error'; error: string }
-  | { status: 'ready'; weeks: ActivityWeek[] };
-
-export type RecentActivityKind = 'commit' | 'issue' | 'pull_request' | 'session' | 'release';
+export type RecentActivityKind = 'commit' | 'issue' | 'pull_request' | 'session' | 'release' | 'workspace' | 'other';
 
 export interface RecentActivityItem {
   id: string;
@@ -44,152 +15,256 @@ export interface RecentActivityItem {
   detail: string;
   kind: RecentActivityKind;
   timestamp: number;
+  actor?: string;
+  repo?: string;
+  url?: string;
+  source?: 'github' | 'local';
+}
+
+export interface RepositorySummarySnapshot {
+  fullName: string;
+  owner: string;
+  repo: string;
+  description: string | null;
+  defaultBranch: string;
+  htmlUrl: string;
+  stars: number;
+  forks: number;
+  watchers: number;
+  openIssues: number;
+  language: string | null;
+}
+
+export interface RepositoryPulseCounts {
+  issuesOpened: number;
+  issuesClosed: number;
+  issuesOpen: number;
+  pullRequestsOpened: number;
+  pullRequestsMerged: number;
+  pullRequestsClosed: number;
+  pullRequestsOpen: number;
 }
 
 export interface RepositoryActivityResult {
-  activity: RepositoryActivityState;
-  source: 'backend' | 'demo';
+  points: ActivityChartPoint[];
+  total: number;
+  period: string;
+  signedIn: boolean;
+  error?: string;
+  reason?: string;
+  partial?: boolean;
+  repository?: RepositorySummarySnapshot;
+  counts?: RepositoryPulseCounts;
 }
 
-export interface RecentActivityResult {
+export interface ActivityFeedResult {
   items: RecentActivityItem[];
-  source: 'backend' | 'demo';
+  signedIn: boolean;
+  error?: string;
+  reason?: string;
+  truncated: boolean;
 }
 
-const WEEK_SECONDS = 7 * 86400;
-const DAYS_PER_WEEK = 7;
+const ACTIVITY_KINDS: readonly RecentActivityKind[] = [
+  'commit',
+  'issue',
+  'pull_request',
+  'session',
+  'release',
+  'workspace',
+  'other',
+];
 
-function weekStartSeconds(nowMs: number): number {
-  const daySeconds = Math.floor(nowMs / 1000 / 86400) * 86400;
-  return daySeconds - ((new Date(daySeconds * 1000).getUTCDay() + 6) % 7) * 86400;
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function demoWeekCount(weekIndex: number): number[] {
-  const seed = (weekIndex * 9301 + 49297) % 233280;
-  const active = (seed % 9) !== 0;
-  if (!active) return new Array<number>(DAYS_PER_WEEK).fill(0);
-  return Array.from({ length: DAYS_PER_WEEK }, (_value, dayIndex) => {
-    const mixed = (seed * (dayIndex + 3) + weekIndex * 17 + dayIndex * 41) % 100;
-    if (mixed < 35) return 0;
-    if (mixed < 68) return 1 + (mixed % 3);
-    if (mixed < 90) return 3 + (mixed % 5);
-    return 8 + (mixed % 9);
-  });
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
 }
 
-export function demoActivityWeeks(nowMs: number = Date.now()): ActivityWeek[] {
-  const currentWeek = weekStartSeconds(nowMs);
-  return Array.from({ length: WEEKS_SHOWN }, (_value, index) => {
-    const week = currentWeek - (WEEKS_SHOWN - 1 - index) * WEEK_SECONDS;
-    const days = demoWeekCount(index);
-    return { week, days, total: days.reduce((sum, count) => sum + count, 0) };
-  });
+function asNumber(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value);
+  return undefined;
 }
 
-function normalizeWeeks(raw: unknown): ActivityWeek[] {
-  if (!Array.isArray(raw)) return [];
-  const weeks: ActivityWeek[] = [];
-  for (const entry of raw) {
-    if (!entry || typeof entry !== 'object') continue;
-    const record = entry as Record<string, unknown>;
-    const week = Number(record.week);
-    if (!Number.isFinite(week) || week <= 0) continue;
-    const days = Array.isArray(record.days) ? record.days.map((value) => Math.max(0, Number(value) || 0)) : [];
-    const total = Number.isFinite(Number(record.total)) ? Number(record.total) : days.reduce((sum, count) => sum + count, 0);
-    weeks.push({ week, days, total });
+function errorMessage(error: unknown): string {
+  if (error instanceof Error && error.message.trim().length > 0) return error.message;
+  return typeof error === 'string' && error.trim().length > 0 ? error : 'Request failed.';
+}
+
+function normalizeKind(value: unknown): RecentActivityKind {
+  if (typeof value !== 'string') return 'other';
+  const lower = value.toLowerCase();
+  if (lower === 'pr') return 'pull_request';
+  return (ACTIVITY_KINDS as readonly string[]).includes(lower) ? (lower as RecentActivityKind) : 'other';
+}
+
+function normalizeTimestamp(value: unknown, fallback: number): number {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string') {
+    const parsed = Date.parse(value);
+    if (Number.isFinite(parsed)) return parsed;
   }
-  return weeks.sort((a, b) => a.week - b.week);
+  return fallback;
+}
+
+function formatBucketLabel(startMs: number, endMs: number): string {
+  const end = Number.isFinite(endMs) && endMs > startMs ? endMs - 1 : startMs;
+  return formatMonthDayRange(startMs, Math.max(startMs, end));
+}
+
+export function chartPointsFromBuckets(raw: unknown): ActivityChartPoint[] {
+  if (!Array.isArray(raw)) return [];
+  const points: ActivityChartPoint[] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry)) continue;
+    const startRaw = asString(entry.start);
+    const startMs = startRaw ? Date.parse(startRaw) : NaN;
+    if (!Number.isFinite(startMs)) continue;
+    const endRaw = asString(entry.end);
+    const endMs = endRaw ? Date.parse(endRaw) : startMs;
+    const count = Math.max(0, Math.floor(asNumber(entry.count) ?? 0));
+    points.push({
+      label: formatBucketLabel(startMs, Number.isFinite(endMs) ? endMs : startMs),
+      timestamp: startMs,
+      value: count,
+    });
+  }
+  return points.sort((left, right) => left.timestamp - right.timestamp);
+}
+
+export function parseRepositorySnapshot(raw: unknown): RepositorySummarySnapshot | undefined {
+  if (!isRecord(raw)) return undefined;
+  const fullName = asString(raw.fullName) ?? asString(raw.full_name);
+  if (!fullName) return undefined;
+  const [owner, repo] = fullName.split('/');
+  const description = typeof raw.description === 'string' ? raw.description : null;
+  const language = typeof raw.language === 'string' ? raw.language : null;
+  return {
+    fullName,
+    owner: asString(raw.owner) ?? owner ?? '',
+    repo: asString(raw.repo) ?? repo ?? '',
+    description,
+    defaultBranch: asString(raw.defaultBranch) ?? asString(raw.default_branch) ?? 'main',
+    htmlUrl: asString(raw.htmlUrl) ?? asString(raw.html_url) ?? `https://github.com/${fullName}`,
+    stars: asNumber(raw.stars) ?? 0,
+    forks: asNumber(raw.forks) ?? 0,
+    watchers: asNumber(raw.watchers) ?? 0,
+    openIssues: asNumber(raw.openIssues) ?? asNumber(raw.open_issues) ?? 0,
+    language,
+  };
+}
+
+export function parsePulseCounts(raw: unknown): RepositoryPulseCounts | undefined {
+  if (!isRecord(raw)) return undefined;
+  return {
+    issuesOpened: asNumber(raw.issuesOpened) ?? asNumber(raw.issues_opened) ?? 0,
+    issuesClosed: asNumber(raw.issuesClosed) ?? asNumber(raw.issues_closed) ?? 0,
+    issuesOpen: asNumber(raw.issuesOpen) ?? asNumber(raw.issues_open) ?? 0,
+    pullRequestsOpened: asNumber(raw.pullRequestsOpened) ?? asNumber(raw.pull_requests_opened) ?? 0,
+    pullRequestsMerged: asNumber(raw.pullRequestsMerged) ?? asNumber(raw.pull_requests_merged) ?? 0,
+    pullRequestsClosed: asNumber(raw.pullRequestsClosed) ?? asNumber(raw.pull_requests_closed) ?? 0,
+    pullRequestsOpen: asNumber(raw.pullRequestsOpen) ?? asNumber(raw.pull_requests_open) ?? 0,
+  };
+}
+
+export function parseActivityFeedResponse(raw: unknown): ActivityFeedResult {
+  if (!isRecord(raw)) return { items: [], signedIn: true, truncated: false };
+  const list = Array.isArray(raw.items) ? raw.items : [];
+  const now = Date.now();
+  const items: RecentActivityItem[] = [];
+  for (const [index, entry] of list.entries()) {
+    if (!isRecord(entry)) continue;
+    const title = asString(entry.title);
+    if (!title) continue;
+    const timestamp = normalizeTimestamp(entry.timestamp ?? entry.createdAt ?? entry.created_at, now - index);
+    const sourceRaw = asString(entry.source);
+    const item: RecentActivityItem = {
+      id: asString(entry.id) ?? `activity-${index}-${timestamp}`,
+      title,
+      detail: asString(entry.detail) ?? '',
+      kind: normalizeKind(entry.kind),
+      timestamp,
+    };
+    const actor = asString(entry.actor);
+    const repo = asString(entry.repo);
+    const url = asString(entry.url);
+    if (actor) item.actor = actor;
+    if (repo) item.repo = repo;
+    if (url) item.url = url;
+    if (sourceRaw === 'github' || sourceRaw === 'local') item.source = sourceRaw;
+    items.push(item);
+  }
+  const reason = asString(raw.reason);
+  return {
+    items,
+    signedIn: raw.signedIn !== false,
+    ...(reason ? { reason } : {}),
+    truncated: raw.truncated === true,
+  };
+}
+
+export function parseRepositoryActivityResponse(raw: unknown, fallbackPeriod: string): RepositoryActivityResult {
+  if (!isRecord(raw)) {
+    return { points: [], total: 0, period: fallbackPeriod, signedIn: true, error: 'Unexpected response from the backend.' };
+  }
+  const stats = isRecord(raw.stats) ? raw.stats : {};
+  const points = chartPointsFromBuckets(stats.commitBuckets ?? stats.commit_buckets);
+  const total = Math.max(0, Math.floor(asNumber(stats.commits) ?? points.reduce((sum, point) => sum + point.value, 0)));
+  const reason = asString(raw.reason);
+  const repository = parseRepositorySnapshot(raw.repository);
+  const counts = parsePulseCounts(stats);
+  return {
+    points,
+    total,
+    period: asString(raw.period) ?? fallbackPeriod,
+    signedIn: raw.signedIn !== false,
+    ...(reason ? { reason } : {}),
+    ...(raw.partial === true ? { partial: true } : {}),
+    ...(repository ? { repository } : {}),
+    ...(counts ? { counts } : {}),
+  };
 }
 
 export async function loadRepositoryActivity(
   owner: string | undefined,
   repo: string | undefined,
   signal?: AbortSignal,
+  period = '6m',
 ): Promise<RepositoryActivityResult> {
-  if (owner && repo) {
-    try {
-      const metadata = await wsInvoke<{
-        activity?: { status?: string; weeks?: unknown; error?: string };
-      }>('get_repository_metadata', { owner, repo }, { signal, timeoutMs: 5000, queueIfDisconnected: false });
-      if (metadata?.activity?.status === 'processing') {
-        return { activity: { status: 'processing' }, source: 'backend' };
-      }
-      if (metadata?.activity?.status === 'error') {
-        return { activity: { status: 'error', error: metadata.activity.error ?? 'Repository activity is unavailable.' }, source: 'backend' };
-      }
-      const weeks = normalizeWeeks(metadata?.activity?.weeks);
-      if (weeks.length > 0 && weeks.some((week) => week.total > 0)) {
-        return { activity: { status: 'ready', weeks }, source: 'backend' };
-      }
-    } catch {
-      return { activity: { status: 'ready', weeks: demoActivityWeeks() }, source: 'demo' };
-    }
+  if (!owner || !repo) {
+    return { points: [], total: 0, period, signedIn: true };
   }
-  return { activity: { status: 'ready', weeks: demoActivityWeeks() }, source: 'demo' };
-}
-
-const DEMO_ACTIVITY_TEMPLATES: Array<{ title: string; detail: string; kind: RecentActivityKind; minutesAgo: number }> = [
-  { title: 'Add dashboard widget layout persistence', detail: 'octo-org/copilot-desktop', kind: 'commit', minutesAgo: 38 },
-  { title: 'Fix WebSocket reconnect backoff', detail: 'octo-org/copilot-core · #476', kind: 'pull_request', minutesAgo: 95 },
-  { title: 'Dashboard columns overflow when five columns are added', detail: 'octo-org/copilot-web · #311', kind: 'issue', minutesAgo: 240 },
-  { title: 'Restore saved widget layout after the app reconnects', detail: 'Session · 12 tool calls', kind: 'session', minutesAgo: 420 },
-  { title: 'v2.4.0', detail: 'octo-org/copilot-desktop', kind: 'release', minutesAgo: 1500 },
-  { title: 'Handle empty security alert filters', detail: 'octo-org/copilot-desktop', kind: 'commit', minutesAgo: 2880 },
-];
-
-export function demoRecentActivity(owner?: string, repo?: string): RecentActivityItem[] {
-  const now = Date.now();
-  const scope = owner && repo ? `${owner}/${repo}` : undefined;
-  return DEMO_ACTIVITY_TEMPLATES.map((template, index) => ({
-    id: `demo-activity-${index}`,
-    title: template.title,
-    detail: template.kind === 'commit' && scope ? scope : template.detail,
-    kind: template.kind,
-    timestamp: now - template.minutesAgo * 60 * 1000,
-  }));
-}
-
-function parseActivityItems(raw: unknown): RecentActivityItem[] {
-  const list = Array.isArray(raw)
-    ? raw
-    : raw && typeof raw === 'object'
-      ? (raw as Record<string, unknown>).items ?? (raw as Record<string, unknown>).activity ?? (raw as Record<string, unknown>).entries
-      : null;
-  if (!Array.isArray(list)) return [];
-  const items: RecentActivityItem[] = [];
-  for (const [index, entry] of list.entries()) {
-    if (!entry || typeof entry !== 'object') continue;
-    const record = entry as Record<string, unknown>;
-    const title = typeof record.title === 'string' ? record.title : typeof record.name === 'string' ? record.name : '';
-    if (!title) continue;
-    const rawKind = String(record.kind ?? record.type ?? 'commit');
-    const kind: RecentActivityKind =
-      rawKind === 'issue' ? 'issue' : rawKind === 'pr' || rawKind === 'pull_request' ? 'pull_request' : rawKind === 'session' ? 'session' : rawKind === 'release' ? 'release' : 'commit';
-    const rawTime = record.timestamp ?? record.createdAt ?? record.created_at ?? record.updatedAt;
-    const parsedTime = typeof rawTime === 'number' ? rawTime : typeof rawTime === 'string' ? Date.parse(rawTime) : NaN;
-    const detail = typeof record.detail === 'string' ? record.detail : typeof record.description === 'string' ? record.description : typeof record.repoFullName === 'string' ? record.repoFullName : '';
-    items.push({
-      id: typeof record.id === 'string' ? record.id : `activity-${index}`,
-      title,
-      detail,
-      kind,
-      timestamp: Number.isFinite(parsedTime) ? parsedTime : Date.now() - index * 60 * 1000,
-    });
-  }
-  return items;
-}
-
-export async function loadRecentActivity(owner?: string, repo?: string, signal?: AbortSignal): Promise<RecentActivityResult> {
   try {
     const response = await wsInvoke<unknown>(
-      'list_activity',
-      owner && repo ? { owner, repo } : {},
-      { signal, timeoutMs: 4000, queueIfDisconnected: false },
+      'repo_pulse',
+      { owner, repo, period },
+      { signal, timeoutMs: 15000, queueIfDisconnected: false },
     );
-    const items = parseActivityItems(response);
-    if (items.length > 0) return { items, source: 'backend' };
-  } catch {
-    return { items: demoRecentActivity(owner, repo), source: 'demo' };
+    return parseRepositoryActivityResponse(response, period);
+  } catch (error) {
+    return { points: [], total: 0, period, signedIn: true, error: errorMessage(error) };
   }
-  return { items: demoRecentActivity(owner, repo), source: 'demo' };
+}
+
+export async function loadActivityFeed(
+  repo: string | undefined,
+  limit: number | undefined,
+  signal?: AbortSignal,
+): Promise<ActivityFeedResult> {
+  const params: Record<string, unknown> = {};
+  if (repo) params.repo = repo;
+  if (limit !== undefined) params.limit = limit;
+  try {
+    const response = await wsInvoke<unknown>('activity_feed', params, {
+      signal,
+      timeoutMs: 15000,
+      queueIfDisconnected: false,
+    });
+    return parseActivityFeedResponse(response);
+  } catch (error) {
+    return { items: [], signedIn: true, error: errorMessage(error), truncated: false };
+  }
 }

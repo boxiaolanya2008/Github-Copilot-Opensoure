@@ -6,6 +6,7 @@ import { ChecksPill } from './ChecksPill';
 import { BranchIcon, CommentIcon, PlusIcon, SearchIcon } from './icons';
 import { PullRequestStatusIcon } from './PullRequestStatusIcon';
 import { createPullRequest } from './api';
+import { SignInPrompt } from './SignInPrompt';
 import { errorMessage, loadPullRequests, usePullRequestsState } from './store';
 
 const STATE_TABS: Array<{ value: 'open' | 'closed' | 'merged' | 'all'; label: string }> = [
@@ -16,7 +17,11 @@ const STATE_TABS: Array<{ value: 'open' | 'closed' | 'merged' | 'all'; label: st
 ];
 
 function parseRepo(raw: string): { owner: string; repo: string } | null {
-  const trimmed = raw.trim().replace(/^https?:\/\/github\.com\//i, '');
+  const trimmed = raw
+    .trim()
+    .replace(/^https?:\/\/[^/]+\//i, '')
+    .replace(/\/+$/, '')
+    .replace(/\.git$/i, '');
   const [owner, repo] = trimmed.split('/');
   if (!owner || !repo) return null;
   return { owner, repo };
@@ -133,22 +138,40 @@ export function PullRequestListView() {
         {state.listLoading && state.items.length === 0 ? (
           <div className="flex h-full items-center justify-center px-6 py-8 text-caption text-muted">Loading…</div>
         ) : state.listError ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 px-6 py-8">
-            <p className="max-w-full text-center text-body-small text-muted">{state.listError}</p>
-            <button
-              type="button"
-              className="h-7 rounded-medium border border-muted px-3 text-body-small text-default hover:bg-muted"
-              onClick={() => void loadPullRequests()}
-            >
-              Try again
-            </button>
-          </div>
+          state.listErrorCode === 'github_unauthorized' ? (
+            <SignInPrompt onRetry={() => void loadPullRequests()} />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-3 px-6 py-8 text-center">
+              <p className="text-body-medium font-medium text-default">
+                {state.listErrorCode === 'github_rate_limited' ? 'GitHub rate limit reached' : "Couldn't load pull requests"}
+              </p>
+              <p className="max-w-full text-body-small text-muted" data-selectable="true">
+                {state.listError}
+              </p>
+              {state.listErrorCode === 'github_rate_limited' ? (
+                <p className="text-caption text-muted">Wait a few minutes before trying again.</p>
+              ) : null}
+              <button
+                type="button"
+                className="h-7 rounded-medium border border-muted px-3 text-body-small text-default hover:bg-muted"
+                onClick={() => void loadPullRequests()}
+              >
+                Try again
+              </button>
+            </div>
+          )
         ) : state.items.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-1.5 px-6 py-8 text-center">
             <p className="text-body-ui text-muted">
               {state.query ? `No items match "${activeName}".` : 'No pull requests'}
             </p>
-            <p className="text-caption text-muted">Items matching "{activeName}" will appear here once they load.</p>
+            <p className="text-caption text-muted">
+              {state.query
+                ? 'Try a different search or filter.'
+                : activeScoped
+                  ? 'This repository has no pull requests for this filter.'
+                  : 'Pull requests from your GitHub repositories will appear here.'}
+            </p>
           </div>
         ) : (
           <ul className="flex flex-col" aria-label="Pull requests">
@@ -161,12 +184,12 @@ export function PullRequestListView() {
 
       {createOpen ? (
         <CreatePullRequestDialog
-          defaultOwner={routeOwner || 'github'}
-          defaultRepo={routeRepo || 'copilot'}
+          defaultOwner={routeOwner}
+          defaultRepo={routeRepo}
           onClose={() => setCreateOpen(false)}
           onCreated={(created) => {
             setCreateOpen(false);
-            navigate(`/pulls/${created.number}`);
+            navigate(`/${created.owner}/${created.repo}/pulls/${created.number}`);
           }}
         />
       ) : null}
@@ -175,10 +198,11 @@ export function PullRequestListView() {
 }
 
 function PullRequestRow({ item }: { item: PullRequestSummary }) {
+  const detailPath = item.owner !== 'unknown' && item.repo !== 'unknown' ? `/${item.owner}/${item.repo}/pulls/${item.number}` : `/pulls/${item.number}`;
   return (
     <li className="border-b border-muted">
       <Link
-        to={`/pulls/${item.number}`}
+        to={detailPath}
         className="flex w-full items-start gap-2 px-4 py-2.5 text-left transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
       >
         <span className="mt-0.5 flex shrink-0">
@@ -202,12 +226,14 @@ function PullRequestRow({ item }: { item: PullRequestSummary }) {
           </span>
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
             <span className="truncate font-mono">{item.repoFullName}</span>
-            <span className="inline-flex min-w-0 items-center gap-1">
-              <BranchIcon size={12} className="shrink-0" />
-              <span className="truncate">{item.headRef}</span>
-              <span>→</span>
-              <span className="truncate">{item.baseRef}</span>
-            </span>
+            {item.headRef || item.baseRef ? (
+              <span className="inline-flex min-w-0 items-center gap-1">
+                <BranchIcon size={12} className="shrink-0" />
+                <span className="truncate">{item.headRef}</span>
+                <span>→</span>
+                <span className="truncate">{item.baseRef}</span>
+              </span>
+            ) : null}
             <span>opened by {item.authorLogin}</span>
             {item.state === 'draft' ? (
               <span className="rounded-full border border-muted px-1.5 text-[11px] leading-4 text-muted">Draft</span>
@@ -235,7 +261,7 @@ interface CreatePullRequestDialogProps {
 }
 
 function CreatePullRequestDialog({ defaultOwner, defaultRepo, onClose, onCreated }: CreatePullRequestDialogProps) {
-  const [repository, setRepository] = useState(`${defaultOwner}/${defaultRepo}`);
+  const [repository, setRepository] = useState(defaultOwner && defaultRepo ? `${defaultOwner}/${defaultRepo}` : '');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [headRef, setHeadRef] = useState('');
@@ -255,6 +281,10 @@ function CreatePullRequestDialog({ defaultOwner, defaultRepo, onClose, onCreated
       setError('Pull request title is required.');
       return;
     }
+    if (!headRef.trim()) {
+      setError('Choose a branch to compare against the base branch.');
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -263,7 +293,7 @@ function CreatePullRequestDialog({ defaultOwner, defaultRepo, onClose, onCreated
         repo: parsed.repo,
         title: title.trim(),
         body,
-        headRef: headRef.trim() || 'feature',
+        headRef: headRef.trim(),
         baseRef: baseRef.trim() || 'main',
         draft,
       });
@@ -333,11 +363,11 @@ function CreatePullRequestDialog({ defaultOwner, defaultRepo, onClose, onCreated
             />
           </label>
           <label className="flex flex-col gap-1 text-body-small text-default">
-            <span className="font-medium">Head branch</span>
+            <span className="font-medium">Compare branch</span>
             <input
               value={headRef}
               onChange={(event) => setHeadRef(event.target.value)}
-              placeholder="feature"
+              placeholder="branch name"
               className="h-8 rounded-medium border border-muted bg-default px-2 font-mono text-body-small outline-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
             />
           </label>

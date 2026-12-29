@@ -88,10 +88,46 @@ export function reviewStats(review: YearInReviewReview): ReviewStat[] {
   ];
 }
 
+export interface ReviewActivityStat {
+  label: string;
+  value: number;
+}
+
+export function githubStatsTotal(review: YearInReviewReview): number {
+  const github = review.github;
+  if (!github || github.status !== 'ok') return 0;
+  return github.pull_requests + github.issues + github.commits;
+}
+
+export function hasReviewActivity(review: YearInReviewReview): boolean {
+  return (
+    review.sessions > 0 ||
+    (review.message_count ?? 0) > 0 ||
+    (review.workspace_count ?? 0) > 0 ||
+    githubStatsTotal(review) > 0
+  );
+}
+
+export function reviewActivityStats(review: YearInReviewReview): ReviewActivityStat[] {
+  const stats: ReviewActivityStat[] = [
+    { label: 'Messages', value: review.message_count ?? 0 },
+    { label: 'Workspaces', value: review.workspace_count ?? 0 },
+  ];
+  const github = review.github;
+  if (github && github.status === 'ok') {
+    stats.push(
+      { label: 'Pull requests', value: github.pull_requests },
+      { label: 'Issues', value: github.issues },
+      { label: 'Commits', value: github.commits },
+    );
+  }
+  return stats;
+}
+
 export function reviewSummaryAnnouncement(review: YearInReviewReview): string {
   return `A snapshot of your ${review.year}. ${reviewStats(review)
     .map((stat) => `${stat.label}: ${stat.value.toLocaleString()}.`)
-    .join(' ')}`;
+    .join(' ')} Messages: ${(review.message_count ?? 0).toLocaleString()}. Workspaces: ${(review.workspace_count ?? 0).toLocaleString()}.`;
 }
 
 export function habitHeadline(review: YearInReviewReview): string {

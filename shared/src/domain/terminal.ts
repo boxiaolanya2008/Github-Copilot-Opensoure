@@ -14,6 +14,7 @@ export const TERMINAL_ALIAS_RPC = {
   input: 'terminal_input',
   resize: 'terminal_resize',
   close: 'terminal_close',
+  list: 'terminal_list',
 } as const;
 
 export const TERMINAL_EVENTS = {
@@ -30,8 +31,7 @@ export const TERMINAL_DEFAULT_ROWS = 24;
 export const TERMINAL_MAX_COLS = 400;
 export const TERMINAL_MAX_ROWS = 200;
 export const TERMINAL_BUFFER_LIMIT = 128 * 1024;
-export const TERMINAL_DEFAULT_CWD = '/workspace';
-export const TERMINAL_DEFAULT_SHELL = 'bash';
+export const TERMINAL_MAX_EXITED_SESSIONS = 32;
 
 export const TERMINAL_FONT_STACK =
   'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
@@ -57,14 +57,20 @@ export interface TerminalSpawnRequest {
   rows?: number;
   shell?: string;
   workspaceId?: string;
+  workspace_id?: string;
   sessionId?: string;
   command?: string;
   env?: Record<string, string>;
 }
 
+export type TerminalOutputEncoding = 'utf8' | 'base64';
+
+export type TerminalOutputStream = 'stdout' | 'stderr';
+
 export interface TerminalSpawnResult {
   ptyId: string;
   terminalId: string;
+  workspaceId?: string;
   cwd: string;
   cols: number;
   rows: number;
@@ -74,8 +80,14 @@ export interface TerminalSpawnResult {
 
 export interface TerminalSubscribeResult {
   ptyId: string;
+  terminalId: string;
   data: string;
   exitCode: number | null;
+  alive: boolean;
+}
+
+export interface TerminalListResult {
+  terminals: TerminalSessionSnapshot[];
 }
 
 export interface TerminalWriteResult {
@@ -102,12 +114,20 @@ export interface TerminalExitStatusResult {
 export interface TerminalOutputEvent {
   type: typeof TERMINAL_EVENTS.output;
   ptyId: string;
+  terminalId: string;
+  terminal_id: string;
+  id: string;
   data: string;
+  encoding?: TerminalOutputEncoding;
+  stream?: TerminalOutputStream;
 }
 
 export interface TerminalExitEvent {
   type: typeof TERMINAL_EVENTS.exit;
   ptyId: string;
+  terminalId: string;
+  terminal_id: string;
+  id: string;
   exitCode: number | null;
 }
 
@@ -122,11 +142,16 @@ export interface TerminalSessionSnapshot {
   alive: boolean;
   exitCode: number | null;
   startedAt: string;
+  endedAt: string | null;
+  output: string;
 }
 
 export type TerminalErrorCode =
   | 'terminal_not_found'
   | 'terminal_exited'
+  | 'terminal_invalid_cwd'
+  | 'terminal_spawn_failed'
+  | 'workspace_not_found'
   | 'invalid_terminal_request';
 
 export function isTerminalOutputEvent(event: { type?: string } | null | undefined): event is TerminalOutputEvent {
@@ -135,6 +160,15 @@ export function isTerminalOutputEvent(event: { type?: string } | null | undefine
 
 export function isTerminalExitEvent(event: { type?: string } | null | undefined): event is TerminalExitEvent {
   return !!event && event.type === TERMINAL_EVENTS.exit;
+}
+
+export function terminalEventSessionId(event: object | null | undefined): string | null {
+  if (!event) return null;
+  const record = event as Record<string, unknown>;
+  for (const value of [record.ptyId, record.terminalId, record.terminal_id, record.id]) {
+    if (typeof value === 'string' && value.length > 0) return value;
+  }
+  return null;
 }
 
 export function clampTerminalCols(cols: unknown): number {

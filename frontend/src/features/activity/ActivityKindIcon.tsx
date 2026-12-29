@@ -70,6 +70,24 @@ export function ReleaseIcon(props: IconProps) {
   );
 }
 
+export function WorkspaceIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M2 4.5h4l1.2 1.5H14v6.5H2z" />
+    </Svg>
+  );
+}
+
+export function OtherActivityIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="3.5" cy="8" r="1" fill="currentColor" />
+      <circle cx="8" cy="8" r="1" fill="currentColor" />
+      <circle cx="12.5" cy="8" r="1" fill="currentColor" />
+    </Svg>
+  );
+}
+
 export function ActivityKindIcon({ kind, className, size }: IconProps & { kind: RecentActivityKind }) {
   switch (kind) {
     case 'issue':
@@ -78,8 +96,12 @@ export function ActivityKindIcon({ kind, className, size }: IconProps & { kind: 
       return <PullRequestIcon className={className} size={size} />;
     case 'session':
       return <SessionIcon className={className} size={size} />;
+    case 'workspace':
+      return <WorkspaceIcon className={className} size={size} />;
     case 'release':
       return <ReleaseIcon className={className} size={size} />;
+    case 'other':
+      return <OtherActivityIcon className={className} size={size} />;
     default:
       return <CommitIcon className={className} size={size} />;
   }

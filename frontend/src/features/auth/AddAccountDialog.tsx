@@ -1,12 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { accountStore, useAccountStore } from '@/stores/accountStore';
-import { requestAccountLogin, requestCancelLogin, requestRefreshAccountAuth } from '@/stores/accountStore';
+import {
+  accountStore,
+  requestCancelLogin,
+  requestRefreshAccountAuth,
+} from '@/stores/accountStore';
 import type { Account } from '@shared/domain/accounts';
-import { AccountDeviceCodeView } from './AccountDeviceCodeView';
 import { AuthAvatar } from './AccountAuthFlow';
 import { Button } from './Button';
-import { CloseIcon } from './icons';
+import { CloseIcon, SpinnerIcon } from './icons';
+import { SignIn, type SignInMethod } from './SignIn';
 
 export interface AddAccountDialogProps {
   open: boolean;
@@ -15,6 +18,8 @@ export interface AddAccountDialogProps {
   refreshDescription?: string;
   authorizationLabel?: string;
   finalFocus?: RefObject<HTMLElement> | HTMLElement | null;
+  host?: string;
+  initialMethod?: SignInMethod;
 }
 
 export function AddAccountDialog({
@@ -23,104 +28,73 @@ export function AddAccountDialog({
   accountToRefresh = null,
   refreshDescription,
   authorizationLabel = 'Authorize',
-  finalFocus,
+  host,
+  initialMethod = 'device',
 }: AddAccountDialogProps) {
   const descriptionId = useId();
-  const userCode = useAccountStore((state) => state.userCode);
-  const verificationUri = useAccountStore((state) => state.verificationUri);
-  const authenticatingRequestId = useAccountStore((state) => state.authenticatingRequestId);
-  const authError = useAccountStore((state) => state.authError);
-  const authenticatingAccountId = useAccountStore((state) => state.authenticatingAccountId);
-  const lastReauthorizedAccountId = useAccountStore((state) => state.lastReauthorizedAccountId);
-  const accountCount = useAccountStore((state) => state.accounts.length);
-
-  const [authorized, setAuthorized] = useState(false);
-  const [requestId, setRequestId] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  const startedRef = useRef(false);
 
   const isRefresh = accountToRefresh !== null;
-  const hostLabel = isRefresh && accountToRefresh && accountToRefresh.host !== 'github.com' ? accountToRefresh.host : 'GitHub.com';
 
   useEffect(() => {
-    if (open) setAuthorized(false);
+    startedRef.current = open;
+    if (!open) {
+      setChecking(false);
+      setRefreshError(null);
+    }
   }, [open]);
 
-  const startedCountRef = useRef(accountCount);
-  if (!isRefresh && authorized && accountCount < startedCountRef.current) {
-    startedCountRef.current = accountCount;
-  }
-
-  useEffect(() => {
-    if (!isRefresh && authorized && accountCount > startedCountRef.current) {
-      let cancelled = false;
-      void Promise.resolve().then(() => {
-        if (!cancelled) closeDialog();
-      });
-      return () => {
-        cancelled = true;
-      };
-    }
-  }, [accountCount, isRefresh, authorized]);
-
-  useEffect(() => {
-    if (isRefresh && accountToRefresh && authorized && lastReauthorizedAccountId === accountToRefresh.id) {
-      let cancelled = false;
-      void Promise.resolve().then(() => {
-        if (!cancelled) closeDialog();
-      });
-      return () => {
-        cancelled = true;
-      };
-    }
-  }, [accountToRefresh, authorized, lastReauthorizedAccountId, isRefresh]);
-
-  useEffect(() => {
-    if (!open || requestId === null) return;
-    return () => {
-      const state = accountStore.getState();
-      if (state.authenticatingRequestId === requestId) {
+  useEffect(
+    () => () => {
+      if (startedRef.current) {
+        const state = accountStore.getState();
         if (state.isAuthenticating) void requestCancelLogin().catch(() => {});
         state.clearAuthFlow();
       }
-    };
-  }, [open, requestId]);
+    },
+    [],
+  );
 
   function closeDialog(): void {
+    startedRef.current = false;
     const state = accountStore.getState();
-    if (requestId !== null && state.authenticatingRequestId === requestId) {
-      if (state.isAuthenticating) void requestCancelLogin().catch(() => {});
-      state.clearAuthFlow();
-    } else if (requestId === null && !state.isAuthenticating && state.authenticatingRequestId === null && state.authenticatingAccountId === null) {
-      state.clearAuthFlow();
-    }
-    setAuthorized(false);
-    setRequestId(null);
+    if (state.isAuthenticating) void requestCancelLogin().catch(() => {});
+    state.clearAuthFlow();
+    setChecking(false);
+    setRefreshError(null);
     onClose();
   }
 
-  function handleAuthorize(): void {
-    const state = accountStore.getState();
-    startedCountRef.current = accountCount;
-    const nextRequestId = crypto.randomUUID();
-    setRequestId(nextRequestId);
-    state.startAccountAuthenticating(accountToRefresh?.id, nextRequestId);
-    const pending =
-      isRefresh && accountToRefresh
-        ? requestRefreshAccountAuth(accountToRefresh.id, nextRequestId)
-        : requestAccountLogin('github');
-    if (!pending) {
-      state.setAuthError('Unable to start authorization. Check your connection and try again.');
-      return;
+  const recheckAuthorization = async () => {
+    if (!accountToRefresh) return;
+    setChecking(true);
+    setRefreshError(null);
+    const requestId = crypto.randomUUID();
+    accountStore.getState().startAccountAuthenticating(accountToRefresh.id, requestId);
+    try {
+      const result = await requestRefreshAccountAuth(accountToRefresh.id, requestId);
+      if (result.started) {
+        closeDialog();
+      } else {
+        const message = result.message ?? accountStore.getState().authError ?? 'GitHub rejected the stored token. Sign in again.';
+        setRefreshError(message);
+        accountStore.getState().setAuthError(message);
+      }
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : String(caught);
+      setRefreshError(message);
+      accountStore.getState().setAuthError(message);
+    } finally {
+      setChecking(false);
     }
-    pending.catch(() => {
-      accountStore.getState().setAuthError('Unable to start authorization. Check your connection and try again.');
-    });
-    setAuthorized(true);
-  }
+  };
 
   if (!open) return null;
 
-  const showDeviceCode = authorized && !authError;
   const title = isRefresh ? 'Refresh GitHub authorization' : 'Add GitHub account';
+  const hostLabel = isRefresh && accountToRefresh && accountToRefresh.host !== 'github.com' ? accountToRefresh.host : 'GitHub.com';
 
   return (
     <div className="z-dialog">
@@ -145,59 +119,55 @@ export function AddAccountDialog({
             <CloseIcon size={16} />
           </button>
         </header>
-        <div className="flex flex-col gap-4 px-4 pb-4">
-          {authorized ? (
-            authError ? (
-              <p role="alert" className="text-body-ui text-default" data-selectable="true">
-                {authError}
-              </p>
-            ) : (
-              <AccountDeviceCodeView
-                deviceCode={userCode ?? undefined}
-                verificationUri={verificationUri ?? undefined}
-                hostLabel={hostLabel}
-                onRetry={handleAuthorize}
-              />
-            )
-          ) : (
-            <div className="space-y-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
+          {isRefresh && accountToRefresh ? (
+            <div className="flex flex-col gap-3">
               <p className="text-body-ui text-muted">
-                {isRefresh
-                  ? refreshDescription ?? 'Your GitHub authorization has expired, sign in again to continue.'
-                  : 'Click Authorize to get a device code, then enter it on GitHub.com.'}
+                {refreshDescription ?? 'Re-check the stored token with GitHub, or sign in again to replace it.'}
               </p>
-              {isRefresh && accountToRefresh && (
-                <div className="rounded-large border border-default bg-muted p-4">
-                  <div className="flex items-center gap-3">
-                    <AuthAvatar src={accountToRefresh.avatarUrl} fullName={accountToRefresh.name ?? accountToRefresh.login} size={40} />
-                    <div className="min-w-0">
-                      <p className="truncate text-body-ui font-medium text-default">{accountToRefresh.name ?? accountToRefresh.login}</p>
-                      <p className="truncate text-body-small text-muted">
-                        {accountToRefresh.kind === 'microsoft'
-                          ? accountToRefresh.secondaryLabel
-                          : `@${accountToRefresh.login} · ${accountToRefresh.host}`}
-                      </p>
-                    </div>
+              <div className="rounded-large border border-default bg-muted p-4">
+                <div className="flex items-center gap-3">
+                  <AuthAvatar src={accountToRefresh.avatarUrl} fullName={accountToRefresh.name || accountToRefresh.login} size={40} />
+                  <div className="min-w-0">
+                    <p className="truncate text-body-ui font-medium text-default">{accountToRefresh.name || accountToRefresh.login}</p>
+                    <p className="truncate text-body-small text-muted">@{accountToRefresh.login} · {accountToRefresh.host}</p>
                   </div>
                 </div>
+              </div>
+              {refreshError && (
+                <div role="alert" className="rounded-medium border border-danger px-3 py-2 text-body-small text-danger">
+                  <p data-selectable="true">{refreshError}</p>
+                </div>
               )}
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="primary"
+                  size="small"
+                  onClick={() => void recheckAuthorization()}
+                  disabled={checking}
+                  leadingVisual={checking ? <SpinnerIcon size={14} /> : undefined}
+                >
+                  {checking ? 'Checking…' : authorizationLabel}
+                </Button>
+              </div>
+              <div className="border-t border-muted pt-3">
+                <p className="mb-2 text-body-small text-muted">Or sign in again with a personal access token or device code:</p>
+                <SignIn host={accountToRefresh.host} initialMethod="token" compact onSignedIn={closeDialog} />
+              </div>
             </div>
-          )}
-          {(!authorized || authError) && (
-            <p id={descriptionId} className="mt-4 text-body-ui text-muted">
-              Your default browser opens automatically. Enter the device code on {hostLabel} to authorize the app, then return here to continue.
-            </p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="text-body-ui text-muted">
+                Sign in to {hostLabel} with a personal access token, or authorize the app with a device code in your browser.
+              </p>
+              <SignIn host={host} initialMethod={initialMethod} compact onSignedIn={closeDialog} />
+            </div>
           )}
         </div>
         <footer className="flex items-center justify-end gap-2 p-4 pt-2">
           <Button variant="default" onClick={closeDialog}>
             Cancel
           </Button>
-          {(!authorized || authError) && (
-            <Button variant="primary" onClick={handleAuthorize} aria-describedby={descriptionId}>
-              {authorizationLabel}
-            </Button>
-          )}
         </footer>
       </div>
     </div>

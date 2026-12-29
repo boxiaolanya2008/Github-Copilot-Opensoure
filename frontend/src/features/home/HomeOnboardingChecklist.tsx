@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HOME_CHECKLIST_ITEMS, type HomeChecklistItemDefinition } from '@shared/domain/search';
+import { useRepositoryStore } from '@/stores/repositoryStore';
+import { useSessionStore } from '@/stores/sessionStore';
+import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { CheckIcon, ChevronDownIcon, CircleIcon, CloseIcon } from './icons';
 
 const DISMISSED_STORAGE_KEY = 'home-onboarding-checklist-dismissed';
-const DEFAULT_COMPLETED_IDS = new Set<string>();
 
 const CHECKLIST_ROUTES: Record<string, string> = {
   'add-project': '/new',
@@ -71,7 +73,15 @@ export function HomeOnboardingChecklist() {
   const [dismissed, setDismissed] = useState(readDismissed);
   const [showCompleted, setShowCompleted] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
-  const completedIds = DEFAULT_COMPLETED_IDS;
+  const sessionCount = useSessionStore((state) => state.sessions.size);
+  const workspaceCount = useWorkspaceStore((state) => state.workspaceOrder.length);
+  const repositoryCount = useRepositoryStore((state) => state.repositories.length);
+  const completedIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (sessionCount > 0) ids.add('start-session');
+    if (workspaceCount > 0 || repositoryCount > 0) ids.add('add-project');
+    return ids;
+  }, [sessionCount, workspaceCount, repositoryCount]);
   const totalCount = HOME_CHECKLIST_ITEMS.length;
   const completedCount = HOME_CHECKLIST_ITEMS.filter((item) => completedIds.has(item.id)).length;
   const remaining = HOME_CHECKLIST_ITEMS.filter((item) => !completedIds.has(item.id));

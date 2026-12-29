@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { useState } from 'react';
-import { CheckIcon, ChevronDownIcon, CloseIcon, SlidersIcon } from './icons';
+import { ChevronDownIcon, CloseIcon, SlidersIcon } from './icons';
 
 type BannerTone = 'neutral' | 'accent' | 'success' | 'attention';
 
@@ -87,103 +87,6 @@ function FeaturedBanner({
           </div>
         </div>
       </section>
-    </div>
-  );
-}
-
-export type PrereleaseNudgeStatus = 'idle' | 'switching' | 'switched' | 'error';
-
-export interface HomePrereleaseNudgeBannerProps {
-  status?: PrereleaseNudgeStatus;
-  errorMessage?: string;
-  onSwitch: () => void;
-  onOpenSettings: () => void;
-  onDismiss: () => void;
-  onConfirmationDone?: () => void;
-}
-
-export function HomePrereleaseNudgeBanner({
-  status = 'idle',
-  errorMessage,
-  onSwitch,
-  onOpenSettings,
-  onDismiss,
-}: HomePrereleaseNudgeBannerProps) {
-  const [channelOpen, setChannelOpen] = useState(false);
-  const switched = status === 'switched';
-  const headline = switched
-    ? "You're on Prerelease"
-    : status === 'error'
-      ? "Couldn't switch to Prerelease"
-      : 'Get new features first';
-  const supportLine = switched
-    ? 'Thanks for helping us test. Your next update will be a Prerelease build.'
-    : status === 'error'
-      ? errorMessage ?? 'Try again, or choose a channel in Settings.'
-      : 'As GitHub staff, you can help test upcoming features before they ship by switching to Prerelease builds.';
-  const icon = status === 'error' ? <CloseIcon size={24} /> : switched ? <CheckIcon size={24} /> : <SlidersIcon size={24} />;
-  return (
-    <div className="group/prerelease overflow-hidden rounded-large border-overlay border-overlay-muted transition-opacity duration-200 ease-out">
-      <FeaturedBanner
-        surface={switched ? 'success' : status === 'error' ? 'attention' : 'accent'}
-        icon={icon}
-        headline={headline}
-        supportLine={
-          status === 'error' ? (
-            <span data-selectable="true" className="[overflow-wrap:anywhere]">
-              {supportLine}
-            </span>
-          ) : (
-            supportLine
-          )
-        }
-        dismissLabel={switched ? 'Close' : 'Dismiss Prerelease builds suggestion'}
-        dismissDisabledReason={status === 'switching' ? 'Wait for the channel switch to finish.' : undefined}
-        onDismiss={switched ? onDismiss : onDismiss}
-        action={
-          switched ? null : (
-            <div className="relative">
-              <button
-                type="button"
-                aria-label="Channel: Stable"
-                aria-expanded={channelOpen}
-                onClick={() => setChannelOpen((open) => !open)}
-                className="inline-flex items-center gap-1.5 rounded-medium border border-default bg-default px-2 py-1 text-body-small text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-              >
-                Stable
-                <ChevronDownIcon size={16} />
-              </button>
-              {channelOpen ? (
-                <div className="absolute right-0 z-30 mt-1 w-64 rounded-medium border border-default bg-default p-1 shadow-floating-medium">
-                  <div className="px-2 py-1 text-body-small text-muted">Update channel</div>
-                  <button
-                    type="button"
-                    className="flex w-full flex-col rounded-small px-2 py-1 text-left hover:bg-control-transparent-hover"
-                    onClick={() => {
-                      setChannelOpen(false);
-                      onOpenSettings();
-                    }}
-                  >
-                    <span className="text-body-ui text-default">Stable</span>
-                    <span className="text-body-small text-muted">Polished releases, updated less often</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="flex w-full flex-col rounded-small px-2 py-1 text-left hover:bg-control-transparent-hover"
-                    onClick={() => {
-                      setChannelOpen(false);
-                      onSwitch();
-                    }}
-                  >
-                    <span className="text-body-ui text-default">Prerelease</span>
-                    <span className="text-body-small text-muted">Newest features first, with some rough edges</span>
-                  </button>
-                </div>
-              ) : null}
-            </div>
-          )
-        }
-      />
     </div>
   );
 }

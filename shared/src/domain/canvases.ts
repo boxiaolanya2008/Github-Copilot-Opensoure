@@ -1,28 +1,26 @@
 export const CANVAS_COMMANDS = {
   list: 'canvases_list',
+  get: 'canvases_get',
   open: 'canvases_open',
+  update: 'canvases_update',
   close: 'canvases_close',
+  delete: 'canvases_delete',
   saveState: 'canvases_save_state',
   registry: 'canvases_registry',
 } as const;
 
-export const BUILTIN_CANVAS_IDS = ['browser', 'terminal', 'gists', 'editor', 'word', 'excel', 'powerpoint'] as const;
+export const CANVAS_COLLECTION = 'canvases';
 
-export type BuiltinCanvasId = (typeof BUILTIN_CANVAS_IDS)[number];
+export const CANVAS_TYPE_IDS = ['document', 'editor', 'chart', 'gist', 'browser', 'terminal', 'word', 'excel', 'powerpoint'] as const;
 
-export const OFFICE_CANVAS_IDS = ['editor', 'word', 'excel', 'powerpoint'] as const;
+export type CanvasTypeId = (typeof CANVAS_TYPE_IDS)[number];
 
-export type OfficeCanvasId = (typeof OFFICE_CANVAS_IDS)[number];
+export const BUILTIN_CANVAS_IDS = CANVAS_TYPE_IDS;
 
-const BUILTIN_CANVAS_SET: ReadonlySet<string> = new Set(BUILTIN_CANVAS_IDS);
-const OFFICE_CANVAS_SET: ReadonlySet<string> = new Set(OFFICE_CANVAS_IDS);
+const BUILTIN_CANVAS_SET: ReadonlySet<string> = new Set(CANVAS_TYPE_IDS);
 
-export function isBuiltinCanvasId(value: string): value is BuiltinCanvasId {
+export function isBuiltinCanvasId(value: string): value is CanvasTypeId {
   return BUILTIN_CANVAS_SET.has(value);
-}
-
-export function isOfficeCanvasId(value: string): value is OfficeCanvasId {
-  return OFFICE_CANVAS_SET.has(value);
 }
 
 export type CanvasScope = 'app' | 'extension' | 'builtin';
@@ -98,6 +96,10 @@ export interface CanvasListResult {
   instances: CanvasInstance[];
 }
 
+export interface CanvasGetResult {
+  instance: CanvasInstance;
+}
+
 export interface CanvasOpenRequest {
   canvasId: string;
   extensionId?: string;
@@ -119,6 +121,12 @@ export interface CanvasOpenResult {
   created: boolean;
 }
 
+export interface CanvasUpdateRequest {
+  instanceId: string;
+  title?: string;
+  state?: Record<string, unknown> | null;
+}
+
 export interface CanvasCloseRequest {
   instanceId: string;
 }
@@ -126,6 +134,11 @@ export interface CanvasCloseRequest {
 export interface CanvasCloseResult {
   instanceId: string;
   closed: boolean;
+}
+
+export interface CanvasDeleteResult {
+  instanceId: string;
+  deleted: boolean;
 }
 
 export interface CanvasSaveStateRequest {
@@ -138,15 +151,8 @@ export interface CanvasSaveStateResult {
   savedAt: string;
 }
 
-export interface CanvasStateRecord {
-  instanceId: string;
-  canvasId: string;
-  state: Record<string, unknown> | null;
-  savedAt: string;
-}
-
 export interface CanvasEventPayload {
-  type: 'canvas_opened' | 'canvas_closed' | 'canvas_state_saved';
+  type: 'canvas_opened' | 'canvas_updated' | 'canvas_closed' | 'canvas_deleted' | 'canvas_state_saved';
   instance?: CanvasInstance;
   instance_id?: string;
   state?: Record<string, unknown> | null;
@@ -159,54 +165,287 @@ export interface BuiltinCanvasArtwork {
   iconTreatment: BuiltinCanvasIconTreatment;
 }
 
-export const BUILTIN_CANVAS_ARTWORK: Record<BuiltinCanvasId, BuiltinCanvasArtwork> = {
+export interface CanvasTypeDefinition {
+  canvasId: CanvasTypeId;
+  displayName: string;
+  description: string;
+  icon: string;
+}
+
+export const CANVAS_TYPE_DEFINITIONS: readonly CanvasTypeDefinition[] = [
+  { canvasId: 'document', displayName: 'Document', description: 'Write and edit a document that persists in the app.', icon: '/canvas-icons/editor.png' },
+  { canvasId: 'editor', displayName: 'Code editor', description: 'Create a code file and save its contents.', icon: '/canvas-icons/editor.png' },
+  { canvasId: 'chart', displayName: 'Chart', description: 'Build a bar or line chart from your own data rows.', icon: '/canvas-icons/editor.png' },
+  { canvasId: 'gist', displayName: 'Gist draft', description: 'Draft a snippet with a filename and content.', icon: '/canvas-icons/gists.png' },
+  { canvasId: 'browser', displayName: 'Browser', description: 'Open a web page side by side.', icon: '/canvas-icons/browser.png' },
+  { canvasId: 'terminal', displayName: 'Terminal', description: 'Run commands in a workspace directory.', icon: '/canvas-icons/terminal.png' },
+  { canvasId: 'word', displayName: 'Word document', description: 'Draft a document with a title and body text.', icon: '/canvas-icons/word.svg' },
+  { canvasId: 'excel', displayName: 'Spreadsheet', description: 'Edit a grid of cells.', icon: '/canvas-icons/excel.svg' },
+  { canvasId: 'powerpoint', displayName: 'Presentation', description: 'Edit slides with a title and body.', icon: '/canvas-icons/powerpoint.svg' },
+];
+
+export const BUILTIN_CANVAS_ARTWORK: Record<CanvasTypeId, BuiltinCanvasArtwork> = {
+  document: { icon: '/canvas-icons/editor.png', iconTreatment: 'full-bleed' },
   editor: { icon: '/canvas-icons/editor.png', iconTreatment: 'full-bleed' },
+  chart: { icon: '/canvas-icons/editor.png', iconTreatment: 'full-bleed' },
+  gist: { icon: '/canvas-icons/gists.png', iconTreatment: 'full-bleed' },
   browser: { icon: '/canvas-icons/browser.png', iconTreatment: 'full-bleed' },
+  terminal: { icon: '/canvas-icons/terminal.png', iconTreatment: 'full-bleed' },
   word: { icon: '/canvas-icons/word.svg', iconTreatment: 'contained' },
   excel: { icon: '/canvas-icons/excel.svg', iconTreatment: 'contained' },
   powerpoint: { icon: '/canvas-icons/powerpoint.svg', iconTreatment: 'contained' },
-  terminal: { icon: '/canvas-icons/terminal.png', iconTreatment: 'full-bleed' },
-  gists: { icon: '/canvas-icons/gists.png', iconTreatment: 'full-bleed' },
 };
 
-export const BUILTIN_CANVAS_LABELS: Record<BuiltinCanvasId, string> = {
+export const BUILTIN_CANVAS_LABELS: Record<CanvasTypeId, string> = {
+  document: 'Document',
+  editor: 'Code editor',
+  chart: 'Chart',
+  gist: 'Gist draft',
   browser: 'Browser',
   terminal: 'Terminal',
-  gists: 'Gists',
-  editor: 'Editor',
   word: 'Word document',
-  excel: 'Excel workbook',
-  powerpoint: 'PowerPoint presentation',
+  excel: 'Spreadsheet',
+  powerpoint: 'Presentation',
 };
-
-export const BUILTIN_CANVAS_FILE_FILTERS: Record<OfficeCanvasId, { name: string; extensions: string[] }> = {
-  editor: { name: 'Editor', extensions: [] },
-  word: { name: 'Word document', extensions: ['docx'] },
-  excel: { name: 'Excel workbook', extensions: ['xlsx'] },
-  powerpoint: { name: 'PowerPoint presentation', extensions: ['pptx'] },
-};
-
-const PLUGIN_CANVAS_ARTWORK: Array<{ extensionId: string; canvasId: string; artwork: BuiltinCanvasId }> = [
-  { extensionId: 'plugin:excel-agent:excel-canvas', canvasId: 'excel-canvas', artwork: 'excel' },
-  { extensionId: 'plugin:powerpoint-agent:powerpoint-canvas', canvasId: 'powerpoint-canvas', artwork: 'powerpoint' },
-  { extensionId: 'plugin:powerpoint-copilot:powerpoint-canvas', canvasId: 'powerpoint-canvas', artwork: 'powerpoint' },
-  { extensionId: 'plugin:word-agent:word-canvas', canvasId: 'word-canvas', artwork: 'word' },
-];
 
 export function resolveBuiltinArtwork(identity: {
   scope?: CanvasScope;
   canvasId: string;
   extensionId?: string;
 }): BuiltinCanvasArtwork | undefined {
-  const mapped = PLUGIN_CANVAS_ARTWORK.find((item) => item.extensionId === identity.extensionId && item.canvasId === identity.canvasId);
-  if (mapped) return BUILTIN_CANVAS_ARTWORK[mapped.artwork];
   if (identity.scope === 'builtin' && isBuiltinCanvasId(identity.canvasId)) return BUILTIN_CANVAS_ARTWORK[identity.canvasId];
   return undefined;
+}
+
+export function canvasTypeDefinition(canvasId: string): CanvasTypeDefinition | undefined {
+  return CANVAS_TYPE_DEFINITIONS.find((entry) => entry.canvasId === canvasId);
+}
+
+export function createCanvasRegistrySnapshot(): CanvasRegistrySnapshot {
+  const entries: CanvasRegistryEntry[] = CANVAS_TYPE_DEFINITIONS.map((definition) => ({
+    extensionId: 'builtin',
+    canvasId: definition.canvasId,
+    displayName: definition.displayName,
+    description: definition.description,
+    scope: 'builtin',
+    icon: definition.icon,
+    enabled: true,
+    builtin: true,
+  }));
+  return {
+    entries,
+    scopes: [{ extensionId: 'builtin', displayName: 'Builtin', entries }],
+  };
+}
+
+export interface DocumentCanvasState {
+  title: string;
+  content: string;
+}
+
+export interface EditorCanvasState {
+  language: string;
+  content: string;
+}
+
+export interface ChartCanvasRow {
+  label: string;
+  value: number;
+}
+
+export interface ChartCanvasState {
+  title: string;
+  chartType: 'bar' | 'line';
+  rows: ChartCanvasRow[];
+}
+
+export interface GistCanvasState {
+  filename: string;
+  description: string;
+  content: string;
+}
+
+export interface BrowserCanvasState {
+  url: string;
+}
+
+export interface TerminalCanvasState {
+  workspaceId: string;
+  cwd: string;
+}
+
+export interface WordCanvasState {
+  title: string;
+  content: string;
+}
+
+export interface ExcelCanvasState {
+  sheetName: string;
+  rows: string[][];
+}
+
+export interface PowerPointSlideState {
+  id: string;
+  title: string;
+  body: string;
+}
+
+export interface PowerPointCanvasState {
+  slides: PowerPointSlideState[];
+}
+
+export const CANVAS_EDITOR_LANGUAGES = ['typescript', 'javascript', 'json', 'markdown', 'python', 'shell', 'plaintext'] as const;
+
+const MAX_CANVAS_TEXT_LENGTH = 200000;
+const MAX_CHART_ROWS = 200;
+const EXCEL_DEFAULT_ROWS = 8;
+const EXCEL_DEFAULT_COLUMNS = 4;
+const MAX_EXCEL_ROWS = 200;
+const MAX_EXCEL_COLUMNS = 26;
+const MAX_SLIDES = 100;
+
+function defaultExcelRows(): string[][] {
+  return Array.from({ length: EXCEL_DEFAULT_ROWS }, () => Array.from({ length: EXCEL_DEFAULT_COLUMNS }, () => ''));
+}
+
+export function createDefaultCanvasState(canvasId: string): Record<string, unknown> {
+  switch (canvasId) {
+    case 'document':
+      return { title: 'Untitled document', content: '' } satisfies DocumentCanvasState;
+    case 'editor':
+      return { language: 'typescript', content: '' } satisfies EditorCanvasState;
+    case 'chart':
+      return { title: 'New chart', chartType: 'bar', rows: [] } satisfies ChartCanvasState;
+    case 'gist':
+      return { filename: 'snippet.txt', description: '', content: '' } satisfies GistCanvasState;
+    case 'browser':
+      return { url: '' } satisfies BrowserCanvasState;
+    case 'terminal':
+      return { workspaceId: '', cwd: '' } satisfies TerminalCanvasState;
+    case 'word':
+      return { title: 'Untitled document', content: '' } satisfies WordCanvasState;
+    case 'excel':
+      return { sheetName: 'Sheet1', rows: defaultExcelRows() } satisfies ExcelCanvasState;
+    case 'powerpoint':
+      return { slides: [{ id: 'slide-1', title: '', body: '' }] } satisfies PowerPointCanvasState;
+    default:
+      return {};
+  }
+}
+
+function text(value: unknown, fallback: string, maxLength = MAX_CANVAS_TEXT_LENGTH): string {
+  return typeof value === 'string' ? value.slice(0, maxLength) : fallback;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+export function normalizeCanvasState(canvasId: string, raw: unknown): Record<string, unknown> {
+  const record = asRecord(raw);
+  switch (canvasId) {
+    case 'document':
+      return { title: text(record.title, 'Untitled document', 200), content: text(record.content, '') };
+    case 'editor': {
+      const language = typeof record.language === 'string' && record.language.trim() ? record.language.trim().slice(0, 40) : 'plaintext';
+      return { language, content: text(record.content, '') };
+    }
+    case 'chart': {
+      const rawRows = Array.isArray(record.rows) ? record.rows : [];
+      const rows: ChartCanvasRow[] = [];
+      for (const entry of rawRows.slice(0, MAX_CHART_ROWS)) {
+        const row = asRecord(entry);
+        const value = typeof row.value === 'number' && Number.isFinite(row.value) ? row.value : Number(row.value);
+        rows.push({ label: text(row.label, '', 80), value: Number.isFinite(value) ? value : 0 });
+      }
+      return {
+        title: text(record.title, 'New chart', 200),
+        chartType: record.chartType === 'line' ? 'line' : 'bar',
+        rows,
+      };
+    }
+    case 'gist':
+      return {
+        filename: text(record.filename, 'snippet.txt', 200),
+        description: text(record.description, '', 500),
+        content: text(record.content, ''),
+      };
+    case 'browser':
+      return { url: text(record.url, '', 2048) };
+    case 'terminal':
+      return { workspaceId: text(record.workspaceId, '', 200), cwd: text(record.cwd, '', 1024) };
+    case 'word':
+      return { title: text(record.title, 'Untitled document', 200), content: text(record.content, '') };
+    case 'excel': {
+      const rawRows = Array.isArray(record.rows) ? record.rows : [];
+      const rows = rawRows.slice(0, MAX_EXCEL_ROWS).map((row) => {
+        const cells = Array.isArray(row) ? row : [];
+        const width = Math.min(MAX_EXCEL_COLUMNS, Math.max(EXCEL_DEFAULT_COLUMNS, cells.length));
+        return Array.from({ length: width }, (_, index) => (typeof cells[index] === 'string' ? (cells[index] as string).slice(0, 1000) : ''));
+      });
+      return {
+        sheetName: text(record.sheetName, 'Sheet1', 80),
+        rows: rows.length > 0 ? rows : defaultExcelRows(),
+      };
+    }
+    case 'powerpoint': {
+      const rawSlides = Array.isArray(record.slides) ? record.slides : [];
+      const slides: PowerPointSlideState[] = [];
+      rawSlides.slice(0, MAX_SLIDES).forEach((entry, index) => {
+        const slide = asRecord(entry);
+        slides.push({
+          id: typeof slide.id === 'string' && slide.id.trim() ? slide.id.trim().slice(0, 80) : `slide-${index + 1}`,
+          title: text(slide.title, '', 200),
+          body: text(slide.body, ''),
+        });
+      });
+      return { slides: slides.length > 0 ? slides : [{ id: 'slide-1', title: '', body: '' }] };
+    }
+    default:
+      return {};
+  }
+}
+
+export function readDocumentState(state: Record<string, unknown> | undefined): DocumentCanvasState {
+  return normalizeCanvasState('document', state) as unknown as DocumentCanvasState;
+}
+
+export function readEditorState(state: Record<string, unknown> | undefined): EditorCanvasState {
+  return normalizeCanvasState('editor', state) as unknown as EditorCanvasState;
+}
+
+export function readChartState(state: Record<string, unknown> | undefined): ChartCanvasState {
+  return normalizeCanvasState('chart', state) as unknown as ChartCanvasState;
+}
+
+export function readGistState(state: Record<string, unknown> | undefined): GistCanvasState {
+  return normalizeCanvasState('gist', state) as unknown as GistCanvasState;
+}
+
+export function readBrowserState(state: Record<string, unknown> | undefined): BrowserCanvasState {
+  return normalizeCanvasState('browser', state) as unknown as BrowserCanvasState;
+}
+
+export function readTerminalState(state: Record<string, unknown> | undefined): TerminalCanvasState {
+  return normalizeCanvasState('terminal', state) as unknown as TerminalCanvasState;
+}
+
+export function readWordState(state: Record<string, unknown> | undefined): WordCanvasState {
+  return normalizeCanvasState('word', state) as unknown as WordCanvasState;
+}
+
+export function readExcelState(state: Record<string, unknown> | undefined): ExcelCanvasState {
+  return normalizeCanvasState('excel', state) as unknown as ExcelCanvasState;
+}
+
+export function readPowerPointState(state: Record<string, unknown> | undefined): PowerPointCanvasState {
+  return normalizeCanvasState('powerpoint', state) as unknown as PowerPointCanvasState;
 }
 
 export const APP_CANVAS_ROUTE_PATTERN = '/app-canvases/:instanceId';
 export const APP_BUILTIN_CANVAS_ROUTE_PATTERN = '/app-canvases/builtin/:instanceId';
 export const CANVAS_WINDOW_ROUTE_PATTERN = '/canvas-window/:instanceId';
+export const CANVAS_GALLERY_ROUTE_PATH = '/canvases';
 
 export function appCanvasPath(instanceId: string): string {
   return `/app-canvases/${encodeURIComponent(instanceId)}`;
@@ -236,60 +475,24 @@ export function canvasLoadingLabel(title?: string | null, verb: CanvasLoadingVer
   return verb === 'restarting' ? `Restarting ${subject}…` : `Loading ${subject}…`;
 }
 
-export const CANVAS_SESSION_HANDOFF_CHANNEL = 'canvas-session-handoff';
-
-export interface CanvasSessionHandoffEntry {
-  canvasId: string;
-  extensionId: string;
-  displayName?: string;
-  projectId?: string;
-}
-
-export interface CanvasSessionHandoffPayload {
-  entry: CanvasSessionHandoffEntry;
-  options?: { input?: { artifact?: unknown } };
-}
-
-export function parseCanvasSessionHandoff(payload: unknown): CanvasSessionHandoffPayload | null {
-  if (!payload || typeof payload !== 'object') return null;
-  const entry = (payload as { entry?: unknown }).entry;
-  if (!entry || typeof entry !== 'object') return null;
-  const record = entry as Record<string, unknown>;
-  if (typeof record.canvasId !== 'string' || typeof record.extensionId !== 'string') return null;
-  return payload as CanvasSessionHandoffPayload;
-}
-
 export const EXTENSION_CANVAS_URL_NOT_ALLOWED_MESSAGE = 'This extension canvas URL is not allowed.';
-export const EXTENSION_CANVAS_DESKTOP_REQUIRED_MESSAGE = 'Extension canvases require the desktop app.';
 
 export const CANVAS_ERROR_MESSAGES = {
   noLongerAvailable: 'This canvas is no longer available. Try opening it again.',
-  notOpen: 'This app canvas is not open. Open a canvas from Debug tools.',
-  pullRequestNotOpen: 'This pull request canvas is not open. Open the pull request again.',
+  notOpen: 'This canvas is not open. Open a canvas from the canvas list.',
   offline: "Waiting for connection. We'll load this view once the app reconnects.",
-  reconnect: 'Wait for the app to reconnect.',
   closing: 'This canvas is closing.',
-  reloading: 'This canvas is reloading.',
-  opening: 'This canvas is opening.',
   unavailable: 'This canvas is unavailable. Open it again to recover.',
-  removedByPlugin: "Removed by its plugin's update",
-  couldNotStartSession: 'Could not start a new session',
 } as const;
 
 export const CANVAS_MENU_LABELS = {
   backToMainWindow: 'Back to main window',
   openInNewWindow: 'Open in new window',
+  openCanvasList: 'Open canvas list',
   startNewSession: 'Start new session',
   reloadCanvas: 'Reload canvas',
   restart: 'Restart',
   customize: 'Customize…',
   closeCanvas: 'Close canvas',
-  closeWindow: 'Close window',
   tryAgain: 'Try again',
-  refreshCanvasState: 'Refresh canvas state',
-  openDebugTools: 'Open Debug tools',
-  openCanvas: 'Open canvas',
-  reload: 'Reload',
 } as const;
-
-export const BUILTIN_CANVAS_STATE_ATTENTION_MESSAGE = 'This canvas is no longer available';

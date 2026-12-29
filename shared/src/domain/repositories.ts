@@ -248,6 +248,57 @@ export interface RepositoryListResult {
   repositories: RepositorySummary[];
 }
 
+export interface RepositoryTreeEntry {
+  path: string;
+  mode: string;
+  type: 'blob' | 'tree' | 'commit';
+  sha: string;
+  size: number | null;
+}
+
+export interface RepositoryTreeResult {
+  owner: string;
+  repo: string;
+  reference: string;
+  commitSha: string | null;
+  truncated: boolean;
+  entries: RepositoryTreeEntry[];
+}
+
+export interface RepositoryFileContentResult {
+  owner: string;
+  repo: string;
+  path: string;
+  reference: string;
+  sha: string;
+  size: number;
+  contentType: string | null;
+  encoding: 'base64' | 'utf-8';
+  content: string | null;
+  base64: string | null;
+  isBinary: boolean;
+}
+
+export interface RepositorySearchResponse extends RepositoryListResult {
+  totalCount: number;
+  incompleteResults: boolean;
+}
+
+export interface RepositoryAddResult {
+  repository: RepositorySummary;
+  added: true;
+}
+
+export interface RepositoryStarResult {
+  starred: boolean;
+  stars: number;
+}
+
+export interface RepositorySubscriptionResult {
+  subscription: RepositorySubscription;
+  watching: number;
+}
+
 export const REPOSITORY_CAPABILITIES = {
   code: true,
   issues: true,
@@ -256,6 +307,15 @@ export const REPOSITORY_CAPABILITIES = {
 
 export const REPOSITORY_COMMANDS = {
   list: 'list_repositories',
+  get: 'get_repository',
+  tree: 'get_repository_tree',
+  file: 'get_repository_file',
+  listBranches: 'list_branches',
+  listCommits: 'list_commits',
+  getCommit: 'get_commit',
+  search: 'search_repositories',
+  createRepository: 'create_repository',
+  add: 'repos_add',
   code: 'get_repository_code',
   commitMetadata: 'get_repository_commit_metadata',
   filePaths: 'get_repository_file_paths',

@@ -26,6 +26,8 @@ import {
   formatSessionCount,
   habitDescription,
   habitHeadline,
+  hasReviewActivity,
+  reviewActivityStats,
   reviewStats,
   reviewSummaryAnnouncement,
   truncateShareModelName,
@@ -235,6 +237,8 @@ function OverviewSlideContent({
   shareFeedback: string | null;
 }) {
   const stats = reviewStats(review);
+  const activityStats = reviewActivityStats(review);
+  const github = review.github;
   const palettes = yearInReviewToneColors(tone);
   const lists = [
     { title: 'Your model lineup', items: models, modelIcons: true },
@@ -317,6 +321,23 @@ function OverviewSlideContent({
               </div>
             ) : null}
           </div>
+        </div>
+        <div className="mt-4 rounded-medium border border-default p-4">
+          <h3 className="font-mono text-body-small uppercase tracking-[0.08em] text-muted">Local and GitHub activity in {review.year}</h3>
+          <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-body-small @min-[680px]:grid-cols-3">
+            {activityStats.map((stat) => (
+              <div key={stat.label} className="flex items-baseline justify-between gap-3">
+                <dt className="text-muted">{stat.label}</dt>
+                <dd className="font-semibold tabular-nums text-default">{stat.value.toLocaleString()}</dd>
+              </div>
+            ))}
+          </dl>
+          {github?.status === 'signed_out' ? (
+            <p className="mt-3 text-body-small text-muted">{github.message ?? 'Sign in to GitHub to include pull request, issue, and commit counts.'}</p>
+          ) : null}
+          {github?.status === 'error' ? (
+            <p className="mt-3 text-body-small text-muted">GitHub activity could not be loaded: {github.message ?? 'Unknown error'}</p>
+          ) : null}
         </div>
         {shareFeedback && !shareFeedback.startsWith('Copied to clipboard') && shareFeedback !== 'Preparing your share image...' ? (
           <p className="mt-3 text-body-small text-default">{shareFeedback}</p>
@@ -456,22 +477,18 @@ export function YearInReviewDialog({
   );
 
   const slides = useMemo<ReviewSlide[]>(() => {
-    if (!review || review.sessions === 0) {
-      const isError = failed || (review?.sessions === 0 && review.deepest_conversation.status === 'unavailable');
-      const isWide = !isError && !(review?.deepest_conversation.status === 'available');
+    if (!review || !hasReviewActivity(review)) {
+      const isError = Boolean(failed) || (!review && !loading);
+      const isWide = !isError;
       const title = isError
         ? "Your recap couldn't load"
         : review
-          ? review.deepest_conversation.status === 'available'
-            ? 'Your conversations kept the story going'
-            : 'Your next idea starts the story'
+          ? 'Your next idea starts the story'
           : 'Cooking up your recap…';
       const description = isError
         ? "We couldn't read your activity right now. Try again, or start a new session and come back later."
         : review
-          ? review.deepest_conversation.status === 'available'
-            ? 'You kept exploring in an existing conversation.'
-            : `No saved activity to recap for ${review.year} yet. Start a session or create a project, and keep building toward next year's recap.`
+          ? `No saved activity to recap for ${review.year} yet. Start a session, send a message, or open a workspace, and come back later.`
           : '';
       return [
         {
@@ -486,7 +503,7 @@ export function YearInReviewDialog({
                 action: { label: 'Try again', onClick: () => retry?.() },
                 secondaryAction: { label: 'New session', onClick: () => window.location.assign('/new') },
               }
-            : review && !(review.deepest_conversation.status === 'available') && !isError
+            : review
               ? {
                   action: { label: 'New session', onClick: () => window.location.assign('/new') },
                   secondaryAction: { label: 'New project', onClick: () => window.location.assign('/cloud-projects') },
@@ -549,7 +566,28 @@ export function YearInReviewDialog({
           }
         : {}),
     };
-    const result: ReviewSlide[] = [sessionsSlide, repositoriesSlide, modelsSlide];
+    const result: ReviewSlide[] = [];
+    if (review.sessions > 0) {
+      result.push(sessionsSlide, repositoriesSlide, modelsSlide);
+    } else {
+      const messageCount = review.message_count ?? 0;
+      const workspaceCount = review.workspace_count ?? 0;
+      result.push({
+        id: 'local-activity',
+        name: 'Activity',
+        title: 'Your work in motion',
+        description: `You recorded ${formatMessageCount(messageCount)} across ${workspaceCount} workspace${workspaceCount === 1 ? '' : 's'} this year.`,
+        artwork: <YearInReviewArtwork kind="sessions" value={messageCount} label="Messages" />,
+        details: (
+          <p aria-hidden="true" className="mt-3 text-body-large text-muted">
+            {review.year}: {formatMessageCount(messageCount)}, {workspaceCount} workspace{workspaceCount === 1 ? '' : 's'}
+            {review.github.status === 'ok'
+              ? `, ${review.github.pull_requests} pull requests, ${review.github.issues} issues, ${review.github.commits} commits on GitHub.`
+              : '.'}
+          </p>
+        ),
+      });
+    }
 
     if (review.busiest_day) {
       const day = review.busiest_day;

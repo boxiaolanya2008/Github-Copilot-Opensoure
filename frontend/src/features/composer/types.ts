@@ -20,7 +20,20 @@ export interface ComposerModelOption {
   id: string;
   label: string;
   description?: string;
+  providerName?: string;
   isDefault?: boolean;
+}
+
+export interface ComposerWorkspaceOption {
+  id: string;
+  name: string;
+  path?: string;
+}
+
+export interface WorkspacePickerProps {
+  value: string | null;
+  onChange: (workspaceId: string | null) => void;
+  className?: string;
 }
 
 export interface ComposerMentionItem {
@@ -56,6 +69,10 @@ export interface MessageComposerProps {
   onSend: (text: string, attachments?: ComposerAttachment[]) => void;
   disabled?: boolean;
   models?: ComposerModelOption[];
+  sessionId?: string;
+  selectedModelId?: string;
+  onModelChange?: (modelId: string) => void;
+  onOpenSettings?: () => void;
   initialValue?: string;
   placeholder?: string;
   surface?: ComposerSurface;
@@ -69,6 +86,10 @@ export interface MessageComposerProps {
   environments?: ComposerEnvironmentOption[];
   selectedEnvironmentId?: string;
   onEnvironmentChange?: (id: string) => void;
+  workspaceId?: string | null;
+  onWorkspaceChange?: (workspaceId: string | null) => void;
+  workspacePicker?: ReactNode;
+  error?: string | null;
   repositoryLabel?: string;
   footerStart?: ReactNode;
   minRows?: number;

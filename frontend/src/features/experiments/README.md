@@ -1,24 +1,26 @@
 # features/experiments
 
-Settings UI and helpers for Copilot experiments, the ExP flags inspector, and feature highlight campaigns.
+Settings UI for the local feature flags that control app features on this device, plus the Home feature highlight campaigns.
 
 ## Files
 
-- `ExperimentsSettings.tsx` — `ExperimentsSettings` settings view reconstructed from `ExperimentalSettingsView-*.js`
-  (search, filter menu, role/platform preview, grouping with parent/child experiments, metadata, preview toggle, reset).
-- `ExpFlagsSettings.tsx` — `ExpFlagsSettings` reconstructed from `ExpFlagsSettings-*.js` (ExP flags inspector and
-  enterprise managed settings tab).
-- `ExperimentAudienceLabel.tsx` — audience badges reconstructed from `ExperimentAudienceLabel-*.js` and `staffAudience-*.js`.
-- `FeatureHighlights.tsx` — feature highlight campaigns reconstructed from `useAppFeatureHighlightCampaigns-*.js`.
-- `experimentRestartPrompt.ts` — "Restart to apply" toast reconstructed from `experimentRestartPrompt-*.js`.
-- `primitives.tsx`, `icons.tsx` — local copies of the original Tailwind class recipes used by the chunks above.
+- `ExperimentsSettings.tsx` — `ExperimentsSettings` settings view (section `experimental-experiments`): search by name,
+  description, id or group, grouped flag rows with switches, restart notice for flags that need a restart, reset to
+  defaults when an override exists, loading/error/empty states.
+- `FeatureHighlights.tsx` — feature highlight campaigns and local dismissal storage (`feature-highlights`,
+  `feature-highlight-shown-today`). Campaigns read the real `voice_control` and `year_in_review` flags.
+- `experimentRestartPrompt.ts` — "Restart to apply" toast with a real page reload action.
+- `primitives.tsx`, `icons.tsx` — local Tailwind class recipes and icons used by the components above.
 
 ## Data flow
 
-Reads and writes through `@/stores/featureFlagStore`, which calls the backend `flags_evaluate`, `flags_set` commands.
-Telemetry goes through `@/lib/telemetry` (`settings.changed`, `app.page_viewed`).
+All reads and writes go through `@/stores/featureFlagStore`, which calls the backend `flags_evaluate` and `flags_set`
+commands. Flag definitions and defaults live in `shared/src/domain/flags.ts` (`FEATURE_FLAGS`); the backend stores user
+overrides in `records(collection='flags')`. Setting changes are tracked through `@/lib/telemetry` (`settings.changed`),
+which the backend only persists when `telemetry.enabled` is on.
 
 ## Consumers
 
-- `frontend/src/features/settings/**` can mount `<ExperimentsSettings />` and `<ExpFlagsSettings />`.
-- Home shell can mount `<HomeFeatureHighlight />`.
+- `frontend/src/features/settings/**` mounts `<ExperimentsSettings />` in the `experimental-experiments` section.
+- No other module imports this feature directly; `useIsFeatureEnabled` from `@/stores/featureFlagStore` is the public
+  read API.

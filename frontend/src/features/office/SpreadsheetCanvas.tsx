@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DEMO_EXCEL_ARTIFACT } from './demoData';
+import { createBlankArtifact } from './blankArtifact';
+import { loadOfficeDocument, saveOfficeDocument } from './officeDocumentStorage';
 import { WorkbookEvaluator, cellKey, columnLabel } from './spreadsheetModel';
 import type { CellCoord } from './spreadsheetModel';
 import type { ExcelArtifact, Workbook, WorkbookSheet } from './types';
@@ -66,27 +67,35 @@ export function SpreadsheetCanvas({
   onLoadingChange,
   onWorkbookChange,
 }: SpreadsheetCanvasProps) {
-  const source = artifact ?? DEMO_EXCEL_ARTIFACT;
-  const [workbook, setWorkbook] = useState<Workbook>(() => cloneWorkbook(source.workbook));
-  const [activeSheetId, setActiveSheetId] = useState<string>(() => source.workbook.sheets[0]?.id ?? '');
+  const source = artifact ?? createBlankArtifact('excel');
+  const [workbook, setWorkbook] = useState<Workbook>(() =>
+    cloneWorkbook(loadOfficeDocument<Workbook>('excel', source.workbook.id) ?? source.workbook),
+  );
+  const [activeSheetId, setActiveSheetId] = useState<string>(() => workbook.sheets[0]?.id ?? '');
   const [selection, setSelection] = useState<Selection>({ anchor: { row: 0, col: 0 }, focus: { row: 0, col: 0 } });
   const [editing, setEditing] = useState<{ row: number; col: number; draft: string } | null>(null);
   const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const gridRef = useRef<HTMLDivElement>(null);
   const sourceKey = `${source.id}:${artifactVersion ?? source.metadata.version ?? 0}`;
 
   useEffect(() => {
-    setWorkbook(cloneWorkbook(source.workbook));
-    setActiveSheetId(source.workbook.sheets[0]?.id ?? '');
+    const stored = loadOfficeDocument<Workbook>('excel', source.workbook.id);
+    const next = cloneWorkbook(stored ?? source.workbook);
+    setWorkbook(next);
+    setActiveSheetId(next.sheets[0]?.id ?? '');
     setSelection({ anchor: { row: 0, col: 0 }, focus: { row: 0, col: 0 } });
     setEditing(null);
     setDirty(false);
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceKey]);
+
+  useEffect(() => {
+    if (workbook.sheets.length === 0) return;
+    saveOfficeDocument('excel', workbook.id, workbook);
+  }, [workbook]);
 
   useEffect(() => {
     onLoadingChange?.(loading);
@@ -221,15 +230,15 @@ export function SpreadsheetCanvas({
   );
 
   const save = useCallback(() => {
-    if (readOnly || !dirty || saving) return;
-    setSaving(true);
+    if (readOnly || !dirty) return;
     setError(null);
-    window.setTimeout(() => {
-      setSaving(false);
-      setDirty(false);
-      onWorkbookChange?.(workbook);
-    }, 180);
-  }, [dirty, onWorkbookChange, readOnly, saving, workbook]);
+    if (!saveOfficeDocument('excel', workbook.id, workbook)) {
+      setError('Could not save this workbook.');
+      return;
+    }
+    setDirty(false);
+    onWorkbookChange?.(workbook);
+  }, [dirty, onWorkbookChange, readOnly, workbook]);
 
   const addSheet = useCallback(() => {
     if (readOnly) return;
@@ -305,10 +314,10 @@ export function SpreadsheetCanvas({
                   borderColor: 'var(--borderColor-accent-emphasis)',
                   color: 'var(--fgColor-onEmphasis)',
                 }}
-                disabled={!dirty || saving}
+                disabled={!dirty}
                 onClick={save}
               >
-                {saving ? 'Saving…' : 'Save'}
+                Save
               </button>
             </div>
           </div>

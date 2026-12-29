@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PROXY_RPC, type ProxyCredentialSummary } from '@shared/domain/settings';
-import { wsInvoke } from '@/protocol/client';
+import { getSocketStatus, onSocketStatus, wsInvoke, type SocketStatus } from '@/protocol/client';
 import { SettingsSection } from '../SettingsSection';
 import {
   InlineBanner,
@@ -25,6 +25,22 @@ function ProxySignIn() {
   const [browser, setBrowser] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    wsInvoke<ProxyCredentialSummary | null>(PROXY_RPC.get, {}, { queueIfDisconnected: false })
+      .then((summary) => {
+        if (active && summary && typeof summary.proxy === 'string') setSaved(summary);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const openForm = () => {
     setProxy(saved?.proxy ?? '');
@@ -122,7 +138,7 @@ function ProxySignIn() {
       <div className="flex min-w-0 flex-1 items-center gap-2">
         <div className="min-w-0 flex-1">
           <span className="block break-all text-body-ui font-medium text-default">
-            {saved ? saved.proxy : 'No proxy sign-in'}
+            {saved ? saved.proxy : loaded ? 'No proxy sign-in' : 'Loading proxy sign-in…'}
           </span>
           {saved && <span className="block break-all text-caption text-muted">Username: {saved.username}</span>}
           {saved?.browser && <span className="block text-caption text-muted">Also used by the built-in browser</span>}
@@ -146,27 +162,34 @@ function ProxySignIn() {
   );
 }
 
+const SOCKET_STATUS_LABEL: Record<SocketStatus, string> = {
+  open: 'Runtime connected',
+  connecting: 'Connecting to runtime…',
+  closed: 'Runtime disconnected',
+};
+
+function NetworkDiagnostics() {
+  const [status, setStatus] = useState<SocketStatus>(getSocketStatus);
+  useEffect(() => onSocketStatus(setStatus), []);
+  return (
+    <div className="mt-5 flex flex-col gap-1.5" data-testid="network-runtime-status" data-status={status}>
+      <p className="text-body-ui text-default">{SOCKET_STATUS_LABEL[status]}</p>
+      <p className="text-body-ui text-muted">
+        The runtime picks its own proxy from the OS, so its route is not shown. Webview requests use the OS network settings, so a system proxy
+        applies to them with no app setup.
+      </p>
+    </div>
+  );
+}
+
 export function NetworkSettingsView() {
   return (
     <div className="space-y-9">
       <SettingsSection meta={sectionMeta('network-proxy-sign-in')}>
         <ProxySignIn />
       </SettingsSection>
-      <SettingsSection
-        meta={{
-          id: 'network-diagnostics',
-          title: 'Network diagnostics',
-          description:
-            'Inspect network requests and connection status. Webview requests are recorded only when the runtime network stack is on.',
-        }}
-      >
-        <div className="mt-5 flex flex-col gap-1.5">
-          <p className="text-body-ui text-default">Runtime connected</p>
-          <p className="text-body-ui text-muted">
-            The runtime picks its own proxy from the OS, so its route is not shown. Webview requests use the OS network settings, so a system proxy
-            applies to them with no app setup.
-          </p>
-        </div>
+      <SettingsSection meta={sectionMeta('network-diagnostics')}>
+        <NetworkDiagnostics />
       </SettingsSection>
     </div>
   );

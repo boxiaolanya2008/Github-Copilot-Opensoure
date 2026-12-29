@@ -9,15 +9,8 @@ export { WordEditor } from './WordEditor';
 export type { WordEditorProps } from './WordEditor';
 export { OfficeButton } from './OfficeButtons';
 export type { OfficeButtonProps } from './OfficeButtons';
-export {
-  DEMO_DECK,
-  DEMO_DOCUMENT,
-  DEMO_EXCEL_ARTIFACT,
-  DEMO_POWERPOINT_ARTIFACT,
-  DEMO_WORD_ARTIFACT,
-  DEMO_WORKBOOK,
-  createDemoArtifact,
-} from './demoData';
+export { createBlankArtifact } from './blankArtifact';
+export { loadOfficeDocument, saveOfficeDocument } from './officeDocumentStorage';
 export { WorkbookEvaluator, cellKey, columnLabel, isFormulaInput, parseA1 } from './spreadsheetModel';
 export {
   DOCX_PAGE_STYLE,

@@ -46,7 +46,7 @@
 | S25 | redo-25 | 浏览器预览与媒体 | complete | [research/25-browser-media.md](research/25-browser-media.md) | [subsystems/25-browser-media.md](subsystems/25-browser-media.md) |
 | S26 | redo-26 | Markdown 渲染与图表（Mermaid / KaTeX / Vega） | complete | [research/26-markdown-charts.md](research/26-markdown-charts.md) | [subsystems/26-markdown-charts.md](subsystems/26-markdown-charts.md) |
 | S27 | redo-27 | 国际化与格式化（含 locale） | complete | [research/27-i18n.md](research/27-i18n.md) | [subsystems/27-i18n.md](subsystems/27-i18n.md) |
-| S28 | redo-28 | 遥测 / 特性开关 / 实验 | missing | — | — |
+| S28 | redo-28 | 遥测 / 特性开关 / 实验 | complete | [research/28-flags-telemetry.md](research/28-flags-telemetry.md) | [subsystems/28-flags-telemetry.md](subsystems/28-flags-telemetry.md) |
 | S29 | redo-29 | 后端核心与 SQLite 持久化 | complete | [research/29-backend-core.md](research/29-backend-core.md) | [subsystems/29-backend-core.md](subsystems/29-backend-core.md) |
 | S30 | redo-30 | 后端原版命令面 | complete | [research/30-command-surface.md](research/30-command-surface.md) | [subsystems/30-command-surface.md](subsystems/30-command-surface.md) |
 | S31 | redo-31 | 后端会话流式引擎（通用纯函数/工具归此） | complete | [research/31-agent-engine.md](research/31-agent-engine.md) | [subsystems/31-agent-engine.md](subsystems/31-agent-engine.md) |

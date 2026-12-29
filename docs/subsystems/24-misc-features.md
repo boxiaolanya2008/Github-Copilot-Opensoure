@@ -4,63 +4,92 @@
 
 | 路径 | 职责 |
 |---|---|
-| `shared/src/domain/diagnostics.ts` | 诊断/年度回顾/产品更新相关的命令常量、全部响应类型、健康状态格式化助手（`formatByteSize`、`formatPercent`、`formatClockTime`、`formatDateTime`、日志级别过滤、Copilot/Git 来源归一化、版本不匹配判断）。 |
-| `backend/src/commands/diagnostics.ts` | 诊断 RPC 模块（`registerCommands`），动态加载自 `backend/src/commands/*.ts`。 |
+| `shared/src/domain/diagnostics.ts` | 诊断/年度回顾/更新检查相关的命令常量、响应类型、健康状态格式化助手。 |
+| `backend/src/commands/diagnostics.ts` | 诊断 RPC 模块（`registerCommands`），动态加载自 `backend/src/commands/*.ts`；真实采集运行时、Git/gh/copilot 探测、SQLite 表与行数、provider/登录状态、日志、年度回顾统计、GitHub Releases 更新检查。 |
 | `frontend/src/features/diagnostics/**` | HealthCheckView、Process/WebView/PlatformData 诊断视图、healthCheckReport、hooks、共享 UI 原子与图标。 |
 | `frontend/src/features/yearInReview/**` | YearInReviewDialog、YearInReviewSnow、YearInReviewArtwork、yearInReviewModel。 |
-| `frontend/src/features/productUpdates/**` | ProductUpdateSlides、productHighlightCampaigns、AboutDialog。 |
+| `frontend/src/features/productUpdates/**` | ProductUpdateSlides、ProductUpdatesPanel、通用 ProductUpdateHighlights/FeatureHighlightBanner、AboutDialog。 |
 | `frontend/src/pages/HealthPage.tsx` | `/health`（并兼容 `/process-diagnostics`、`/webview-diagnostics`、`/platform-data-diagnostics` 的 pathname 选择）。 |
-| `frontend/src/pages/DashboardPage.tsx` | `/dashboard`、`/dashboards/:dashboardTabId`：仓库 Dashboard 标签条与视图管理（localStorage 持久化），默认 `Pulse` 视图与空状态。 |
-| `docs/research/24-misc-features.md` / `docs/subsystems/24-misc-features.md` | 调研与子系统说明。 |
+| `frontend/src/pages/DashboardPage.tsx` | `/dashboard`、`/dashboards/:dashboardTabId`、`/:owner/:repo/dashboard`：通过真实 `get_repository` 校验仓库后的三态视图；无 owner/repo 时显示选择仓库空态。 |
+| `docs/subsystems/24-misc-features.md` | 本子系统说明。 |
 
 ## 后端命令（`backend/src/commands/diagnostics.ts`）
 
 - 健康与日志：`get_healthcheck`（别名 `diagnostics_health`）、`diagnostics_report`、`get_app_logs`、`get_log_files`、`export_diagnostics_zip`、`share_diagnostics_gist`、`save_diagnostics_snapshot`。
 - 进程：`get_cli_process_debug`（广播 `cli_process_debug`）、`clear_platform_cache_debug`、`get_github_network_debug` / `clear_github_network_debug`、`get_session_channel_debug`、`get_database_version_debug`、`get_resource_subscription_debug`、`get_workspace_changes_debug`。
-- 平台数据：`get_platform_data_diagnostics`、`clear_platform_data_diagnostics`、`arm_platform_checks_canary`（广播 `platform_data_diagnostics`）。
-- 回顾与更新：`get_year_in_review`（别名 `year_in_review`）、`product_updates`、`updates_check`。
+- 平台数据：`get_platform_data_diagnostics`、`clear_platform_data_diagnostics`、`arm_platform_checks_canary`（广播 `platform_data_diagnostics`）；当前构建无 platform store，返回 `platformStoreEnabled:false` 与空事件。
+- 回顾与更新：`get_year_in_review`（别名 `year_in_review`，可传 `year`）、`product_updates`（无公告时 `updates: []` + `appVersion`）、`updates_check`（GitHub Releases API）。
 
-数据持久化：使用 `backend/src/db.ts` 的 KV（`diagnostics:logs`、`diagnostics:year_in_review`、`diagnostics:platform_cleared_at`、`diagnostics:platform_cache_*`、`diagnostics:gist_url`）。文件输出只落在 `backend/data/exports/` 与 `backend/data/snapshots/`，文件名由服务端生成（kind 白名单 `[a-z0-9_-]`，其余回退 `snapshot`）。
+## 真实数据采集口径
 
-`get_healthcheck` 基于真实运行环境（`process.platform/arch/execPath`、`process.uptime()`、`os.totalmem/freemem`）生成；`repo_storage` 的真实目录为 `backend/data/repos`（首次探测时创建并检查可写）；`database` 报告 schema version 12（与本地 SQLite 结构一致）；`auth` / `copilot` / `gh_cli` / `git` 返回与界面一致的演示状态（`octocat`、Copilot Runtime `1.0.42`、gh `2.67.0`、Git `2.47.1`）。
+### Health（`get_healthcheck` / `diagnostics_health`）
+
+- `app.version` 来自 `APP_VERSION = '0.2.0'`（与根 `package.json` 一致）；`app.commit/branch` 不再伪造。
+- `runtime`：`pid`、`uptime_seconds`、`websocket_port`、`node_version`、`websocket_connections`（由 `server.ts` 连接表实时计数，经 `index.ts` 注入 `connectionCount`）、`memory_rss_bytes`、`memory_total_bytes`、`started_at`、`log_file`。
+- `auth` / `github`：读取 `accounts` 记录（`getActiveStoredAccount` / `loadStoredAccounts`）；未登录返回 `status:'missing'` 与英文引导文案，token 不进入响应。
+- `git` / `gh_cli` / `copilot`：真实 `spawnSync` 探测 `--version`（Windows 经 shell），未找到时 `found:false` 且 `version_error` 为可读英文；`gh_cli.meets_minimum_version` 对比 `2.40.0`。
+- `env`：`COPILOT_HOME` 或 `~/.copilot` 真实存在性、`PATH` 条目数。
+- `repo_storage`：`backend/data/repos` 真实可写探测（首次探测创建）。
+- `database`：`SELECT 1`、`PRAGMA journal_mode`、`sqlite_master` 中非 `sqlite_%` 表的真实行数、数据库文件大小；缺少 `kv`/`records` 时 `status:'error'` 并在 `schema_diagnostics.findings` 中列出。
+- `providers`：来自 `llm` 模块的 `model_providers` 记录统计 `total/enabled/with_api_key`。
+- `diagnostics_report` 基于上述真实健康数据生成文本。
+
+### 日志与进程
+
+- 日志不再有种子文本：`appendLog` 把真实诊断操作写入内存环形缓冲和 `backend/data/logs/backend-<pid>.log`；`get_app_logs` 返回当前运行日志，`get_log_files` 只返回当前 pid 的真实日志文件与大小。
+- `share_diagnostics_gist` 需已登录 GitHub，真实 `POST /gists` 创建私密 gist；未登录抛 `github_unauthorized`。
+- `get_cli_process_debug`：应用自身 CPU/内存来自 `process.cpuUsage()` / `process.memoryUsage()`，系统内存来自 `os`，`processCount` 来自真实 `tasklist`（Windows）或 `ps`（POSIX）；未跟踪到 CLI 子进程时 `processes: []`。
+
+### 年度回顾（`get_year_in_review`）
+
+- 统计当前年份（默认 `YEAR_IN_REVIEW_YEAR = 2026`，可传 `year`）真实本地记录：
+  - `sessions`：`sessions` 集合中 `createdAt` 在该年的会话数；`days_with_sessions`、`longest_streak`、`busiest_day`、`favorite_hour`、`favorite_weekday` 均由这些时间计算。
+  - `message_count`：`messages` + `session_messages` 中属于该年或该年会话的消息数（按集合+id 去重）。
+  - `workspace_count`：`workspaces` 集合中在该年创建或更新的工作区数。
+  - `repositories` / `models`：按会话的工作区仓库名/`repositoryId` 与模型（`provider::model` 取模型名）分组计数。
+  - `deepest_conversation`：该年会话中消息最多的会话（标题 + 消息数）；无消息时 `unavailable`。
+  - `github`：有 active token 时并行调用 `GET /search/issues`（`author:<login> type:pr|issue created:<year>-01-01..<year>-12-31`）与 `GET /search/commits`（`author:<login> author-date:<range>`）取 `total_count`；未登录 `status:'signed_out'`，请求失败 `status:'error'` 并带 `message`，计数保持 0。
+- 无任何活动时各项为 0 / `null` / 空数组，前端显示真实空态，不生成假数字。
+
+### 产品更新（`product_updates` / `updates_check`）
+
+- `product_updates` 返回 `{ updates: [], checkedAt, appVersion, notice }`，不再内置活动幻灯片文案；前端 `productHighlightCampaigns.tsx` 只保留通用轮播/横幅组件，海报活动工厂与硬编码文案已删除。
+- `updates_check`：release 仓库从环境变量 `GITHUB_RELEASES_REPO` 或 `settings:values` 的 `github.releasesRepo` / `updates.repo` 读取（`owner/repo` 格式）；未配置返回 `configured:false, available:false` 与配置提示；配置后调用 `GET https://api.github.com/repos/<repo>/releases/latest`（有 active token 时附带 Authorization），返回 `latestVersion`、`updateAvailable`（与 `APP_VERSION` 比较）、`releaseUrl`、`releaseNotes`、`publishedAt`；404 表示无发布，网络/状态错误进入 `error`。
+- 前端 `ProductUpdatesPanel` 调用 `product_updates` 并可按需 `updates_check`，展示加载/错误/空态与版本信息；`AboutDialog` 通过 `get_healthcheck` 获取后端真实版本（失败回退 `APP_VERSION`）。
 
 ## 前端架构
 
 ### Health（`features/diagnostics`）
 
-- `HealthCheckView` 并行调用 `get_healthcheck` 与 `get_app_state`；失败显示 `Failed to load diagnostics` 与 `Try again`；刷新时保留旧快照并在失败时展示旧结果提示。
-- 分区顺序：`Selected session`（URL `?session=` 时）→ Overview → Authentication → Application → Remote → Environment → GitHub CLI/Git → Storage → Database → Logs → Raw data。
-- `HealthComponentsGrid` 直接导出上述核心区块（Overview/Auth/Application/Remote/Environment/GitCli/Storage/Database），按原版 `data-section-id` 命名（`diagnostics-overview`、`diagnostics-auth`、`diagnostics-app`、`diagnostics-remote`、`diagnostics-environment`、`diagnostics-git`、`diagnostics-storage`、`diagnostics-database`、`diagnostics-selected-session`、`diagnostics-logs`、`diagnostics-raw`）。
-- Logs 区自带状态：`get_log_files` → 默认选当前 pid → `get_app_logs {pid, lines:500}`；级别过滤按原版正则 `^\d{4}-\d{2}-\d{2}T\S+\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s`。
-- `copy all` / `Raw data` 通过 `buildHealthReportText` 生成与 `healthCheckReport-*.js` 一致的文本；`Export` 调 `export_diagnostics_zip`；`Share as gist` 调 `share_diagnostics_gist` 后复制 URL。
-- 复制失败统一 toast `Copy failed` / `Couldn't copy to clipboard.` 或对应描述（使用 `@/stores/notificationStore` 的 `showToast`）。
+- `HealthCheckView` 并行调用 `get_healthcheck` 与 `get_app_state`；失败显示 `Failed to load diagnostics` 与 `Try again`；刷新时保留旧快照并在失败时展示旧结果提示。已删除硬编码的 `ahp/1.0` / `copilotd 1.0.42` 远端版本。
+- 分区顺序：`Selected session`（URL `?session=` 时）→ Overview → Authentication → Application → Remote（无真实远端版本时隐藏）→ Environment → GitHub CLI/Git → Storage → Database → Logs → Raw data。
+- Overview 新增 Node.js、Model providers（`X configured of Y saved` / `Not configured`）、WebSocket connections 行；Application/Runtime 新增 Node.js、WebSocket connections、Memory (RSS)、Started；Database 新增 Journal mode、Size、各表行数（`Table <name>`）。
+- Logs 区：`get_log_files` → 默认选当前 pid → `get_app_logs {pid, lines:500}`；级别过滤按 `^\d{4}-\d{2}-\d{2}T\S+\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s`。
 
 ### 其他诊断页
 
-- `ProcessDiagnosticsView`：`useProcessDiagnostics({enabled, intervalMs:2000})` 每 2 秒请求 `get_cli_process_debug` 并监听 `cli_process_debug` 事件；`ProcessDiagnosticsPanel` 渲染摘要卡、findings、按生命周期徽章着色的进程表（可展开 topProcesses/appExtension/sessionIds）、生命周期表、untracked roots 表、平台缓存统计与 Clear cache。保存走 `saveDiagnosticsSnapshot('process', json)`。
-- `WebViewDiagnosticsView`：`useWebViewDiagnostics` 在页面打开期间用 `requestAnimationFrame` 测 frame gap、50ms interval 测 event-loop lag、`PerformanceObserver('longtask')` 收集长任务（不支持时降级）、读取 `performance.memory`/DOM/localStorage/sessionStorage；`runInteractionProbe` 产生 complete/failed 状态；每秒生成快照。字段结构见 `WebViewDiagnosticsSnapshot`。保存走 `saveDiagnosticsSnapshot('webview', json)`。
-- `PlatformDataDiagnosticsView`：`usePlatformDataDiagnostics` 请求 `get_platform_data_diagnostics` 并监听 `platform_data_diagnostics`；支持 `inspect`（引用格式 `owner/repo#123`）、`clearRecent`、`armChecksCanary`；事件表支持 Source/Result/Cache tier/Surface 四维过滤；Item inspector 显示 summary/full-detail/freshness/live/unresolved mutations 及 PR 的 checks canary 区块（`Normalized checks canary` / `Arm checks canary`）。
+- `ProcessDiagnosticsView`：每 2 秒请求 `get_cli_process_debug` 并监听 `cli_process_debug`；当前数据源为真实后端进程指标与系统进程数，无 CLI 子进程时进程表显示空态。
+- `WebViewDiagnosticsView`：浏览器内真实帧间隔/事件循环延迟/长任务采样。
+- `PlatformDataDiagnosticsView`：请求 `get_platform_data_diagnostics`；当前返回 platform store 禁用与空事件表，Item inspector 无数据。
 
 ### Year in Review（`features/yearInReview`）
 
 - `YearInReviewDialog` 接受 `{review?, error?, onRetry?, onClose, user?, canShare?}`；未传 `review` 时自行 `wsInvoke('get_year_in_review')`。
-- 故事页生成规则与源一致：sessions（`Big ideas`/`You made space for ideas`）、repositories（`Your habits`，标题由 favorite_hour 决定：`Night owl energy`/`Early bird energy`/`You found your rhythm`/`You kept your own hours`/`Your regular haunts`）、models（`Your lineup`）、busiest-day（`Big day energy`）、identity（`A little about you`：`The deep diver`/`The repo explorer`/`The idea collector`/`You kept the conversation going`）、overview（`Your year`，宽版，内含统计网格与模型/仓库列表）。
-- 顶部章节进度条 `Your year chapters`，自动播放 7 秒/页（`prefers-reduced-motion` 关闭），末页显示 `Replay recap`。
-- 隐藏分享卡 `ShareCard`（`viewBox 0 0 2000 1125`）→ `renderShareSvg`（ProductUpdateSlides 导出）→ canvas 转 PNG → `navigator.clipboard.write`；分享菜单 `Copy image` / `Share on X` / `Share on LinkedIn` 使用原版文案与 URL。
-- 导出 `YearInReviewSnow`（含原 CSS 哈希类名）、`YearInReviewArtwork`、模型/日期格式化与 `ReviewSlide` 类型。
+- 空态判定使用 `hasReviewActivity`（sessions/messages/workspaces/GitHub 计数全为 0 才显示空态）；有 messages/workspaces/GitHub 活动但无 sessions 时显示 `local-activity` 幻灯片。
+- Overview 幻灯片新增 "Local and GitHub activity in <year>" 区块（Messages、Workspaces，登录时加 Pull requests/Issues/Commits）；未登录/失败显示对应提示。
+- 其余幻灯片生成规则、分享卡 SVG/菜单、自动播放保持原还原；`canShare` 仍要求 `sessions > 0`。
 
 ### Product updates（`features/productUpdates`）
 
-- `ProductUpdateSlides` 导出 `Artwork`、`CopyStack`、`Navigation`、`ProductUpdateSlides`、`ReducedMotionContext`、`useShareReducedMotion`、`buildShareText`、`buildShareUrl`、`renderShareSvg`、`SHARE_AVATAR_GEOMETRY`、`SHARE_URL`。
-- `productHighlightCampaigns` 定义四张活动卡与对应 artwork：`YearInReviewHighlightArtwork`（invitation 图 + 雪景）、`CustomizeArtwork`（MCP 图标行）、`AutoTiersArtwork`（Efficiency/Balance/Intelligence）、`VoiceIntroArtwork`；`ProductUpdateHighlights` 实现 `What’s new` 多页轮播（`What’s new` sr-only 标题、`Close updates`、`N of M. title. description` 播报）。
-- `AboutDialog`：`About GitHub Copilot` 对话框，默认版本取 `APP_VERSION = '1.8.0'`。
+- `ProductUpdateSlides` 导出原语、`buildShareText/Url`、`renderShareSvg` 等（供年度回顾分享使用）。
+- `productHighlightCampaigns.tsx` 只保留通用 `ProductUpdateHighlights`（至少 2 条更新才渲染）与 `FeatureHighlightBanner`、`productUpdateArtworkSizeClass`。
+- `ProductUpdatesPanel` 展示真实公告（当前为空态 `No product updates yet`）、版本与 `Check for updates`。
+- `AboutDialog`：`About GitHub Copilot`，默认展示后端健康检查返回的版本。
 
 ### Dashboard（`pages/DashboardPage.tsx`）
 
-- 解析当前路径（非保留路由前两段视为 `owner/repo`，否则默认 `github-samples/task-dashboard`）。
-- 视图元数据存于 `localStorage['copilot-repo-dashboards-v1']`：`pagesByOwner[owner/repo].viewIds`、`activeViewId`、`dashboardViewNames`；默认 `pulse` 名称 `Pulse`。
-- 支持标签选择（`role="tab"`、`data-space-id`）、`New view`、重命名（dblclick 或菜单 Rename，输入框 `aria-label="View name"`）、Duplicate、Delete（仅当视图 >1，确认文案 `Delete "<name>" and all its widgets? This cannot be undone.`）。
-- 空视图渲染原版空状态 `No widgets yet` / `This dashboard is empty. GitHub widgets stay scoped to <owner>/<repo>.`。`/dashboards/:dashboardTabId` 与 `?view=` 均可指定视图。
+- 仅从路径解析 `owner/repo`（无默认假仓库）；通过 `get_repository` 加载仓库，呈现加载/错误（可重试）/就绪三态。无 owner/repo 时显示 `No repository selected` 空态并引导回首页。
+- 视图元数据仍存于 `localStorage['copilot-repo-dashboards-v1']`：标签选择、`New view`、重命名、Duplicate、Delete、空视图 `No widgets yet` 保持原交互。
 
 ## 验证
 
@@ -68,15 +97,14 @@
 npx tsc -p shared/tsconfig.json --noEmit
 npx tsc -p backend/tsconfig.json --noEmit
 npx tsc -p frontend/tsconfig.json --noEmit
-npm run build -w frontend
 ```
 
-- `shared`/`frontend` 全量通过；`backend` 中本切片 `diagnostics.ts` 无类型错误（其余错误来自 `voice.ts`/`workflows.ts` 等其他成员文件）。
-- 已通过 tsx 脚本对 `diagnostics.ts` 的 16 个命令做冒烟调用（`get_healthcheck`、`diagnostics_report`、`get_app_logs`、`get_log_files`、`get_cli_process_debug`、`get_platform_data_diagnostics`、`arm_platform_checks_canary`、`clear_platform_data_diagnostics`、`get_year_in_review`、`product_updates`、`save_diagnostics_snapshot`、`share_diagnostics_gist` 等全部返回预期形状）。
+- `shared` 全量通过；`backend` 中本切片 `diagnostics.ts`、`server.ts`、`index.ts` 无类型错误（其余错误来自 `insights.ts`/`spaces.ts` 等其他成员文件）。
+- `frontend` 中本切片文件（diagnostics/yearInReview/productUpdates/HealthPage/DashboardPage）无类型错误。
+- 已用 tsx 冒烟验证：`get_healthcheck`（版本 0.2.0、Node v24、WS 连接数注入、未登录 missing、0 providers、SQLite kv/records 行数、Git 2.55.0 与 gh 2.96.0 真实探测、copilot 未安装）、`diagnostics_report`、`get_app_logs`/`get_log_files`、`get_cli_process_debug`（真实系统进程数）、`get_platform_data_diagnostics`（disabled 空快照）、`get_year_in_review`（空库全 0；插入 2 个 2026 会话 + 3 条消息 + 1 个工作区后 sessions=2、message_count=3、workspace_count=1、longest_streak=2、repository_count=2、deepest_conversation turns=2、github signed_out）、`product_updates`（空）、`updates_check`（未配置提示）。
 
 ## 已知差异 / 未做项
 
-- Dashboard 未实现完整的 widget 选择器与仓库 Pulse 小组件（属于 redo-18/redo-32 的 SpaceView/widget 系统）；当前显示标签条 + 空状态与视图管理。
-- `CopilotHealthcheckDialog` / `useCommand('app.health-check.open')` 命令注册依赖全局命令系统（redo-02/redo-05），本切片只还原 HealthCheckView 主体。
-- 原 `YearInReviewDialog` 的 `useAnnounce`、复制的 `WordReveal` 与 framer-motion 动画替换为等价 CSS/React 实现；没有复制原 chunk 中内嵌 base64 图像，改用 `public/assets/` 原版素材。
-- 未编写独立单元测试文件（`tests/` 不属于本成员写入范围），以 tsc、vite build 与命令冒烟替代。
+- Dashboard 未实现仓库 Pulse 小组件与 widget 选择器，仅保留真实仓库校验 + 标签条 + 空视图状态。
+- 平台数据诊断（PlatformDataDiagnosticsView）无真实平台存储，显示禁用状态。
+- 未编写独立单元测试文件（`tests/` 不属于本成员写入范围），以 tsc 与命令冒烟替代。

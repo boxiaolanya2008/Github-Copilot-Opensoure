@@ -19,14 +19,14 @@
 
 | 文件 | 职责 |
 |---|---|
-| `commands.ts` | 导航类命令定义（原版 id/label/description/keywords/键盘策略逐字）。`PALETTE_NAVIGATION_COMMAND_IDS`、`SESSION_NAVIGATION_COMMAND_IDS`。 |
+| `commands.ts` | 导航类命令定义（原版 id/label/description/keywords/键盘策略逐字）。新增真实命令：`navigation.new-session`（/new）、`navigation.search`（/search）、`navigation.workspaces`（/workspaces）、`app.workspace.open-folder`（→ /new）、`navigation.right-panel.toggle`（`rightPanelStore.toggleRightPanel`）。导出 `PALETTE_ACTION_COMMAND_IDS`、`PALETTE_VIEW_COMMAND_IDS`、`PALETTE_NAVIGATION_COMMAND_IDS`、`SESSION_NAVIGATION_COMMAND_IDS`。 |
 | `keybindingsStore.ts` | 绑定覆盖 store（`keybindingsStore`，localStorage `copilot-rebuild.keybindings`）、默认/有效绑定查询、`set/steal/clear/reset/resetAll/replaceAll`、Mac/非 Mac 提示格式化（`⌘K` / `Ctrl+K`）、`getActiveKeybindings`、hooks `useKeybindingOverrides`/`useCommandKeybindings`/`useCommandKeybindingHint`。 |
-| `useCommandShortcuts.ts` | 快捷键注册：`useCommandShortcuts(handlers, {enabled, contexts})`、`useCommandShortcut`、`isEditableTarget`、`matchKeybinding`、`formatKeyboardEventForBinding`。支持 `inFormFields`、`repeats`、`keyArg`、capture/bubble 语义。 |
+| `useCommandShortcuts.ts` | 快捷键注册：`useCommandShortcuts(handlers, {enabled, contexts})`、`useCommandShortcut`、`isEditableTarget`、`matchKeybinding`、`formatKeyboardEventForBinding`。支持 `inFormFields`、`repeats`、`keyArg`、capture/bubble 语义。匹配后 `preventDefault` + `stopImmediatePropagation`（防止壳层 AppShell 对 Mod+B 的重复处理导致侧栏切换两次）。 |
 | `CommandPalette.tsx` | 原版 class/文案的命令面板（`surface-floating bg-muted`、`pixel-center z-dialog`、`No results found`、`Search or jump to...`、`Command palette`）。分组过滤、键盘高亮/选择、子页面栈（返回按钮、Backspace 退页、Enter 提交）、自定义 body 页。`PaletteItem`/`PaletteGroup`/`PalettePage` 类型。 |
-| `paletteItems.ts` | 调色板行构建：`buildCommandPaletteRow`、`buildPaletteNavigationGroup`（Navigation 组）、`buildPaletteActionItems`/`buildPaletteActionGroup`（Actions 组：New session / Add repository / Chat without a repository）、`buildNavigationPaletteGroups`。 |
+| `paletteItems.ts` | 调色板分组全部基于真实数据：`buildPaletteActionGroup`（Actions：New session / Open folder… / Open workspace / Search… / Toggle sidebar / Toggle right panel）、`buildPaletteAccountGroup`（未登录 Sign in to GitHub…；已登录 Switch to @账号 / Manage accounts… / Sign out）、`buildPaletteSessionsGroup`（sessionStore 非归档会话，最多 8 条，空则无组）、`buildPaletteRepositoriesGroup`（repositoryStore 真实仓库，仅已登录，最多 8 条，空则无组）、`buildPaletteNavigationGroup`（Go to 各路由 + Open settings）、`buildNavigationPaletteGroups`。选项类型 `PaletteNavigationOptions`，无任何硬编码示例项。 |
 | `commandMenuItems.tsx` | 命令菜单动作属性（`getCommandMenuActionProps` → `{disabled, onClick, 'data-command'}`）、`CommandMenuItem`/`CommandMenuButton`、动态命令子页构建 `buildCommandChoicePage`/`buildDynamicCommandPage`。 |
 | `navigationStore.ts` | `navigationUiStore`（`commandPaletteOpen`），`openCommandPalette/closeCommandPalette/toggleCommandPalette/useCommandPaletteOpen`；窗口事件常量 `NAVIGATION_EVENTS`（侧栏切换、会话前后跳转、按编号跳转、未读跳转、快捷键帮助）。 |
-| `NavigationHost.tsx` | 全局挂载点：快捷键处理器（Mod+K / Mod+Shift+P 打开面板、Mod+, 设置、Mod+[ / ] 后退前进、Mod+B 侧栏、Mod+Shift+[ / ] 会话前后、Mod+1..9 编号跳转、Mod+U 未读、Shift+? 帮助）+ 命令面板 + F6 监听。`executeNavigationCommand(commandId, ctx)` 为统一执行入口。 |
+| `NavigationHost.tsx` | 全局挂载点：快捷键处理器（Mod+K / Mod+Shift+P 打开面板、Mod+, 设置、Mod+[ / ] 后退前进、Mod+B 侧栏、Mod+Shift+[ / ] 会话前后、Mod+1..9 编号跳转、Mod+U 未读、Shift+? 帮助）+ 命令面板 + F6 监听。订阅真实 accountStore / sessionStore / repositoryStore：挂载时 `bindAccountEvents` + `requestAccountsList`；登录后 `loadRepositories`；面板打开时 `sessionActions.loadSessions()`。Sign in/Manage accounts 通过 `openSettingsTab('github'|'account')` 打开 Settings 弹窗对应 tab；Sign out 调 `logout_github` 并 `accountStore.reset()`；Switch account 调 `set_default_github_account` 并应用返回的账户列表；会话/仓库项 navigate 到 `/chats/:id`、`/:owner/:repo`。`executeNavigationCommand(commandId, ctx)` 为统一执行入口（ctx 增加 `toggleRightPanel`、`openFolder`）。 |
 | `Breadcrumbs.tsx` | `Breadcrumbs`（`nav aria-label="Breadcrumb"`，`variant="default"|"view-header"`）、`BreadcrumbItem`（可带 `trailingIcon`）、`BreadcrumbSeparator`（默认 `/`）。 |
 | `GuardedNavigate.tsx` | 自跳转保护（渲染 `Something went wrong` 错误态与 `Go home`）；`requireOnboarding` 门禁读取 localStorage `copilot-rebuild.onboarded` / 设置项；导出 `isOnboardingComplete`、`markOnboardingComplete`、`ONBOARDING_STORAGE_KEY`。 |
 | `ErrorState.tsx` | 原版 error-state DOM/类名（`role="alert"`、`h2`、`p`、按钮）。 |
@@ -80,6 +80,7 @@ npx tsc --noEmit -p frontend   # 仅关注 router/** 与 features/navigation/**
 ## 已知缺口
 
 - 原版 `createBrowserRouter` 的 loader/errorElement/route-chunk 预取（`prefetchRouteModules`）未迁移。
-- 命令面板业务分组（Projects/Chats/Recent/Sessions/Automations/Debug、文件跳转页、仓库选择页）待各领域 store 就绪后接入。
+- 命令面板已接入真实 Actions / Account / Sessions / Repositories / Navigation 分组；文件跳转页、仓库选择页、Debug 等原版子页尚未实现（不伪造项）。
+- `app.shortcuts.help`（Shift+?）通过 `uiStore.setShowKeyboardShortcuts(true)` 置位，快捷键帮助弹层 UI 尚未实现。
 - keybinding 覆盖未写回后端 `write` RPC，仅 localStorage。
-- `NavigationHost` 需由 redo-01 挂载到 App 壳层后才生效。
+- "Open folder…" 当前导航到 `/new`（由 feat-11 的工作区选择器打开文件夹）；"Open workspace" 导航到 `/workspaces`。

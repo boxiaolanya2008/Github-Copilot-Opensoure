@@ -250,12 +250,77 @@ export function buildWebUrl(path: string, host: string = DOTCOM_HOST): string {
   return `https://${cleanHost}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
-export function buildApiUrl(path: string, host: string = DOTCOM_HOST): string {
+export const GITHUB_API_ACCEPT = 'application/vnd.github+json';
+export const GITHUB_API_VERSION = '2022-11-28';
+export const GITHUB_SIGN_IN_REQUIRED_MESSAGE = 'Sign in to GitHub to continue';
+
+export function githubApiBaseUrl(host: string = DOTCOM_HOST): string {
   const resolved = resolveGithubHost(host);
+  if (resolved.edition === 'dotcom') return 'https://api.github.com';
+  if (resolved.edition === 'ghec') return `https://api.${resolved.host}`;
+  return `https://${resolved.host}/api/v3`;
+}
+
+export function buildApiUrl(path: string, host: string = DOTCOM_HOST): string {
   const suffix = path ? (path.startsWith('/') ? path : `/${path}`) : '';
-  if (resolved.edition === 'dotcom') return `https://api.github.com${suffix}`;
-  if (resolved.edition === 'ghec') return `https://api.${resolved.host}${suffix}`;
-  return `https://${resolved.host}/api/v3${suffix}`;
+  return `${githubApiBaseUrl(host)}${suffix}`;
+}
+
+export type GithubQueryValue = string | number | boolean | null | undefined;
+
+export type GithubQuery = Record<string, GithubQueryValue | GithubQueryValue[]>;
+
+export function buildGithubApiUrl(path: string, query?: GithubQuery, host: string = DOTCOM_HOST): string {
+  const base = /^https?:\/\//i.test(path) ? path : buildApiUrl(path, host);
+  if (!query) return base;
+  const url = new URL(base);
+  for (const [key, value] of Object.entries(query)) {
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (item !== undefined && item !== null) url.searchParams.append(key, String(item));
+      }
+      continue;
+    }
+    if (value === undefined || value === null) continue;
+    url.searchParams.set(key, String(value));
+  }
+  return url.toString();
+}
+
+export type GithubErrorCode =
+  | 'github_unauthorized'
+  | 'github_forbidden'
+  | 'github_not_found'
+  | 'github_rate_limited'
+  | 'github_validation_failed'
+  | 'github_error';
+
+export interface GithubApiErrorInit {
+  status?: number;
+  data?: unknown;
+  headers?: Record<string, string>;
+  retryAfterSeconds?: number;
+  resetAt?: string;
+}
+
+export class GithubApiError extends Error {
+  readonly code: GithubErrorCode;
+  readonly status: number;
+  readonly data: unknown;
+  readonly headers: Record<string, string>;
+  readonly retryAfterSeconds?: number;
+  readonly resetAt?: string;
+
+  constructor(code: GithubErrorCode, message: string, init: GithubApiErrorInit = {}) {
+    super(message);
+    this.name = 'GithubApiError';
+    this.code = code;
+    this.status = init.status ?? 0;
+    this.data = init.data ?? null;
+    this.headers = init.headers ?? {};
+    this.retryAfterSeconds = init.retryAfterSeconds;
+    this.resetAt = init.resetAt;
+  }
 }
 
 export function buildGraphqlUrl(host: string = DOTCOM_HOST): string {

@@ -22,8 +22,18 @@ export {
   getInlineReviewComments,
   getWorkspaceFileDiff,
   saveInlineReviewComment,
+  deleteInlineReviewComment,
   getGitStatus,
   getBranches,
+  getWorkspaceChanges,
+  getWorkspaceChangesSummary,
+  diffWorkspace,
+  getWorkspaceCommits,
+  stageWorkspacePaths,
+  discardWorkspacePaths,
+  discardWorkspaceFile,
+  checkoutWorkspaceBranch,
+  commitWorkspaceChanges,
 } from './gitClient';
 export type { ManifestOptions } from './gitClient';
 

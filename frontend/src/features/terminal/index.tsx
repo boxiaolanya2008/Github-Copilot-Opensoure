@@ -13,8 +13,10 @@ export {
 export type { TerminalSettingsState } from './terminalSettingsStore';
 export {
   attachTerminalListener,
+  decodeTerminalOutputData,
   getTerminalExitStatus,
   killTerminalSession,
+  listTerminalSessions,
   resizeTerminalSession,
   spawnTerminalSession,
   subscribeTerminalSession,

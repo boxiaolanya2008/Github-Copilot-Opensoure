@@ -9,7 +9,11 @@ import { startServer } from './server';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-export type CommandDeps = { db: ReturnType<typeof openDatabase>; broadcast: (payload: unknown) => void };
+export type CommandDeps = {
+  db: ReturnType<typeof openDatabase>;
+  broadcast: (payload: unknown) => void;
+  connectionCount: () => number;
+};
 export type RegisterFn = (registry: CommandRegistry, deps: CommandDeps) => void;
 
 async function loadCommands(registry: CommandRegistry, deps: CommandDeps): Promise<string[]> {
@@ -54,7 +58,11 @@ export async function bootstrap(): Promise<RunningBackend> {
   const seed = seedDatabase(db);
   const registry = new CommandRegistry();
   const server = await startServer({ port, token, registry });
-  const loadedModules = await loadCommands(registry, { db, broadcast: (payload) => server.broadcast(payload) });
+  const loadedModules = await loadCommands(registry, {
+    db,
+    broadcast: (payload) => server.broadcast(payload),
+    connectionCount: () => server.connectionCount(),
+  });
   console.log(`[backend] ws://127.0.0.1:${server.port}?token=${token} db=${dbPath} modules=${loadedModules.length} methods=${registry.list().length}`);
   if (seed.seeded) {
     const collections = Object.entries(seed.inserted).map(([name, count]) => `${name}:${count}`).join(',');

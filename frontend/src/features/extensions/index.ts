@@ -5,6 +5,6 @@ export { ToggleSwitch } from './ToggleSwitch';
 export { Modal } from './Modal';
 export { PopoverMenu } from './PopoverMenu';
 export { McpServerDialog } from './McpServerDialog';
+export { ExtensionEntryDialog } from './ExtensionEntryDialog';
 export { ItemDetailsDialog } from './ItemDetailsDialog';
-export { AddMarketplaceDialog, InstallPluginDialog, ManageMarketplacesDialog } from './MarketplaceDialogs';
-export { FeaturedSection } from './FeaturedSection';
+export { MarketplaceSearch } from './MarketplaceSearch';

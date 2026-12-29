@@ -1,5 +1,21 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, statSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
+import { NO_MODEL_PROVIDER_MESSAGE } from '../../../shared/src/domain/sessions';
+import { getRecord, listRecords, upsertRecord } from '../db';
+import {
+  defaultModelId,
+  listModelOptions,
+  resolveModelForRun,
+  resolveModelSelection,
+  streamChat,
+  type ChatTurnMessage,
+  type LlmToolDefinition,
+  type ResolvedModel,
+  type StreamChatResult,
+  type ToolCallSpec,
+} from './llmClient';
+import { executeFallbackTool, FALLBACK_TOOL_DEFINITIONS, type ToolContext, type ToolResult } from './toolsFallback';
 
 export interface AgentModelInfo {
   id: string;
@@ -8,14 +24,27 @@ export interface AgentModelInfo {
   description: string;
 }
 
+export type AgentRunPhase = 'start' | 'completed' | 'failed' | 'aborted';
+
+export interface AgentRunStateChange {
+  sessionId: string;
+  runId: string;
+  phase: AgentRunPhase;
+  modelId?: string;
+  error?: string;
+}
+
 export interface AgentEngineDeps {
   db: DatabaseSync;
   broadcast: (payload: unknown) => void;
+  onRunStateChange?: (change: AgentRunStateChange) => void;
 }
 
 export interface StartRunOptions {
   modelId?: string;
   attachments?: unknown[];
+  workspaceId?: string;
+  workspacePath?: string;
   [key: string]: unknown;
 }
 
@@ -45,98 +74,21 @@ export class AgentEngineError extends Error {
   }
 }
 
-export const DEFAULT_AGENT_MODEL = 'gpt-5.6-sol';
-
-export const AGENT_MODELS: readonly AgentModelInfo[] = [
-  {
-    id: 'gpt-5.6-sol',
-    name: 'GPT-5.6 Sol',
-    provider: 'OpenAI',
-    description: 'Default coding agent model with balanced reasoning, speed, and tool use.',
-  },
-  {
-    id: 'gpt-5.6-sol-fast',
-    name: 'GPT-5.6 Sol Fast',
-    provider: 'OpenAI',
-    description: 'Lower-latency variant of Sol for quick edits and short questions.',
-  },
-  {
-    id: 'gpt-5.6-luna',
-    name: 'GPT-5.6 Luna',
-    provider: 'OpenAI',
-    description: 'Lightweight model tuned for fast, low-cost completions.',
-  },
-  {
-    id: 'gpt-5.6-terra',
-    name: 'GPT-5.6 Terra',
-    provider: 'OpenAI',
-    description: 'Deep reasoning model for large refactors and multi-step planning.',
-  },
-  {
-    id: 'gpt-5.5',
-    name: 'GPT-5.5',
-    provider: 'OpenAI',
-    description: 'General-purpose model for coding and explanation tasks.',
-  },
-  {
-    id: 'gpt-5.4',
-    name: 'GPT-5.4',
-    provider: 'OpenAI',
-    description: 'Previous generation model, stable for everyday tasks.',
-  },
-  {
-    id: 'gpt-5.3-codex',
-    name: 'GPT-5.3 Codex',
-    provider: 'OpenAI',
-    description: 'Code-focused model optimized for generation and review.',
-  },
-  {
-    id: 'claude-sonnet-4.6',
-    name: 'Claude Sonnet 4.6',
-    provider: 'Anthropic',
-    description: 'Fast, capable model for coding, analysis, and tool use.',
-  },
-  {
-    id: 'claude-opus-4.6',
-    name: 'Claude Opus 4.6',
-    provider: 'Anthropic',
-    description: 'High-capability model for complex reasoning and long tasks.',
-  },
-  {
-    id: 'claude-opus-4.6-fast',
-    name: 'Claude Opus 4.6 Fast',
-    provider: 'Anthropic',
-    description: 'Reduced-latency Opus variant for interactive sessions.',
-  },
-  {
-    id: 'claude-opus-4.6-1m',
-    name: 'Claude Opus 4.6 1M',
-    provider: 'Anthropic',
-    description: 'Extended context Opus variant for very large repositories.',
-  },
-  {
-    id: 'claude-opus-4.7',
-    name: 'Claude Opus 4.7',
-    provider: 'Anthropic',
-    description: 'Latest Opus refinement with stronger code editing.',
-  },
-  {
-    id: 'claude-opus-4.8',
-    name: 'Claude Opus 4.8',
-    provider: 'Anthropic',
-    description: 'Preview Opus model for advanced agentic workflows.',
-  },
-  {
-    id: 'claude-opus-5',
-    name: 'Claude Opus 5',
-    provider: 'Anthropic',
-    description: 'Next-generation Opus model for the hardest coding tasks.',
-  },
-];
+export const DEFAULT_AGENT_MODEL = '';
+export const AGENT_MODELS: readonly AgentModelInfo[] = [];
 
 export type EventChannel = 'message' | 'delta' | 'status';
 
-export type OriginalEventType =
+export type ChatEventType =
+  | 'user_message'
+  | 'message_delta'
+  | 'message_completed'
+  | 'tool_call'
+  | 'tool_result'
+  | 'status'
+  | 'error';
+
+export type LegacyEventType =
   | 'user.message'
   | 'assistant.turn_start'
   | 'tool.execution_start'
@@ -149,7 +101,7 @@ export type OriginalEventType =
   | 'session.idle';
 
 export type MessageRole = 'user' | 'assistant' | 'tool' | 'system';
-export type MessageKind = 'text' | 'tool_call';
+export type MessageKind = 'text' | 'tool_call' | 'error';
 
 export interface StoredMessage {
   id: string;
@@ -162,17 +114,10 @@ export interface StoredMessage {
   arguments?: unknown;
   result?: unknown;
   success?: boolean;
-  status?: 'streaming' | 'complete' | 'interrupted' | 'cancelled' | 'error';
+  status?: 'streaming' | 'complete' | 'interrupted' | 'cancelled' | 'error' | 'running' | 'failed';
   modelId?: string;
   attachments?: unknown[];
   createdAt: string;
-}
-
-interface SimulatedTool {
-  name: string;
-  arguments: Record<string, unknown>;
-  result: { content: string };
-  summary: string;
 }
 
 interface ActiveRun {
@@ -180,119 +125,218 @@ interface ActiveRun {
   sessionId: string;
   turnId: string;
   modelId: string;
+  modelName?: string;
   userMessageId: string;
   assistantMessageId: string;
+  assistantMessageIdUsed: boolean;
+  userText: string;
+  options: StartRunOptions;
   cancelled: boolean;
   finished: boolean;
-  timers: Set<ReturnType<typeof setTimeout>>;
-  assistantPersisted: boolean;
-  assistantContent: string;
-  assistantCreatedAt: string;
-  toolMessage: StoredMessage | null;
-  emit: (type: OriginalEventType, channel: EventChannel, data: Record<string, unknown>) => void;
+  abortController: AbortController;
+  pendingMessages: Map<string, StoredMessage>;
+  pendingToolMessages: Map<string, StoredMessage>;
 }
 
-const RUN_MIN_DURATION_MS = 1500;
-const RUN_MAX_DURATION_MS = 4000;
-const DELTA_TARGET_CHARS = 24;
-
-function clampDuration(base: number, length: number): number {
-  return Math.min(RUN_MAX_DURATION_MS, Math.max(RUN_MIN_DURATION_MS, base + length * 4));
-}
-
-function splitIntoChunks(text: string, maxChunk = DELTA_TARGET_CHARS): string[] {
-  const parts = text.match(/\S+\s*/g) ?? [text];
-  const chunks: string[] = [];
-  let current = '';
-  for (const part of parts) {
-    if (current.length > 0 && current.length + part.length > maxChunk) {
-      chunks.push(current);
-      current = part;
-    } else {
-      current += part;
-    }
-  }
-  if (current.length > 0) chunks.push(current);
-  return chunks.length > 0 ? chunks : [''];
-}
-
-function summarizePrompt(userText: string): string {
-  const firstLine = userText.trim().split(/\r?\n/)[0].trim();
-  return firstLine.length > 72 ? `${firstLine.slice(0, 71)}…` : firstLine;
-}
-
-function planTool(userText: string): SimulatedTool | null {
-  const lower = userText.toLowerCase();
-  const prompt = summarizePrompt(userText);
-  if (/\b(test|tests|build|shell|terminal|command|git)\b/.test(lower)) {
-    const command = /\bbuild\b/.test(lower) && !/\btest/.test(lower) ? 'npm run build' : 'npm test';
-    return {
-      name: 'bash',
-      arguments: { command },
-      result: {
-        content:
-          command === 'npm test'
-            ? 'Test Files  12 passed (12)\nTests  48 passed (48)\nDuration  2.41s'
-            : 'built in 3.18s\nchunks 412\nassets 22',
-      },
-      summary: `The simulated \`${command}\` command finished successfully.`,
-    };
-  }
-  if (/\b(search|find|grep|where)\b/.test(lower)) {
-    const pattern = prompt.split(/\s+/).slice(-1)[0] ?? prompt;
-    return {
-      name: 'grep',
-      arguments: { pattern, path: '.' },
-      result: { content: `src/index.ts:14: ${pattern}\nsrc/workspace.ts:27: ${pattern}\n2 matches` },
-      summary: `Searching for "${pattern}" returned 2 matches.`,
-    };
-  }
-  if (/\b(read|open|file|inspect|review|code|diff)\b/.test(lower)) {
-    return {
-      name: 'view',
-      arguments: { path: 'README.md' },
-      result: { content: '# Project\n\nWorkspace scripts, modules, and developer setup.' },
-      summary: 'Reading README.md gave an overview of the project structure and scripts.',
-    };
-  }
-  return null;
-}
-
-function buildReply(userText: string, tool: SimulatedTool | null): string {
-  const topic = summarizePrompt(userText);
-  if (tool) {
-    return `Here's my plan for "${topic}":\n\n- ${tool.summary}\n- Apply the change in small, focused steps and keep the diff easy to review.\n- Run the targeted checks afterwards to confirm nothing regressed.\n\nLet me know if you'd like me to adjust the approach.`;
-  }
-  return `Here's how I'd approach "${topic}":\n\n1. Clarify the expected outcome and locate the relevant files.\n2. Make the smallest change that satisfies the requirement.\n3. Verify the result with focused checks.\n\nTell me if you want me to start with a specific part.`;
-}
+const MESSAGE_COLLECTION = 'messages';
+const SESSION_COLLECTION = 'sessions';
+const WORKSPACE_COLLECTION = 'workspaces';
+const MAX_TOOL_ROUNDS = 12;
+const HISTORY_MESSAGE_LIMIT = 40;
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function errorText(error: unknown): string {
+  if (error instanceof Error && error.message.trim().length > 0) return error.message;
+  const text = String(error ?? '').trim();
+  return text.length > 0 ? text : 'Request failed';
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof DOMException && error.name === 'AbortError') ||
+    (error instanceof Error && (error.name === 'AbortError' || /aborted/i.test(error.message)))
+  );
+}
+
+function loadWorkspaceContext(
+  db: DatabaseSync,
+  sessionId: string,
+  options: StartRunOptions,
+): { workspacePath?: string; workspaceId?: string } {
+  const session = getRecord<Record<string, unknown>>(db, SESSION_COLLECTION, sessionId);
+  const workspaceId =
+    isNonEmptyString(options.workspaceId) && typeof options.workspaceId === 'string'
+      ? options.workspaceId
+      : session && typeof session.workspaceId === 'string'
+        ? session.workspaceId
+        : undefined;
+  let workspacePath: string | undefined;
+  if (isNonEmptyString(options.workspacePath) && existsSync(options.workspacePath)) workspacePath = options.workspacePath;
+  if (!workspacePath && workspaceId) {
+    const workspace = getRecord<Record<string, unknown>>(db, WORKSPACE_COLLECTION, workspaceId);
+    const path = workspace && typeof workspace.path === 'string' ? workspace.path : undefined;
+    if (path && existsSync(path)) workspacePath = path;
+  }
+  if (!workspacePath) {
+    const cwd = session && typeof session.cwd === 'string' ? session.cwd : undefined;
+    if (cwd && existsSync(cwd)) {
+      try {
+        if (statSync(cwd).isDirectory()) workspacePath = cwd;
+      } catch {
+        // cwd disappeared between checks
+      }
+    }
+  }
+  return { ...(workspacePath ? { workspacePath } : {}), ...(workspaceId ? { workspaceId } : {}) };
+}
+
+function loadHistory(db: DatabaseSync, sessionId: string): StoredMessage[] {
+  const rows = listRecords<StoredMessage>(db, MESSAGE_COLLECTION)
+    .filter((message) => message && message.sessionId === sessionId)
+    .filter((message) => typeof message.content === 'string');
+  return rows.sort((left, right) => {
+    const byTime = (left.createdAt ?? '').localeCompare(right.createdAt ?? '');
+    return byTime !== 0 ? byTime : left.id.localeCompare(right.id);
+  });
+}
+
+function buildTurnMessages(history: StoredMessage[], systemPrompt: string): ChatTurnMessage[] {
+  const turns: ChatTurnMessage[] = [];
+  for (const message of history) {
+    if (message.role === 'user' && message.content.trim().length > 0) {
+      turns.push({ role: 'user', content: message.content });
+    } else if (
+      message.role === 'assistant' &&
+      message.kind === 'text' &&
+      message.status !== 'error' &&
+      message.content.trim().length > 0
+    ) {
+      turns.push({ role: 'assistant', content: message.content });
+    }
+  }
+  const limited = turns.slice(-HISTORY_MESSAGE_LIMIT);
+  return [{ role: 'system', content: systemPrompt }, ...limited];
+}
+
+function buildSystemPrompt(workspacePath: string | undefined): string {
+  const lines = [
+    'You are GitHub Copilot, an AI coding assistant running inside the Copilot desktop app.',
+    'Answer concisely and helpfully. When the user asks about files or commands in the open workspace, use the available tools instead of guessing.',
+  ];
+  if (workspacePath) lines.push(`Workspace root: ${workspacePath}`);
+  else lines.push('No workspace folder is open; file, shell and git tools are unavailable.');
+  return lines.join('\n');
+}
+
+type DynamicModule = Record<string, unknown>;
+let toolsModulePromise: Promise<DynamicModule | null> | null = null;
+
+async function loadToolsModule(): Promise<DynamicModule | null> {
+  if (toolsModulePromise) return toolsModulePromise;
+  toolsModulePromise = (async () => {
+    try {
+      const specifier = new URL('../agent/tools.ts', import.meta.url).href;
+      const loaded: unknown = await import(specifier);
+      return typeof loaded === 'object' && loaded !== null ? (loaded as DynamicModule) : null;
+    } catch {
+      return null;
+    }
+  })();
+  return toolsModulePromise;
+}
+
+function normalizeToolDefinitions(raw: unknown): LlmToolDefinition[] {
+  let entries: unknown = raw;
+  if (entries && typeof entries === 'object' && !Array.isArray(entries)) {
+    const record = entries as Record<string, unknown>;
+    entries = record.openai ?? record.definitions ?? record.tools ?? null;
+  }
+  if (!Array.isArray(entries)) return [];
+  const definitions: LlmToolDefinition[] = [];
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const record = entry as Record<string, unknown>;
+    const fn = record.function && typeof record.function === 'object' ? (record.function as Record<string, unknown>) : record;
+    const name = typeof fn.name === 'string' ? fn.name : '';
+    if (!name) continue;
+    const description = typeof fn.description === 'string' ? fn.description : '';
+    const parametersRaw = fn.parameters ?? fn.input_schema ?? fn.inputSchema;
+    const parameters =
+      parametersRaw && typeof parametersRaw === 'object' && !Array.isArray(parametersRaw)
+        ? (parametersRaw as Record<string, unknown>)
+        : { type: 'object', properties: {} };
+    definitions.push({ name, description, parameters });
+  }
+  return definitions;
+}
+
+type ToolExecutor = (name: string, args: Record<string, unknown>, ctx: ToolContext) => unknown;
+
+function normalizeToolResult(raw: unknown): ToolResult {
+  if (raw === undefined || raw === null) return { ok: false, error: 'Tool returned no result' };
+  if (typeof raw === 'string') return { ok: true, content: raw };
+  if (typeof raw !== 'object') return { ok: true, content: String(raw) };
+  const record = raw as Record<string, unknown>;
+  const error = typeof record.error === 'string' && record.error.length > 0 ? record.error : undefined;
+  const ok = record.ok === false || record.success === false || error !== undefined ? false : true;
+  let content: string | undefined;
+  if (typeof record.content === 'string') content = record.content;
+  else if (typeof record.result === 'string') content = record.result;
+  else if (typeof record.output === 'string') content = record.output;
+  else if (record.result !== undefined) {
+    try {
+      content = JSON.stringify(record.result);
+    } catch {
+      content = String(record.result);
+    }
+  }
+  if (ok) return { ok: true, content: content ?? '' };
+  return { ok: false, error: error ?? content ?? 'Tool execution failed', ...(content !== undefined ? { content } : {}) };
+}
+
+async function resolveTooling(): Promise<{ definitions: LlmToolDefinition[]; execute: (name: string, args: Record<string, unknown>, ctx: ToolContext) => Promise<ToolResult> }> {
+  const module = await loadToolsModule();
+  const definitions = normalizeToolDefinitions(module?.TOOL_DEFINITIONS ?? module?.toolDefinitions);
+  const externalExecutor = module?.executeTool;
+  const executor: ToolExecutor =
+    typeof externalExecutor === 'function' ? (externalExecutor as ToolExecutor) : (executeFallbackTool as ToolExecutor);
+  return {
+    definitions: definitions.length > 0 ? definitions : FALLBACK_TOOL_DEFINITIONS,
+    execute: async (name, args, ctx) => {
+      try {
+        return normalizeToolResult(await executor(name, args, ctx));
+      } catch (error) {
+        return { ok: false, error: errorText(error) };
+      }
+    },
+  };
+}
+
 export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
-  const { db, broadcast } = deps;
+  const { db, broadcast, onRunStateChange } = deps;
   const activeRuns = new Map<string, ActiveRun>();
   let disposed = false;
+  let lastTimestamp = 0;
 
-  db.exec(
-    `CREATE TABLE IF NOT EXISTS records (collection TEXT, id TEXT, data TEXT, updated_at TEXT, PRIMARY KEY (collection, id))`,
-  );
-  const upsertStatement = db.prepare(
-    `INSERT INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
-  );
-
-  const persistMessage = (message: StoredMessage): void => {
-    upsertStatement.run('messages', message.id, JSON.stringify(message), new Date().toISOString());
+  const nowIso = (): string => {
+    const current = Date.now();
+    const next = current > lastTimestamp ? current : lastTimestamp + 1;
+    lastTimestamp = next;
+    return new Date(next).toISOString();
   };
 
-  const modelsById = new Map(AGENT_MODELS.map((model) => [model.id, model]));
+  const persistMessage = (message: StoredMessage): void => {
+    upsertRecord(db, MESSAGE_COLLECTION, message.id, message);
+  };
 
-  const emitSessionEvent = (
+  const emitEvent = (
     sessionId: string,
-    type: OriginalEventType,
-    channel: EventChannel,
+    type: ChatEventType,
+    sourceType: LegacyEventType,
+    kind: EventChannel,
     data: Record<string, unknown>,
   ): void => {
     broadcast({
@@ -301,200 +345,297 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
       event: {
         id: randomUUID(),
         type,
+        source_type: sourceType,
         timestamp: new Date().toISOString(),
-        kind: channel,
+        kind,
         data,
       },
     });
   };
 
-  const clearTimers = (run: ActiveRun): void => {
-    for (const timer of run.timers) clearTimeout(timer);
-    run.timers.clear();
-  };
-
-  const schedule = (run: ActiveRun, delayMs: number, step: () => void): void => {
-    const timer = setTimeout(() => {
-      run.timers.delete(timer);
-      if (run.cancelled || run.finished) return;
-      try {
-        step();
-      } catch (error) {
-        failRun(run, error);
-      }
-    }, Math.max(0, Math.round(delayMs)));
-    run.timers.add(timer);
+  const notifyState = (run: ActiveRun, phase: AgentRunPhase, error?: string): void => {
+    try {
+      onRunStateChange?.({
+        sessionId: run.sessionId,
+        runId: run.runId,
+        phase,
+        ...(run.modelId ? { modelId: run.modelId } : {}),
+        ...(error ? { error } : {}),
+      });
+    } catch {
+      // Session state observers must not interrupt the event stream.
+    }
   };
 
   const releaseRun = (run: ActiveRun): void => {
-    clearTimers(run);
     run.finished = true;
     if (activeRuns.get(run.sessionId) === run) activeRuns.delete(run.sessionId);
   };
 
-  const finishRun = (run: ActiveRun): void => {
-    releaseRun(run);
-  };
-
-  const failRun = (run: ActiveRun, error: unknown): void => {
+  const failRun = (run: ActiveRun, error: unknown, code = 'engine_error'): void => {
     if (run.finished) return;
-    try {
-      clearTimers(run);
-    } catch {
-      // ignore timer cleanup failures
-    }
-    run.finished = true;
-    if (activeRuns.get(run.sessionId) === run) activeRuns.delete(run.sessionId);
-    const message = error instanceof Error ? error.message : String(error);
-    try {
-      if (run.assistantPersisted) {
-        persistMessage({
-          id: run.assistantMessageId,
-          sessionId: run.sessionId,
-          role: 'assistant',
-          content: run.assistantContent,
-          kind: 'text',
-          status: 'error',
-          modelId: run.modelId,
-          createdAt: run.assistantCreatedAt,
-        });
+    releaseRun(run);
+    const message = errorText(error);
+    for (const pending of run.pendingMessages.values()) {
+      if (pending.status === 'streaming') {
+        pending.status = pending.content.length > 0 ? 'complete' : 'error';
+        persistMessage(pending);
       }
-    } catch {
-      // persistence is best-effort while reporting the original failure
     }
-    run.emit('session.error', 'status', { errorType: 'engine', message, turnId: run.turnId });
-    run.emit('session.idle', 'status', { turnId: run.turnId });
+    run.pendingMessages.clear();
+    for (const pending of run.pendingToolMessages.values()) {
+      pending.status = 'failed';
+      pending.success = false;
+      pending.result = { content: message, error: message };
+      persistMessage(pending);
+    }
+    run.pendingToolMessages.clear();
+    const errorMessageId = run.assistantMessageIdUsed ? `msg_${randomUUID()}` : run.assistantMessageId;
+    const errorMessage: StoredMessage = {
+      id: errorMessageId,
+      sessionId: run.sessionId,
+      role: 'assistant',
+      content: message,
+      kind: 'error',
+      status: 'error',
+      ...(run.modelId ? { modelId: run.modelId } : {}),
+      createdAt: nowIso(),
+    };
+    try {
+      persistMessage(errorMessage);
+    } catch {
+      // Persistence failures must not hide the original error event.
+    }
+    emitEvent(run.sessionId, 'error', 'session.error', 'status', {
+      errorType: 'engine',
+      code,
+      message,
+      turnId: run.turnId,
+    });
+    emitEvent(run.sessionId, 'status', 'session.idle', 'status', { phase: 'idle', turnId: run.turnId });
+    notifyState(run, 'failed', message);
   };
 
   const abortRun = (run: ActiveRun, reason: string): void => {
     if (run.finished) return;
-    clearTimers(run);
-    run.finished = true;
-    if (activeRuns.get(run.sessionId) === run) activeRuns.delete(run.sessionId);
+    releaseRun(run);
     try {
-      if (run.toolMessage && run.toolMessage.status === 'streaming') {
-        run.toolMessage.status = 'cancelled';
-        persistMessage(run.toolMessage);
-      }
-      if (run.assistantPersisted) {
-        persistMessage({
-          id: run.assistantMessageId,
-          sessionId: run.sessionId,
-          role: 'assistant',
-          content: run.assistantContent,
-          kind: 'text',
-          status: 'interrupted',
-          modelId: run.modelId,
-          createdAt: run.assistantCreatedAt,
-        });
-      }
+      run.abortController.abort();
     } catch {
-      // aborting must still emit lifecycle events even if SQLite is unavailable
+      // AbortController is single-use and never throws in Node, but keep the stream teardown safe.
     }
-    run.emit('session.abort', 'status', { reason, turnId: run.turnId });
-    run.emit('session.idle', 'status', { turnId: run.turnId, interrupted: true });
-  };
-
-  const startStreaming = (run: ActiveRun, reply: string, streamMs: number): void => {
-    const chunks = splitIntoChunks(reply);
-    const intervalMs = streamMs / chunks.length;
-
-    run.assistantCreatedAt = new Date().toISOString();
-    persistMessage({
-      id: run.assistantMessageId,
-      sessionId: run.sessionId,
-      role: 'assistant',
-      content: '',
-      kind: 'text',
-      status: 'streaming',
-      modelId: run.modelId,
-      createdAt: run.assistantCreatedAt,
-    });
-    run.assistantPersisted = true;
-
-    let index = 0;
-    const pushNextChunk = (): void => {
-      const chunk = chunks[index];
-      run.assistantContent += chunk;
-      index += 1;
-      persistMessage({
-        id: run.assistantMessageId,
-        sessionId: run.sessionId,
-        role: 'assistant',
-        content: run.assistantContent,
-        kind: 'text',
-        status: index >= chunks.length ? 'complete' : 'streaming',
-        modelId: run.modelId,
-        createdAt: run.assistantCreatedAt,
-      });
-      run.emit('assistant.message_delta', 'delta', {
-        messageId: run.assistantMessageId,
-        deltaContent: chunk,
-        turnId: run.turnId,
-      });
-      if (index < chunks.length) {
-        schedule(run, intervalMs, pushNextChunk);
-        return;
+    try {
+      for (const pending of run.pendingMessages.values()) {
+        if (pending.status === 'streaming') {
+          pending.status = pending.content.length > 0 ? 'interrupted' : 'cancelled';
+          persistMessage(pending);
+        }
       }
-      run.emit('assistant.message', 'message', {
-        messageId: run.assistantMessageId,
-        content: run.assistantContent,
-        turnId: run.turnId,
-      });
-      run.emit('assistant.turn_end', 'status', { turnId: run.turnId });
-      run.emit('session.idle', 'status', { turnId: run.turnId });
-      finishRun(run);
-    };
-
-    schedule(run, intervalMs, pushNextChunk);
-  };
-
-  const advanceToStreaming = (
-    run: ActiveRun,
-    tool: SimulatedTool | null,
-    toolMs: number,
-    streamMs: number,
-    reply: string,
-  ): void => {
-    if (!tool) {
-      startStreaming(run, reply, streamMs);
-      return;
+      run.pendingMessages.clear();
+      for (const pending of run.pendingToolMessages.values()) {
+        pending.status = 'cancelled';
+        persistMessage(pending);
+      }
+      run.pendingToolMessages.clear();
+    } catch {
+      // Aborting must still emit lifecycle events even if SQLite is unavailable.
     }
-    const toolCallId = `call_${randomUUID()}`;
-    const toolMessage: StoredMessage = {
-      id: `msg_${randomUUID()}`,
-      sessionId: run.sessionId,
-      role: 'tool',
-      content: JSON.stringify(tool.arguments),
-      kind: 'tool_call',
-      toolName: tool.name,
-      toolCallId,
-      arguments: tool.arguments,
-      status: 'streaming',
-      createdAt: new Date().toISOString(),
-    };
-    run.toolMessage = toolMessage;
-    persistMessage(toolMessage);
-    run.emit('tool.execution_start', 'message', {
-      toolCallId,
-      toolName: tool.name,
-      arguments: tool.arguments,
+    emitEvent(run.sessionId, 'status', 'session.abort', 'status', {
+      phase: 'aborted',
+      reason,
       turnId: run.turnId,
     });
-    schedule(run, toolMs, () => {
-      toolMessage.result = tool.result;
-      toolMessage.success = true;
-      toolMessage.status = 'complete';
-      persistMessage(toolMessage);
-      run.emit('tool.execution_complete', 'message', {
-        toolCallId,
-        toolName: tool.name,
-        turnId: run.turnId,
-        success: true,
-        result: tool.result,
-      });
-      startStreaming(run, reply, streamMs);
+    emitEvent(run.sessionId, 'status', 'session.idle', 'status', {
+      phase: 'idle',
+      turnId: run.turnId,
+      interrupted: true,
     });
+    notifyState(run, 'aborted');
+  };
+
+  const executeRun = async (run: ActiveRun): Promise<void> => {
+    try {
+      const requestedModel = isNonEmptyString(run.options.modelId) ? run.options.modelId : undefined;
+      let resolved: ResolvedModel | null;
+      try {
+        resolved = await resolveModelForRun(db, requestedModel);
+      } catch (error) {
+        failRun(run, error, 'invalid_model');
+        return;
+      }
+      if (disposed || run.cancelled || run.finished) return;
+      if (!resolved) {
+        failRun(run, new AgentEngineError(NO_MODEL_PROVIDER_MESSAGE, 'no_model_provider'), 'no_model_provider');
+        return;
+      }
+      run.modelId = resolved.modelId;
+      run.modelName = resolved.provider.name;
+
+      emitEvent(run.sessionId, 'status', 'assistant.turn_start', 'status', {
+        phase: 'turn_start',
+        turnId: run.turnId,
+        modelId: run.modelId,
+        modelName: run.modelName,
+      });
+
+      const workspace = loadWorkspaceContext(db, run.sessionId, run.options);
+      const history = loadHistory(db, run.sessionId);
+      const turnMessages = buildTurnMessages(history, buildSystemPrompt(workspace.workspacePath));
+      const tooling = await resolveTooling();
+
+      for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+        if (disposed || run.cancelled || run.finished) return;
+        const roundMessageId = run.assistantMessageIdUsed ? `msg_${randomUUID()}` : run.assistantMessageId;
+        let messagePersisted = false;
+        let roundText = '';
+
+        const ensureRoundMessage = (): StoredMessage => {
+          const existing = run.pendingMessages.get(roundMessageId);
+          if (existing) return existing;
+          if (!messagePersisted) {
+            messagePersisted = true;
+            run.assistantMessageIdUsed = true;
+          }
+          const created: StoredMessage = {
+            id: roundMessageId,
+            sessionId: run.sessionId,
+            role: 'assistant',
+            content: '',
+            kind: 'text',
+            status: 'streaming',
+            modelId: run.modelId,
+            createdAt: nowIso(),
+          };
+          run.pendingMessages.set(roundMessageId, created);
+          persistMessage(created);
+          return created;
+        };
+
+        let result: StreamChatResult;
+        try {
+          result = await streamChat({
+            provider: resolved.provider,
+            model: resolved.model,
+            messages: turnMessages,
+            tools: tooling.definitions,
+            signal: run.abortController.signal,
+            onDelta: (text) => {
+              if (run.cancelled || run.finished || disposed) return;
+              roundText += text;
+              const message = ensureRoundMessage();
+              message.content = roundText;
+              message.status = 'streaming';
+              persistMessage(message);
+              emitEvent(run.sessionId, 'message_delta', 'assistant.message_delta', 'delta', {
+                messageId: roundMessageId,
+                deltaContent: text,
+                turnId: run.turnId,
+              });
+            },
+          });
+        } catch (error) {
+          if (run.cancelled || run.finished || disposed) return;
+          if (isAbortError(error)) {
+            abortRun(run, 'user');
+            return;
+          }
+          failRun(run, error, 'llm_error');
+          return;
+        }
+        if (run.cancelled || run.finished || disposed) return;
+
+        const roundContent = result.content.length > 0 ? result.content : roundText;
+        const toolCalls: ToolCallSpec[] = result.toolCalls;
+
+        if (roundContent.length > 0 || toolCalls.length === 0) {
+          const message = messagePersisted ? run.pendingMessages.get(roundMessageId) : ensureRoundMessage();
+          if (message) {
+            message.content = roundContent;
+            message.status = 'complete';
+            persistMessage(message);
+            run.pendingMessages.delete(roundMessageId);
+          }
+          emitEvent(run.sessionId, 'message_completed', 'assistant.message', 'message', {
+            messageId: roundMessageId,
+            content: roundContent,
+            status: 'complete',
+            modelId: run.modelId,
+            turnId: run.turnId,
+          });
+        }
+
+        if (toolCalls.length === 0) {
+          emitEvent(run.sessionId, 'status', 'assistant.turn_end', 'status', { phase: 'turn_end', turnId: run.turnId });
+          emitEvent(run.sessionId, 'status', 'session.idle', 'status', { phase: 'idle', turnId: run.turnId });
+          releaseRun(run);
+          notifyState(run, 'completed');
+          return;
+        }
+
+        turnMessages.push({ role: 'assistant', content: roundContent, toolCalls });
+        for (const call of toolCalls) {
+          if (disposed || run.cancelled || run.finished) return;
+          const toolCallId = call.id || `call_${randomUUID()}`;
+          const toolName = call.name;
+          const args = call.arguments && typeof call.arguments === 'object' ? call.arguments : {};
+          const toolMessage: StoredMessage = {
+            id: `msg_${randomUUID()}`,
+            sessionId: run.sessionId,
+            role: 'tool',
+            content: JSON.stringify(args),
+            kind: 'tool_call',
+            toolName,
+            toolCallId,
+            arguments: args,
+            status: 'running',
+            createdAt: nowIso(),
+          };
+          run.pendingToolMessages.set(toolMessage.id, toolMessage);
+          persistMessage(toolMessage);
+          emitEvent(run.sessionId, 'tool_call', 'tool.execution_start', 'message', {
+            toolCallId,
+            toolName,
+            arguments: args,
+            turnId: run.turnId,
+          });
+
+          const outcome = await tooling.execute(toolName, args, {
+            ...workspace,
+            db,
+            signal: run.abortController.signal,
+          });
+          if (disposed || run.cancelled || run.finished) return;
+
+          const ok = outcome.ok;
+          const resultPayload = ok
+            ? { content: outcome.content ?? '' }
+            : { content: outcome.error ?? outcome.content ?? 'Tool execution failed', error: outcome.error ?? 'Tool execution failed' };
+          toolMessage.result = resultPayload;
+          toolMessage.success = ok;
+          toolMessage.status = ok ? 'complete' : 'failed';
+          persistMessage(toolMessage);
+          run.pendingToolMessages.delete(toolMessage.id);
+          emitEvent(run.sessionId, 'tool_result', 'tool.execution_complete', 'message', {
+            toolCallId,
+            toolName,
+            turnId: run.turnId,
+            success: ok,
+            result: resultPayload,
+            ...(ok ? {} : { error: outcome.error ?? 'Tool execution failed' }),
+          });
+          turnMessages.push({
+            role: 'tool',
+            toolCallId,
+            name: toolName,
+            content: ok ? outcome.content ?? '' : `Error: ${outcome.error ?? 'Tool execution failed'}`,
+          });
+        }
+      }
+
+      failRun(run, new AgentEngineError(`Stopped after ${MAX_TOOL_ROUNDS} tool rounds without a final answer.`, 'too_many_rounds'), 'too_many_rounds');
+    } catch (error) {
+      if (!run.finished) failRun(run, error, 'engine_error');
+    }
   };
 
   const startRun = (sessionId: string, userText: string, options: StartRunOptions = {}): RunStartResult => {
@@ -505,59 +646,77 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
     const existing = activeRuns.get(sessionId);
     if (existing && !existing.finished) abortRun(existing, 'replaced');
 
-    const modelId = isNonEmptyString(options.modelId) ? options.modelId : DEFAULT_AGENT_MODEL;
-    const model = modelsById.get(modelId);
+    const requestedModel = isNonEmptyString(options.modelId) ? options.modelId : undefined;
+    let modelId = requestedModel ?? '';
+    let modelName: string | undefined;
+    if (!modelId) {
+      try {
+        const selection = resolveModelSelection(db);
+        if (selection) {
+          modelId = selection.modelId;
+          modelName = selection.provider.name;
+        } else {
+          modelId = defaultModelId(db) ?? '';
+        }
+      } catch {
+        modelId = '';
+      }
+    } else {
+      try {
+        const selection = resolveModelSelection(db, modelId);
+        if (selection) {
+          modelId = selection.modelId;
+          modelName = selection.provider.name;
+        }
+      } catch {
+        // Unknown models are reported asynchronously through the error event.
+      }
+    }
+
     const runId = `run_${randomUUID()}`;
     const turnId = `turn_${randomUUID()}`;
     const userMessageId = `msg_${randomUUID()}`;
     const assistantMessageId = `msg_${randomUUID()}`;
-    const createdAt = new Date().toISOString();
+    const createdAt = nowIso();
+    const attachments = Array.isArray(options.attachments) && options.attachments.length > 0 ? options.attachments : undefined;
 
     const run: ActiveRun = {
       runId,
       sessionId,
       turnId,
       modelId,
+      ...(modelName ? { modelName } : {}),
       userMessageId,
       assistantMessageId,
+      assistantMessageIdUsed: false,
+      userText,
+      options,
       cancelled: false,
       finished: false,
-      timers: new Set(),
-      assistantPersisted: false,
-      assistantContent: '',
-      assistantCreatedAt: createdAt,
-      toolMessage: null,
-      emit: (type, channel, data) => emitSessionEvent(sessionId, type, channel, data),
+      abortController: new AbortController(),
+      pendingMessages: new Map(),
+      pendingToolMessages: new Map(),
     };
     activeRuns.set(sessionId, run);
 
-    const attachments = Array.isArray(options.attachments) ? options.attachments : undefined;
     persistMessage({
       id: userMessageId,
       sessionId,
       role: 'user',
       content: userText,
       kind: 'text',
-      ...(attachments && attachments.length > 0 ? { attachments } : {}),
+      ...(attachments ? { attachments } : {}),
       createdAt,
     });
-    run.emit('user.message', 'message', {
+    emitEvent(sessionId, 'user_message', 'user.message', 'message', {
       messageId: userMessageId,
       content: userText,
       attachments: attachments ?? [],
-    });
-    run.emit('assistant.turn_start', 'status', {
       turnId,
-      modelId,
-      ...(model ? { modelName: model.name } : {}),
     });
+    notifyState(run, 'start');
 
-    const tool = planTool(userText);
-    const reply = buildReply(userText, tool);
-    const totalMs = clampDuration(900, reply.length);
-    const toolMs = tool ? Math.min(600, Math.round(totalMs * 0.25)) : 0;
-    const streamMs = totalMs - toolMs;
-    advanceToStreaming(run, tool, toolMs, streamMs, reply);
+    void executeRun(run);
 
     return { runId, sessionId, userMessageId, assistantMessageId, modelId };
   };
@@ -575,14 +734,24 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
     return run !== undefined && !run.finished;
   };
 
-  const listModels = (): AgentModelInfo[] => AGENT_MODELS.map((model) => ({ ...model }));
+  const listModels = (): AgentModelInfo[] =>
+    listModelOptions(db).map((option) => ({
+      id: option.id,
+      name: option.model,
+      provider: option.providerName,
+      description: option.description,
+    }));
 
   const dispose = (): void => {
     if (disposed) return;
     disposed = true;
     for (const run of [...activeRuns.values()]) {
       run.cancelled = true;
-      clearTimers(run);
+      try {
+        run.abortController.abort();
+      } catch {
+        // ignore abort failures during shutdown
+      }
       run.finished = true;
     }
     activeRuns.clear();

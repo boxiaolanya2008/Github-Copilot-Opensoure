@@ -1,6 +1,8 @@
 export { SecurityView, default } from './SecurityView';
 export { SecurityAlertsWidget } from './SecurityAlertsWidget';
 export type { SecurityAlertsWidgetProps } from './SecurityAlertsWidget';
+export { SecurityOverviewBar } from './SecurityOverviewBar';
+export type { SecurityOverviewBarProps } from './SecurityOverviewBar';
 export { FilterSelect } from './FilterSelect';
 export type { FilterSelectOption, FilterSelectProps } from './FilterSelect';
 export { ReorderViewsDialog } from './ReorderViewsDialog';
@@ -19,10 +21,15 @@ export {
   alertSourceIcon,
 } from './SecurityIcons';
 export {
-  demoSecurityRows,
-  demoSecurityTarget,
   loadSecurityAlerts,
+  loadSecurityOverview,
+  parseSecurityAlertsResponse,
+  parseSecurityOverviewResponse,
   type SecurityAlertLoadResult,
+  type SecurityOverviewRepository,
+  type SecurityOverviewResult,
+  type SecurityOverviewTotals,
+  type SecuritySeverityBand,
 } from './securityData';
 export {
   NEW_SECURITY_VIEW_NAME,
@@ -43,11 +50,8 @@ export {
   severityRank,
   severityVariant,
   type SecurityAlert,
-  type SecurityAlertEntries,
   type SecurityAlertRow,
   type SecurityAlertSource,
-  type SecurityAlertStreamEntry,
-  type SecurityAlertStreamResult,
   type SecuritySeverity,
   type SecuritySeverityFilter,
   type SecuritySourceFilter,

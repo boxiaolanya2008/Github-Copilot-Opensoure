@@ -286,7 +286,23 @@ export interface AppliedSessionEvent {
 }
 
 function eventData(event: ConversationSessionEvent): Record<string, unknown> {
-  return isRecord(event.data) ? event.data : {};
+  const { data, id: _id, type: _type, timestamp: _timestamp, kind: _kind, ...rest } = event as ConversationSessionEvent & Record<string, unknown>;
+  return { ...rest, ...(isRecord(data) ? data : {}) };
+}
+
+function normalizeToolResult(data: Record<string, unknown>): unknown {
+  const direct = readValue(data, ['result', 'output']);
+  if (direct !== undefined) return direct;
+  if (typeof data.error === 'string' && data.error.length > 0) return { error: data.error };
+  return undefined;
+}
+
+function toolResultSucceeded(data: Record<string, unknown>, result: unknown): boolean {
+  if (typeof data.success === 'boolean') return data.success;
+  if (typeof data.ok === 'boolean') return data.ok;
+  if (isRecord(result) && typeof result.ok === 'boolean') return result.ok;
+  if (typeof data.error === 'string' && data.error.length > 0) return false;
+  return true;
 }
 
 function upsertMessage(
@@ -341,11 +357,14 @@ export function applySessionEvent(
       }));
       return { messages: next };
     }
-    case 'assistant.turn_start': {
+    case 'assistant.turn_start':
+    case 'message_start':
+    case 'turn_start': {
       return { messages, streaming: true };
     }
-    case 'tool.execution_start': {
-      const toolCallId = readString(data, ['toolCallId', 'tool_call_id']) ?? eventId;
+    case 'tool.execution_start':
+    case 'tool_call': {
+      const toolCallId = readString(data, ['toolCallId', 'tool_call_id', 'callId', 'call_id']) ?? eventId;
       const toolName = readString(data, ['toolName', 'tool_name', 'name']);
       const args = readValue(data, ['arguments', 'args']);
       const id = `tool:${toolCallId}`;
@@ -364,11 +383,11 @@ export function applySessionEvent(
       }));
       return { messages: next, streaming: true };
     }
-    case 'tool.execution_complete': {
-      const toolCallId = readString(data, ['toolCallId', 'tool_call_id']) ?? eventId;
-      const successValue = data.success;
-      const success = typeof successValue === 'boolean' ? successValue : true;
-      const result = readValue(data, ['result', 'output']);
+    case 'tool.execution_complete':
+    case 'tool_result': {
+      const toolCallId = readString(data, ['toolCallId', 'tool_call_id', 'callId', 'call_id']) ?? eventId;
+      const result = normalizeToolResult(data);
+      const success = toolResultSucceeded(data, result);
       const next = updateToolMessage(messages, toolCallId, (message) => ({
         ...message,
         success,
@@ -377,9 +396,10 @@ export function applySessionEvent(
       }));
       return { messages: next };
     }
-    case 'assistant.message_delta': {
+    case 'assistant.message_delta':
+    case 'message_delta': {
       const messageId = readString(data, ['messageId', 'message_id']) ?? `assistant:${readString(data, ['turnId', 'turn_id']) ?? 'live'}`;
-      const delta = readString(data, ['deltaContent', 'delta', 'content']) ?? '';
+      const delta = readString(data, ['deltaContent', 'delta', 'text', 'content']) ?? '';
       if (delta.length === 0) return { messages, streaming: true };
       const next = upsertMessage(messages, messageId, (existing) => {
         if (existing && existing.status !== 'streaming') return existing;
@@ -394,9 +414,11 @@ export function applySessionEvent(
       });
       return { messages: next, streaming: true };
     }
-    case 'assistant.message': {
+    case 'assistant.message':
+    case 'message_completed':
+    case 'assistant.message_complete': {
       const messageId = readString(data, ['messageId', 'message_id']) ?? eventId;
-      const content = readString(data, ['content', 'text']);
+      const content = readString(data, ['content', 'text', 'fullContent']);
       const next = upsertMessage(messages, messageId, (existing) => ({
         ...(existing ?? { id: messageId, role: 'assistant', content: content ?? '', kind: 'text' }),
         role: 'assistant',
@@ -407,8 +429,25 @@ export function applySessionEvent(
       }));
       return { messages: next };
     }
-    case 'assistant.turn_end': {
-      return { messages, streaming: false };
+    case 'status': {
+      const status = readString(data, ['status', 'state']) ?? '';
+      if (status === 'working' || status === 'running' || status === 'streaming') return { messages, streaming: true };
+      if (status === 'idle' || status === 'completed' || status === 'done' || status === 'error' || status === 'interrupted' || status === 'cancelled') {
+        const settled = messages.map((message) =>
+          message.status === 'running' || message.status === 'streaming'
+            ? { ...message, status: status === 'error' ? 'failed' : message.status === 'running' ? 'complete' : 'interrupted' }
+            : message,
+        );
+        return { messages: settled, streaming: false };
+      }
+      return { messages };
+    }
+    case 'assistant.turn_end':
+    case 'turn_end': {
+      const settled = messages.map((message) =>
+        message.status === 'running' ? { ...message, status: 'complete', success: message.success ?? true } : message,
+      );
+      return { messages: settled, streaming: false };
     }
     case 'session.model_change': {
       const previous = formatModelName(readValue(data, ['previousModel', 'previous_model']));
@@ -428,7 +467,8 @@ export function applySessionEvent(
       }));
       return { messages: next };
     }
-    case 'session.error': {
+    case 'session.error':
+    case 'error': {
       const message = readString(data, ['message', 'error']) ?? 'Something went wrong';
       const id = `system-error:${eventId}`;
       const next = upsertMessage(messages, id, (existing) => ({
@@ -443,10 +483,15 @@ export function applySessionEvent(
       return { messages: next, streaming: false };
     }
     case 'session.idle':
-    case 'session.abort': {
-      const settled = messages.map((message) =>
-        message.status === 'streaming' ? { ...message, status: 'interrupted' } : message,
-      );
+    case 'session.abort':
+    case 'idle':
+    case 'abort':
+    case 'cancelled': {
+      const settled = messages.map((message) => {
+        if (message.status === 'running') return { ...message, status: 'complete', success: message.success ?? true };
+        if (message.status === 'streaming') return { ...message, status: 'interrupted' };
+        return message;
+      });
       return { messages: settled, streaming: false };
     }
     default:

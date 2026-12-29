@@ -1,6 +1,30 @@
+import type { FileLanguageId } from './files';
+
 export const WORKSPACE_COLLECTION = 'workspaces';
 
 export const WORKSPACE_COMMANDS = {
+  open: 'workspaces.open',
+  list: 'workspaces.list',
+  get: 'workspaces.get',
+  close: 'workspaces.close',
+  remove: 'workspaces.delete',
+  archive: 'workspaces.archive',
+  pickDirectory: 'workspaces.pickDirectory',
+  listFiles: 'workspaces.list_files',
+  readFile: 'workspaces.read_file',
+  writeFile: 'workspaces.write_file',
+  deleteFile: 'workspaces.delete_file',
+  mkdir: 'workspaces.mkdir',
+  searchFiles: 'workspaces.search_files',
+  getChanges: 'workspaces.get_changes',
+  fileDiff: 'workspaces.file_diff',
+  listBranches: 'workspaces.list_branches',
+  checkoutBranch: 'workspaces.checkout_branch',
+  createBranch: 'workspaces.create_branch',
+  commit: 'workspaces.commit',
+  discardFile: 'workspaces.discard_file',
+  saveLayout: 'save_workspace_layout',
+  getLayout: 'get_workspace_layout',
   listWorkspaces: 'list_workspaces',
   listWorkspacesAndChats: 'list_workspaces_and_chats',
   listManagedWorkspaces: 'list_managed_workspaces',
@@ -19,6 +43,11 @@ export const WORKSPACE_COMMANDS = {
   getWorkspaceDiskUsage: 'get_workspace_disk_usage',
   listWorkspaceFilePaths: 'list_workspace_file_paths',
   listWorkspaceDirectory: 'list_workspace_directory',
+  readWorkspaceTextFile: 'read_workspace_text_file',
+  writeWorkspaceTextFile: 'write_workspace_text_file',
+  deleteWorkspaceFile: 'delete_workspace_file',
+  searchWorkspaceFiles: 'search_workspace_files',
+  commitWorkspaceFiles: 'commit_workspace_files',
   createWorkspaceFile: 'create_workspace_file',
   createWorkspaceDirectory: 'create_workspace_directory',
   discardWorkspaceFileChanges: 'discard_workspace_file_changes',
@@ -63,6 +92,11 @@ export interface WorkspacePullRequestSummary {
 export interface WorkspaceSummary {
   id: string;
   name: string;
+  /** Absolute local directory backing this workspace. */
+  path?: string;
+  isGit?: boolean;
+  remoteUrl?: string | null;
+  lastOpenedAt?: string | null;
   workspaceType: WorkspaceType;
   lifecycleStatus: WorkspaceLifecycleStatus;
   isInitialized: boolean;
@@ -322,4 +356,86 @@ export function formatWorkspaceBytes(bytes: number): string {
     unit += 1;
   }
   return `${unit === 0 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
+}
+
+export interface WorkspaceOpenParams {
+  path?: string;
+  repoFullName?: string;
+  branch?: string;
+  name?: string;
+}
+
+export interface WorkspaceDirectoryChoice {
+  name: string;
+  path: string;
+}
+
+export interface WorkspacePickDirectoryResult {
+  path: string;
+  parent: string | null;
+  roots: WorkspaceDirectoryChoice[];
+  directories: WorkspaceDirectoryChoice[];
+}
+
+export interface WorkspaceListFilesResult {
+  path: string;
+  entries: WorkspaceFileEntry[];
+}
+
+export interface WorkspaceReadFileResult {
+  path: string;
+  content: string;
+  size: number;
+  binary: boolean;
+  truncated: boolean;
+  language: FileLanguageId;
+}
+
+export interface WorkspaceWriteFileResult {
+  path: string;
+  size: number;
+}
+
+export interface WorkspaceSearchMatch {
+  path: string;
+  name: string;
+  kind: 'file' | 'directory';
+}
+
+export interface WorkspaceSearchResult {
+  query: string;
+  matches: WorkspaceSearchMatch[];
+}
+
+export interface WorkspaceChangesResult {
+  changes: WorkspaceChangesSnapshot;
+  isGit: boolean;
+}
+
+export interface WorkspaceFileDiffResult {
+  path: string;
+  diff: string;
+}
+
+export interface WorkspaceBranchInfo {
+  name: string;
+  current: boolean;
+}
+
+export interface WorkspaceListBranchesResult {
+  branches: WorkspaceBranchInfo[];
+  current: string | null;
+}
+
+export interface WorkspaceCommitResult {
+  hash: string;
+  message: string;
+  output: string;
+}
+
+export interface WorkspaceLayout {
+  tabs?: WorkspaceTab[];
+  activeTabId?: string | null;
+  splitRatio?: number;
+  isRightPanelOpen?: boolean;
 }

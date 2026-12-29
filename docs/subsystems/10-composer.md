@@ -83,3 +83,12 @@ MessageComposer({
 - `shared/src/domain/sessions.ts`（`CreateSessionResponse`）
 - 后端 `create_session`（`backend/src/commands/sessions.ts`，redo-08）与 `list_models`（`backend/src/commands/core.ts`，redo-30）
 - 原版 CSS：`App-qt0aIhk0.css`、`main-DsiH8pLb.css`、`composer-CoBxeWEg.css`、`composer-extras-C8inzfFZ.css`
+
+## 6. v3 功能补全（feat-09）
+
+- 真实模型列表：`useComposerModels({ models?, sessionId? })` 在未传 `models` 时调用 `list_session_models`（有 `sessionId` 时）或 `list_models`，再尝试 `get_active_model` 选中激活模型；响应兼容 `{ models: [...] }` / `{ catalog }` / 数组，条目可为字符串或 `{ id, model, displayName, providerName, description, isDefault }`。已删除原 `FALLBACK_MODELS`（`Default` 假模型）：无模型时按钮显示 `No models configured`，菜单提示 `No models configured. Add an API key in Settings → Model providers.` 并在提供 `onOpenSettings` 时显示 `Open Settings`；加载失败显示错误与 `Retry`。
+- 工作区选择：新增 props `workspaceId`、`onWorkspaceChange`、`workspacePicker?: ReactNode`。优先渲染传入的 `workspacePicker`；否则用 `import.meta.glob('/src/features/workspacePicker/index.{tsx,ts}')` 动态加载 `WorkspacePicker({ value, onChange, className? })`（feat-11）；模块不存在时回退到内置下拉（`composer-workspace-button`、`data-testid="composer-workspace-button"`），通过 `useWorkspaceOptions` 调 `list_workspaces`（兼容 `workspaces.list`）列出真实工作区，含 `No workspace`、加载/错误/空态提示。
+- 错误与停止：新增 `error` prop（`composer-error`，`role="alert"`）；`busy && onStop` 时发送按钮切换为 Stop（原有行为保留）。
+- `MessageComposer` 新增 `sessionId`、`selectedModelId`、`onModelChange`、`onOpenSettings` props；`ComposerModelOption` 增加 `providerName?`，新增 `ComposerWorkspaceOption`、`WorkspacePickerProps` 类型；`index.tsx` 再导出 `useComposerModels`、`fetchComposerModels`、`normalizeModelOption`、`extractActiveModelId`、`useWorkspaceOptions`、`fetchWorkspaceOptions`、`normalizeWorkspaceOptions`。
+- 已删除 `FALLBACK_ENVIRONMENTS` 假 `Computer` 环境项：未传 `environments` 时环境选择器不渲染；传入时按真实选项显示。
+- 测试：`npx tsc --noEmit -p frontend` 本 feature 0 错误；Vite transform 通过（缺失的 workspacePicker 目录不阻塞 glob）。

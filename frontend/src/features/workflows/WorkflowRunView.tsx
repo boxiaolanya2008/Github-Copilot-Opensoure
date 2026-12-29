@@ -5,8 +5,11 @@ import {
   describeWorkflowTriggerSummary,
   repositoryFullName,
   workflowRunStatusLabel,
+  workflowRunStepStatusLabel,
+  workflowStepKindLabel,
   type Workflow,
   type WorkflowRun,
+  type WorkflowRunStep,
 } from '@shared/domain/workflows';
 import { cx, formatDate, timeAgo } from '@/lib/utils';
 import { WorkflowDialog } from './WorkflowDialog';
@@ -24,7 +27,44 @@ function statusTone(status: string): string {
   return 'text-muted';
 }
 
+function StepCard({ step, index }: { step: WorkflowRunStep; index: number }) {
+  return (
+    <li className="flex min-w-0 flex-col gap-1.5 rounded-medium border border-muted p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-body-ui font-medium text-default">
+          {index + 1}. {step.title || workflowStepKindLabel(step.kind)}
+        </span>
+        <span className={cx('text-body-small font-medium', statusTone(step.status))}>{workflowRunStepStatusLabel(step.status)}</span>
+        {step.exitCode !== null && step.exitCode !== undefined ? <span className="text-body-small text-muted">exit {step.exitCode}</span> : null}
+      </div>
+      {step.kind === 'run_command' && step.command ? (
+        <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-medium bg-muted px-2 py-1.5 font-mono text-body-small text-default">
+          $ {step.command}
+        </pre>
+      ) : null}
+      {step.kind === 'prompt' && step.prompt ? <p className="whitespace-pre-wrap break-words text-body-small text-muted">{step.prompt}</p> : null}
+      {step.output ? (
+        <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-medium bg-muted px-2 py-1.5 text-body-small text-default">{step.output}</pre>
+      ) : null}
+      {step.error ? <span className="whitespace-pre-wrap break-words text-body-small text-danger">{step.error}</span> : null}
+      {step.logs.length > 0 ? (
+        <details className="text-body-small text-muted">
+          <summary className="cursor-pointer">Log ({step.logs.length})</summary>
+          <ul className="mt-1 flex flex-col gap-0.5 font-mono">
+            {step.logs.map((log, index) => (
+              <li key={index} className={log.level === 'error' ? 'text-danger' : undefined}>
+                {formatDate(log.timestamp)} {log.message}
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </li>
+  );
+}
+
 function RunDetail({ run, workflow }: { run: WorkflowRun; workflow: Workflow }) {
+  const steps = run.steps ?? [];
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-6">
       <div className="flex min-w-0 flex-col gap-3">
@@ -36,7 +76,7 @@ function RunDetail({ run, workflow }: { run: WorkflowRun; workflow: Workflow }) 
         {run.summary ? <p className="whitespace-pre-wrap break-words text-body-ui text-default">{run.summary}</p> : null}
         {run.error ? (
           <div className="flex min-w-0 flex-col gap-2 rounded-medium border border-muted bg-muted px-3 py-2">
-            <span className="text-body-small text-danger">{run.error}</span>
+            <span className="whitespace-pre-wrap break-words text-body-small text-danger">{run.error}</span>
             <button
               type="button"
               className="w-fit rounded-medium border border-default px-2 py-1 text-body-small text-default hover:bg-default"
@@ -46,6 +86,16 @@ function RunDetail({ run, workflow }: { run: WorkflowRun; workflow: Workflow }) 
             </button>
           </div>
         ) : null}
+        {steps.length > 0 ? (
+          <section className="flex min-w-0 flex-col gap-2">
+            <h2 className="text-body-ui font-semibold text-default">Steps</h2>
+            <ol className="flex min-w-0 flex-col gap-2">
+              {steps.map((step, index) => (
+                <StepCard key={step.id} step={step} index={index} />
+              ))}
+            </ol>
+          </section>
+        ) : null}
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-body-small">
           <dt className="text-muted">Trigger</dt>
           <dd className="text-default">{describeWorkflowRunTrigger(run.trigger)}</dd>
@@ -53,6 +103,12 @@ function RunDetail({ run, workflow }: { run: WorkflowRun; workflow: Workflow }) 
           <dd className="text-default">{run.startedAt ? formatDate(run.startedAt) : 'Not recorded'}</dd>
           <dt className="text-muted">Started</dt>
           <dd className="text-default">{run.startedAt ? formatDate(run.startedAt) : 'Not recorded'}</dd>
+          {run.finishedAt ? (
+            <>
+              <dt className="text-muted">Finished</dt>
+              <dd className="text-default">{formatDate(run.finishedAt)}</dd>
+            </>
+          ) : null}
           {run.status === 'failed' ? (
             <>
               <dt className="text-muted">Blocked</dt>
@@ -63,26 +119,9 @@ function RunDetail({ run, workflow }: { run: WorkflowRun; workflow: Workflow }) 
           ) : null}
           <dt className="text-muted">Repository</dt>
           <dd className="text-default">{workflow.repository ? repositoryFullName(workflow.repository) : 'No repository'}</dd>
+          <dt className="text-muted">Workspace</dt>
+          <dd className="text-default">{run.workspaceId ?? workflow.workspaceId ?? 'No workspace'}</dd>
         </dl>
-        {!run.sessionId ? (
-          <p className="text-body-ui text-muted">This run does not have an associated chat session.</p>
-        ) : run.status === 'failed' ? (
-          <p className="text-body-ui text-muted">No chat session was recorded for this run.</p>
-        ) : null}
-        <div className="flex flex-wrap items-center gap-2">
-          {run.sessionId ? (
-            <>
-              <Link to={`/chats/${encodeURIComponent(run.sessionId)}`} className="rounded-medium border border-default px-3 py-1.5 text-body-ui text-default hover:bg-muted">
-                Open as chat
-              </Link>
-              {run.workspaceId ? (
-                <Link to={`/workspaces/${encodeURIComponent(run.workspaceId)}`} className="rounded-medium border border-default px-3 py-1.5 text-body-ui text-default hover:bg-muted">
-                  Open as session
-                </Link>
-              ) : null}
-            </>
-          ) : null}
-        </div>
       </div>
     </div>
   );
@@ -92,6 +131,7 @@ export function WorkflowRunView({ workflowId, runId }: WorkflowRunViewProps) {
   const navigate = useNavigate();
   const workflows = useWorkflowDomain((s) => s.workflows);
   const runsByWorkflow = useWorkflowDomain((s) => s.runs);
+  const runsError = useWorkflowDomain((s) => s.runsError);
   const isLoading = useWorkflowDomain((s) => s.isLoading);
   const hasLoaded = useWorkflowDomain((s) => s.hasLoaded);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -141,7 +181,7 @@ export function WorkflowRunView({ workflowId, runId }: WorkflowRunViewProps) {
     );
   }
 
-  const isRunning = activeRun && (activeRun.status === 'running' || activeRun.status === 'queued' || activeRun.status === 'pending');
+  const isRunning = Boolean(activeRun && (activeRun.status === 'running' || activeRun.status === 'queued' || activeRun.status === 'pending'));
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -167,7 +207,7 @@ export function WorkflowRunView({ workflowId, runId }: WorkflowRunViewProps) {
               type="button"
               className="rounded-medium bg-button-danger-rest px-3 py-1.5 text-body-ui font-medium text-default"
               data-testid="scheduled-run-stop"
-              onClick={() => void withAction(() => stopRun(activeRun.id, workflow.id))}
+              onClick={() => void withAction(async () => { await stopRun(activeRun.id); })}
               disabled={busy}
             >
               Stop automation
@@ -176,7 +216,7 @@ export function WorkflowRunView({ workflowId, runId }: WorkflowRunViewProps) {
             <button
               type="button"
               className="rounded-medium bg-button-primary-rest px-3 py-1.5 text-body-ui font-medium text-default disabled:opacity-50"
-              onClick={() => void withAction(() => runWorkflow(workflow.id).then(() => {}))}
+              onClick={() => void withAction(async () => { await runWorkflow(workflow.id); })}
               disabled={busy || workflow.disabled}
             >
               Run automation
@@ -212,6 +252,11 @@ export function WorkflowRunView({ workflowId, runId }: WorkflowRunViewProps) {
       {workflow.disabled ? (
         <div className="border-b border-muted px-4 py-2 text-body-small text-muted">Enable this automation before starting a run.</div>
       ) : null}
+      {runsError ? (
+        <div className="flex items-center justify-between gap-3 border-b border-muted px-4 py-2">
+          <span className="text-body-small text-danger">{runsError}</span>
+        </div>
+      ) : null}
 
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-r border-muted">
@@ -236,7 +281,7 @@ export function WorkflowRunView({ workflowId, runId }: WorkflowRunViewProps) {
               <button
                 type="button"
                 className="rounded-medium bg-button-primary-rest px-3 py-1.5 text-body-ui font-medium text-default disabled:opacity-50"
-                onClick={() => void withAction(() => runWorkflow(workflow.id).then(() => {}))}
+                onClick={() => void withAction(async () => { await runWorkflow(workflow.id); })}
                 disabled={busy || workflow.disabled}
               >
                 Run automation
@@ -283,7 +328,6 @@ export function WorkflowRunView({ workflowId, runId }: WorkflowRunViewProps) {
         onClose={() => setDialogOpen(false)}
         onDeleted={() => navigate('/workflows')}
       />
-      <span className="sr-only">{workflow.id}</span>
     </div>
   );
 }

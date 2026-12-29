@@ -197,3 +197,13 @@ interface ModelChangeRowProps {
 - 消息发送依赖后端注册 `send_message` 命令（当前会话域尚未绑定 agent engine 的 `startRun`，未注册时 composer 会显示错误提示）；`Background` 胶囊按运行/工作状态显示固定计数 1，未接入真实后台任务列表。
 - 未还原工具调用分组面板（`tool-call-group`、`view-group`、`office-file-group`、`image-group`）、任务卡、排队消息区、侧聊天与 fork 历史。
 - 消息读取依赖 `list_session_messages`（已由 redo-08 在会话域实现）；若运行环境未注册任何消息命令，首次加载显示空态，之后仅能通过实时 `session_event` 看到新回合消息。
+
+## 9. v3 功能补全（feat-09）
+
+- 工具调用卡片（`ToolCallRow.tsx`）：头部显示工具图标、派生标签、`data-testid="tool-call-status"` 状态（Running 带 spinner / Completed / Failed / Cancelled）、时间与展开箭头；展开后显示工具名（`font-mono`）、参数 JSON（`tool-call-arguments`）、结果（`tool-call-result`）与错误文本（`tool-call-error`，红色）；失败时自动展开并在折叠态显示 `tool-call-error-preview`；结果形状兼容字符串、`{ output | content | text | result }` 与 `{ ok, output, error }`（`backend/src/agent/tools.ts` 的 `ToolExecutionResult`）。新增 `read_file`/`write_file`/`list_dir`/`search_files`/`run_command`/`git_status`/`git_diff` 的标签与图标映射。
+- 空态（`ConversationTimeline`）：默认显示欢迎标题 `What would you like to work on?`、说明与 3 个建议按钮（`DEFAULT_SUGGESTIONS`）；新增 props `emptyTitle`、`emptyDescription`、`suggestions`、`onSuggestionSelect`；仍兼容 `emptyMessage` 覆盖。`suggestion` 按钮仅作为 UI 文案，可由页面接到 composer 预填。
+- 错误与重试：有消息时 `error` 渲染为 `conversation-error-banner`（带 `conversation-retry-button`）；最后一条为错误行时也在其下显示 Retry；空态错误保留原 Retry 按钮。
+- `MessageBubble`：助手流式且内容为空显示 `Working…`（`assistant-message-pending`）；`status` 为 `error`/`failed` 时正文红色；`interrupted`/`cancelled` 显示 `Response stopped`（`assistant-message-interrupted`）。
+- `applySessionEvent` 兼容两套事件名与平铺/`data` 包裹负载：`message_delta` ≡ `assistant.message_delta`、`message_completed` ≡ `assistant.message`、`tool_call` ≡ `tool.execution_start`、`tool_result` ≡ `tool.execution_complete`（支持 `ok`/`success`/`error` 推断状态）、`status`（working/running/streaming → streaming；idle/completed/done/error/interrupted/cancelled → 结算并停止流式）、`error` ≡ `session.error`；`turn_end` 结算 running 工具为 complete。
+- 无假消息/演示数据：本 feature 不内置任何会话或工具结果；消息与工具事件全部来自 `list_session_messages` / `get_session_messages` 与 `session_event`。
+- 页面集成（由 feat-08 的 `ChatDetailPage` 调用）：`ConversationTimeline` 传入 `onRetry` 与 `onSuggestionSelect`（把建议文本填入 composer）；`applySessionEvent` 已支持 RUNTIME-SPEC 第 4 节事件形状。

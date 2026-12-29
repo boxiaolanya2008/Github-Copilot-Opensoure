@@ -1,4 +1,12 @@
 import { wsInvoke } from '@/protocol/client';
+import {
+  chartPointsFromBuckets,
+  parsePulseCounts,
+  parseRepositorySnapshot,
+  type ActivityChartPoint,
+  type RepositoryPulseCounts,
+  type RepositorySummarySnapshot,
+} from '@/features/activity/activityData';
 
 export type PulseWidgetKind = 'issues' | 'pull-requests' | 'code-scanning' | 'repository-activity';
 
@@ -35,143 +43,144 @@ export interface PulseListItem {
   updatedAt?: string;
 }
 
-export interface PulseData {
-  issues: PulseListItem[];
-  pullRequests: PulseListItem[];
-  source: 'backend' | 'demo';
+export interface PulseReason {
+  section: string;
+  code: string;
+  message: string;
 }
 
-const DEMO_ISSUES: PulseListItem[] = [
-  {
-    id: 'demo-issue-1',
-    number: 311,
-    title: 'Dashboard columns overflow when five columns are added',
-    state: 'open',
-    repoFullName: 'octo-org/copilot-desktop',
-    authorLogin: 'octocat',
-    updatedAt: '2026-12-28T10:15:00.000Z',
-  },
-  {
-    id: 'demo-issue-2',
-    number: 305,
-    title: 'Security alerts widget keeps stale filters after switching views',
-    state: 'open',
-    repoFullName: 'octo-org/copilot-core',
-    authorLogin: 'mona',
-    updatedAt: '2026-12-27T18:40:00.000Z',
-  },
-  {
-    id: 'demo-issue-3',
-    number: 298,
-    title: 'Repository pulse tab should remember the selected view',
-    state: 'closed',
-    repoFullName: 'octo-org/copilot-web',
-    authorLogin: 'hubot',
-    updatedAt: '2026-12-24T09:05:00.000Z',
-  },
-];
+export interface PulseData {
+  signedIn: boolean;
+  error?: string;
+  reason?: string;
+  partial: boolean;
+  truncated: boolean;
+  repository?: RepositorySummarySnapshot;
+  counts?: RepositoryPulseCounts;
+  points: ActivityChartPoint[];
+  activityTotal: number;
+  issues: PulseListItem[];
+  pullRequests: PulseListItem[];
+  reasons: PulseReason[];
+}
 
-const DEMO_PULL_REQUESTS: PulseListItem[] = [
-  {
-    id: 'demo-pr-482',
-    number: 482,
-    title: 'Add dashboard widget layout persistence',
-    state: 'open',
-    repoFullName: 'octo-org/copilot-desktop',
-    authorLogin: 'octocat',
-    updatedAt: '2026-12-29T08:20:00.000Z',
-  },
-  {
-    id: 'demo-pr-476',
-    number: 476,
-    title: 'Fix WebSocket reconnect backoff',
-    state: 'open',
-    repoFullName: 'octo-org/copilot-core',
-    authorLogin: 'mona',
-    updatedAt: '2026-12-28T21:10:00.000Z',
-  },
-  {
-    id: 'demo-pr-469',
-    number: 469,
-    title: 'Restore saved widget layout after the app reconnects',
-    state: 'merged',
-    repoFullName: 'octo-org/copilot-web',
-    authorLogin: 'hubot',
-    updatedAt: '2026-12-26T14:55:00.000Z',
-  },
-];
+export const PULSE_PERIOD = '30d';
 
-function parseList(raw: unknown, listKey: string): PulseListItem[] {
-  const record = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
-  const list = Array.isArray(raw) ? raw : record && Array.isArray(record[listKey]) ? (record[listKey] as unknown[]) : record && Array.isArray(record.items) ? (record.items as unknown[]) : [];
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+function asNumber(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) return Number(value);
+  return undefined;
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error && error.message.trim().length > 0) return error.message;
+  return typeof error === 'string' && error.trim().length > 0 ? error : 'Request failed.';
+}
+
+function emptyPulseData(overrides: Partial<PulseData> = {}): PulseData {
+  return {
+    signedIn: true,
+    partial: false,
+    truncated: false,
+    points: [],
+    activityTotal: 0,
+    issues: [],
+    pullRequests: [],
+    reasons: [],
+    ...overrides,
+  };
+}
+
+function parsePulseList(raw: unknown, repoFullName: string): PulseListItem[] {
+  if (!Array.isArray(raw)) return [];
   const items: PulseListItem[] = [];
-  for (const [index, entry] of list.entries()) {
-    if (!entry || typeof entry !== 'object') continue;
-    const item = entry as Record<string, unknown>;
-    const number = Number(item.number);
-    const title = typeof item.title === 'string' ? item.title : '';
-    if (!title || !Number.isFinite(number)) continue;
-    const owner = typeof item.owner === 'string' ? item.owner : '';
-    const repo = typeof item.repo === 'string' ? item.repo : '';
-    const repoFullName =
-      typeof item.repoFullName === 'string'
-        ? item.repoFullName
-        : owner && repo
-          ? `${owner}/${repo}`
-          : typeof item.repository === 'string'
-            ? item.repository
-            : '';
-    const authorLogin =
-      typeof item.authorLogin === 'string'
-        ? item.authorLogin
-        : typeof item.author === 'string'
-          ? item.author
-          : item.author && typeof item.author === 'object' && typeof (item.author as Record<string, unknown>).login === 'string'
-            ? String((item.author as Record<string, unknown>).login)
-            : '';
-    const updated = item.updatedAt ?? item.updated_at ?? item.createdAt ?? item.created_at;
+  for (const [index, entry] of raw.entries()) {
+    if (!isRecord(entry)) continue;
+    const number = asNumber(entry.number);
+    const title = asString(entry.title);
+    if (number === undefined || !title) continue;
+    const itemRepo = asString(entry.repoFullName) ?? asString(entry.repo_full_name) ?? repoFullName;
+    const updated = asString(entry.updatedAt) ?? asString(entry.updated_at);
     items.push({
-      id: typeof item.id === 'string' ? item.id : `${listKey}-${number}-${index}`,
+      id: `${itemRepo}#${number}`,
       number,
       title,
-      state: typeof item.state === 'string' ? item.state : 'open',
-      repoFullName,
-      authorLogin,
-      updatedAt: typeof updated === 'string' ? updated : undefined,
+      state: asString(entry.state) ?? 'open',
+      repoFullName: itemRepo,
+      authorLogin: asString(entry.author) ?? '',
+      ...(updated ? { updatedAt: updated } : {}),
     });
   }
   return items;
 }
 
-function demoPulseData(owner?: string, repo?: string): PulseData {
-  const scope = owner && repo ? `${owner}/${repo}` : null;
-  return {
-    issues: DEMO_ISSUES.map((item) => (scope ? { ...item, repoFullName: scope } : item)),
-    pullRequests: DEMO_PULL_REQUESTS.map((item) => (scope ? { ...item, repoFullName: scope } : item)),
-    source: 'demo',
-  };
+function parseReasons(raw: unknown): PulseReason[] {
+  if (!Array.isArray(raw)) return [];
+  const reasons: PulseReason[] = [];
+  for (const entry of raw) {
+    if (!isRecord(entry)) continue;
+    const message = asString(entry.message);
+    if (!message) continue;
+    reasons.push({
+      section: asString(entry.section) ?? 'repository',
+      code: asString(entry.code) ?? 'error',
+      message,
+    });
+  }
+  return reasons;
+}
+
+export function parsePulseResponse(raw: unknown, fallbackRepoFullName: string): PulseData {
+  if (!isRecord(raw)) {
+    return emptyPulseData({ error: 'Unexpected response from the backend.' });
+  }
+  const stats = isRecord(raw.stats) ? raw.stats : {};
+  const points = chartPointsFromBuckets(stats.commitBuckets ?? stats.commit_buckets);
+  const fallbackTotal = points.reduce((sum, point) => sum + point.value, 0);
+  const activityTotal = Math.max(0, Math.floor(asNumber(stats.commits) ?? fallbackTotal));
+  const repository = parseRepositorySnapshot(raw.repository);
+  const counts = parsePulseCounts(stats);
+  const repoFullName = repository?.fullName ?? fallbackRepoFullName;
+  const reason = asString(raw.reason);
+  return emptyPulseData({
+    signedIn: raw.signedIn !== false,
+    ...(reason ? { reason } : {}),
+    partial: raw.partial === true,
+    truncated: raw.truncated === true,
+    ...(repository ? { repository } : {}),
+    ...(counts ? { counts } : {}),
+    points,
+    activityTotal,
+    issues: parsePulseList(raw.issues, repoFullName),
+    pullRequests: parsePulseList(raw.pullRequests ?? raw.pull_requests, repoFullName),
+    reasons: parseReasons(raw.reasons),
+  });
 }
 
 export async function loadPulseData(owner?: string, repo?: string, signal?: AbortSignal): Promise<PulseData> {
-  const scope = owner && repo ? { owner, repo } : {};
-  const options = { signal, timeoutMs: 5000, queueIfDisconnected: false };
-  const [issuesResult, pullsResult] = await Promise.allSettled([
-    wsInvoke<unknown>('issues_list', { ...scope, query: 'state:open' }, options),
-    wsInvoke<unknown>('list_pull_requests', { ...scope, state: 'open' }, options),
-  ]);
-  const fallback = demoPulseData(owner, repo);
-  const issues = issuesResult.status === 'fulfilled' ? parseList(issuesResult.value, 'issues') : [];
-  const pullRequests = pullsResult.status === 'fulfilled' ? parseList(pullsResult.value, 'items') : [];
-  const usedBackend = (issues.length > 0 ? 1 : 0) + (pullRequests.length > 0 ? 1 : 0) > 0;
-  return {
-    issues: issues.length > 0 ? issues : fallback.issues,
-    pullRequests: pullRequests.length > 0 ? pullRequests : fallback.pullRequests,
-    source: usedBackend ? 'backend' : 'demo',
-  };
+  if (!owner || !repo) return emptyPulseData();
+  try {
+    const response = await wsInvoke<unknown>(
+      'repo_pulse',
+      { owner, repo, period: PULSE_PERIOD },
+      { signal, timeoutMs: 20000, queueIfDisconnected: false },
+    );
+    return parsePulseResponse(response, `${owner}/${repo}`);
+  } catch (error) {
+    return emptyPulseData({ error: errorMessage(error) });
+  }
 }
 
 function pulseStorageKey(owner?: string, repo?: string): string {
-  return `copilot:pulse-views:${owner ?? 'octo-org'}/${repo ?? 'copilot-desktop'}`;
+  return `copilot:pulse-views:${owner ?? 'all'}/${repo ?? 'all'}`;
 }
 
 function newId(prefix: string): string {

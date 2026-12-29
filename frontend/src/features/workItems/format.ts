@@ -30,6 +30,19 @@ export function errorText(error: unknown): string {
   return 'Something went wrong.';
 }
 
+export function errorCodeOf(error: unknown): string | null {
+  if (error && typeof error === 'object' && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string' && code) return code;
+  }
+  return null;
+}
+
+export function isSignInRequired(code: string | null | undefined, message?: string | null): boolean {
+  if (code === 'github_unauthorized' || code === 'unauthorized') return true;
+  return typeof message === 'string' && message.includes('Sign in to GitHub');
+}
+
 export function pluralize(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }

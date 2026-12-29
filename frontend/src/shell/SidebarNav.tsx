@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { cx } from '@/lib/utils';
+import { SIDEBAR_NAV_ITEMS, activeSidebarNavItemId, type SidebarNavItemId } from '@/router/navConfig';
 import { SIDEBAR_NAV_ITEM_CLASS } from './classes';
 import {
   BlocksIcon,
@@ -19,35 +20,31 @@ import { sidebarActions, useSidebarStore } from './sidebarStore';
 type NavIcon = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
 
 export interface SidebarNavItem {
-  id: string;
+  id: SidebarNavItemId;
   label: string;
   icon: NavIcon;
   path: string;
-  shortcutHint?: string;
+  commandId: string;
 }
 
-const NAV_ITEMS: SidebarNavItem[] = [
-  { id: 'home', label: 'New', icon: PlusIcon, path: '/' },
-  { id: 'my-copilot', label: 'My Copilot', icon: SparklesIcon, path: '/my-copilot' },
-  { id: 'pulls', label: 'Pull requests', icon: GitPullRequestIcon, path: '/pulls' },
-  { id: 'issues', label: 'Issues', icon: CircleDotIcon, path: '/issues' },
-  { id: 'security', label: 'Security', icon: ShieldIcon, path: '/security' },
-  { id: 'spaces', label: 'Dashboards', icon: LayoutDashboardIcon, path: '/spaces' },
-  { id: 'workflows', label: 'Automations', icon: ClockIcon, path: '/workflows' },
-  { id: 'extensions', label: 'Customize', icon: BlocksIcon, path: '/extensions' },
-];
+const NAV_ICONS: Record<SidebarNavItemId, NavIcon> = {
+  home: PlusIcon,
+  'my-copilot': SparklesIcon,
+  pulls: GitPullRequestIcon,
+  issues: CircleDotIcon,
+  security: ShieldIcon,
+  spaces: LayoutDashboardIcon,
+  workflows: ClockIcon,
+  extensions: BlocksIcon,
+};
 
-function activeNavItemId(pathname: string): string | null {
-  if (pathname === '/') return 'home';
-  if (pathname.startsWith('/pulls')) return 'pulls';
-  if (pathname.startsWith('/issues')) return 'issues';
-  if (pathname.startsWith('/security')) return 'security';
-  if (pathname.startsWith('/spaces')) return 'spaces';
-  if (pathname.startsWith('/workflows')) return 'workflows';
-  if (pathname.startsWith('/extensions')) return 'extensions';
-  if (pathname.startsWith('/my-copilot')) return 'my-copilot';
-  return null;
-}
+const NAV_ITEMS: SidebarNavItem[] = SIDEBAR_NAV_ITEMS.map((item) => ({
+  id: item.id,
+  label: item.label,
+  icon: NAV_ICONS[item.id],
+  path: item.path,
+  commandId: item.commandId,
+}));
 
 interface SidebarNavButtonProps {
   item: SidebarNavItem;
@@ -63,7 +60,7 @@ function SidebarNavButton({ item, selected, onSelect, extraContentProps }: Sideb
       <button
         type="button"
         data-sidebar-nav-item={item.id}
-        data-command={`navigation.${item.id === 'workflows' ? 'automations' : item.id === 'extensions' ? 'customize' : item.id}`}
+        data-command={item.commandId}
         aria-current={selected ? 'page' : undefined}
         data-selected={selected}
         className={SIDEBAR_NAV_ITEM_CLASS}
@@ -97,7 +94,7 @@ export function SidebarNav({ onEditSidebar }: SidebarNavProps) {
   const [editing, setEditing] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const activeId = activeNavItemId(pathname);
+  const activeId = activeSidebarNavItemId(pathname);
   const hidden = new Set(hiddenNavItems);
   const visibleItems = NAV_ITEMS.filter((item) => !hidden.has(item.id));
   const overflowItems = NAV_ITEMS.filter((item) => hidden.has(item.id));
@@ -221,7 +218,7 @@ export function SidebarNav({ onEditSidebar }: SidebarNavProps) {
                           key={item.id}
                           type="button"
                           role="menuitem"
-                          data-command={`navigation.${item.id === 'workflows' ? 'automations' : item.id === 'extensions' ? 'customize' : item.id}`}
+                          data-command={item.commandId}
                           aria-current={activeId === item.id ? 'page' : undefined}
                           className="grid w-full min-w-0 grid-cols-[auto_1fr] items-center gap-1.5 rounded-[6px] px-2 py-1.5 text-left text-body-ui leading-body-ui text-default hover:bg-control-transparent-hover"
                           onClick={() => openOverflowItem(item)}

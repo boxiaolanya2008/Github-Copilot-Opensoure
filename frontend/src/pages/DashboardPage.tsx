@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { REPOSITORY_COMMANDS, type RepositorySummary } from '@shared/domain/repositories';
+import { wsInvoke } from '@/protocol/client';
 import { PlusIcon } from '@/features/diagnostics/icons';
+import { UiButton } from '@/features/diagnostics/ui';
 
 const STORAGE_KEY = 'copilot-repo-dashboards-v1';
-const DEFAULT_OWNER = 'github-samples';
-const DEFAULT_REPO = 'task-dashboard';
 const RESERVED_SEGMENTS = new Set([
   'dashboard',
   'dashboards',
@@ -69,12 +70,12 @@ function saveStored(state: StoredDashboards): void {
   }
 }
 
-function resolveOwnerRepo(pathname: string): { owner: string; repo: string; ownerKey: string } {
+function resolveOwnerRepo(pathname: string): { owner: string; repo: string; ownerKey: string } | null {
   const segments = pathname.split('/').filter(Boolean);
   if (segments.length >= 2 && !RESERVED_SEGMENTS.has(segments[0]) && !RESERVED_SEGMENTS.has(segments[1])) {
     return { owner: segments[0], repo: segments[1], ownerKey: `${segments[0]}/${segments[1]}` };
   }
-  return { owner: DEFAULT_OWNER, repo: DEFAULT_REPO, ownerKey: `${DEFAULT_OWNER}/${DEFAULT_REPO}` };
+  return null;
 }
 
 function nextViewName(existing: DashboardView[]): string {
@@ -87,15 +88,46 @@ function nextViewName(existing: DashboardView[]): string {
   return `${base} ${Date.now()}`;
 }
 
+type RepositoryState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'ready'; repository: RepositorySummary }
+  | { status: 'error'; message: string };
+
 export default function DashboardPage() {
   const { dashboardTabId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { owner, repo, ownerKey } = useMemo(() => resolveOwnerRepo(location.pathname), [location.pathname]);
+  const target = useMemo(() => resolveOwnerRepo(location.pathname), [location.pathname]);
+  const owner = target?.owner ?? '';
+  const repo = target?.repo ?? '';
+  const ownerKey = target?.ownerKey ?? '';
   const [stored, setStored] = useState<StoredDashboards>(loadStored);
+  const [repositoryState, setRepositoryState] = useState<RepositoryState>({ status: 'idle' });
 
-  const page = stored.pagesByOwner[ownerKey];
+  const loadRepository = useCallback(async () => {
+    if (!target) {
+      setRepositoryState({ status: 'idle' });
+      return;
+    }
+    setRepositoryState({ status: 'loading' });
+    try {
+      const repository = await wsInvoke<RepositorySummary>(REPOSITORY_COMMANDS.get, {
+        owner: target.owner,
+        repo: target.repo,
+      });
+      setRepositoryState({ status: 'ready', repository });
+    } catch (err) {
+      setRepositoryState({ status: 'error', message: err instanceof Error ? err.message : String(err) });
+    }
+  }, [target]);
+
+  useEffect(() => {
+    void loadRepository();
+  }, [loadRepository]);
+
+  const page = ownerKey ? stored.pagesByOwner[ownerKey] : undefined;
   const viewIds = page?.viewIds?.length ? page.viewIds : ['pulse'];
   const views = useMemo<DashboardView[]>(
     () =>
@@ -114,6 +146,7 @@ export default function DashboardPage() {
   const [menuId, setMenuId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!ownerKey) return;
     setStored((current) => {
       const existing = current.pagesByOwner[ownerKey];
       if (existing?.viewIds?.length && existing.activeViewId === activeViewId) return current;
@@ -142,6 +175,7 @@ export default function DashboardPage() {
   };
 
   const addView = () => {
+    if (!ownerKey) return;
     const existing = views;
     const id = `view-${Date.now().toString(36)}`;
     const name = nextViewName(existing);
@@ -163,6 +197,7 @@ export default function DashboardPage() {
   };
 
   const duplicateView = (sourceId: string) => {
+    if (!ownerKey) return;
     const source = views.find((view) => view.id === sourceId);
     if (!source) return;
     const id = `view-${Date.now().toString(36)}`;
@@ -185,12 +220,12 @@ export default function DashboardPage() {
   };
 
   const deleteView = (viewId: string) => {
-    if (views.length <= 1) return;
-    const target = views.find((view) => view.id === viewId);
-    if (!target) return;
+    if (!ownerKey || views.length <= 1) return;
+    const targetView = views.find((view) => view.id === viewId);
+    if (!targetView) return;
     const confirmed =
       typeof window === 'undefined' ||
-      window.confirm(`Delete "${target.name}" and all its widgets? This cannot be undone.`);
+      window.confirm(`Delete "${targetView.name}" and all its widgets? This cannot be undone.`);
     if (!confirmed) return;
     setStored((current) => {
       const currentPage = current.pagesByOwner[ownerKey];
@@ -238,143 +273,175 @@ export default function DashboardPage() {
     setRenamingId(null);
   };
 
+  const displayOwner = repositoryState.status === 'ready' ? repositoryState.repository.owner : owner;
+  const displayRepo = repositoryState.status === 'ready' ? repositoryState.repository.name : repo;
+
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">
       <header className="flex h-11 shrink-0 items-center gap-2 pr-[var(--view-header-trailing-inset,12px)] pl-[var(--content-leading-inset)]">
         <h1 className="min-w-0 truncate text-body-medium font-medium text-default">
-          {owner}/{repo}
+          {target ? `${displayOwner}/${displayRepo}` : 'Dashboard'}
         </h1>
         <div className="h-full min-w-0 flex-1" data-tauri-drag-region="deep" />
       </header>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="relative shrink-0">
-          <div
-            data-space-dashboard-tabs=""
-            aria-label="Repository dashboards"
-            className="flex h-11 shrink-0 items-center gap-1 overflow-x-auto pl-2"
-            role="tablist"
-          >
-            {views.map((view) => {
-              const active = view.id === activeViewId;
-              return (
-                <div key={view.id} className="relative inline-flex items-center">
-                  {renamingId === view.id ? (
-                    <form
-                      className="absolute top-0 left-0 z-20 flex min-w-24 items-center bg-default"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        commitRename();
-                      }}
-                    >
-                      <input
-                        autoFocus
-                        aria-label="View name"
-                        value={renameValue}
-                        onChange={(event) => setRenameValue(event.target.value)}
-                        onBlur={commitRename}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Escape') setRenamingId(null);
-                        }}
-                        className="h-full w-full rounded-small border border-default bg-default px-2 text-body-ui text-default outline-2 -outline-offset-2 outline-focus-default"
-                      />
-                    </form>
-                  ) : null}
-                  <button
-                    type="button"
-                    role="tab"
-                    data-space-id={view.id}
-                    aria-selected={active}
-                    onClick={() => selectView(view.id)}
-                    onDoubleClick={() => startRename(view)}
-                    className={`inline-flex h-8 max-w-48 items-center gap-1 truncate rounded-medium px-2 text-body-ui focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default ${
-                      active ? 'bg-muted font-medium text-default' : 'text-muted hover:bg-button-invisible-hover hover:text-default'
-                    }`}
-                  >
-                    {view.name}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Options for ${view.name} dashboard`}
-                    aria-haspopup="menu"
-                    aria-expanded={menuId === view.id}
-                    onClick={() => setMenuId(menuId === view.id ? null : view.id)}
-                    className="inline-flex size-6 items-center justify-center rounded-small text-muted hover:bg-button-invisible-hover hover:text-default"
-                  >
-                    ⋮
-                  </button>
-                  {menuId === view.id ? (
-                    <div
-                      role="menu"
-                      className="absolute top-full right-0 z-30 mt-1 min-w-44 rounded-medium border border-default bg-default py-1 shadow-lg"
-                    >
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="block w-full px-3 py-1.5 text-left text-body-ui text-default hover:bg-button-invisible-hover"
-                        onClick={() => startRename(view)}
-                      >
-                        Rename
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="block w-full px-3 py-1.5 text-left text-body-ui text-default hover:bg-button-invisible-hover"
-                        onClick={() => {
-                          setMenuId(null);
-                          duplicateView(view.id);
-                        }}
-                      >
-                        Duplicate
-                      </button>
-                      <button
-                        type="button"
-                        role="menuitem"
-                        aria-disabled={views.length <= 1 || undefined}
-                        className={`block w-full px-3 py-1.5 text-left text-body-ui hover:bg-button-invisible-hover ${
-                          views.length <= 1 ? 'cursor-not-allowed text-muted opacity-60' : 'text-danger'
-                        }`}
-                        onClick={() => {
-                          if (views.length <= 1) return;
-                          setMenuId(null);
-                          deleteView(view.id);
-                        }}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
-            <button
-              type="button"
-              data-new-view=""
-              aria-label="New view"
-              title="New view"
-              onClick={addView}
-              className="inline-flex size-7 shrink-0 items-center justify-center rounded-medium text-muted hover:bg-button-invisible-hover hover:text-default"
-            >
-              <PlusIcon size={16} />
-            </button>
+      {!target ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center p-8">
+          <div className="flex max-w-md flex-col items-center gap-3 text-center">
+            <p className="m-0 text-title-small font-semibold text-default">No repository selected</p>
+            <p className="m-0 text-body-ui text-muted">
+              Open a repository dashboard from a repository page to view and manage its dashboards.
+            </p>
+            <UiButton size="small" variant="default" onClick={() => navigate('/')}>
+              Go to Home
+            </UiButton>
           </div>
         </div>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+      ) : repositoryState.status === 'loading' || repositoryState.status === 'idle' ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center gap-3 py-16" role="status">
+          <span className="size-5 animate-spin rounded-full border-2 border-muted border-t-default" aria-hidden="true" />
+          <p className="text-body-ui text-muted">Loading repository…</p>
+        </div>
+      ) : repositoryState.status === 'error' ? (
+        <div className="mx-auto flex min-h-0 max-w-md flex-1 items-center justify-center p-8">
+          <div role="alert" className="flex flex-col items-center gap-4 rounded-medium border border-danger-muted bg-danger-muted/10 p-6 text-center">
+            <p className="text-body-ui font-medium text-default">Couldn&apos;t load repository</p>
+            <p className="text-body-small text-muted">{repositoryState.message}</p>
+            <UiButton size="small" variant="primary" onClick={() => void loadRepository()}>
+              Try again
+            </UiButton>
+          </div>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="relative shrink-0">
             <div
-              data-space-empty=""
-              className="flex min-h-0 min-w-0 flex-1 items-center justify-center rounded-large border border-dashed border-default p-8 text-center text-body-ui text-muted"
+              data-space-dashboard-tabs=""
+              aria-label="Repository dashboards"
+              className="flex h-11 shrink-0 items-center gap-1 overflow-x-auto pl-2"
+              role="tablist"
             >
-              <div className="flex max-w-lg flex-col items-center gap-2">
-                <span className="inline-flex size-6 items-center justify-center rounded-full border border-muted" aria-hidden="true">
-                  <PlusIcon size={14} />
-                </span>
-                <p className="m-0 text-title-small font-semibold text-default">No widgets yet</p>
-                <p className="m-0">This dashboard is empty. GitHub widgets stay scoped to {owner}/{repo}.</p>
+              {views.map((view) => {
+                const active = view.id === activeViewId;
+                return (
+                  <div key={view.id} className="relative inline-flex items-center">
+                    {renamingId === view.id ? (
+                      <form
+                        className="absolute top-0 left-0 z-20 flex min-w-24 items-center bg-default"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          commitRename();
+                        }}
+                      >
+                        <input
+                          autoFocus
+                          aria-label="View name"
+                          value={renameValue}
+                          onChange={(event) => setRenameValue(event.target.value)}
+                          onBlur={commitRename}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Escape') setRenamingId(null);
+                          }}
+                          className="h-full w-full rounded-small border border-default bg-default px-2 text-body-ui text-default outline-2 -outline-offset-2 outline-focus-default"
+                        />
+                      </form>
+                    ) : null}
+                    <button
+                      type="button"
+                      role="tab"
+                      data-space-id={view.id}
+                      aria-selected={active}
+                      onClick={() => selectView(view.id)}
+                      onDoubleClick={() => startRename(view)}
+                      className={`inline-flex h-8 max-w-48 items-center gap-1 truncate rounded-medium px-2 text-body-ui focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default ${
+                        active ? 'bg-muted font-medium text-default' : 'text-muted hover:bg-button-invisible-hover hover:text-default'
+                      }`}
+                    >
+                      {view.name}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Options for ${view.name} dashboard`}
+                      aria-haspopup="menu"
+                      aria-expanded={menuId === view.id}
+                      onClick={() => setMenuId(menuId === view.id ? null : view.id)}
+                      className="inline-flex size-6 items-center justify-center rounded-small text-muted hover:bg-button-invisible-hover hover:text-default"
+                    >
+                      ⋮
+                    </button>
+                    {menuId === view.id ? (
+                      <div
+                        role="menu"
+                        className="absolute top-full right-0 z-30 mt-1 min-w-44 rounded-medium border border-default bg-default py-1 shadow-lg"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="block w-full px-3 py-1.5 text-left text-body-ui text-default hover:bg-button-invisible-hover"
+                          onClick={() => startRename(view)}
+                        >
+                          Rename
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="block w-full px-3 py-1.5 text-left text-body-ui text-default hover:bg-button-invisible-hover"
+                          onClick={() => {
+                            setMenuId(null);
+                            duplicateView(view.id);
+                          }}
+                        >
+                          Duplicate
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          aria-disabled={views.length <= 1 || undefined}
+                          className={`block w-full px-3 py-1.5 text-left text-body-ui hover:bg-button-invisible-hover ${
+                            views.length <= 1 ? 'cursor-not-allowed text-muted opacity-60' : 'text-danger'
+                          }`}
+                          onClick={() => {
+                            if (views.length <= 1) return;
+                            setMenuId(null);
+                            deleteView(view.id);
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                data-new-view=""
+                aria-label="New view"
+                title="New view"
+                onClick={addView}
+                className="inline-flex size-7 shrink-0 items-center justify-center rounded-medium text-muted hover:bg-button-invisible-hover hover:text-default"
+              >
+                <PlusIcon size={16} />
+              </button>
+            </div>
+          </div>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">
+              <div
+                data-space-empty=""
+                className="flex min-h-0 min-w-0 flex-1 items-center justify-center rounded-large border border-dashed border-default p-8 text-center text-body-ui text-muted"
+              >
+                <div className="flex max-w-lg flex-col items-center gap-2">
+                  <span className="inline-flex size-6 items-center justify-center rounded-full border border-muted" aria-hidden="true">
+                    <PlusIcon size={14} />
+                  </span>
+                  <p className="m-0 text-title-small font-semibold text-default">No widgets yet</p>
+                  <p className="m-0">This dashboard is empty. GitHub widgets stay scoped to {displayOwner}/{displayRepo}.</p>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

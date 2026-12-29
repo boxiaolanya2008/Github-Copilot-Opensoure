@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { WorkspaceView } from '@/features/workspaces/WorkspaceView';
 
 export default function WorkspaceDetailPage() {
@@ -6,8 +6,11 @@ export default function WorkspaceDetailPage() {
 
   if (!workspaceId) {
     return (
-      <div className="flex h-full min-h-0 items-center justify-center px-4 text-body-ui text-muted">
-        This session is no longer available.
+      <div className="flex h-full min-h-0 flex-col items-center justify-center gap-2 px-4 text-center">
+        <div className="text-body-ui text-muted">Workspace not found.</div>
+        <Link to="/workspaces" className="text-body-small text-accent hover:underline">
+          Back to workspaces
+        </Link>
       </div>
     );
   }

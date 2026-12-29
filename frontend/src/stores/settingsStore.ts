@@ -5,6 +5,7 @@ import {
   SETTINGS_RPC,
   SETTINGS_STORAGE_KEY,
   SETTING_DEFAULTS,
+  coerceSettingValue,
   defaultSettingValue,
   resolveTheme,
   type SettingValue,
@@ -195,13 +196,19 @@ export async function loadSettings(): Promise<void> {
 }
 
 export async function updateSetting(key: string, value: SettingValue): Promise<boolean> {
+  const validation = coerceSettingValue(key, value);
+  if (!validation.ok || validation.value === undefined) {
+    settingsStore.setState({ error: validation.error ?? 'Invalid setting value.' });
+    return false;
+  }
+  const coerced = validation.value;
   const previous = getSettingValue(key);
   const current = settingsStore.getState();
-  setSettingInState(key, value);
+  setSettingInState(key, coerced);
   try {
     const result = await wsInvoke<{ key: string; value: SettingValue; revision?: number }>(
       SETTINGS_RPC.updateSetting,
-      { key, value },
+      { key, value: coerced },
     );
     if (result && typeof result.revision === 'number') {
       settingsStore.setState({ revision: result.revision, error: null });

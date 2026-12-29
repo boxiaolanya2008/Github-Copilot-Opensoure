@@ -6,12 +6,13 @@ import { onServerEvent } from '@/protocol/client';
 import {
   applyRepositoryUpdate,
   findRepositoryBySlug,
+  isGithubAuthError,
   loadRepositories,
   removeRepositoryLocal,
   useRepositoryStore,
 } from '@/stores/repositoryStore';
 import { RepositoryHeader, type RepositoryActiveItem } from '@/features/repositories/RepositoryHeader';
-import { RepositoryLoading } from '@/features/repositories/ui';
+import { RepositoryEmptyState, RepositoryLoading, SignInRequiredState } from '@/features/repositories/ui';
 
 export interface RepositoryOutletContext {
   repository: RepositorySummary;
@@ -37,6 +38,7 @@ export default function RepoLayoutPage() {
   const loaded = useRepositoryStore((state) => state.loaded);
   const loading = useRepositoryStore((state) => state.loading);
   const error = useRepositoryStore((state) => state.error);
+  const errorCode = useRepositoryStore((state) => state.errorCode);
   const repositories = useRepositoryStore((state) => state.repositories);
   const repository = findRepositoryBySlug(owner, repo, repositories);
 
@@ -63,6 +65,16 @@ export default function RepoLayoutPage() {
   }
 
   if (error && !repository) {
+    if (isGithubAuthError(error, errorCode)) {
+      return (
+        <div className="flex h-full flex-col bg-default">
+          <SignInRequiredState
+            onSignIn={() => navigate('/settings?section=account')}
+            onRetry={() => void loadRepositories(true)}
+          />
+        </div>
+      );
+    }
     return (
       <div className="flex h-full flex-col bg-default">
         <div role="alert" className="flex flex-1 flex-col items-center justify-center px-8 text-center">
@@ -76,7 +88,7 @@ export default function RepoLayoutPage() {
                 void loadRepositories(true);
               }}
             >
-              Retry
+              {loading ? 'Refreshing…' : 'Retry'}
             </button>
             <button
               type="button"
@@ -87,6 +99,19 @@ export default function RepoLayoutPage() {
             </button>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (!repository && loaded && repositories.length === 0) {
+    return (
+      <div className="flex h-full flex-col bg-default">
+        <RepositoryEmptyState
+          title="No repositories yet"
+          description="Repositories from your connected GitHub account will appear here. Create a repository on GitHub, then refresh."
+          actionLabel={loading ? 'Refreshing…' : 'Refresh'}
+          onAction={() => void loadRepositories(true)}
+        />
       </div>
     );
   }

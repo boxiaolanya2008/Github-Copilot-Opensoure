@@ -1,5 +1,15 @@
 import { wsInvoke } from '@/protocol/client';
-import type { SearchableItem } from '@shared/domain/search';
+import {
+  GLOBAL_SEARCH_COMMAND,
+  groupSearchResults,
+  type GlobalSearchGroup,
+  type GlobalSearchResultItem,
+  type GlobalSearchResultType,
+  type GlobalSearchScope,
+  type RecentItemEntry,
+  type RecentItemKind,
+  type SearchAllResponse,
+} from '@shared/domain/search';
 
 export interface SessionRow {
   kind: 'workspace' | 'chat';
@@ -260,67 +270,176 @@ export async function fetchSearchSources(signal?: AbortSignal): Promise<SearchSo
   };
 }
 
-export function sourcesToSearchableItems(sources: SearchSources): SearchableItem[] {
-  const items: SearchableItem[] = [];
-  for (const session of sources.sessions) {
-    items.push({
-      id: `session:${session.selectionKey}`,
-      kind: session.kind,
-      group: 'sessions',
-      title: session.name,
-      subtitle: session.projectName || undefined,
-      description: session.branch || session.path || undefined,
-      href: session.href,
-      updatedAtMs: session.updatedAtMs,
-      keywords: [
-        session.name,
-        session.projectName,
-        session.branch,
-        session.path ?? '',
-        session.prNumber !== null ? `#${session.prNumber}` : '',
-      ].filter(Boolean),
-    });
+const RESULT_TYPES: readonly GlobalSearchResultType[] = [
+  'session',
+  'workspace',
+  'repository',
+  'pull-request',
+  'issue',
+  'code',
+];
+
+const RECENT_KIND_LABELS: Record<RecentItemKind, string> = {
+  workspace: 'Workspace',
+  chat: 'Chat',
+  repository: 'Repository',
+  'pull-request': 'Pull request',
+  issue: 'Issue',
+};
+
+function isResultType(value: unknown): value is GlobalSearchResultType {
+  return typeof value === 'string' && (RESULT_TYPES as readonly string[]).includes(value);
+}
+
+function normalizeSearchResultItem(raw: unknown): GlobalSearchResultItem | null {
+  const record = asRecord(raw);
+  if (!record || !isResultType(record.type)) return null;
+  const id = asString(record.id);
+  const title = asString(record.title);
+  if (!id || !title) return null;
+  const item: GlobalSearchResultItem = {
+    type: record.type,
+    id,
+    title,
+    subtitle: asString(record.subtitle),
+  };
+  const url = asString(record.url);
+  if (url) item.url = url;
+  const repo = asString(record.repo);
+  if (repo) item.repo = repo;
+  const route = asString(record.route);
+  if (route) item.route = route;
+  const updatedAt = asString(record.updatedAt);
+  if (updatedAt) item.updatedAt = updatedAt;
+  return item;
+}
+
+function normalizeGroups(raw: unknown, results: GlobalSearchResultItem[]): GlobalSearchGroup[] {
+  if (!Array.isArray(raw)) return groupSearchResults(results);
+  const groups: GlobalSearchGroup[] = [];
+  for (const entry of raw) {
+    const record = asRecord(entry);
+    if (!record) continue;
+    const type = asString(record.type);
+    const items = Array.isArray(record.results)
+      ? record.results.map(normalizeSearchResultItem).filter((item): item is GlobalSearchResultItem => item !== null)
+      : [];
+    if (!type || items.length === 0) continue;
+    groups.push({ type: type as GlobalSearchGroup['type'], label: asString(record.label) || type, results: items });
   }
-  for (const repository of sources.repositories) {
-    items.push({
-      id: `repository:${repository.id}`,
-      kind: 'repository',
-      group: 'repositories',
-      title: repository.owner && repository.repo ? `${repository.owner}/${repository.repo}` : repository.name,
-      subtitle: repository.defaultBranch ? `Default branch: ${repository.defaultBranch}` : undefined,
-      description: repository.host,
-      href: repository.href,
-      updatedAtMs: repository.updatedAtMs,
-      keywords: [repository.name, repository.owner, repository.repo, repository.defaultBranch],
-    });
+  return groups.length > 0 ? groups : groupSearchResults(results);
+}
+
+export function emptySearchResponse(scope: GlobalSearchScope = 'all'): SearchAllResponse {
+  return { query: '', scope, githubConnected: false, results: [], groups: [], errors: [] };
+}
+
+export async function searchGlobal(
+  query: string,
+  scope: GlobalSearchScope = 'all',
+  signal?: AbortSignal,
+): Promise<SearchAllResponse> {
+  const trimmed = query.trim();
+  if (!trimmed) return emptySearchResponse(scope);
+  const options = signal ? { queueIfDisconnected: false, signal } : { queueIfDisconnected: false };
+  const data = await wsInvoke<unknown>(GLOBAL_SEARCH_COMMAND, { query: trimmed, scope }, options);
+  const record = asRecord(data);
+  if (!record) throw new Error('Search returned an unexpected response.');
+  const results = Array.isArray(record.results)
+    ? record.results.map(normalizeSearchResultItem).filter((item): item is GlobalSearchResultItem => item !== null)
+    : [];
+  const errors = Array.isArray(record.errors)
+    ? record.errors.filter((entry): entry is string => typeof entry === 'string' && entry.length > 0)
+    : [];
+  return {
+    query: asString(record.query) || trimmed,
+    scope,
+    githubConnected: record.githubConnected === true,
+    results,
+    groups: normalizeGroups(record.groups, results),
+    errors,
+  };
+}
+
+export interface RecentSearchEntry {
+  id: string;
+  kind: RecentItemKind;
+  title: string;
+  subtitle: string;
+  route: string | null;
+  openedAt: number;
+}
+
+function recentRoute(kind: RecentItemKind, key: string): string | null {
+  if (kind === 'workspace') return `/workspaces/${encodeURIComponent(key)}`;
+  if (kind === 'chat') return `/chats/${encodeURIComponent(key)}`;
+  if (kind === 'repository') return key.includes('/') ? `/${key}` : null;
+  const [locator, number] = key.includes('#') ? key.split('#') : ['', key];
+  if (kind === 'pull-request') {
+    return locator && number ? `/${locator}/pulls/${encodeURIComponent(number)}` : null;
   }
-  for (const pull of sources.pullRequests) {
-    items.push({
-      id: `pull-request:${pull.id}`,
-      kind: 'pull-request',
-      group: 'pull-requests',
-      title: pull.title,
-      subtitle: pull.repositoryName || undefined,
-      description: `#${pull.number} · ${pull.state}`,
-      href: pull.href,
-      updatedAtMs: pull.updatedAtMs,
-      keywords: [`#${pull.number}`, pull.repositoryName, pull.state].filter(Boolean),
-    });
+  if (locator && number) return `/issues/${encodeURIComponent(number)}?repo=${encodeURIComponent(locator)}`;
+  return /^\d+$/.test(key) ? `/issues/${key}` : null;
+}
+
+function recentTitle(
+  kind: RecentItemKind,
+  key: string,
+  sessionTitles: Map<string, string>,
+  workspaceNames: Map<string, string>,
+): string {
+  if (kind === 'chat') return sessionTitles.get(key) ?? key;
+  if (kind === 'workspace') return workspaceNames.get(key) ?? key;
+  return key;
+}
+
+async function resolveRecentNames(
+  signal?: AbortSignal,
+): Promise<{ sessionTitles: Map<string, string>; workspaceNames: Map<string, string> }> {
+  const options = signal ? { timeoutMs: 5000, queueIfDisconnected: false, signal } : { timeoutMs: 5000, queueIfDisconnected: false };
+  const load = async (command: string, keys: string[]): Promise<JsonRecord[]> => {
+    try {
+      const data = await wsInvoke<unknown>(command, {}, options);
+      return extractArray(data, keys);
+    } catch {
+      return [];
+    }
+  };
+  const [sessions, workspaces] = await Promise.all([
+    load('list_sessions', ['sessions', 'chats']),
+    load('list_workspaces', ['workspaces']),
+  ]);
+  const sessionTitles = new Map<string, string>();
+  for (const row of sessions) {
+    const id = asString(row.id) || asString(row.session_id);
+    if (!id) continue;
+    const title = asString(row.title).trim() || asString(row.promptDerivedTitle).trim() || asString(row.name).trim();
+    if (title) sessionTitles.set(id, title);
   }
-  for (const issue of sources.issues) {
-    items.push({
-      id: `issue:${issue.id}`,
-      kind: 'issue',
-      group: 'issues',
-      title: issue.title,
-      subtitle: issue.repositoryName || undefined,
-      description: `#${issue.number} · ${issue.state}`,
-      href: issue.href,
-      updatedAtMs: issue.updatedAtMs,
-      keywords: [`#${issue.number}`, issue.repositoryName, issue.state].filter(Boolean),
-    });
+  const workspaceNames = new Map<string, string>();
+  for (const row of workspaces) {
+    const id = asString(row.id) || asString(row.workspace_id);
+    if (!id) continue;
+    const name = asString(row.name).trim() || asString(row.title).trim();
+    if (name) workspaceNames.set(id, name);
   }
-  return items;
+  return { sessionTitles, workspaceNames };
+}
+
+export async function resolveRecentEntries(
+  entries: RecentItemEntry[],
+  signal?: AbortSignal,
+): Promise<RecentSearchEntry[]> {
+  if (entries.length === 0) return [];
+  const { sessionTitles, workspaceNames } = await resolveRecentNames(signal);
+  return entries.map((entry) => ({
+    id: `${entry.kind}:${entry.key}`,
+    kind: entry.kind,
+    title: recentTitle(entry.kind, entry.key, sessionTitles, workspaceNames),
+    subtitle: RECENT_KIND_LABELS[entry.kind],
+    route: recentRoute(entry.kind, entry.key),
+    openedAt: entry.openedAt,
+  }));
 }
 
 export { EMPTY_SOURCES };

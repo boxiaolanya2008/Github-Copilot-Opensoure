@@ -402,14 +402,26 @@ export function RepositoryCodeView({ repository, path, reference }: RepositoryCo
           />
         );
       }
+      const signInRequired = /sign in to github/i.test(error);
       return (
         <EmptyBlock
           title="Repository files could not be loaded"
           description={error}
           action={
-            <Button size="small" onClick={refresh}>
-              Retry
-            </Button>
+            signInRequired ? (
+              <>
+                <Button size="small" variant="primary" onClick={() => navigate('/settings?section=account')}>
+                  Connect GitHub account
+                </Button>
+                <Button size="small" onClick={refresh}>
+                  Retry
+                </Button>
+              </>
+            ) : (
+              <Button size="small" onClick={refresh}>
+                Retry
+              </Button>
+            )
           }
         />
       );
@@ -488,6 +500,9 @@ export function RepositoryCodeView({ repository, path, reference }: RepositoryCo
                 onClick={openSearch}
               >
                 {isPathView ? null : <span className="pr-3">Search files and folders</span>}
+              </Button>
+              <Button size="small" variant="invisible" aria-label="Refresh repository" onClick={refresh}>
+                Refresh
               </Button>
             </div>
 

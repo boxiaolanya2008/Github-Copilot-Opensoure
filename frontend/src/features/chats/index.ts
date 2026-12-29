@@ -19,3 +19,4 @@ export {
 export type { SessionGridProps, SessionGridCellBodyRenderer } from './SessionGrid';
 export * from './sessionPresentation';
 export * from './sessionStatusModel';
+export * from './chatEvents';

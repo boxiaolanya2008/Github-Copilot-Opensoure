@@ -14,9 +14,6 @@ import {
   type NotificationListResult,
   type NotificationMarkReadParams,
   type NotificationMarkReadResult,
-  type NotificationPushedEvent,
-  type NotificationPushParams,
-  type NotificationPushResult,
   type NotificationRecord,
   type NotificationsMarkedReadEvent,
   type NotificationSoundPreferences,
@@ -95,6 +92,9 @@ export interface NotificationStoreState {
   notifications: NotificationRecord[];
   unreadCount: number;
   notificationsLoaded: boolean;
+  notificationsLoading: boolean;
+  signedIn: boolean | null;
+  error: string | null;
   centerOpen: boolean;
   sound: NotificationSoundPreferences;
 }
@@ -133,6 +133,9 @@ export const notificationStore = createStore<NotificationStoreState>({
   notifications: [],
   unreadCount: 0,
   notificationsLoaded: false,
+  notificationsLoading: false,
+  signedIn: null,
+  error: null,
   centerOpen: false,
   sound: readStoredSoundPreferences(),
 });
@@ -394,34 +397,44 @@ export function useNotificationSoundPreferences(): NotificationSoundPreferences 
   return useStore(notificationStore, (state) => state.sound);
 }
 
-function applyNotificationSnapshot(notifications: NotificationRecord[], unreadCount: number): void {
-  notificationStore.setState({ notifications, unreadCount, notificationsLoaded: true });
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function applyNotificationSnapshot(
+  notifications: NotificationRecord[],
+  unreadCount: number,
+  signedIn: boolean,
+  error: string | null,
+): void {
+  notificationStore.setState({
+    notifications,
+    unreadCount,
+    signedIn,
+    error,
+    notificationsLoaded: true,
+    notificationsLoading: false,
+  });
 }
 
 export async function loadNotifications(params: NotificationListParams = {}): Promise<NotificationListResult | null> {
+  notificationStore.setState({ notificationsLoading: true });
   try {
     const result = await wsInvoke<NotificationListResult>(NOTIFICATION_COMMANDS.list, { ...params });
-    applyNotificationSnapshot(result.notifications ?? [], result.unreadCount ?? 0);
+    const signedIn = result.signedIn !== false;
+    applyNotificationSnapshot(
+      signedIn ? result.notifications ?? [] : [],
+      signedIn ? result.unreadCount ?? 0 : 0,
+      signedIn,
+      result.error ?? null,
+    );
     return result;
-  } catch {
-    notificationStore.setState({ notificationsLoaded: true });
-    return null;
-  }
-}
-
-export async function pushNotification(params: NotificationPushParams): Promise<NotificationPushResult | null> {
-  try {
-    const result = await wsInvoke<NotificationPushResult>(NOTIFICATION_COMMANDS.push, { ...params });
-    if (result?.notification) {
-      const state = notificationStore.getState();
-      const exists = state.notifications.some((entry) => entry.id === result.notification.id);
-      const notifications = exists
-        ? state.notifications.map((entry) => (entry.id === result.notification.id ? result.notification : entry))
-        : [result.notification, ...state.notifications];
-      applyNotificationSnapshot(notifications, result.unreadCount ?? state.unreadCount);
-    }
-    return result;
-  } catch {
+  } catch (error) {
+    notificationStore.setState({
+      notificationsLoaded: true,
+      notificationsLoading: false,
+      error: errorMessage(error),
+    });
     return null;
   }
 }
@@ -429,17 +442,27 @@ export async function pushNotification(params: NotificationPushParams): Promise<
 export async function markNotificationsRead(
   params: NotificationMarkReadParams,
 ): Promise<NotificationMarkReadResult | null> {
+  const command = params.all ? NOTIFICATION_COMMANDS.markAllRead : NOTIFICATION_COMMANDS.markRead;
   try {
-    const result = await wsInvoke<NotificationMarkReadResult>(NOTIFICATION_COMMANDS.markRead, { ...params });
+    const result = await wsInvoke<NotificationMarkReadResult>(command, { ...params });
+    if (result.signedIn === false) {
+      applyNotificationSnapshot([], 0, false, result.error ?? null);
+      return result;
+    }
+    if (result.error) {
+      notificationStore.setState({ error: result.error });
+      return result;
+    }
     const marked = new Set(result.markedIds ?? []);
     const now = new Date().toISOString();
     const state = notificationStore.getState();
     const notifications = state.notifications.map((entry) =>
-      marked.has(entry.id) && !entry.read ? { ...entry, read: true, readAt: now } : entry,
+      (params.all || marked.has(entry.id)) && !entry.read ? { ...entry, read: true, readAt: now } : entry,
     );
-    applyNotificationSnapshot(notifications, result.unreadCount ?? state.unreadCount);
+    applyNotificationSnapshot(notifications, result.unreadCount ?? state.unreadCount, true, null);
     return result;
-  } catch {
+  } catch (error) {
+    notificationStore.setState({ error: errorMessage(error) });
     return null;
   }
 }
@@ -447,11 +470,20 @@ export async function markNotificationsRead(
 export async function dismissNotification(id: string): Promise<NotificationDismissResult | null> {
   try {
     const result = await wsInvoke<NotificationDismissResult>(NOTIFICATION_COMMANDS.dismiss, { id });
+    if (result.signedIn === false) {
+      applyNotificationSnapshot([], 0, false, result.error ?? null);
+      return result;
+    }
+    if (result.error) {
+      notificationStore.setState({ error: result.error });
+      return result;
+    }
     const state = notificationStore.getState();
     const notifications = state.notifications.filter((entry) => entry.id !== id);
-    applyNotificationSnapshot(notifications, result.unreadCount ?? state.unreadCount);
+    applyNotificationSnapshot(notifications, result.unreadCount ?? state.unreadCount, true, null);
     return result;
-  } catch {
+  } catch (error) {
+    notificationStore.setState({ error: errorMessage(error) });
     return null;
   }
 }
@@ -466,16 +498,6 @@ export function toggleNotificationCenter(): void {
 
 export function installNotificationEvents(): () => void {
   return onServerEvent((event) => {
-    if (event.type === NOTIFICATION_EVENTS.pushed) {
-      const payload = event as unknown as NotificationPushedEvent;
-      if (!payload.notification) return;
-      const state = notificationStore.getState();
-      const notifications = state.notifications.some((entry) => entry.id === payload.notification.id)
-        ? state.notifications
-        : [payload.notification, ...state.notifications];
-      applyNotificationSnapshot(notifications, payload.unreadCount ?? state.unreadCount);
-      return;
-    }
     if (event.type === NOTIFICATION_EVENTS.markedRead) {
       const payload = event as unknown as NotificationsMarkedReadEvent;
       const marked = new Set(payload.ids ?? []);
@@ -484,14 +506,22 @@ export function installNotificationEvents(): () => void {
       const notifications = state.notifications.map((entry) =>
         marked.has(entry.id) && !entry.read ? { ...entry, read: true, readAt: now } : entry,
       );
-      applyNotificationSnapshot(notifications, payload.unreadCount ?? state.unreadCount);
+      notificationStore.setState({
+        notifications,
+        unreadCount: payload.unreadCount ?? state.unreadCount,
+        notificationsLoaded: true,
+      });
       return;
     }
     if (event.type === NOTIFICATION_EVENTS.dismissed) {
       const payload = event as unknown as NotificationDismissedEvent;
       const state = notificationStore.getState();
       const notifications = state.notifications.filter((entry) => entry.id !== payload.id);
-      applyNotificationSnapshot(notifications, payload.unreadCount ?? state.unreadCount);
+      notificationStore.setState({
+        notifications,
+        unreadCount: payload.unreadCount ?? state.unreadCount,
+        notificationsLoaded: true,
+      });
     }
   });
 }
@@ -506,4 +536,16 @@ export function useNotifications(): NotificationRecord[] {
 
 export function useNotificationCenterOpen(): boolean {
   return useStore(notificationStore, (state) => state.centerOpen);
+}
+
+export function useNotificationsSignedIn(): boolean | null {
+  return useStore(notificationStore, (state) => state.signedIn);
+}
+
+export function useNotificationsError(): string | null {
+  return useStore(notificationStore, (state) => state.error);
+}
+
+export function useNotificationsLoading(): boolean {
+  return useStore(notificationStore, (state) => state.notificationsLoading);
 }

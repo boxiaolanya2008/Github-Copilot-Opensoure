@@ -7,9 +7,12 @@ export interface Account {
   name: string;
   host: string;
   avatarUrl: string;
+  email?: string;
+  hasToken?: boolean;
   secondaryLabel?: string;
   isDefault?: boolean;
   createdAt?: string;
+  updatedAt?: string;
   copilotAccess?: boolean;
   copilotCapable?: boolean;
   isCurrentAppToken?: boolean;
@@ -81,6 +84,34 @@ export interface AccountsListPayload {
   gist_sharing_unavailable_reason?: string | null;
 }
 
+export interface SignInPayload extends AccountsListPayload {
+  account: Account;
+}
+
+export interface StartLoginPayload {
+  started: boolean;
+  deviceCode: string;
+  userCode: string;
+  verificationUri: string;
+  expiresIn: number;
+  interval: number;
+  host: string;
+}
+
+export type DeviceLoginStatus = 'pending' | 'authorized' | 'expired' | 'error';
+
+export interface PollLoginPayload {
+  status: DeviceLoginStatus;
+  account?: Account;
+  message?: string;
+}
+
+export interface RefreshAccountAuthPayload {
+  started: boolean;
+  account?: Account;
+  message?: string;
+}
+
 export interface AccountsListEvent extends AccountsListPayload {
   type: 'accounts_list' | 'accounts_changed';
 }
@@ -109,7 +140,9 @@ export interface AzureCliAccount {
 
 export const ACCOUNT_COMMANDS = {
   listAccounts: 'list_accounts',
+  signIn: 'account_sign_in',
   startLogin: 'account_start_login',
+  pollLogin: 'account_poll_login',
   refreshAccountAuth: 'refresh_github_account_auth',
   cancelGithubAuth: 'cancel_github_auth',
   logoutGithub: 'logout_github',
@@ -264,17 +297,4 @@ export function resolveSessionAccountDescription(scope: string, githubAccount: A
     return `All sessions in this ${scope} will run and bill under @${githubAccount.login}.`;
   }
   return `All sessions in this ${scope} will run under @${githubAccount.login}, and Copilot usage will bill to @${copilotAccount.login}.`;
-}
-
-export function defaultLoginForKind(kind: AccountKind): { login: string; name: string; host: string } {
-  switch (kind) {
-    case 'github':
-      return { login: 'octocat', name: 'The Octocat', host: DEFAULT_ACCOUNT_HOST };
-    case 'github_enterprise_server':
-      return { login: 'enterprise-user', name: 'Enterprise User', host: 'github.example.com' };
-    case 'microsoft':
-      return { login: 'microsoft-user', name: 'Microsoft User', host: 'dev.azure.com' };
-    case 'google':
-      return { login: 'google-user', name: 'Google User', host: 'googleapis.com' };
-  }
 }

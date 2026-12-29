@@ -1,14 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
-import { accountStore, useAccountStore } from '@/stores/accountStore';
 import {
-  requestAccountLogin,
+  accountStore,
   requestCancelLogin,
   requestRefreshAccountAuth,
+  useAccountStore,
 } from '@/stores/accountStore';
 import type { Account, AccountKind } from '@shared/domain/accounts';
-import { AccountDeviceCodeView } from './AccountDeviceCodeView';
 import { Button } from './Button';
+import { SignIn } from './SignIn';
 import { SpinnerIcon } from './icons';
 
 export interface SectionHeadingProps {
@@ -64,8 +64,7 @@ export function AuthAvatar({ src, fullName, size = 32 }: AuthAvatarProps) {
 }
 
 function AccountSummaryRow({ account, refreshed }: { account: Account; refreshed: boolean }) {
-  const primaryName = account.name ?? account.login;
-  const secondary = account.kind === 'microsoft' ? account.secondaryLabel : `@${account.login} · ${account.host}`;
+  const primaryName = account.name || account.login;
   return (
     <div className="flex items-center gap-3 rounded-medium bg-muted p-3">
       <AuthAvatar src={account.avatarUrl} fullName={primaryName} size={40} />
@@ -73,26 +72,13 @@ function AccountSummaryRow({ account, refreshed }: { account: Account; refreshed
         <div className="flex items-center gap-1.5">
           <p className="min-w-0 truncate text-body-ui font-medium text-default">{primaryName}</p>
           {!refreshed && (
-            <span className="shrink-0 rounded-medium bg-neutral-muted px-1.5 py-0.5 text-caption text-muted">Refreshing</span>
+            <span className="shrink-0 rounded-medium bg-neutral-muted px-1.5 py-0.5 text-caption text-muted">Checking</span>
           )}
         </div>
-        <p className="text-body-ui text-muted">{secondary}</p>
+        <p className="text-body-ui text-muted">@{account.login} · {account.host}</p>
       </div>
     </div>
   );
-}
-
-function useRequestIdState(initialRequestId: string | undefined): [string | undefined, () => string] {
-  const [state, setState] = useState({ initialRequestId, requestId: initialRequestId });
-  if (state.initialRequestId !== initialRequestId) {
-    setState({ initialRequestId, requestId: initialRequestId });
-  }
-  const regenerate = () => {
-    const next = crypto.randomUUID();
-    setState({ initialRequestId, requestId: next });
-    return next;
-  };
-  return [state.requestId, regenerate];
 }
 
 function kindDisplayName(kind: AccountKind): string {
@@ -101,16 +87,11 @@ function kindDisplayName(kind: AccountKind): string {
   return 'GitHub';
 }
 
-function deviceHostForKind(kind: AccountKind): string | undefined {
-  if (kind === 'microsoft') return 'dev.azure.com';
-  if (kind === 'google') return 'googleapis.com';
-  return undefined;
-}
-
 export interface AccountAuthFlowProps {
   mode: 'add' | 'refresh';
   accountKind?: AccountKind;
   accountToRefresh?: Account | null;
+  host?: string;
   onBack: () => void;
   loadingCode?: string;
   expectedAuthRequestId?: string;
@@ -122,187 +103,139 @@ export function AccountAuthFlow({
   mode,
   accountKind,
   accountToRefresh = null,
+  host,
   onBack,
-  loadingCode,
-  expectedAuthRequestId,
   headingRef,
 }: AccountAuthFlowProps) {
   const kind: AccountKind = accountKind ?? 'github';
   const account = accountToRefresh ?? null;
-  const [requestId, regenerateRequestId] = useRequestIdState(expectedAuthRequestId);
-
-  const currentAuthRequestId = accountStore.getState().authenticatingRequestId;
-  const isCurrentAuth = requestId === undefined || currentAuthRequestId === requestId;
-
-  const userCode = useAccountStore((state) => state.userCode);
-  const verificationUri = useAccountStore((state) => state.verificationUri);
-  const authError = useAccountStore((state) => state.authError);
-  const authenticatingAccountId = useAccountStore((state) => state.authenticatingAccountId);
-  const lastReauthorizedAccountId = useAccountStore((state) => state.lastReauthorizedAccountId);
-  const lastReauthorizedRequestId = useAccountStore((state) => state.lastReauthorizedRequestId);
   const accounts = useAccountStore((state) => state.accounts);
+  const [checking, setChecking] = useState(false);
+  const [refreshed, setRefreshed] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const deviceCode = isCurrentAuth ? userCode : null;
-  const deviceVerificationUri = isCurrentAuth ? verificationUri : null;
-  const flowError = isCurrentAuth ? authError : null;
+  useEffect(
+    () => () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
-  const clearAuthFlow = accountStore.getState().clearAuthFlow;
-  const startAccountAuthenticating = accountStore.getState().startAccountAuthenticating;
-
-  const lastDeclined = useAccountStore((state) => state.authIssue?.reason === 'permission_declined');
-
-  const seenCodeRef = useRef<string | null>(deviceCode ?? null);
-  const [succeeded, setSucceeded] = useState(false);
-  const completedRef = useRef<'running' | 'succeeded'>('running');
-
-  useEffect(() => {
-    if (!isCurrentAuth) return;
-    if (!lastReauthorizedAccountId) return;
-    if (mode === 'add' && kind === 'microsoft') {
-      if (account?.id === authenticatingAccountId && lastReauthorizedRequestId === null) onBack();
-      return;
-    }
-    if (lastReauthorizedRequestId === requestId) onBack();
-  }, [kind, account?.id, requestId, lastReauthorizedAccountId, lastReauthorizedRequestId, authenticatingAccountId, lastDeclined, mode, onBack, isCurrentAuth]);
-
-  useEffect(() => {
-    const cleanup = () => {
-      window.setTimeout(() => {
-        const state = accountStore.getState();
-        if (!state.isAuthenticating || (requestId !== undefined && state.authenticatingRequestId !== requestId)) {
-          if (completedRef.current === 'running') {
-            void requestCancelLogin().catch(() => {});
-            clearAuthFlow();
-          } else if (completedRef.current === 'succeeded') {
-            clearAuthFlow();
-          }
-        }
-      }, 50);
-    };
-    return cleanup;
-  }, [requestId, clearAuthFlow]);
-
-  const initialAccountIdsRef = useRef(new Set(accounts.map((item) => item.id)));
-  const knownHost = deviceHostForKind(kind);
-  const completedAuth =
-    mode === 'add'
-      ? isCurrentAuth &&
-        accounts.some(
-          (item) =>
-            item.kind === kind &&
-            (knownHost === undefined || item.host === knownHost) &&
-            !initialAccountIdsRef.current.has(item.id),
-        )
-      : account !== null && lastReauthorizedAccountId === account.id && (requestId === undefined || lastReauthorizedRequestId === requestId);
-  const [wasComplete, setWasComplete] = useState(false);
-  if (wasComplete !== completedAuth) {
-    setWasComplete(completedAuth);
-    if (completedAuth) setSucceeded(true);
-  }
-
-  useEffect(() => {
-    if (succeeded) completedRef.current = 'succeeded';
-  }, [succeeded]);
-
-  const refreshing = succeeded && mode === 'refresh';
-
-  useLayoutEffect(() => {
-    if (refreshing) focusHeadingOrSection((headingRef?.current ?? null) as HTMLElement | null, true);
-  }, [refreshing, headingRef]);
-
-  useEffect(() => {
-    if (!succeeded) return;
-    const timer = setTimeout(() => {
-      const state = accountStore.getState();
-      const stillActive =
-        requestId !== undefined &&
-        (state.isAuthenticating || state.authError !== null || state.authenticatingRequestId !== null) &&
-        state.authenticatingRequestId !== requestId &&
-        !(state.lastReauthorizedAccountId !== null && state.lastReauthorizedRequestId !== requestId);
-      if (!stillActive) {
-        clearAuthFlow();
-        onBack();
-      }
-    }, mode === 'add' ? 0 : 1500);
-    return () => clearTimeout(timer);
-  }, [requestId, mode, clearAuthFlow, onBack, succeeded]);
-
-  const start = () => {
-    completedRef.current = 'running';
-    let nextRequestId = requestId;
-    if (mode === 'refresh' && account) nextRequestId = regenerateRequestId();
-    setSucceeded(false);
-    startAccountAuthenticating(mode === 'refresh' ? account?.id : undefined, nextRequestId);
-    const pending =
-      mode === 'refresh' && account
-        ? requestRefreshAccountAuth(account.id, nextRequestId ?? '')
-        : requestAccountLogin(kind);
-    pending.catch((error: unknown) => {
-      accountStore.getState().setAuthError(error instanceof Error ? error.message : String(error));
-    });
-    if (headingRef?.current) headingRef.current.focus();
+  const closeFlow = () => {
+    accountStore.getState().clearAuthFlow();
+    onBack();
   };
 
-  const title = flowError
-    ? 'Authorization failed'
-    : refreshing
-      ? 'Authorization refreshed'
-      : mode === 'refresh'
-        ? 'Update authorization'
-        : `Add ${kindDisplayName(kind)} account`;
+  if (mode === 'add') {
+    const label = host && host !== 'github.com' ? host : 'GitHub.com';
+    return (
+      <div className="flex flex-col gap-5">
+        <SectionHeading
+          title={`Add ${kind === 'github' ? 'GitHub' : kindDisplayName(kind)} account`}
+          description={`Sign in to ${label} with a device code or a personal access token.`}
+          titleRef={headingRef}
+        >
+          <SignIn
+            host={host}
+            onSignedIn={() => {
+              accountStore.getState().clearAuthFlow();
+              onBack();
+            }}
+          />
+        </SectionHeading>
+        <section>
+          <Button
+            variant="default"
+            size="small"
+            onClick={() => {
+              void requestCancelLogin().catch(() => {});
+              closeFlow();
+            }}
+          >
+            Cancel
+          </Button>
+        </section>
+      </div>
+    );
+  }
 
-  const description =
-    kind === 'microsoft'
-      ? undefined
-      : kind === 'google'
-        ? "Authorize Google Workspace in your browser. This is a limited preview, and your Google account must be added to Google's allow-list before you can sign in."
-        : 'Authorize with GitHub.com in your browser using a device code.';
+  const startRefresh = async () => {
+    if (!account) return;
+    setChecking(true);
+    setError(null);
+    setRefreshed(false);
+    const requestId = crypto.randomUUID();
+    accountStore.getState().startAccountAuthenticating(account.id, requestId);
+    try {
+      const result = await requestRefreshAccountAuth(account.id, requestId);
+      if (result.started) {
+        setRefreshed(true);
+        timerRef.current = setTimeout(() => {
+          accountStore.getState().clearAuthFlow();
+          onBack();
+        }, 1200);
+      } else {
+        const message = result.message ?? accountStore.getState().authError ?? 'GitHub rejected the stored token. Sign in again.';
+        setError(message);
+        accountStore.getState().setAuthError(message);
+      }
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : String(caught);
+      setError(message);
+      accountStore.getState().setAuthError(message);
+    } finally {
+      setChecking(false);
+    }
+  };
 
-  const hostLabel = kind === 'github' ? 'GitHub.com' : account?.host ?? 'GitHub.com';
+  const title = error ? 'Authorization failed' : refreshed ? 'Authorization refreshed' : 'Update authorization';
+  const latestAccount = account ? accounts.find((item) => item.id === account.id) ?? account : null;
 
   return (
     <div className="flex flex-col gap-5">
-      <SectionHeading title={title} description={description} titleRef={headingRef}>
-        {flowError && (
+      <SectionHeading
+        title={title}
+        description={latestAccount ? `Re-check the stored token for @${latestAccount.login} on ${latestAccount.host}, or sign in again.` : undefined}
+        titleRef={headingRef}
+      >
+        {error && (
           <div className="animate-fade-in rounded-medium border border-danger px-3 py-2 text-body-small text-danger" role="alert">
-            <p data-selectable="true">{flowError}</p>
+            <p data-selectable="true">{error}</p>
           </div>
         )}
-        {mode === 'refresh' && account && <AccountSummaryRow account={account} refreshed={refreshing} />}
-        {!flowError && !refreshing && kind === 'github' && (
-          <AccountDeviceCodeView
-            deviceCode={deviceCode ?? undefined}
-            verificationUri={deviceVerificationUri ?? undefined}
-            hostLabel="GitHub.com"
-            loadingCode={loadingCode}
-            onRetry={start}
-          />
-        )}
-        {!flowError && !refreshing && (kind === 'microsoft' || kind === 'google') && (
-          <div className="flex items-center gap-3 text-body-small text-muted animate-fade-in" role="status">
+        {latestAccount && <AccountSummaryRow account={latestAccount} refreshed={refreshed} />}
+        {checking && (
+          <div className="flex items-center gap-2 text-body-small text-muted" role="status">
             <SpinnerIcon size={16} className="shrink-0" />
-            <span>
-              {kind === 'google'
-                ? 'Complete Google sign in in your browser. This window will update automatically.'
-                : 'Complete Microsoft sign-in. The app will update automatically.'}
-            </span>
+            <span>Checking authorization with GitHub…</span>
           </div>
         )}
-        {refreshing && (
-          <div className="flex items-center gap-2 text-muted text-body-small animate-fade-in" aria-live="polite">
+        {refreshed && (
+          <div className="flex items-center gap-2 text-body-small text-muted animate-fade-in" aria-live="polite">
             <SpinnerIcon size={16} className="shrink-0" />
             <span>Authorization refreshed</span>
           </div>
         )}
+        {!refreshed && latestAccount && (
+          <SignIn
+            host={latestAccount.host}
+            initialMethod="token"
+            onSignedIn={() => {
+              accountStore.getState().clearAuthFlow();
+              onBack();
+            }}
+          />
+        )}
       </SectionHeading>
       <section>
         <div className="flex items-center gap-2">
-          <Button variant="default" size="small" onClick={onBack}>
-            {refreshing ? 'Back to accounts' : 'Cancel'}
+          <Button variant="default" size="small" onClick={closeFlow}>
+            {refreshed ? 'Back to accounts' : 'Cancel'}
           </Button>
-          {!succeeded && flowError && (
-            <Button variant="primary" size="small" onClick={start}>
-              Try again
+          {!refreshed && latestAccount && (
+            <Button variant="primary" size="small" onClick={() => void startRefresh()} disabled={checking}>
+              {error ? 'Try again' : 'Check authorization'}
             </Button>
           )}
         </div>

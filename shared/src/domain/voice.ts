@@ -52,16 +52,14 @@ export const VOICE_SETTINGS_KEYS = {
   controlListen: 'voice.control.listen',
 } as const;
 
-export const VOICE_DEFAULT_MODEL_ALIAS = 'nemotron-speech-streaming-en-0.6b';
-export const VOICE_MULTILINGUAL_MODEL_ALIAS = 'nemotron-3.5-asr-streaming-0.6b';
 export const VOICE_AUTO_LANGUAGE = 'auto';
 export const VOICE_DEFAULT_INPUT_DEVICE_ID = 'default';
 
-export const VOICE_MODEL_CATALOG_ERROR =
-  "Voice dictation couldn't access the transcription model catalog. If you're using a managed work computer, your organization's network or security settings may restrict this connection. Contact your internal IT or security team, then try again.";
-
 export const VOICE_UNSUPPORTED_COPY =
-  "Voice dictation isn't supported on this platform. It runs on Apple silicon Macs, Windows, and Linux.";
+  "Voice dictation isn't supported in this browser. It needs the Web Speech API (SpeechRecognition), which is available in Chromium-based browsers such as Chrome and Edge.";
+
+export const VOICE_NO_MODELS_COPY =
+  "No speech-to-text models are configured. Voice dictation uses your browser's built-in speech recognition and does not download a model.";
 
 export const VOICE_DISPATCH_NOT_ENABLED = 'Copilot Dispatch is not enabled.';
 
@@ -152,7 +150,7 @@ export interface VoiceSessionStartParams {
 
 export interface VoiceSessionStartResult {
   sessionId: string;
-  modelAlias: string;
+  modelAlias: string | null;
   language: string;
   inputDeviceId: string;
   owner: VoiceSessionOwner;
@@ -354,13 +352,91 @@ export interface DispatchOptionTarget {
 }
 
 export type DispatchAction =
-  | { tool: 'send_to_coordinator'; text: string }
+  | { tool: 'navigate'; id: string; path: string; label: string }
   | { tool: 'retarget'; coordinator: string }
   | { tool: 'open'; id: string; label: string }
   | { tool: 'answer_pending'; option: DispatchOptionTarget; sessionId: string }
   | { tool: 'get_digest' }
-  | { tool: 'reply'; text?: string }
-  | { tool: 'stop' };
+  | { tool: 'stop' }
+  | { tool: 'not_matched'; text: string };
+
+export interface DispatchNavigationTarget {
+  id: string;
+  label: string;
+  path: string;
+  aliases: string[];
+}
+
+export const DISPATCH_NAVIGATION_TARGETS: readonly DispatchNavigationTarget[] = [
+  { id: 'home', label: 'Home', path: '/', aliases: ['home', 'home page'] },
+  {
+    id: 'new-session',
+    label: 'New session',
+    path: '/new',
+    aliases: ['new session', 'new chat', 'start a new session', 'create a new session', 'start new session', 'new'],
+  },
+  { id: 'settings', label: 'Settings', path: '/settings', aliases: ['settings', 'setting', 'preferences'] },
+  { id: 'pulls', label: 'Pull requests', path: '/pulls', aliases: ['pulls', 'pull requests', 'pull request', 'prs', 'pr'] },
+  { id: 'issues', label: 'Issues', path: '/issues', aliases: ['issues', 'issue list'] },
+  { id: 'my-work', label: 'My Work', path: '/mywork', aliases: ['my work', 'mywork'] },
+  { id: 'inbox', label: 'Inbox', path: '/inbox', aliases: ['inbox', 'notifications'] },
+  { id: 'chats', label: 'Chats', path: '/chats', aliases: ['chats', 'conversations', 'sessions', 'all chats'] },
+  { id: 'my-copilot', label: 'My Copilot', path: '/my-copilot', aliases: ['my copilot'] },
+  { id: 'workspaces', label: 'Workspaces', path: '/workspaces', aliases: ['workspaces', 'workspace'] },
+  { id: 'code', label: 'Code', path: '/code', aliases: ['code', 'repositories', 'repos'] },
+  { id: 'recent', label: 'Recent', path: '/recent', aliases: ['recent', 'recent items'] },
+  { id: 'search', label: 'Search', path: '/search', aliases: ['search'] },
+  {
+    id: 'extensions',
+    label: 'Customize',
+    path: '/extensions',
+    aliases: ['extensions', 'customize', 'integrations', 'mcp', 'plugins'],
+  },
+  { id: 'workflows', label: 'Automations', path: '/workflows', aliases: ['workflows', 'automations', 'automation'] },
+  { id: 'security', label: 'Security', path: '/security', aliases: ['security', 'security alerts'] },
+  { id: 'activity', label: 'Activity', path: '/activity', aliases: ['activity'] },
+  { id: 'pulse', label: 'Pulse', path: '/pulse', aliases: ['pulse'] },
+  { id: 'health', label: 'Health', path: '/health', aliases: ['health'] },
+  { id: 'dashboards', label: 'Dashboards', path: '/spaces', aliases: ['dashboards', 'dashboard', 'spaces'] },
+  { id: 'templates', label: 'Templates', path: '/templates', aliases: ['templates', 'template'] },
+  {
+    id: 'cloud-projects',
+    label: 'Cloud projects',
+    path: '/cloud-projects',
+    aliases: ['cloud projects', 'cloud project'],
+  },
+  {
+    id: 'software-factories',
+    label: 'Software factories',
+    path: '/software-factories',
+    aliases: ['software factories', 'software factory'],
+  },
+  { id: 'commits', label: 'Commits', path: '/commits', aliases: ['commits', 'commit history'] },
+];
+
+function normalizeDispatchPhrase(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/^[\s"']+/u, '')
+    .replace(/[.!?\s"']+$/u, '')
+    .replace(/^(?:please\s+)?/u, '')
+    .replace(/^(?:open|go to|go|goto|show|launch|navigate to|switch to|take me to)\s+/u, '')
+    .replace(/^the\s+/u, '')
+    .replace(/\s+(?:page|view|screen|tab|panel)$/u, '')
+    .replace(/\s+/gu, ' ')
+    .trim();
+}
+
+export function matchDispatchNavigation(raw: string): { id: string; path: string; label: string } | null {
+  const normalized = normalizeDispatchPhrase(raw);
+  if (!normalized) return null;
+  for (const target of DISPATCH_NAVIGATION_TARGETS) {
+    if (normalized === target.label.toLowerCase() || target.aliases.includes(normalized)) {
+      return { id: target.id, path: target.path, label: target.label };
+    }
+  }
+  return null;
+}
 
 export interface DispatchDecideParams {
   coordinatorId: string;
@@ -423,34 +499,6 @@ export const VOICE_DICTATION_LANGUAGES: VoiceLanguage[] = [
   { value: 'vi-VN', label: 'Vietnamese' },
 ];
 
-export const VOICE_DEFAULT_MODELS: VoiceModel[] = [
-  {
-    id: VOICE_DEFAULT_MODEL_ALIAS,
-    alias: VOICE_DEFAULT_MODEL_ALIAS,
-    displayName: 'Nemotron 3 (English)',
-    fileSizeMb: 512,
-    isDownloaded: true,
-    isLoaded: true,
-    multilingual: false,
-    languages: ['en-US', 'en-GB'],
-  },
-  {
-    id: VOICE_MULTILINGUAL_MODEL_ALIAS,
-    alias: VOICE_MULTILINGUAL_MODEL_ALIAS,
-    displayName: 'Nemotron 3.5 (Multilingual)',
-    fileSizeMb: 704,
-    isDownloaded: false,
-    isLoaded: false,
-    multilingual: true,
-    languages: VOICE_DICTATION_LANGUAGES.map((language) => language.value),
-  },
-];
-
-export const VOICE_DEFAULT_INPUT_DEVICES: VoiceInputDevice[] = [
-  { id: 'default', label: 'System default', isDefault: true },
-  { id: 'microphone-builtin', label: 'Built-in Microphone', isDefault: false },
-];
-
 export function isMacPlatform(): boolean {
   return typeof navigator !== 'undefined' && /mac|ipod|iphone|ipad/i.test(navigator.userAgent);
 }
@@ -466,29 +514,14 @@ export function defaultVoiceSettings(): VoiceSettingsSnapshot {
     recordingMode: 'push_to_talk',
     pauseMedia: false,
     dictationLanguage: VOICE_AUTO_LANGUAGE,
-    model: VOICE_DEFAULT_MODEL_ALIAS,
+    model: null,
     inputDevice: VOICE_DEFAULT_INPUT_DEVICE_ID,
     shortcut: defaultVoiceShortcut(),
   };
 }
 
 export function voiceModelDisplayName(model: Pick<VoiceModel, 'alias' | 'displayName'>): string {
-  switch (model.alias) {
-    case VOICE_DEFAULT_MODEL_ALIAS:
-    case `nvidia/${VOICE_DEFAULT_MODEL_ALIAS}`:
-      return 'Nemotron 3 (English)';
-    case VOICE_MULTILINGUAL_MODEL_ALIAS:
-    case `nvidia/${VOICE_MULTILINGUAL_MODEL_ALIAS}`:
-      return 'Nemotron 3.5 (Multilingual)';
-    default:
-      return model.displayName;
-  }
-}
-
-export function isMultilingualVoiceModelAlias(alias: string): boolean {
-  return [VOICE_MULTILINGUAL_MODEL_ALIAS, `nvidia/${VOICE_MULTILINGUAL_MODEL_ALIAS}`].some(
-    (candidate) => alias === candidate || alias.startsWith(`${candidate}-`) || alias.startsWith(`${candidate}:`),
-  );
+  return model.displayName.trim() || model.alias;
 }
 
 export function formatVoiceModelSize(sizeMb: number | null | undefined): string | null {
@@ -516,5 +549,7 @@ export function selectVoiceModel(models: VoiceModel[], modelIdOrAlias: string | 
 }
 
 export function voiceModelToLanguageCode(language: string): string {
-  return language === VOICE_AUTO_LANGUAGE ? 'en-US' : language;
+  if (language !== VOICE_AUTO_LANGUAGE) return language;
+  if (typeof navigator !== 'undefined' && navigator.language) return navigator.language;
+  return 'en-US';
 }

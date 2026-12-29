@@ -1,20 +1,17 @@
 # Workspaces feature
 
-Faithful reconstruction of the original Copilot desktop workspace view
-(`WorkspaceView-*`, `WorkspaceViewHost-*`, `WorkspaceRightDrawer-*`,
-`WorkspaceDiffViewMenu-*`, `WorkspaceHoverPreviewCard-*`,
-`WorkspacePrOverviewContent-*`, `WorkspaceAgentConversationTab-*`).
+Workspace view backed by real local folders and `git` (see `docs/subsystems/11-workspaces.md`).
 
-- `WorkspaceView.tsx` — split layout (`workspace-split-grid`), header (`workspace-header`),
-  branch toolbar (`workspace-agent-tab-toolbar`), left conversation pane and right panel.
-- `WorkspaceRightPanel.tsx` — right panel tab shell (`Workspace tabs`) with Changes, Terminal,
-  Files, PR tabs and the `Add to panel` menu.
-- `WorkspaceChangesPane.tsx` / `WorkspaceDiffViewMenu.tsx` — Changes surface and changed-file tree.
-- `WorkspaceFilesPane.tsx` — Session files tree.
-- `WorkspacePrOverviewContent.tsx` — PR overview tab content.
-- `WorkspaceHoverPreviewCard.tsx` — session hover preview card.
-- `WorkspaceRightDrawer.tsx` — right-positioned drawer built on the shared Dialog.
-- `WorkspaceAgentConversationTab.tsx` — Chat / Changes / PR agent view switcher.
+- `WorkspaceView.tsx` — `/workspaces/:id` view: header, section tabs (Files / Changes / Terminal / PR),
+  branch menu (list / checkout / create), workspace actions menu and right-hand details / PR drawers.
+- `WorkspaceFilesPane.tsx` — real directory tree (`workspaces.list_files`), recursive search, create file/folder,
+  delete file and `CodeFileViewer` read/edit/save via `workspaces.read_file` / `write_file`.
+- `WorkspaceChangesPane.tsx` — `git status` changes, unified diff per file, commit box, discard single file.
+- `WorkspaceOpenDialogs.tsx` — `OpenFolderDialog` (path input + folder browser from `workspaces.pickDirectory`)
+  and `OpenGithubRepoDialog` (clone `owner/name` into `~/.copilot-rebuild/workspaces/<owner>__<repo>`).
+- `WorkspaceDiffViewMenu.tsx`, `WorkspaceHeader.tsx`, `WorkspaceRightDrawer.tsx`, `WorkspacePrOverviewContent.tsx`,
+  `WorkspaceHoverPreviewCard.tsx`, `WorkspaceAgentConversationTab.tsx`, `WorkspaceIcon.tsx` — supporting UI.
 
 Store: `frontend/src/stores/workspaceStore.ts`.
-Protocol: `shared/src/domain/workspaces.ts`, backend `backend/src/commands/workspaces.ts`.
+Protocol: `shared/src/domain/workspaces.ts`, backend `backend/src/commands/workspaces.ts` +
+`backend/src/workspace/{fs,git}.ts`.

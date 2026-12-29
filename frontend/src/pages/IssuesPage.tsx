@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { REPOSITORY_BUILT_IN_ISSUE_VIEWS, type IssueSummary } from '@shared/domain/workItems';
 import { Button, SearchInput } from '@/components/ui';
 import { CreateIssueDialog } from '@/features/workItems/CreateIssueDialog';
@@ -11,6 +11,8 @@ const VIEWS = REPOSITORY_BUILT_IN_ISSUE_VIEWS;
 
 export default function IssuesPage() {
   const navigate = useNavigate();
+  const routeParams = useParams<{ owner?: string; repo?: string }>();
+  const routeRepo = routeParams.owner && routeParams.repo ? `${routeParams.owner}/${routeParams.repo}` : '';
   const [activeViewId, setActiveViewId] = useState(VIEWS[0]?.id ?? '');
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -61,11 +63,17 @@ export default function IssuesPage() {
           />
         }
       />
-      <IssueListView query={query} viewName={activeView?.name} detailPathFor={detailPathFor} />
+      <IssueListView
+        query={query}
+        repos={routeRepo ? [routeRepo] : undefined}
+        viewName={activeView?.name}
+        detailPathFor={detailPathFor}
+      />
       <CreateIssueDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         repositories={repositories}
+        initialRepoFullName={routeRepo || undefined}
         onCreated={(issue, repository) => {
           navigate(`/issues/${issue.number}?repo=${encodeURIComponent(repository)}`);
         }}

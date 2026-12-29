@@ -142,7 +142,7 @@ export function useCommandShortcuts(
           continue;
         }
         event.preventDefault();
-        event.stopPropagation();
+        event.stopImmediatePropagation();
         if (!event.repeat) lastCommandForRepeat.current = binding;
         handler(input, event);
         return;

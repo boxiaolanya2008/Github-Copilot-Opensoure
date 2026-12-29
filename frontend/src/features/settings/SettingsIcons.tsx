@@ -86,6 +86,10 @@ export const AccountIcon = createIcon([
   'M2.5 14a5.5 5.5 0 0 1 11 0',
 ]);
 
+export const GitHubIcon = createIcon([
+  'M8 1.5a6.5 6.5 0 0 0-2.1 12.7c.3.1.5-.1.5-.4v-1.3c-1.8.4-2.2-.8-2.2-.8-.3-.8-.7-1-1-1-.6-.4.1-.4.1-.4.7.1 1.1.7 1.1.7.6 1.1 1.6.8 2 .6.1-.5.2-.8.4-1-1.4-.2-2.9-.7-2.9-3.2 0-.7.3-1.3.7-1.8-.1-.2-.3-.9.1-1.8 0 0 .6-.2 1.8.7a6.2 6.2 0 0 1 3.3 0c1.2-.9 1.8-.7 1.8-.7.4.9.2 1.6.1 1.8.4.5.7 1.1.7 1.8 0 2.5-1.5 3-2.9 3.2.2.2.4.6.4 1.2v1.8c0 .3.2.5.5.4A6.5 6.5 0 0 0 8 1.5Z',
+]);
+
 export const ExperimentalIcon = createIcon([
   'M6 1.5h4M6.8 1.5v4.2L2.9 12a1.4 1.4 0 0 0 1.2 2.1h7.8a1.4 1.4 0 0 0 1.2-2.1L9.2 5.7V1.5',
   'M4.4 10h7.2',
@@ -122,6 +126,7 @@ export const SettingsTabIcon = {
   'cloud-projects': CloudProjectsIcon,
   voice: VoiceIcon,
   account: AccountIcon,
+  github: GitHubIcon,
   experimental: ExperimentalIcon,
   developers: DevelopersIcon,
 } as const;

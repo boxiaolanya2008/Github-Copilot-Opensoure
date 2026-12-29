@@ -477,6 +477,7 @@ export function SessionsSection({
   const sourceFilters = useSessionStore((state) => state.sourceFilters);
   const detailFields = useSessionStore((state) => state.detailFields);
   const repositoryNames = useSessionStore((state) => state.repositoryNames);
+  const workspaceNames = useSessionStore((state) => state.workspaceNames);
   const loaded = useSessionStore((state) => state.loaded);
   const loading = useSessionStore((state) => state.loading);
   const loadError = useSessionStore((state) => state.loadError);
@@ -494,8 +495,8 @@ export function SessionsSection({
   const projection = useMemo(() => {
     const hidden = new Set(hiddenSessionIds);
     const visible = Array.from(sessions.values()).filter((session) => !hidden.has(session.id));
-    return projectSessions(visible, viewMode, sortMode, filters, repositoryNames);
-  }, [sessions, hiddenSessionIds, viewMode, sortMode, filters, repositoryNames]);
+    return projectSessions(visible, viewMode, sortMode, filters, repositoryNames, workspaceNames);
+  }, [sessions, hiddenSessionIds, viewMode, sortMode, filters, repositoryNames, workspaceNames]);
 
   const filtered = hasActiveSessionFilters(filters);
   const isEmpty = projection.pinned.length === 0 && projection.sections.every((section) => section.rows.length === 0);

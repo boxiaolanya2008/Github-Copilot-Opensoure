@@ -3,6 +3,8 @@ export { AppCanvasView } from './AppCanvasView';
 export { ExtensionCanvasView } from './ExtensionCanvasView';
 export { CanvasRegistryList } from './CanvasRegistryList';
 export { CanvasLoadingOverlay } from './CanvasLoadingOverlay';
+export { CanvasSurface } from './CanvasEditors';
+export { CanvasGalleryPage } from './CanvasGalleryPage';
 export type { CanvasHostProps } from './CanvasHost';
 export type { AppCanvasViewProps } from './AppCanvasView';
 export type { ExtensionCanvasViewProps } from './ExtensionCanvasView';

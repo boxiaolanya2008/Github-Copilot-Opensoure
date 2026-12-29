@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { wsInvoke } from '@/protocol/client';
 import {
-  DEFAULT_VIEWER_LOGIN,
   WORK_ITEM_COMMANDS,
   githubAvatarUrl,
   type CreateIssueResult,
@@ -52,10 +51,15 @@ export function CreateIssueDialog({ open, onOpenChange, repositories, initialRep
 
   const hasInput = title.trim().length > 0 || description.trim().length > 0 || assigneeQuery.trim().length > 0;
 
+  const repoOptions = useMemo(() => {
+    if (initialRepoFullName && !repositories.includes(initialRepoFullName)) return [initialRepoFullName, ...repositories];
+    return repositories;
+  }, [repositories, initialRepoFullName]);
+
   useEffect(() => {
     if (!open) return;
     const last = readLastRepo();
-    const preferred = initialRepoFullName ?? (last && repositories.includes(last) ? last : repositories[0]) ?? '';
+    const preferred = initialRepoFullName ?? (last && repoOptions.includes(last) ? last : repoOptions[0]) ?? '';
     setRepository(preferred);
     setTitle('');
     setDescription('');
@@ -65,7 +69,7 @@ export function CreateIssueDialog({ open, onOpenChange, repositories, initialRep
     setCreateMore(false);
     const frame = requestAnimationFrame(() => titleRef.current?.focus());
     return () => cancelAnimationFrame(frame);
-  }, [open, initialRepoFullName, repositories]);
+  }, [open, initialRepoFullName, repoOptions]);
 
   const [owner = '', repo = ''] = repository.split('/');
 
@@ -90,12 +94,9 @@ export function CreateIssueDialog({ open, onOpenChange, repositories, initialRep
 
   const assigneeOptions = useMemo(() => {
     const query = assigneeQuery.trim().replace(/^@/, '').toLowerCase();
-    const source = assignees.some((user) => user.login === DEFAULT_VIEWER_LOGIN)
-      ? assignees
-      : [{ login: DEFAULT_VIEWER_LOGIN, name: 'The Octocat', avatarUrl: githubAvatarUrl(DEFAULT_VIEWER_LOGIN) }, ...assignees];
     const filtered = query
-      ? source.filter((user) => user.login.toLowerCase().includes(query) || (user.name ?? '').toLowerCase().includes(query))
-      : source;
+      ? assignees.filter((user) => user.login.toLowerCase().includes(query) || (user.name ?? '').toLowerCase().includes(query))
+      : assignees;
     return filtered.slice(0, 8);
   }, [assignees, assigneeQuery]);
 
@@ -159,7 +160,8 @@ export function CreateIssueDialog({ open, onOpenChange, repositories, initialRep
     }
   };
 
-  const showRepoSelect = repositories.length > 1;
+  const showRepoSelect = repoOptions.length > 1;
+  const hasRepository = Boolean(owner && repo);
 
   return (
     <div className="fixed inset-0 z-dialog flex items-center justify-center">
@@ -175,7 +177,7 @@ export function CreateIssueDialog({ open, onOpenChange, repositories, initialRep
         <div className="flex items-center gap-2 border-b border-default px-4 py-3">
           <span id="create-issue-heading" className="flex-1 text-body-medium font-semibold text-default">
             Create new issue
-            {showRepoSelect ? '' : ` in ${repository}`}
+            {showRepoSelect || !hasRepository ? '' : ` in ${repository}`}
           </span>
           <button type="button" aria-label="Close" className="inline-flex size-7 items-center justify-center rounded-small text-muted hover:bg-control-transparent-hover hover:text-default" onClick={requestClose}>
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -184,6 +186,11 @@ export function CreateIssueDialog({ open, onOpenChange, repositories, initialRep
           </button>
         </div>
         <form className="flex flex-col gap-4 overflow-y-auto px-5 py-4" onSubmit={submit}>
+          {!hasRepository ? (
+            <div role="status" className="rounded-medium border border-default bg-muted px-3 py-2 text-body-small text-muted">
+              No repositories available. Connect your GitHub account or create a repository first.
+            </div>
+          ) : null}
           {showRepoSelect ? (
             <div className="flex flex-col gap-1.5">
               <label htmlFor="issue-repo" className="text-body-medium font-semibold text-default">
@@ -197,7 +204,7 @@ export function CreateIssueDialog({ open, onOpenChange, repositories, initialRep
                 disabled={submitting}
                 onChange={(event) => setRepository(event.target.value)}
               >
-                {repositories.map((fullName) => (
+                {repoOptions.map((fullName) => (
                   <option key={fullName} value={fullName}>
                     {fullName}
                   </option>
@@ -273,9 +280,6 @@ export function CreateIssueDialog({ open, onOpenChange, repositories, initialRep
                     <div className="px-2 py-1.5 text-body-ui text-muted">No assignees found</div>
                   ) : (
                     <>
-                      {assigneeQuery.trim().toLowerCase() === '@me' && !assigneeOptions.some((user) => user.login === DEFAULT_VIEWER_LOGIN) ? (
-                        <div className="px-2 py-1.5 text-body-ui text-muted">Unable to resolve "@me" to your GitHub login.</div>
-                      ) : null}
                       {assigneeOptions.map((user) => (
                         <button
                           key={user.login}

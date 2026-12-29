@@ -1,13 +1,16 @@
 # Composer feature (R10)
 
-Faithful reconstruction of the GitHub Copilot prompt composer (`assets/composer-DIv7Hazy.js`,
+Reconstruction of the GitHub Copilot prompt composer (`assets/composer-DIv7Hazy.js`,
 `assets/NewSessionComposer-1icX4weC.js`, `assets/attachment-staging-BqTZ_d2V.js`,
-`assets/autogrow-height-C4GuVzLx.js`, `assets/autocomplete-DlcKLosG.js`) without the Lexical editor runtime.
+`assets/autogrow-height-C4GuVzLx.js`, `assets/autocomplete-DlcKLosG.js`) without the Lexical editor runtime,
+wired to real backend commands for models and workspaces.
 
 ## Entry point
 
-- [index.tsx](index.tsx) exports `MessageComposer(props: MessageComposerProps)` and the composer types/helpers.
-- Used by [NewSessionPage.tsx](../../pages/NewSessionPage.tsx) at route `/new`.
+- [index.tsx](index.tsx) exports `MessageComposer(props: MessageComposerProps)`, the composer types, and the
+  model/workspace hooks (`useComposerModels`, `useWorkspaceOptions`).
+- Used by [ChatDetailPage.tsx](../../pages/ChatDetailPage.tsx), [NewSessionPage.tsx](../../pages/NewSessionPage.tsx)
+  and [HomeView.tsx](../home/HomeView.tsx).
 
 ## Props
 
@@ -17,16 +20,32 @@ Faithful reconstruction of the GitHub Copilot prompt composer (`assets/composer-
 |---|---|
 | `onSend(text, attachments?)` | Submitted prompt text and staged attachments |
 | `disabled` | Disables input, add menu, drag/drop and send |
-| `models` | Model picker options (`{ id, label, description?, isDefault? }`) |
+| `models` | Optional model options; when omitted the component loads real models (`list_session_models` / `list_models` + `get_active_model`) |
+| `sessionId` | Session id used for `list_session_models` |
+| `selectedModelId` / `onModelChange` | Controlled model selection |
+| `onOpenSettings` | Opens Settings from the "No models configured" menu hint |
 | `initialValue` | Initial textarea text (synced when changed) |
-| `placeholder` | Override placeholder; otherwise the original surface/mode map is used |
+| `placeholder` | Override placeholder; otherwise the surface/mode map is used |
 | `surface` | `home` (default), `chat`, `workspace`, `cloud-workspace`, `folder-workspace` |
 | `mode` / `onModeChange` | Controlled or uncontrolled `interactive` / `plan` / `autopilot` mode |
 | `busy` / `onStop` | Renders the stop button instead of send |
+| `workspaceId` / `onWorkspaceChange` | Selected workspace (controlled or uncontrolled) |
+| `workspacePicker` | Optional custom picker node; otherwise `@/features/workspacePicker` is loaded dynamically when present, else a built-in picker lists real workspaces via `list_workspaces` |
+| `error` | Send/session error text rendered below the composer (`role="alert"`) |
 | `mentionItems` | `@` / `#` / `&` mention candidates |
-| `environments` / `selectedEnvironmentId` / `onEnvironmentChange` / `repositoryLabel` | Footer start controls (`Computer`, `Chat`) |
+| `environments` / `selectedEnvironmentId` / `onEnvironmentChange` / `repositoryLabel` | Footer start controls; the environment selector renders only when real `environments` are supplied (no built-in fake environment) |
 | `footerStart` | Replaces the default footer start content |
 | `showFooter`, `minRows`, `autoFocus`, `className`, `hintText` | Layout and behavior switches |
+
+## Real data behavior
+
+- No built-in default/fake model: when the backend returns no models the model button reads `No models configured`
+  and the menu explains `Add an API key in Settings → Model providers.` (plus an `Open Settings` item when
+  `onOpenSettings` is provided). Load errors show the error and a `Retry` item.
+- Workspace picker loads `@/features/workspacePicker` (`WorkspacePicker({ value, onChange, className? })`) with
+  `import.meta.glob` and falls back to a built-in dropdown backed by `list_workspaces` when that module is absent.
+  The fallback shows `No workspace`, the real workspaces, loading/error notes, and an empty-state note.
+- Send button turns into Stop while `busy` and `onStop` is provided.
 
 ## Behavior
 
@@ -40,6 +59,9 @@ Faithful reconstruction of the GitHub Copilot prompt composer (`assets/composer-
 ## Files
 
 - [MessageComposer.tsx](MessageComposer.tsx) — main component and popups
+- [useComposerModels.ts](useComposerModels.ts) — real model catalog loading (`list_session_models`/`list_models`/`get_active_model`)
+- [useWorkspaces.ts](useWorkspaces.ts) — real workspace list loading (`list_workspaces`)
+- [workspacePickerLoader.ts](workspacePickerLoader.ts) — optional dynamic loader for `@/features/workspacePicker`
 - [ComposerMenu.tsx](ComposerMenu.tsx) — floating menu + menu item
 - [composerStrings.ts](composerStrings.ts) — verbatim copy, placeholder map, mode tone classes
 - [slashCommands.ts](slashCommands.ts) — command registry extracted from the bundle
