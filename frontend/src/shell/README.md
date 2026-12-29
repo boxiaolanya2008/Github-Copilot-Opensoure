@@ -6,7 +6,8 @@
 - [AppShell.tsx](./AppShell.tsx)：`app-layout-shell` 网格、侧栏列、`[data-app-shell-main]`、`#startup-loader` 移除、`/workspaces/:id` 顶栏（标题取真实 `list_workspaces` 记录）、`Ctrl/Cmd+B` 折叠侧栏。登录态门禁：
   `/sign-in` 与 `/onboarding` 走裸壳（无侧栏）；其余路由挂载时绑定账户事件并在 `accountsLoaded` 为 false 时请求 `list_accounts`；
   `isLoadingAuth` 期间渲染 `data-testid="auth-gate-loading"` 占位（不拉起侧栏数据）；未登录时不调用 `useSidebarData`（不请求 `list_workspaces`/`list_repositories`），
-  以未登录侧栏 + 独立登录门禁 `data-testid="auth-gate"`（仅 `Sign in to GitHub` 按钮 → `/sign-in`，`data-testid="auth-gate-sign-in"`）替换页面内容，不展示任何会话/对话数据；
+  以未登录侧栏（仅 `Sign in`）承载 `children`，由 `router/RequireAuth.tsx` 的 `RequireAuth` 执行 `Navigate → /sign-in`（地址栏跳转并带 `state.from`），
+  路由层拦截前不会挂载受保护页面组件、不展示会话/对话数据；`/settings` 浮层在 `Routes` 之外渲染，未登录时 AppShell 直接 `Navigate → /sign-in` 避免挂载 `SettingsPage`；登录后 `SignInGate` 依据 `state.from` 回跳；
   已登录才挂载 `AuthenticatedShell`（`useSidebarData`、会话列表、页面内容与工作区顶栏）。
 - [Sidebar.tsx](./Sidebar.tsx)：侧栏表面、折叠滑出、宽度拖拽（分隔条 `role=separator`，持久化到 `localStorage['sidebarWidth']`）、滚动渐隐（`--sidebar-scroll-fade-bg: var(--background-color-default)`，滚动 mask `data-sidebar-scroll-mask` 与 `data-fade-top`/`data-fade-bottom`）、页脚挂载。
 - [SidebarHeaderBar.tsx](./SidebarHeaderBar.tsx)：折叠/搜索/后退/前进（历史栈基于真实路由）。
