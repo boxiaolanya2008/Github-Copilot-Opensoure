@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { observeThemeChanges, resolveThemeColors } from '@/lib/cssColor';
 
 export interface OnboardingWaveCanvasProps {
   animate?: boolean;
@@ -17,6 +18,7 @@ export function OnboardingWaveCanvas({ animate = true, className }: OnboardingWa
     if (!context) return;
     let frame = 0;
     let raf = 0;
+    let colors = resolveThemeColors();
     const width = canvas.clientWidth || 48;
     const height = canvas.clientHeight || 48;
     const dpr = window.devicePixelRatio || 1;
@@ -31,10 +33,10 @@ export function OnboardingWaveCanvas({ animate = true, className }: OnboardingWa
       const radius = Math.min(width, height) * 0.36;
       const wave = Math.sin(frame / 14) * radius * 0.12;
       const gradient = context.createLinearGradient(centerX - radius, centerY - radius, centerX + radius, centerY + radius);
-      gradient.addColorStop(0, 'var(--true-color-cyan, #42b8dd)');
-      gradient.addColorStop(0.35, 'var(--true-color-violet, #8250df)');
-      gradient.addColorStop(0.65, 'var(--true-color-pink, #db61a2)');
-      gradient.addColorStop(1, 'var(--true-color-green, #3fb950)');
+      gradient.addColorStop(0, colors.cyan);
+      gradient.addColorStop(0.35, colors.violet);
+      gradient.addColorStop(0.65, colors.pink);
+      gradient.addColorStop(1, colors.green);
       context.beginPath();
       context.arc(centerX, centerY + wave, radius, 0, Math.PI * 2);
       context.fillStyle = gradient;
@@ -51,8 +53,18 @@ export function OnboardingWaveCanvas({ animate = true, className }: OnboardingWa
       frame += 1;
       if (animate) raf = requestAnimationFrame(draw);
     };
+    const handleThemeChange = () => {
+      colors = resolveThemeColors();
+      cancelAnimationFrame(raf);
+      raf = 0;
+      draw();
+    };
+    const disconnect = observeThemeChanges(handleThemeChange);
     draw();
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      disconnect();
+      cancelAnimationFrame(raf);
+    };
   }, [animate]);
 
   return (
