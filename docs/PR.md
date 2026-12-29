@@ -93,3 +93,4 @@
 | #160 | test: R3-15 add round-3 UI regression tests | feat/r3-15-ui-tests | merged | 2026-12-30 | — | Closes #158；23 tests。 |
 | #161 | docs: R3-09 document WorkspacePickerDialog and WorkspacePickerPanel | feat/r3-09-folder-picker-frontend | merged | 2026-12-30 | — | README 补充。 |
 | #163 | fix: R3-04 let RequireAuth redirect unauthenticated shell routes to /sign-in | fix/r3-04-auth-gate-redirect | merged | 2026-12-30 | — | AppShell 未登录时渲染 children，由 RequireAuth 地址栏重定向。 |
+| #165 | docs: R3-18 round-3 visual QA checklist and screenshots | feat/r3-18-visual-qa | merged | 2026-12-30 | — | Closes #164；跨轮逐项复测通过。 |

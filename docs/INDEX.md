@@ -70,6 +70,6 @@
 | S49 | redo-49 | GitHub OAuth 浏览器登录（统一配置） | complete | [research/49-oauth-login.md](research/49-oauth-login.md) | [subsystems/49-oauth-login.md](subsystems/49-oauth-login.md) |
 | S50 | redo-50 | 登录门禁（RequireAuth） | complete | [research/50-auth-gate.md](research/50-auth-gate.md)<br>[research/50-login-design.md](research/50-login-design.md) | [subsystems/50-login-design.md](subsystems/50-login-design.md) |
 | S51 | redo-51 | 原生文件夹选择器 | complete | [research/51-folder-picker.md](research/51-folder-picker.md) | [subsystems/50-folder-picker.md](subsystems/50-folder-picker.md) |
-| S52 | redo-52 | 第三轮视觉 QA | missing | — | — |
+| S52 | redo-52 | 第三轮视觉 QA | complete | [research/52-visual-qa-round3.md](research/52-visual-qa-round3.md) | [subsystems/52-visual-qa-round3.md](subsystems/52-visual-qa-round3.md) |
 
-汇总（生成日期 2026-12-29）：complete 50 / partial 1 / missing 1。
+汇总（生成日期 2026-12-29）：complete 51 / partial 1 / missing 0。
