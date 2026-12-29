@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STYLES_DIR = path.join(ROOT, 'frontend', 'src', 'styles', 'original');
@@ -18,7 +18,9 @@ copied into git ${BASELINE_REF}. Comments are dropped and all whitespace outside
 strings is removed before comparing token strings. Split part files are
 concatenated in index.css import order; for split stylesheets, consecutive
 top-level @layer utilities blocks are merged back into one before comparing
-with their original.
+with their original. Legacy hashed filenames (see CSS_RENAME_MAP) are mapped to
+their readable domain names on both sides, so the script works before and after
+the rename.
 
 Options:
   --list   Show one row per logical stylesheet (and its parts) with current
@@ -31,7 +33,48 @@ Exit code: 0 when every file is semantically identical, 1 when any differs,
 
 const CSS_WHITESPACE = new Set([' ', '\t', '\n', '\r', '\f', '\v']);
 
-function parseArgs(argv) {
+export const CSS_RENAME_MAP = Object.freeze({
+  'App-qt0aIhk0.css': 'app-base.css',
+  'App-DVxaXLQC.css': 'app-sidebar.css',
+  'main-DsiH8pLb.css': 'github-theme.css',
+  'button-group-DiUIKMiU.css': 'button-group.css',
+  'katex-B-Q3nfDX.css': 'katex.css',
+  'run-CoxA8VCs.css': 'run.css',
+  'useWorkspaceRemoteHostPresentation-BkcnZlNn.css': 'workspace-remote-host.css',
+  'composer-extras-C8inzfFZ.css': 'composer-extras.css',
+  'composer-CoBxeWEg.css': 'composer.css',
+  'voiceIntroScript-QKHT4vGL.css': 'voice-intro.css',
+  'YearInReviewSnow-Cp-6J0zf.css': 'year-in-review-snow.css',
+  'comments-plugin-yirAY_9P.css': 'comments-plugin.css',
+  'DiffViewer-B4azO_hV.css': 'diff-viewer.css',
+  'StartupPermissionPrompt-t9wv_ozH.css': 'startup-permission-prompt.css',
+  'ActivityTicker-DW8PNh-p.css': 'activity-ticker.css',
+  'sidebar-section-C-jXQqG8.css': 'sidebar-section.css',
+  'MarkdownFileEditor-BzVRpXFy.css': 'markdown-file-editor.css',
+  'DiffSurfaceV4-BGsAOV3i.css': 'diff-surface.css',
+  'useConversationTaskOpener-Fs_o9AXK.css': 'conversation-task-opener.css',
+  'vendor-terminal-DkTCHfhq.css': 'vendor-terminal.css',
+  'UniverWorkbookCanvas-CloOBRRW.css': 'univer-workbook-canvas.css',
+  'launch-DhkZbs-q.css': 'launch.css',
+});
+
+const LEGACY_BY_CANONICAL = new Map(
+  Object.entries(CSS_RENAME_MAP).map(([legacyName, canonicalName]) => [canonicalName, legacyName]),
+);
+
+export function canonicalStylesheetName(name) {
+  const cleaned = name.replace(/^\.\//, '');
+  const partMatch = PART_PATTERN.exec(cleaned);
+  const logicalName = partMatch ? `${partMatch[1]}.css` : cleaned;
+  const canonicalLogical = CSS_RENAME_MAP[logicalName] ?? logicalName;
+  return partMatch ? canonicalLogical.replace(/\.css$/, `.part${partMatch[2]}.css`) : canonicalLogical;
+}
+
+export function legacyStylesheetName(canonicalName) {
+  return LEGACY_BY_CANONICAL.get(canonicalName) ?? canonicalName;
+}
+
+export function parseArgs(argv) {
   const options = { list: false, json: false, help: false };
   for (const arg of argv) {
     if (arg === '--list') options.list = true;
@@ -45,7 +88,7 @@ function parseArgs(argv) {
   return options;
 }
 
-function normalizeCss(raw) {
+export function normalizeCss(raw) {
   const out = [];
   const map = [];
   const length = raw.length;
@@ -137,7 +180,7 @@ function blankComments(raw) {
   return chars.join('');
 }
 
-function parseImports(raw) {
+export function parseImports(raw) {
   const cleaned = blankComments(raw);
   const regex = /@import\s+(?:url\(\s*)?(?:(['"])([^'"]+)\1|([^\s;)]+))/g;
   const imports = [];
@@ -148,7 +191,7 @@ function parseImports(raw) {
   return imports;
 }
 
-function normalizeImportPath(importPath) {
+export function normalizeImportPath(importPath) {
   return importPath.replace(/^\.\//, '');
 }
 
@@ -294,7 +337,7 @@ function findTopLevelLayerUtilitiesBlocks(text) {
   return blocks;
 }
 
-function mergeConsecutiveLayerUtilities(combined) {
+export function mergeConsecutiveLayerUtilities(combined) {
   const sourceText = combined.text;
   const blocks = findTopLevelLayerUtilitiesBlocks(sourceText);
   if (blocks.length < 2) return combined;
@@ -418,7 +461,8 @@ function buildCurrentManifest() {
     const file = normalizeImportPath(entry.path);
     if (/^[a-z]+:/i.test(file) || file.startsWith('//')) continue;
     const partMatch = PART_PATTERN.exec(file);
-    const logicalName = partMatch ? `${partMatch[1]}.css` : file;
+    const rawLogicalName = partMatch ? `${partMatch[1]}.css` : file;
+    const logicalName = canonicalStylesheetName(rawLogicalName);
     const lastGroup = groups[groups.length - 1];
     let group = groupByName.get(logicalName);
 
@@ -470,11 +514,14 @@ function buildBaselineManifest() {
   const imports = parseImports(raw);
   const names = [];
   const positions = [];
+  const logicalFiles = new Map();
   for (const entry of imports) {
     const file = normalizeImportPath(entry.path);
     if (/^[a-z]+:/i.test(file) || file.startsWith('//')) continue;
     const partMatch = PART_PATTERN.exec(file);
-    const logicalName = partMatch ? `${partMatch[1]}.css` : file;
+    const rawLogicalName = partMatch ? `${partMatch[1]}.css` : file;
+    const logicalName = canonicalStylesheetName(rawLogicalName);
+    if (!logicalFiles.has(logicalName)) logicalFiles.set(logicalName, rawLogicalName);
     names.push(logicalName);
     positions.push({
       file: MANIFEST_FILE,
@@ -484,7 +531,7 @@ function buildBaselineManifest() {
       importPath: file,
     });
   }
-  return { raw, lineStarts, imports, names, positions };
+  return { raw, lineStarts, imports, names, positions, logicalFiles };
 }
 
 function compareManifest(currentManifest, baselineManifest) {
@@ -656,7 +703,8 @@ function buildReport() {
 
   const baselineNames = new Set(baselineManifest.names);
   for (const logicalName of baselineManifest.names) {
-    const baselineRaw = gitShowBaseline(`${REL_STYLES_DIR}/${logicalName}`);
+    const baselineFile = baselineManifest.logicalFiles.get(logicalName) ?? legacyStylesheetName(logicalName);
+    const baselineRaw = gitShowBaseline(`${REL_STYLES_DIR}/${baselineFile}`);
     const currentGroup = currentManifest.groupByName.get(logicalName) ?? null;
     entries.push(buildStylesheetEntry(logicalName, baselineRaw, currentGroup));
   }
@@ -836,4 +884,7 @@ function main() {
   return report.ok ? 0 : 1;
 }
 
-process.exitCode = main();
+const invokedDirectly = process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+if (invokedDirectly) {
+  process.exitCode = main();
+}
