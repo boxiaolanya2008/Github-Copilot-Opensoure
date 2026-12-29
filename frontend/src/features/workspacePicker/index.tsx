@@ -1,4 +1,6 @@
 export { WorkspacePicker } from './WorkspacePicker';
+export { WorkspacePickerDialog } from './WorkspacePickerDialog';
+export type { WorkspacePickerDialogProps } from './WorkspacePickerDialog';
 export {
   basenameOf,
   detectGithubAccount,
