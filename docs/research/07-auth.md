@@ -90,49 +90,78 @@
 ## 引导步骤与逐字文案（来自 `router-CRF5z5Cx.js`）
 
 步骤名：`welcome`、`enterprise`、`authorize`、`repositories`、`health-check`、`missing-features`、`missing-subscription`、
-`provider-setup`、`complete`。本切片实现前六步外加 `complete`（`missing-subscription` 与 `provider-setup` 依赖模型提供方
-设置，由 R06/R10 负责）。
+`provider-setup`、`complete`。本切片实现除 `provider-setup`（依赖模型提供方设置，归 R10）外的步骤。
 
 欢迎步骤标题分段：`GitHub`（`text-default font-medium`）+ `, the fastest way from idea to done. Run sessions in parallel,
-track your progress, and keep your work moving.`（`text-muted`）。已登录按钮：`Continue as @<login>`、`Use a different
-account`，链接 `sign in with GitHub Enterprise Cloud (*.ghe.com)`；未登录按钮：`Sign in to GitHub`、
-`Sign in to GitHub Enterprise Cloud (*.ghe.com)`。提示：`Sign-in opens your default browser. Authorize the app there,
-then return here to continue.`（已登录换账户时前缀为 `Signing in with a different account opens your default browser.`）。
-快捷键：`Mod+d`（换账户）、`Mod+e`（企业云），`Escape` 跳过引导。
+track your progress, and keep your work moving.`（`text-muted`），`WordReveal` baseDelay 1000。已登录按钮：`Continue as
+@<login>`、`Use a different account`（aria-label `Use a different account, Mod + d. Opens in a new browser tab.`），
+链接 `sign in with GitHub Enterprise Cloud (*.ghe.com)`；未登录按钮：`Sign in to GitHub`（aria-label `Sign in to GitHub,
+Mod + d. Opens in a new browser tab.`）、`Sign in to GitHub Enterprise Cloud (*.ghe.com)`。提示：
+`Sign-in opens your default browser. Authorize the app there, then return here to continue.`（已登录换账户时前缀为
+`Signing in with a different account opens your default browser.`）。快捷键：`Mod+d`（换账户）、`Mod+e`（企业云），
+`Escape` 跳过引导。
 
-企业步骤：`Enter your server address` + ` to connect your GitHub Enterprise Cloud account.`；输入标签/占位符与
-`enterprise-validate-url` 的全部错误字符串原样保留；`Error: ` 前缀显示；`Continue` / `Connecting…`。输入 github.com
-地址时提示 `To sign in to GitHub.com, use the regular sign-in flow instead of GitHub Enterprise Cloud.`。
+企业步骤：标题 `Enter your server address` + ` to connect your GitHub Enterprise Cloud account.`；输入 `id="onboarding-enterprise-address"`、
+`aria-labelledby="headline-enterprise"`、占位符 `https://example.ghe.com`；失焦校验、输入 1800ms 去抖校验，错误
+`Error: <message>`（`id="onboarding-enterprise-url-error"`）与失焦空值 `onboarding-enterprise-url-blur-error`；按钮
+`Continue`（aria-label `Continue, Enter`，aria-disabled）与 `Cancel`。输入 github.com 地址时提示 `To sign in to GitHub.com,
+use the regular sign-in flow instead of GitHub Enterprise Cloud.`。
 
-授权步骤：`Sign-in opens your default browser.` / `Authorize the app there, then return here to continue.`，复用
-`AccountDeviceCodeView`；错误行 `Authorization error: <message>` 与 `Try again`；取消返回 `welcome`。
+授权步骤（`Or` 组件）：进入时立即发起设备码登录；标题在等待前为 `Opening <hostLabel>` + ` in your browser to authorize...`，
+进入 waiting 或已授权后切换为 `Authorize the app in your browser` + ` using this code.`；副标题 `Enter this code in your
+browser to authorize the app, then return here to continue.`；设备码抖动 8 次/50ms，初始占位 `---------`；状态行
+`Copying code to clipboard...`、`Code copied to clipboard`、`Couldn't copy the code automatically`、`Opening <host> in your
+browser...`、`Opened <host> in your browser`、`Waiting for authorization...`、`Issues with authorization? Try again`（120s）、
+`Authorization complete`；等待中按钮 `Open browser`（aria-label `Open browser, Mod + b. Opens in a new browser tab.`）、
+`Copy link`、`Cancel`（aria-label `Cancel, Escape`）；错误时显示 `Try again`。授权成功后 1200ms 自动进入下一步。
 
-仓库步骤：`Select GitHub repositories`、`Clone new or select already cloned repositories.`、`Clone location`、`Browse
-GitHub...`、`Choose a sample repository...`、`Start with an example, or find your own repository on GitHub.`、`Show sample
-repositories`、`Run health check`、`Local folders and repositories`、`Work with your documents, research, or code. Any folder
-works.`、`Use a different account`、`Continue`、`Skip`、`Couldn't load repositories.`、`Sample repositories available.`、
-`No repository suggestions shown.`。
+仓库步骤：标题 `Connect your ` + `work` + `. Start with a local folder or a repository.`；`Clone location` 按钮
+（aria-label `<path>, change clone location`）、`Browse GitHub...`、`Select GitHub repositories` / `Clone new or select
+already cloned repositories.`（浏览弹层标题）、`Show sample repositories`、`Run health check`、`Local folders and
+repositories`、`Work with your documents, research, or code. Any folder works.`、`Choose a folder...`（原版）、`Use a
+different account`、`Continue`、`Skip`、`Couldn't load repositories.`。
 
-体检步骤：`Running a quick health check.`、`Some health checks need attention.`、`Check again`、`Save diagnostics`、
-`Export logs`；行数据含 `GitHub auth`、`Copilot Runtime`、`Unknown version`。
+体检步骤：标题 `Running a quick ` + `health check.`；诊断行 `Copilot Runtime`、`GitHub auth`、`Git`、`Storage`，值
+`Unknown version` / `Not found` / `Writable` / `Not writable`；结果提示 `All health checks passed.`、`Some health checks
+need attention.`、`Unable to run diagnostics. Check again to retry.`；按钮 `Continue`、`Back`、`Check again`。
 
-订阅缺失步骤：`You need an active` + ` GitHub Copilot` + ` subscription to use the app.`、`Open Copilot settings`（新标签
-打开）、`Sign out`。
+缺失订阅步骤：`You need an active` + ` GitHub Copilot` + ` subscription to use the app.`、`See subscriptions`（打开
+`https://gh.io/github-app-plans`）、`Sign out`。
+
+缺失特性步骤（管理员未启用，`missing-features`）：`Your administrator needs to enable the ` + `GitHub Copilot app` + `.`、
+`Open Copilot settings`（打开 `https://<host>/settings/copilot/features`）、`Sign out`。
 
 ## 设备码视图状态机（`AccountDeviceCodeView`）
 
 1. 设备码逐字抖动：每 50ms 随机生成 8 位（字符集 `ABCDEFGHJKLMNPQRSTUVWXYZ0123456789`，第 5 位为 `-`），8 次后定格为
-   `deviceCode`。
+   `deviceCode`；未就绪时 aria-label `Generating device code`。
 2. 自动复制：`navigator.clipboard.writeText`（降级 `execCommand`），状态 `pending` → `copied` / `failed`；提示行
    `Copying code to clipboard…`、`Code copied to clipboard`、`Couldn't copy the code automatically`、tooltip `Copy to
    clipboard` / `Copied!`。
-3. 浏览器打开：800ms → `copied`，1600ms → `opening`，2500ms → `opened` 后等待自动复制落定再打开 `verificationUri`，
+3. 浏览器打开：800ms → `copied`，1600ms → `opening`，2500ms → 打开 `verificationUri` 后等自动复制落定 250ms → `opened`，
    随后 400ms → `waiting`；文案 `Opening <host> in your browser…`、`Opened <host> in your browser`、`Waiting for
    authorization…`。
-4. `waiting` 超过 120000ms 显示 `Issues with authorization? Try again`；按钮 `Open browser`（aria-label `Open browser. Opens in
-   a new browser tab.`）与 `Copy link`。
+4. `waiting` 超过 120000ms 显示 `Issues with authorization? Try again`；仅 `waiting` 时显示按钮 `Open browser`（aria-label
+   `Open browser. Opens in a new browser tab.`）与 `Copy link`。
 5. 描述文案：`Your default browser opens automatically. Enter this code to authorize the app, then return here to continue.`；
    aria-live region `data-testid="account-device-code-live-region"`。
+
+## T11 核对修正记录
+
+- 删除 bundle 中不存在的 `SignIn`（设备码/PAT 标签页组件）；`AccountAuthFlow`、`AddAccountDialog` 均改为原版设备码流程
+  （`account_start_login` / `refresh_github_account_auth` + `AccountDeviceCodeView`），错误行、标题、按钮与 `Refreshing` 徽标逐字对齐。
+- `AccountDeviceCodeView` 移除自造元素（Verification URL 行、倒计时、过期提示、`Requesting device code…`、`Copy code` 按钮），
+  恢复原版 DOM/状态机/文案。
+- `AddAccountDialog` 移除自我编写的 PAT 表单与说明文案，恢复原版 `Click Authorize to get a device code, then enter it on GitHub.com.`、
+  `Your GitHub authorization has expired, sign in again to continue.`、`Authorize` / `Cancel` 按钮与底部提示。
+- `AccountSettingsSection` 修正：描述改为 `Repositories use the default account unless changed in repository settings.`、空态
+  `No connected accounts. Use Add account above to connect an account.`、GitHub.com 菜单描述 `Personal and enterprise accounts`、
+  移除确认文案按原版 `Remove account for <name>?`（企业账户附 `(@login)`），移除自造 `Signed in` 徽标/告警与底部 `Sign out`。
+- `OnboardingPage` 欢迎/企业/授权/仓库/体检/缺失订阅/缺失特性各步文案与结构、`Or` 设备码视图、授权后 1200ms 自动推进对齐 bundle；
+  `?step=` 直接进入 `authorize` 时自动发起设备码登录。
+- 已知偏差：仓库步骤未实现 `list_local_folders` / `search_top_repos` / `create_repository_*` 原版命令面，仍使用重建侧真实
+  `list_repositories` 列表与 `get_storage_location`；体检步骤未实现 `get_healthcheck`，以真实 `list_accounts` / `get_storage_location`
+  结果填充 `GitHub auth` / `Storage`，`Copilot Runtime` / `Git` 如实显示 `Not found`；`AccountSwitcherMenu` 为重建侧辅助菜单，bundle 无同名 chunk。
 
 ## 账户设置（`AccountSettingsSection`）
 
@@ -142,10 +171,13 @@ works.`、`Use a different account`、`Continue`、`Skip`、`Couldn't load repos
   company’s ghe.com domain`）、`GitHub Enterprise Server`（`Accounts on a self-hosted GitHub instance`）、`Sign in with
   Google`（`Docs, Sheets, Slides and Drive`）、`Sign in with Microsoft`（`Work, school or personal account. Azure DevOps and
   Microsoft Office.`）
-- 默认徽章 `Default`（tooltip `Used by default on repositories and sessions`）；行操作 `Set as default`、`Update
-  authorization`、`Remove account`、`Sign out`；移除确认 `Remove account for <name> (@login)?`、`You'll be signed out of
-  the app.`、`Cancel`、`Remove account`；移除中 `Removing account…`、完成后 `Account removed.`。
+- 默认徽章 `Default`（tooltip `Used by default on repositories and sessions`）；行操作 `Set as default`（仅多
+  个 GitHub 账户且非默认时）、`Update authorization`、`Remove account`；移除确认 `Remove account for <name>?`
+  （非 github.com 企业账户为 `<name> (@login)`）、`You'll be signed out of the app.`、`Cancel`、`Remove account`；
+  移除中 `Removing account…`、完成后 `Account removed.`。
 - 行 aria-label：`Account actions, <display>`；测试 id `github-account-card-<id>`。
+- 原版 `Sign in with Google` / `Sign in with Microsoft` 菜单项仅在对应回调存在时渲染；重建后端仅实现 GitHub 设备码流，
+  本切片只渲染前 3 项并记为差异。
 
 ## 实现说明与已知取舍
 
@@ -155,8 +187,8 @@ works.`、`Use a different account`、`Continue`、`Skip`、`Couldn't load repos
 - `StartupPermissionPrompt` 原始归属对话权限（`Conversation`/`HomeView` 引用），本切片按其原始结构还原展示组件
   （`permission-prompt`、`permission-prompt-title`、`permission-prompt-details`、`CanOfferSessionApproval` 相关动作文案），
   未接入对话流。
-- 后端 `list_accounts` 首次读取时在 SQLite kv `accounts` 写入演示账户 `acct_github_octocat`（The Octocat），使首页/引导在
-  无真实后端登录时可用；`logout_github` 清空，`account_start_login` 1200ms 后生成新账户并广播。
+- 后端 `accounts` 命令使用真实 GitHub API（`backend/src/github/auth.ts`）：不再写入演示账户，`list_accounts` 只返回 SQLite
+  `records.accounts` 中的真实账户；`account_start_login` 走 GitHub Device Flow 并由后台定时轮询，`logout_github` 清空。
 - 引导进度写入 `localStorage['copilot-rebuild.onboarded'] = 'true'` 与原始键
   `localStorage['copilot-onboarding'] = {"state":{"hasCompletedOnboarding":true},"version":2}`，并调用设置 store 的
   `updateSetting('onboarding.completed', true)`（命令 `update_setting`，由 R06 维护）。
