@@ -22,6 +22,7 @@ export interface ToolResult {
   ok: boolean;
   content?: string;
   error?: string;
+  metadata?: Record<string, unknown>;
 }
 
 export const FALLBACK_TOOL_DEFINITIONS: LlmToolDefinition[] = [

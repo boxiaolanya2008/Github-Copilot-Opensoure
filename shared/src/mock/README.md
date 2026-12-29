@@ -7,4 +7,4 @@
 | `index.ts` | 空导出（`export {}`），不再提供 `createSeedBundle` 或任何 mock 工厂 |
 | `README.md` | 本说明 |
 
-真实数据来源：GitHub REST API（`backend/src/github/`）、LLM 提供商 API（`backend/src/commands/core.ts`）、本地 SQLite 中的用户操作记录。清理记录与遗留引用见 `docs/CLEANUP.md`。
+真实数据来源：GitHub REST API（`backend/src/github/`）、模型提供商存储与客户端（`backend/src/llm/`、`backend/src/commands/providers.ts`）、本地 SQLite 中的用户操作记录。清理记录与遗留引用见 `docs/CLEANUP.md`。

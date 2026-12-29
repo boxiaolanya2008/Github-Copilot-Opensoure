@@ -1,85 +1,152 @@
-# 子系统 30 · 后端原版核心命令面（`backend/src/commands/core.ts`）
+# 子系统 30 · 后端命令面与事件协议（`backend/src/commands/**`）
 
-> 调研文档：[../research/30-command-surface.md](../research/30-command-surface.md)（546 个原版 WS 命令的完整清单与抽取方法）。
+> 调研文档：[../research/30-command-surface.md](../research/30-command-surface.md)（原版 bundle 抽取的 546 个 WS 命令、119 个服务端事件与 `session_event` 语义）。
 
 ## 1. 职责
 
-`backend/src/commands/core.ts` 只注册**启动必需且未被其他领域命令模块覆盖**的原版命令：
+后端命令面由 `backend/src/commands/*.ts` 按领域拆分，`backend/src/index.ts` 启动时按文件名顺序动态 `import` 每个模块并调用
+`registerCommands(registry, deps)`。本子系统（T28）负责：
 
-- 连通性/版本探针（`ping`、`version`、`get_server_info`）；
-- 模型目录与模型提供者管理（`list_models`、`list_model_providers`、`list_provider_models`、`list_session_models`、`upsert_model_provider`、`delete_model_provider`、`upsert_provider_model`、`delete_provider_model`、`test_model_provider`、`list_provider_catalog`）。
+- 传输/应用核心命令：`commands/core.ts`、`commands/app.ts`、`commands/files.ts`；
+- 无其他任务归属的公共命令模块；
+- 维护原版命令清单与事件语义的对照文档，并核对所有模块实际注册的命令集合。
 
-以下命令由其他成员模块负责，本模块**不重复注册**（运行时已核对 `backend/src/commands/` 现有文件）：
+有独立归属的领域模块（不归本任务修改）：`sessions.ts`（T12）、`accounts.ts`（T11）、`settings.ts`（T10）、
+`workspaces.ts`（T15）、`terminal.ts`（T16）、`git.ts`（T17）、`pullRequests.ts`（T18）、`workItems.ts`/`inbox.ts`（T19）、
+`repositories.ts`（T20）、`canvases.ts`/`workflows.ts`（T22）、`extensions.ts`（T23）、`voice.ts`/`notifications.ts`（T24）、
+`search.ts`/`diagnostics.ts`（T25）、`browser.ts`（T26）、`flags.ts`/`providers.ts`（T27）、`spaces.ts`/`gists.ts`/`insights.ts`（T29）。
 
-| 领域 | 命令 | 归属模块 |
+## 2. 注册契约
+
+- `registry.register(type, (params, ctx) => data | Promise<data>)`；重复注册由 `CommandRegistry` 抛错，多数模块用
+  `if (registry.has(type)) return` / 本地 `register` 包装做别名幂等。
+- 成功响应由 `server.ts` 统一发 `{ request_id, data }`；处理器抛错（`Error` 带 `code` 字段）→ `{ request_id, error, error_code, data: null }`。
+- 原版 fire-and-forget + 事件回包命令（如 `list_models`、`get_session_read_states`）在重建中优先通过 `ctx.broadcast` 补发同名事件，
+  前端既可用 `wsInvoke` 的 `data` 也可监听事件。当前实际覆盖情况见第 5 节。
+
+## 3. 已注册命令统计（运行时核对）
+
+启动时 26 个命令模块共注册 **474** 条唯一命令（去重后）：
+
+| 模块 | 命令数 | 模块 | 命令数 |
+|---|---:|---|---:|
+| `workspaces.ts` | 55 | `git.ts` | 30 |
+| `extensions.ts` | 46 | `workItems.ts` | 21 |
+| `pullRequests.ts` | 44 | `accounts.ts` | 21 |
+| `workflows.ts` | 44 | `terminal.ts` | 13 |
+| `repositories.ts` | 34 | `providers.ts` | 10 |
+| `sessions.ts` | 33 | `spaces.ts` | 9 |
+| `voice.ts` | 33 | `canvases.ts` | 8 |
+| `diagnostics.ts` | 23 | `files.ts` | 8 |
+| `inbox.ts` | 6 | `settings.ts` | 6 |
+| `app.ts` | 5 | `browser.ts` | 5 |
+| `flags.ts` | 5 | `gists.ts` | 5 |
+| `core.ts` | 4 | `insights.ts` | 4 |
+| `notifications.ts` | 4 | `search.ts` | 1 |
+
+跨模块重复名 3 条（后加载模块自动跳过，不报错）：`get_inline_review_comments`（`git.ts` 与 `pullRequests.ts`）、
+`create_issue_comment`（`pullRequests.ts` 与 `workItems.ts`）、`commit_workspace_files`（`git.ts` 与 `workspaces.ts`）。
+
+与原版清单（`shared/src/commands.ts` 733 个常量，其中原版 546 个、重建别名 187 个）对比：
+
+- `shared/src/commands.ts` 常量中已注册 195 个；未注册 538 个（多为桌面宿主/云/本地模型/画布租约/自动化等重建范围外命令，
+  按领域归类见 `docs/research/30-command-surface.md` 第 10 节）。
+- 重建自定义/兼容别名 279 个（如 `sessions.*`、`workspaces.*`、`pulls_*`、`repos_*`、`mywork_list` 等），供前端与
+  `docs/RUNTIME-SPEC.md` 的命令名使用。
+
+## 4. 本任务拥有的模块与命令
+
+### `commands/core.ts`
+
+| 命令 | 请求参数 | 返回 `data` | 说明 |
+|---|---|---|---|
+| `ping` | — | `{ pong: true, ts, instance_id }` | 重建诊断扩展（非原版命令） |
+| `version` | — | `{ name, version, protocol_version, node, started_at }` | 重建诊断扩展 |
+| `get_server_info` | — | `{ instance_id, name, version, protocol_version, started_at, methods[] }` | 重建诊断扩展；`methods` 为当前注册命令全集 |
+| `get_websocket_info` | — | `{ port, token, renderer_token }` | 原版命令（`useWebSocketTransport-B_zITPWP.js` 中 `const t=await mt(\`get_websocket_info\`)` 读取 `t.port`/`t.token`/`t.renderer_token`）；端口与 token 由 `index.ts` 通过 `CommandDeps` 注入 |
+
+`kv['core:instance_id']` 首次访问时生成 UUID 并持久化。
+
+### `commands/app.ts`
+
+`bootstrap_app_state`、`get_app_state`、`set_app_state_value`、`set_app_state_value_merged`、`set_app_state_value_if_unchanged`
+（形状与 bundle 实测一致，详见 `docs/subsystems/29-backend-core.md`）。裸 `set_app_state_value` 与 `bootstrap_app_state`
+不在 `shared/src/commands.ts` 的 733 条常量中（bundle 通过包装函数发送），属于原版实测命令名。
+
+### `commands/files.ts`
+
+`list_dir`、`read_file`、`write_file`、`delete_file`、`rename_file`、`search_files`、`create_dir`、`resolve_file`。
+参数 `workspaceId`（或 `workspace_id`/`id`）定位 `records.workspaces` 记录中的 `path`，路径越界由 `workspace/fs.ts` 拒绝。
+
+## 5. 事件协议核对（bundle 实测）
+
+### 5.1 `session_event` 信封
+
+原版 `useWebSocketTransport-B_zITPWP.js` 分发逻辑：
+
+```text
+case `event`: { type: 'session_event', session_id, runtime_generation?, runtime_binding_id?, event }
+case `batch`: for each n.events -> { type: 'session_event', session_id, ... }
+```
+
+- 实时事件判定：`e.type === 'session_event' && e.history_request_id === void 0`；带 `history_request_id` 的是历史分片回放。
+- `event` 字段：`id`、`type`（点分名）、`timestamp`、`data`，可选 `ephemeral`、`parentId`、`commitId`、`fusionId`、`agentId`。
+- `ephemeral` 事件集合：`assistant.message_start`、`assistant.message_delta`、`assistant.reasoning_delta`、`assistant.tool_call_delta`
+  （可带 `ephemeral: true`，不进入持久历史）。
+- 原版事件数据字段：`user.message`（`content`, `transformedContent?`, `displayContent?`, `source?`, `messageId`, `attachments?`,
+  `isAutopilotContinuation?`）；`assistant.message_delta`（`messageId`, `deltaContent`）；`assistant.message`（`messageId`, `content`,
+  `reasoningText?`）；`tool.execution_start`（`toolCallId`, `toolName`, `arguments`, `turnId`）；`tool.execution_complete`
+  （`toolCallId`, `toolName`, `success`, `result.content`, `exitCode?`）；`session.error`（`errorType`, `message`, `errorCode?`,
+  `turnEnded?`）；`session.task_complete`（`outcome`, `success`, `headline`, `blockedActions`）。
+
+重建引擎（S31）在 `event.type`（RUNTIME-SPEC 别名）+ `event.source_type`（原版点分名）双写，详见 `docs/subsystems/31-agent-engine.md`。
+
+### 5.2 原版服务端推送事件（119 个，来自 transport 分发 `switch(e.type)`）
+
+传输/会话：`session_read_states`、`session_read_state_set`、`session_message_sent`、`session_message_delivery_unknown`、
+`session_mcp_readiness_waiting`、`session_title_updated`、`session_metadata_updated`、`session_rename_error`、`session_todos_result`、
+`session_liveness_result`、`session_working_directory_changed`、`session_local_access_updated`、`session_remote_control_updated`、
+`session_usage_updated`、`session_managed_model_options`、`session_state_result`、`session_remote_availability_changed`、
+`session_mode_result`、`session_permission_mode_changed`、`session_permission_projection`、`session_sandbox_status_changed`、
+`session_mode_changed`、`session_provider_swap_started`、`session_provider_swap_completed`、`session_extensibility_result`、
+`session_extensibility_error`、`session_extensibility_refresh_failed`、`session_automation_mutation_result`、`project_identity_icon_assigned`、
+`agent_merge_usage_updated`、`error`、`unauthorized`、`service_unavailable`。
+
+仓库/工作区/账户：`repository_created`、`repository_create_failed`、`repository_create_progress`、`repository_clone_started`、
+`repository_requires_init`、`repository_list`、`repository_deleted`、`repository_updated`、`repository_origin_restored`、
+`repository_reusable_worktree_settings`、`repository_renamed`、`repository_detected_default_branch`、
+`repository_code_search_index_status`、`workspace_list`、`workspace_created`、`workspace_changed`、`workspace_detail`、
+`workspace_deleted`、`workspace_archived`、`workspace_restored`、`workspaces_changed`、`workspace_init_progress`、
+`workspace_clone_progress`、`workspace_activity_updated`、`workspace_disk_usage`、`workspace_commits_list`、`storage_location`、
+`accounts_list`、`accounts_changed`、`account_login_progress`、`account_login_succeeded`、`account_login_failed`、
+`github_auth_success`、`github_auth_info_updated`、`github_auth_required`、`github_auth_error`、`github_logout_success` 等。
+
+完整 119 条列表与每条用途见 `docs/research/30-command-surface.md` 第 9 节。
+
+### 5.3 关键命令的事件回包形状（原版）
+
+| 命令（send，带 `request_id`） | 回包事件 | 字段 |
 |---|---|---|
-| 应用状态 | `bootstrap_app_state`、`get_app_state`、`set_app_state_value*` | `commands/app.ts`（redo-29） |
-| 账户/认证 | `list_accounts`、`account_start_login`、`cancel_github_auth`、`refresh_github_account_auth`、`logout_github`、`remove_account`、`set_default_github_account`、`get_github_account_auth_statuses`、`get_account_quota`、`list_account_orgs`、`resolve_azure_cli_account`、`get_storage_location`、`update_storage_location` 等 | `commands/accounts.ts`（redo-07） |
-| 会话 | `sessions.*` / `session_*` | `commands/sessions.ts`（redo-08） |
-| 设置 | `settings.*` | `commands/settings.ts`（redo-06） |
-| 工作区 / 仓库 / PR / Issue / 扩展 / 工作流 / 通知 / 终端 / 语音 / 浏览器 / 画布 / 空间 / 诊断 / 标志 | 各自领域 | 对应 `commands/<domain>.ts` |
+| `get_session_read_states` | `session_read_states` | `{ type, request_id, states: [{ session_id, is_read, host_id?, updated_at? }] }` |
+| `set_session_read_state` | `session_read_state_set` | `{ type, session_id, request_id, error? }`（先广播变更，再对请求方回执） |
+| `list_models` | `models_list` | `{ type, request_id, models, copilot_models_unavailable, auto_tiers, provider_models_incomplete }` |
+| `list_model_providers` | `model_providers_list` | `{ type, request_id, providers }` |
+| `list_provider_models` | `provider_models_list` | `{ type, request_id, models }` |
+| `resume_session` | `session_resumed` / `session_resume_failed` / `session_resume_cancelled` | `{ type, request_id, session_id, ... }` |
+| `create_session` | `session_created` | `{ type, session_id, session, provisional?, request_id? }` |
 
-## 2. 注册命令契约
+当前重建实现与该原版事件回包模式的差异（属 `commands/sessions.ts`，归 T12 修改）：
 
-`registerCommands(registry, { db, broadcast })`，使用 `registry.register(type, (params, ctx) => data)`；错误抛 `CommandError`（`code` 为 `bad_request` / `not_found`）。
+- `get_session_read_states` 仅返回 invoke 响应 `{ states }`，未同时广播 `session_read_states{request_id}`；
+- `set_session_read_state` 广播 `session_read_state_set` 时未带请求 `request_id`，也不会向请求方回 `error` 字段；
+- `rename_session` / `update_session` 广播的是 `session_renamed` / `session_updated`，原版事件名为 `session_title_updated` /
+  `session_metadata_updated` / `session_working_directory_changed`（前端 listener 已兼容两套名称）。
 
-| 命令 | 请求参数 | 返回值 `data` | 事件 | 错误 |
-|---|---|---|---|---|
-| `ping` | — | `{ pong: true, ts, instance_id }` | — | — |
-| `version` | — | `{ name, version, protocol_version, node, started_at }` | — | — |
-| `get_server_info` | — | `{ instance_id, name, version, protocol_version, started_at, methods[] }` | — | — |
-| `list_models` | `repository_id?`, `request_id?` | `{ models[], copilot_models_unavailable:false, auto_tiers:null, provider_models_incomplete:false }` | 带 `request_id` 时向请求方发 `models_list{type, request_id, ...data}` | — |
-| `list_model_providers` | `request_id?` | `{ providers[] }` | `model_providers_list{type, request_id, providers}` | — |
-| `list_provider_models` | `provider_id?`, `request_id?` | `{ models[] }`（ProviderModelRecord） | `provider_models_list{type, request_id, models}` | — |
-| `list_session_models` | `session_id`（必填）, `request_id?` | `{ session_id, models[], quota_snapshots:[], auto_tiers:null, auto_tiers_error:null, copilot_models_unavailable:false }` | `session_models_list{type, request_id, ...data}` | `bad_request` |
-| `upsert_model_provider` | `provider{id,name?,kind?,base_url?,enabled?}`（或 `provider` 字符串 + 顶层字段）, `secret?` | `{ provider }` | 广播 `model_provider_upserted{provider}` | `bad_request` |
-| `delete_model_provider` | `provider_id` | `{ deleted:true, provider_id }`（连带删除该 provider 的模型） | 广播 `model_provider_deleted{provider_id}` | `bad_request` / `not_found` |
-| `upsert_provider_model` | `model{id,provider_id,name?,description?,context_window?,max_output_tokens?}`（或顶层字段） | `{ model }` | 广播 `provider_model_upserted{model}` | `bad_request` / `not_found`（provider 不存在） |
-| `delete_provider_model` | `model_id` | `{ deleted:true, model_id }` | 广播 `provider_model_deleted{model_id}` | `bad_request` / `not_found` |
-| `test_model_provider` | `provider_id`, `request_id?` | `{ provider_id, ok, status:'ok'\|'disabled', message, latency_ms }` | `provider_test_result{type, request_id, ...data}` | `bad_request` / `not_found` |
-| `list_provider_catalog` | `provider_id?`, `request_id?` | `{ models[], provider_id: string\|null }` | `provider_catalog_result{type, request_id, ...data}` | — |
+`list_models` / `list_model_providers` / `list_provider_models` 的事件回包由 `commands/providers.ts`（T27）实现。
 
-说明：
+## 6. 验证与已知限制
 
-- `invoke` 响应由 server 统一发 `{request_id, data}`；同时为兼容原版“send + 事件回包”模式，带 `request_id` 发送的调用还会经 `ctx.send` 收到同名事件（`models_list` 等）。无 `request_id` 时不发事件，避免重复广播。
-- 状态变更类命令（upsert/delete）用 `broadcast` 通知所有连接。
-- `models[]` 条目字段：`id, name, vendor, provider, provider_id?, family?, description, model_picker_enabled, supported_endpoints, capabilities{supports{tool_calls,vision,parallel_tool_calls?},limits{max_context_window_tokens,max_output_tokens}}, policy{state:'enabled'}, billing{multiplier}, icon`。内置模型 id 取自 bundle 中出现的模型标识（`gpt-5.6-sol`、`gpt-5.6-sol-fast`、`gpt-5.6-luna`、`gpt-5.6-terra`、`gpt-5.5`、`gpt-5.4`、`gpt-5.3-codex`、`gpt-5`、`gpt-5-mini`、`claude-opus-4.6`/`-fast`/`-1m`、`claude-opus-4.7`、`claude-opus-4.8`、`claude-opus-5`、`claude-sonnet-4.6`、`gemini-3.5-flash`、`gemini-3.6-flash`、`gemini-4-neon`），默认模型与 `backend/src/engine/index.ts` 的 `DEFAULT_AGENT_MODEL = 'gpt-5.6-sol'` 一致。
-
-## 3. 持久化（`kv` 表）
-
-| kv key | 值 | 说明 |
-|---|---|---|
-| `core:instance_id` | string（UUID） | 服务实例 id，首次访问生成并持久化，重启保持不变 |
-| `core:model_providers` | `ModelProviderRecord[]` | 首次访问种入 `copilot` provider（`GitHub Copilot`，`kind:'copilot'`） |
-| `core:provider_models` | `ProviderModelRecord[]` | 首次访问种入 `llama3.3-70b`（provider `copilot`） |
-
-`has_secret` 只记录是否配置了密钥（布尔），不持久化明文 secret。
-
-## 4. 与其他子系统集成
-
-- `backend/src/engine/index.ts` 的 `AGENT_MODELS` 与 `list_models` 输出的 OpenAI/Anthropic 模型 id 对齐，便于 `sessions.models` 与 `list_models` 返回一致模型。
-- `list_models` 事件名与字段对齐原版 `models_list`（`useWebSocketTransport-B_zITPWP.js` 中 `k6t(t.models,t.copilot_models_unavailable,t.request_id,t.auto_tiers,t.provider_models_incomplete)`），前端 renderer 的 model store 可直接消费。
-- `ping`/`version`/`get_server_info` 为重建服务的诊断扩展：原版 bundle 中不存在同名 WS 命令（原版版本信息走 `get_app_state`/`get_healthcheck`），保留用于健康探针与 `scripts/smoke-*.mjs` 冒烟。
-
-## 5. `shared/src/commands.ts` 命令常量核对（已闭环）
-
-首次比对（`shared/src/commands.ts` 585 条）发现本清单 148 条命令缺失（98 invoke + 50 send），已通报 redo-04。
-redo-04 已把 148 条全部补入，现 `shared/src/commands.ts` 共 733 条命令常量；复核本清单 546 条命令，缺口为 0。
-当时缺口记录保留如下：
-
-以当前 `shared/src/commands.ts`（585 条）比对，以下 148 条原版命令缺失（其中 98 条 invoke）：
-
-- invoke（98）：`acknowledge_renderer_crash_incident`、`app_extension_acknowledge_canvas_attention`、`app_extension_describe_provider`、`app_extension_inspect`、`app_extension_open_pr_session`、`app_extension_open_pr_url_session`、`app_extension_override_projection_polling`、`app_extension_repository_create_from`、`app_extension_resolve_pr_session_url`、`attach_project_repository_sources`、`automation_grouping`、`change_github_user_status`、`check_gh_cli`、`check_mcp_reauth`、`commit_github_owner_readme`、`connect_connector`、`continue_in_project`、`delete_proxy_credential`、`disconnect_connector`、`dismiss_renderer_crash_incident`、`ensure_directory`、`export_diagnostics_zip`、`get_agency_info`、`get_app_logs`、`get_app_state`、`get_assisted_approval_instructions`、`get_canvas_extension_policy`、`get_cloud_workflow_configuration`、`get_customize_picks`、`get_default_shell`、`get_dream_memory_mutations`、`get_github_account_auth_statuses`、`get_github_owner`、`get_github_owner_people`、`get_github_owner_readme`、`get_github_owner_repositories`、`get_healthcheck`、`get_inbox_custom_fields`、`get_inbox_projects`、`get_log_files`、`get_managed_policies`、`get_proxy_credential`、`get_pull_request_body`、`get_renderer_crash_incident`、`get_renderer_crash_investigation_prompt`、`get_repository_code`、`get_repository_commit`、`get_repository_commit_metadata`、`get_repository_commits`、`get_repository_file_paths`、`get_repository_github_url`、`get_repository_metadata`、`get_repository_visibility`、`get_session_preflight`、`get_shell_environment`、`get_space_contribution_activity`、`get_space_contributions`、`get_space_deployments`、`get_space_filter_suggestions`、`get_space_github_trending`、`get_space_merge_queue`、`get_space_repository_timeline`、`get_space_security_alerts`、`get_space_workflow_runs`、`get_year_in_review`、`install_agency`、`list_account_orgs`、`list_cloud_workflow_mcp_servers`、`list_dream_summaries`、`list_extension_capability_consents`、`list_installed_mcp_companion_apps`、`list_system_sounds`、`manage_custom_connector`、`plan_catalogue_mcp`、`preview_experiment_reset`、`preview_experiments`、`read_pasted_text`、`refresh_repository_default_branch`、`replace_experiment_choices`、`resolve_azure_cli_account`、`resolve_commit_reference`、`resolve_draft_agent_model`、`resolve_mcp_catalog_policy`、`revoke_extension_capability_consent`、`save_proxy_credential`、`search_customize_catalog`、`search_repository_branches`、`set_assisted_approval_instructions`、`set_extension_capability_consent_unattended`、`set_repository_starred`、`set_repository_subscription`、`set_streamer_mode_preference`、`share_diagnostics_gist`、`skill_import`、`stage_project_repository_selection`、`start_project_repository_registration`、`unlock_private_preview`、`write_binary_file`
-
-- send（50）：`add_mcp_config_server`、`app_interactive`、`check_github_auth`、`clear_github_network_debug`、`clear_platform_cache_debug`、`enable_mcp_config_servers`、`ensure_session_warmup`、`fetch_github_reference_previews`、`get_database_version_debug`、`get_factory_automation_proposal`、`get_factory_automation_proposals`、`get_github_network_debug`、`get_repo_mentionables`、`get_repository_detected_default_branch`、`get_resource_subscription_debug`、`get_session_channel_debug`、`get_workspace_changes_debug`、`history_page`、`list_remote_sessions`、`pause_all_sessions`、`reconnect_local_repository_checkout`、`refresh_repository`、`release_session_warmup`、`remove_account`、`remove_mcp_config_server`、`reset_repository_default_branch`、`resolve_diff_anchors`、`resume_remote_session`、`resume_remote_session_url`、`retry_local_remote_access`、`retry_mcp_servers`、`select_office_account`、`set_coauthor_enabled`、`set_default_github_account`、`set_easter_eggs_enabled`、`set_image_generation_watermark`、`set_repository_copilot_account`、`set_repository_github_account`、`set_repository_mcp_server_enabled`、`set_repository_sandbox_enabled`、`set_repository_sandbox_policy`、`set_repository_sidebar_visibility`、`set_repository_wait_for_checkout_on_new_sessions`、`start_local_remote_access`、`stop_local_remote_access`、`subscribe_repository_mcp_status`、`trust_repository_mcp_folder`、`unsubscribe_repository_mcp_status`、`update_mcp_config_server`、`update_worktree_location`
-
-## 6. 验证
-
-- `npx tsc --noEmit -p backend`：`backend/src/commands/core.ts` 0 错误（同次运行仅 `repositories.ts` 由其他成员写入中的语法错误）。
-- 内存 SQLite 冒烟（`tsx`）：`ping` / `version` / `get_server_info` / `list_models`（20 条模型并发送 `models_list` 事件）/ `list_model_providers` / `upsert_model_provider` / `upsert_provider_model` / `test_model_provider` / `delete_provider_model` / `delete_model_provider` / 不存在 provider 返回 `code=not_found` 全部通过；广播事件序列为 `model_provider_upserted, provider_model_upserted, provider_model_deleted, model_provider_deleted`。
-
-## 7. 已知限制
-
-- 模型提供者不进行真实网络连通测试（`test_model_provider` 返回确定性结果）。
-- 未实现本地 llama runner 下载/加载相关命令（`llama_runner_status`、`load_llama_runner`、`browse_local_model_catalog`、`download_local_model` 等）——属桌面宿主本地模型能力，留作后续补充。
-- 546 条原版命令中只有少量由本模块实现；其余为各领域模块的模拟实现或未实现命令，覆盖率见 `docs/research/30-command-surface.md` 第 6 节清单与各领域子系统文档。
+- `npx tsc --noEmit -p shared/tsconfig.json && npx tsc --noEmit -p backend/tsconfig.json`：0 错误。
+- 运行时核对：以 tsx 加载全部 26 个 `commands/*.ts`，`registry.list()` 共 474 条，无重复注册异常。
+- 已知限制：原版 546 条命令中仅 195 条已注册，其余是桌面宿主、云工作流、本地 llama、画布 webview 租约、协作/SSH/远端主机等
+  重建范围外能力；重建用 SQLite + 真实 GitHub REST + 真实 LLM API 实现其中核心子集。
