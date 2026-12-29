@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  WORKSPACE_RESTORE_LABEL,
+  WORKSPACE_SEARCH_SESSIONS_LABEL,
+  WORKSPACE_SEARCH_SESSIONS_PLACEHOLDER,
+  WORKSPACE_SESSION_ACTIONS_LABEL,
+  WORKSPACE_SESSIONS_EMPTY_DESCRIPTION,
+  WORKSPACE_SESSIONS_EMPTY_TITLE,
+  WORKSPACE_SESSIONS_LOADING_TEXT,
+  WORKSPACE_SESSIONS_NO_RESULTS_DESCRIPTION,
+  WORKSPACE_SESSIONS_NO_RESULTS_TITLE,
+  WORKSPACE_SESSIONS_SHOW_ALL_LABEL,
   isArchivedWorkspace,
   workspaceDisplayName,
   type WorkspaceSummary,
@@ -33,11 +43,8 @@ function statusTextClass(workspace: WorkspaceSummary): string {
   return 'text-success';
 }
 
-function formatLastOpened(workspace: WorkspaceSummary): string {
-  const value = workspace.lastOpenedAt ?? workspace.updatedAt;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
+function repositoryLabel(workspace: WorkspaceSummary): string {
+  return workspace.repositoryFullName ?? '—';
 }
 
 export default function WorkspacesPage() {
@@ -94,7 +101,7 @@ export default function WorkspacesPage() {
           className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-small border border-muted px-2.5 text-body-ui text-default hover:bg-control-transparent-hover"
         >
           <WorkspaceIcon name="repo" size={14} />
-          Open GitHub repo
+          Open GitHub repository
         </button>
         <Link
           to="/new"
@@ -113,8 +120,8 @@ export default function WorkspacesPage() {
               type="search"
               value={searchQuery}
               onChange={(event) => setWorkspaceSearchQuery(event.target.value)}
-              aria-label="Search workspaces"
-              placeholder="Search workspaces…"
+              aria-label={WORKSPACE_SEARCH_SESSIONS_LABEL}
+              placeholder={WORKSPACE_SEARCH_SESSIONS_PLACEHOLDER}
               autoComplete="off"
               spellCheck={false}
               className="h-7 w-full rounded-small border border-muted bg-control-transparent-rest pr-2 pl-6 text-body-ui text-default outline-none placeholder:text-control-placeholder"
@@ -151,18 +158,16 @@ export default function WorkspacesPage() {
       ) : null}
 
       <div className="relative min-h-0 flex-1">
-        <section aria-label="Workspaces" tabIndex={0} className="h-full overflow-auto outline-none">
+        <section aria-label="Sessions table" tabIndex={0} className="h-full overflow-auto outline-none">
           {!hasLoaded && isLoading ? (
-            <div className="flex h-full items-center justify-center py-12 text-body-ui text-muted">Loading workspaces…</div>
+            <div className="flex h-full items-center justify-center py-12 text-body-ui text-muted">{WORKSPACE_SESSIONS_LOADING_TEXT}</div>
           ) : workspaces.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 py-12 text-center">
               <WorkspaceIcon name="workspace" size={24} className="text-muted" />
               {totalCount === 0 && !isFiltered ? (
                 <>
-                  <div className="text-body-medium font-medium text-default">No workspaces yet</div>
-                  <div className="max-w-sm text-body-small text-muted">
-                    Open a local folder or clone a GitHub repository to use it as a workspace.
-                  </div>
+                  <div className="text-body-medium font-medium text-default">{WORKSPACE_SESSIONS_EMPTY_TITLE}</div>
+                  <div className="max-w-sm text-body-small text-muted">{WORKSPACE_SESSIONS_EMPTY_DESCRIPTION}</div>
                   <div className="mt-2 flex items-center gap-2">
                     <button
                       type="button"
@@ -178,21 +183,21 @@ export default function WorkspacesPage() {
                       className="inline-flex h-7 items-center gap-1.5 rounded-small border border-muted px-2.5 text-body-ui text-default hover:bg-control-transparent-hover"
                     >
                       <WorkspaceIcon name="repo" size={14} />
-                      Open GitHub repo
+                      Open GitHub repository
                     </button>
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="text-body-medium font-medium text-default">No workspaces found</div>
-                  <div className="text-body-small text-muted">Try a different search or adjust your filters.</div>
+                  <div className="text-body-medium font-medium text-default">{WORKSPACE_SESSIONS_NO_RESULTS_TITLE}</div>
+                  <div className="text-body-small text-muted">{WORKSPACE_SESSIONS_NO_RESULTS_DESCRIPTION}</div>
                   {isFiltered ? (
                     <button
                       type="button"
                       onClick={clearFilters}
                       className="mt-2 inline-flex h-7 items-center rounded-small border border-muted px-2.5 text-body-ui text-default hover:bg-control-transparent-hover"
                     >
-                      Show all workspaces
+                      {WORKSPACE_SESSIONS_SHOW_ALL_LABEL}
                     </button>
                   ) : null}
                 </>
@@ -204,13 +209,12 @@ export default function WorkspacesPage() {
                 <thead>
                   <tr className="border-b border-muted text-left text-caption text-muted">
                     <th className="px-2 py-2 font-medium">Name</th>
+                    <th className="px-2 py-2 font-medium">Repository</th>
                     <th className="px-2 py-2 font-medium">Branch</th>
-                    <th className="px-2 py-2 font-medium">Git</th>
                     <th className="px-2 py-2 font-medium">Status</th>
-                    <th className="px-2 py-2 font-medium">Folder</th>
-                    <th className="px-2 py-2 font-medium">Last opened</th>
+                    <th className="px-2 py-2 font-medium">Path</th>
                     <th className="px-2 py-2 font-medium">
-                      <span className="sr-only">Workspace actions</span>
+                      <span className="sr-only">{WORKSPACE_SESSION_ACTIONS_LABEL}</span>
                     </th>
                   </tr>
                 </thead>
@@ -233,18 +237,17 @@ export default function WorkspacesPage() {
                             {workspace.pinned ? <span className="shrink-0 text-caption text-muted">Pinned</span> : null}
                           </Link>
                         </td>
+                        <td className="max-w-[220px] px-2 py-2">
+                          <span className="block truncate text-body-small text-muted">{repositoryLabel(workspace)}</span>
+                        </td>
                         <td className="max-w-[180px] px-2 py-2">
                           <span className="block truncate font-mono text-body-small text-muted">{workspace.branch ?? '—'}</span>
                         </td>
-                        <td className="whitespace-nowrap px-2 py-2 text-muted">{workspace.isGit ? 'Yes' : 'No'}</td>
                         <td className={`whitespace-nowrap px-2 py-2 ${statusTextClass(workspace)}`}>{statusText(workspace)}</td>
                         <td className="max-w-[320px] px-2 py-2">
                           <span className="block truncate font-mono text-body-small text-muted" title={workspace.path ?? workspace.displayPath}>
                             {workspace.path ?? workspace.displayPath}
                           </span>
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-2 text-caption tabular-nums text-muted">
-                          {formatLastOpened(workspace)}
                         </td>
                         <td className="whitespace-nowrap px-2 py-2 text-right">
                           <div className="inline-flex items-center gap-0.5">
@@ -269,8 +272,8 @@ export default function WorkspacesPage() {
                             {archived ? (
                               <button
                                 type="button"
-                                aria-label="Restore"
-                                title="Restore"
+                                aria-label={WORKSPACE_RESTORE_LABEL}
+                                title={WORKSPACE_RESTORE_LABEL}
                                 onClick={() => void restoreWorkspace(workspace.id)}
                                 className="inline-flex size-6 items-center justify-center rounded-small text-muted hover:bg-control-transparent-hover hover:text-default"
                               >
@@ -289,8 +292,8 @@ export default function WorkspacesPage() {
                             )}
                             <button
                               type="button"
-                              aria-label="Remove from list"
-                              title="Remove from list (files on disk are not deleted)"
+                              aria-label="Delete"
+                              title="Delete (files on disk are not deleted)"
                               onClick={() => void deleteWorkspace(workspace.id)}
                               className="inline-flex size-6 items-center justify-center rounded-small text-muted hover:bg-danger-muted hover:text-danger"
                             >

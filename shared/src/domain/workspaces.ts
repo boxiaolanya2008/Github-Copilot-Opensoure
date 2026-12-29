@@ -28,6 +28,7 @@ export const WORKSPACE_COMMANDS = {
   listWorkspaces: 'list_workspaces',
   listWorkspacesAndChats: 'list_workspaces_and_chats',
   listManagedWorkspaces: 'list_managed_workspaces',
+  listManagedChatSessions: 'list_managed_chat_sessions',
   getWorkspace: 'get_workspace',
   createWorkspace: 'create_workspace',
   deleteWorkspace: 'delete_workspace',
@@ -43,6 +44,10 @@ export const WORKSPACE_COMMANDS = {
   getWorkspaceDiskUsage: 'get_workspace_disk_usage',
   listWorkspaceFilePaths: 'list_workspace_file_paths',
   listWorkspaceDirectory: 'list_workspace_directory',
+  readWorkspaceFileByPath: 'read_workspace_file_by_path',
+  repairWorkspaceDiff: 'repair_workspace_diff',
+  downloadWorkspaceEntry: 'download_workspace_entry',
+  cancelWorkspaceDownload: 'cancel_workspace_download',
   readWorkspaceTextFile: 'read_workspace_text_file',
   writeWorkspaceTextFile: 'write_workspace_text_file',
   deleteWorkspaceFile: 'delete_workspace_file',
@@ -66,6 +71,8 @@ export const WORKSPACE_EVENTS = {
   failed: 'workspace_failed',
   initProgress: 'workspace_init_progress',
   fileDraftsSaved: 'workspace_file_drafts_saved',
+  reused: 'workspace_reused',
+  worktreeMissing: 'workspace_worktree_missing',
 } as const;
 
 export type WorkspaceType = 'worktree' | 'branch' | 'folder' | 'cloud';
@@ -329,6 +336,27 @@ export const WORKSPACE_NO_CHANGES_TEXT = 'No changes yet';
 export const WORKSPACE_ARCHIVED_NOTICE = 'This session is archived. Restore it to continue working on it.';
 export const WORKSPACE_SESSIONS_EMPTY_TITLE = 'No sessions yet';
 export const WORKSPACE_SESSIONS_EMPTY_DESCRIPTION = 'Sessions you open will appear here.';
+export const WORKSPACE_PREPARING_SESSION_TEXT = 'Preparing session…';
+export const WORKSPACE_INITIALIZATION_FAILED_TEXT = 'Initialization failed';
+export const WORKSPACE_SESSION_ACTIONS_LABEL = 'Session actions';
+export const WORKSPACE_ARCHIVE_SESSION_LABEL = 'Archive session';
+export const WORKSPACE_RESTORE_LABEL = 'Restore';
+export const WORKSPACE_LOADING_FILES_TEXT = 'Loading files…';
+export const WORKSPACE_NO_FILES_TEXT = 'No files found';
+export const WORKSPACE_SESSIONS_LOADING_TEXT = 'Loading sessions…';
+export const WORKSPACE_SESSIONS_NO_RESULTS_TITLE = 'No sessions found';
+export const WORKSPACE_SESSIONS_NO_RESULTS_DESCRIPTION = 'Try a different search or adjust your filters.';
+export const WORKSPACE_SESSIONS_SHOW_ALL_LABEL = 'Show all sessions';
+export const WORKSPACE_SEARCH_SESSIONS_LABEL = 'Search sessions';
+export const WORKSPACE_SEARCH_SESSIONS_PLACEHOLDER = 'Search…';
+export const WORKSPACE_WHERE_TO_WORK_LABEL = 'Where to work';
+export const WORKSPACE_NEW_WORKTREE_LABEL = 'New worktree';
+export const WORKSPACE_CURRENT_CHECKOUT_LABEL = 'Current checkout';
+export const WORKSPACE_CHECKOUT_BRANCH_LABEL = 'Checkout branch';
+export const WORKSPACE_BASE_BRANCH_LABEL = 'Base branch';
+export const WORKSPACE_KEEP_CURRENT_BRANCH_LABEL = 'Keep current branch';
+export const WORKSPACE_DEFAULT_COMPARISON_LABEL = 'Default comparison';
+export const WORKSPACE_CLONED_TO_COMPUTER_TEXT = 'Repository cloned to this computer.';
 
 export function isArchivedWorkspace(workspace: WorkspaceSummary | null | undefined): boolean {
   if (!workspace) return false;

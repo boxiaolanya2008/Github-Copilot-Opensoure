@@ -100,7 +100,7 @@ export function OpenFolderDialog({ open, onClose, onOpened }: WorkspaceDialogPro
         if (!next) onClose();
       }}
       title="Open folder"
-      subtitle="Choose a local directory to use as a workspace."
+      subtitle="Choose a folder"
       width="large"
       footer={
         <>
@@ -108,7 +108,7 @@ export function OpenFolderDialog({ open, onClose, onOpened }: WorkspaceDialogPro
             Cancel
           </DialogButton>
           <DialogButton variant="primary" onClick={() => void openFolder()} disabled={isBusy || isLoading}>
-            {isBusy ? 'Opening…' : 'Open this folder'}
+            {isBusy ? 'Opening…' : 'Open folder'}
           </DialogButton>
         </>
       }
@@ -124,7 +124,7 @@ export function OpenFolderDialog({ open, onClose, onOpened }: WorkspaceDialogPro
           <input
             type="text"
             aria-label="Folder path"
-            placeholder="Enter a folder path"
+            placeholder="Folder path"
             value={pathInput}
             autoFocus
             spellCheck={false}

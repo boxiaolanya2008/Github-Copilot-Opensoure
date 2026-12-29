@@ -39,8 +39,9 @@ GitHub repositories into workspaces.
 
 ## States
 
-- Loading, error (with Retry) and empty (`No workspaces yet.`) for the workspace list.
-- Empty state guidance: `Open folder…` and `GitHub repositories` (shows `Connect GitHub` when not signed in).
+- Popover heading `Where to work`; trigger aria-label `Workspace: <name>` (visible `New session` when empty).
+- Loading (`Loading sessions…`), error (with `Retry`) and empty (`No sessions yet` / `Sessions you open will appear here.`) for the workspace list.
+- Entries: `Open folder` and `GitHub repositories` (shows `Connect GitHub` when not signed in).
 - `None` clears the selection.
 - Directory browser falls back to manual absolute path entry if `workspaces.pickDirectory` fails.
 - No mock or seeded workspaces are created here; the list is exactly what the backend returns.

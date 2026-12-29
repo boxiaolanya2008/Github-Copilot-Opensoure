@@ -38,9 +38,10 @@ export function WorkspaceHeader({
   const [draftName, setDraftName] = useState(name);
   const badge = workspacePrBadgeLabel(workspace);
   const prState = workspace.pullRequest?.state ?? 'open';
+  const accessibleName = isArchived ? `${name} (Archived)` : name;
   const ariaLabel = workspace.pullRequest
-    ? `${name}, pull request ${badge ?? 'Pull request'}`
-    : `${name}, session actions`;
+    ? `${accessibleName}, pull request ${badge ?? 'Pull request'}`
+    : `${accessibleName}, session actions`;
 
   const commitName = () => {
     const trimmed = draftName.trim();
@@ -92,7 +93,7 @@ export function WorkspaceHeader({
               data-testid="workspace-title-trigger"
               aria-label={ariaLabel}
               onClick={onBeginEditName}
-              className="flex min-w-0 items-center gap-2 rounded-small text-left select-none"
+              className="flex min-w-0 items-center gap-2 select-none"
             >
               <WorkspaceIcon name="workspace" className="shrink-0 text-muted" />
               <div className="min-w-0 truncate text-body-medium text-default">
