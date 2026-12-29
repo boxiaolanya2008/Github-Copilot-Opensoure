@@ -72,6 +72,7 @@ export function ExtensionCanvasView({
         data-native-canvas-resize={ready ? undefined : ''}
         role="group"
         aria-label={canvas.title}
+        tabIndex={0}
       >
         {allowed ? (
           <iframe

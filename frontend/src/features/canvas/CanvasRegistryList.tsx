@@ -79,8 +79,10 @@ export function CanvasRegistryList({ scope, extensionId, onOpen, className }: Ca
                   <img
                     src={artwork.icon}
                     alt=""
+                    width={24}
+                    height={24}
                     draggable={false}
-                    className={`shrink-0 ${artwork.iconTreatment === 'contained' ? 'size-6 rounded-small object-contain' : 'size-6 rounded-small object-cover'}`}
+                    className={artwork.iconTreatment === 'contained' ? 'shrink-0 object-contain' : 'shrink-0 object-cover rounded-small'}
                   />
                 ) : null}
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">

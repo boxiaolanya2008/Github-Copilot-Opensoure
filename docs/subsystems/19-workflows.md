@@ -11,7 +11,7 @@
 | `frontend/src/features/workflows/WorkflowDialog.tsx` | 新建/编辑自动化：名称、Steps（Prompt / Run command 增删改，命令可选 cwd）、Workspace 选择、Interval 五档 + CRON、Require write access、删除确认 |
 | `frontend/src/features/workflows/WorkflowsGallery.tsx` | `/workflows` 画廊：搜索/状态过滤/Clear filters、Local 行、Cloud 未连接说明、Groups 管理（Create/Edit group、添加/移除成员）、错误与空态 |
 | `frontend/src/features/workflows/WorkflowRunView.tsx` | `/workflows/:workflowId/runs/:runId?`：运行列表 + 运行详情（步骤状态、命令、输出、错误、日志、exit code、元数据）、Run/Stop/Edit/Enable/Delete |
-| `frontend/src/features/workflows/TemplatesContent.tsx` | `/templates`：读取 `get_project_templates`（本地保存的模板，初始为空）并显示真实空态；New automation 打开对话框 |
+| `frontend/src/features/workflows/TemplatesContent.tsx` | `/templates`：对齐原版 `WorkflowTemplatesRoute`/`WorkflowTemplatesContent`——面包屑 `Automations / Templates`、`mx-auto w-full max-w-4xl p-6`、7 张内置自动化模板卡片（Issue triage、Changelog draft、Repo audit、Telemetry review、Performance improvements、Accessibility audit、Cost tips，`data-testid="gallery-card"`，右上角触发标签 Daily/Weekly/Manual）；点击卡片以 `WorkflowDialog` 的 `preset` 预填并创建自动化。原版 Skills 区依赖本地技能目录，本地无技能数据时不渲染 |
 | `frontend/src/features/workflows/CloudNotConnected.tsx` | 云功能统一诚实状态组件（Not connected + 说明 + 返回 Automations） |
 | `frontend/src/features/workflows/CloudWorkflowView.tsx`、`CloudProjectsView.tsx`、`ProjectShellView.tsx`、`TakeoffProjectView.tsx`、`DreamRunView.tsx` | 云自动化 / 云项目 / Takeoff / Dreaming 页面，统一渲染 `CloudNotConnected` |
 | `frontend/src/features/softwareFactories/SoftwareFactoryView.tsx` | `/software-factories/*`，渲染 `CloudNotConnected` |
@@ -42,6 +42,8 @@
 
 - 删除所有前端 demo 回退（octocat 仓库、静态 skills、静态自动化/项目模板目录、假云项目/工厂/ dreaming 数据、假图）；云页面统一显示 `Not connected` 诚实状态。
 - `WorkflowDialog` 的 command 步骤要求选择工作区（无工作区时保存报错）；`WorkflowRunView` 实时展示步骤结果与日志。
+- 对齐 bundle（T22）：`WorkflowsGallery` 根 `data-testid="workflow-gallery"`、新建按钮 `data-new-automation-action`、分组空态 `data-testid="automation-group-empty-state"`；`WorkflowRunView` 运行区分栏 `data-testid="workflow-run-canvas-split-container"`；`TemplatesContent` 改为 bundle 内置模板画廊与面包屑（见上表）。`WorkflowDialog` 新增 `preset` 预填（名称、prompt、interval、schedule_day/schedule_hour）。
+- 模块 README：`frontend/src/features/canvas/README.md`、`frontend/src/features/workflows/README.md`、`frontend/src/features/softwareFactories/README.md`。
 - 样式：全部使用原版 CSS 中已存在的 Tailwind 工具类（`rounded-medium`、`border-muted`、`bg-default`、`text-body-ui`、`text-body-small`、`text-title-medium`、`bg-control-transparent-selected` 等），对话框使用 `bg-black/25` 遮罩；未新增 CSS 或主题令牌。
 
 ## 已知限制

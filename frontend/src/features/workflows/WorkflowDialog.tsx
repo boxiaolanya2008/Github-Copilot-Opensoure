@@ -4,7 +4,15 @@ import { cx } from '@/lib/utils';
 import { listWorkspaceOptions, type WorkspaceOption } from './workflowApi';
 import { createWorkflow, removeWorkflow, updateWorkflowById } from './workflowStore';
 
-type IntervalValue = 'manual' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'cron';
+export type IntervalValue = 'manual' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'cron';
+
+export interface WorkflowPreset {
+  name: string;
+  prompt: string;
+  interval: IntervalValue;
+  schedule_day?: number;
+  schedule_hour?: number;
+}
 
 interface StepDraft {
   kind: WorkflowStepKind;
@@ -17,6 +25,7 @@ interface StepDraft {
 interface WorkflowDialogProps {
   open: boolean;
   editing?: Workflow | null;
+  preset?: WorkflowPreset | null;
   onClose: () => void;
   onDeleted?: () => void;
 }
@@ -60,7 +69,7 @@ function stepsFromWorkflow(workflow: Workflow | null | undefined): StepDraft[] {
   }));
 }
 
-export function WorkflowDialog({ open, editing, onClose, onDeleted }: WorkflowDialogProps) {
+export function WorkflowDialog({ open, editing, preset, onClose, onDeleted }: WorkflowDialogProps) {
   const [name, setName] = useState('');
   const [steps, setSteps] = useState<StepDraft[]>([emptyStep()]);
   const [workspaceId, setWorkspaceId] = useState('');
@@ -76,12 +85,16 @@ export function WorkflowDialog({ open, editing, onClose, onDeleted }: WorkflowDi
 
   useEffect(() => {
     if (!open) return;
-    setName(editing?.name ?? '');
-    setSteps(stepsFromWorkflow(editing));
+    setName(editing?.name ?? preset?.name ?? '');
+    setSteps(
+      editing || !preset
+        ? stepsFromWorkflow(editing)
+        : [{ kind: 'prompt', title: '', prompt: preset.prompt, command: '', cwd: '' }],
+    );
     setWorkspaceId(editing?.workspaceId ?? '');
-    setInterval(editingInterval(editing));
-    setScheduleDay(1);
-    setScheduleHour(9);
+    setInterval(editing ? editingInterval(editing) : (preset?.interval ?? 'manual'));
+    setScheduleDay(preset?.schedule_day ?? 1);
+    setScheduleHour(preset?.schedule_hour ?? 9);
     setCron(editing?.triggers.find((t) => t.kind === 'scheduled')?.cron ?? '');
     setRequireWriteAccess(editing?.requireActorWritePermission ?? false);
     setConfirmingDelete(false);
@@ -89,7 +102,7 @@ export function WorkflowDialog({ open, editing, onClose, onDeleted }: WorkflowDi
     listWorkspaceOptions()
       .then(setWorkspaces)
       .catch(() => setWorkspaces([]));
-  }, [open, editing]);
+  }, [open, editing, preset]);
 
   if (!open) return null;
 

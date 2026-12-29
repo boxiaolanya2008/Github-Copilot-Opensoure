@@ -258,7 +258,7 @@ export function WorkflowRunView({ workflowId, runId }: WorkflowRunViewProps) {
         </div>
       ) : null}
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1" data-testid="workflow-run-canvas-split-container">
         <aside className="flex w-72 shrink-0 flex-col overflow-y-auto border-r border-muted">
           <div className="flex items-center justify-between gap-2 px-4 py-3">
             <h2 className="text-body-ui font-semibold text-default">Runs</h2>
