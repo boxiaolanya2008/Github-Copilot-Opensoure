@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { cloudStore, useCloudStore } from '@/stores/cloudStore';
+import { cloudStore, logout, refreshStatus, useCloudStore } from '@/stores/cloudStore';
 import { useAccountStore } from '@/stores/accountStore';
 import { CloudBrowserLogin } from '@/features/cloudAuth/CloudBrowserLogin';
 import { Button } from '@/features/auth/Button';
@@ -26,7 +26,7 @@ export function CloudAccountSection({ className }: CloudAccountSectionProps) {
 
   useEffect(() => {
     if (cloudStore.getState().status === 'unknown') {
-      void Promise.resolve(cloudStore.getState().refreshStatus()).catch(() => {});
+      void Promise.resolve(refreshStatus()).catch(() => {});
     }
   }, []);
 
@@ -34,7 +34,7 @@ export function CloudAccountSection({ className }: CloudAccountSectionProps) {
 
   const refresh = () => {
     setAnnouncement('Checking cloud connection…');
-    void Promise.resolve(cloudStore.getState().refreshStatus())
+    void Promise.resolve(refreshStatus())
       .then(() => setAnnouncement('Cloud connection updated.'))
       .catch((error: unknown) => setAnnouncement(error instanceof Error ? error.message : String(error)));
   };
@@ -42,14 +42,14 @@ export function CloudAccountSection({ className }: CloudAccountSectionProps) {
   const signOut = () => {
     setShowBrowserLogin(false);
     setAnnouncement('Signing out of the cloud…');
-    void Promise.resolve(cloudStore.getState().logout())
+    void Promise.resolve(logout())
       .then(() => setAnnouncement('Signed out of the cloud.'))
       .catch((error: unknown) => setAnnouncement(error instanceof Error ? error.message : String(error)));
   };
 
   const handleSignedIn = () => {
     setShowBrowserLogin(false);
-    void Promise.resolve(cloudStore.getState().refreshStatus()).catch(() => {});
+    void Promise.resolve(refreshStatus()).catch(() => {});
   };
 
   return (

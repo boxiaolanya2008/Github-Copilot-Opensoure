@@ -7,7 +7,7 @@ import {
   requestLogoutGithub,
   useAccountStore,
 } from '@/stores/accountStore';
-import { cloudStore, useCloudStore } from '@/stores/cloudStore';
+import { cloudStore, logout, refreshStatus, useCloudStore } from '@/stores/cloudStore';
 import { pickDefaultGitHubAccount } from '@shared/domain/accounts';
 import { AuthAvatar } from '@/features/auth/AccountAuthFlow';
 import { CautionIcon, CheckIcon, ChevronDownIcon, SpinnerIcon } from '@/features/auth/icons';
@@ -80,7 +80,7 @@ export function AccountMenu({ align = 'end', className, onNavigate }: AccountMen
 
   useEffect(() => {
     if (cloudStore.getState().status === 'unknown') {
-      void Promise.resolve(cloudStore.getState().refreshStatus()).catch(() => {});
+      void Promise.resolve(refreshStatus()).catch(() => {});
     }
   }, []);
 
@@ -118,7 +118,7 @@ export function AccountMenu({ align = 'end', className, onNavigate }: AccountMen
   const signOutCloud = () => {
     setOpen(false);
     setAnnouncement('Signing out of the cloud…');
-    void Promise.resolve(cloudStore.getState().logout())
+    void Promise.resolve(logout())
       .then(() => setAnnouncement('Signed out of the cloud.'))
       .catch((error: unknown) => {
         setAnnouncement(error instanceof Error ? error.message : String(error));

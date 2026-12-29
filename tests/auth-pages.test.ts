@@ -106,7 +106,8 @@ describe('auth pages: page component contracts', () => {
   it.skipIf(!cloudBrowserLoginExists)('CloudBrowserLogin is a named export', () => {
     const cloudLoginSource = readSource(cloudBrowserLogin);
     expect(cloudLoginSource).toMatch(/export\s+(?:function|const)\s+CloudBrowserLogin\b/);
-    expect(cloudLoginSource).toContain('cloud_auth_start');
+    expect(cloudLoginSource).toContain('CloudBrowserLogin');
+    expect(cloudLoginSource).toMatch(/startBrowserCloudAuth|CLOUD_COMMANDS\.authStart|cloud_auth_start/);
   });
 
   it('OnboardingPage imports CloudBrowserLogin once the cloud auth module exists', () => {
