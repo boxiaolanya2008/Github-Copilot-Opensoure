@@ -12,7 +12,8 @@
 | `frontend/src/features/myWork/myWorkStore.ts` | My work 状态（`status` / `signedIn` / `login` / `items` / `counts` / `groups` / `errors` / `message` / `error`），`loadMyWork`、`markMyWorkNotificationRead` |
 | `frontend/src/features/myWork/useMyWork.ts` | hook：首次挂载加载、订阅 `inbox_updated` 刷新、暴露 `reload` / `markNotificationRead` |
 | `frontend/src/features/myWork/myWorkViews.ts` | 内置视图 + localStorage `github-my-work-views` 自定义视图（`useMyWorkViews`） |
-| `frontend/src/features/myWork/WorkViewTabs.tsx` | 原版视图标签条（`data-testid="my-work-filter-bar"`、`role="tab"`、`data-unsaved`、`New view`/`Filter name`），导出结构类型 `WorkViewTab { id, name, query, builtIn? }`（`IssuesPage` 的 `SavedWorkView[]` 结构兼容） |
+| `frontend/src/features/myWork/WorkViewTabs.tsx` | 原版视图标签条（`data-testid="my-work-filter-bar"`、`role="tab"`、`data-unsaved`、`New view`/`data-new-view`/`Filter name`），导出结构类型 `WorkViewTab { id, name, query, builtIn? }`（`IssuesPage` 的 `SavedWorkView[]` 结构兼容） |
+| `frontend/src/features/myWork/MyWorkDetailPane.tsx` | 原版详情窗格：`data-testid="my-work-detail-pane"`、`data-my-work-detail-pane`、`role="region"`，`aria-label` 取 `Issue details` / `Pull request details` / `Security alert details` / `Item details` |
 | `frontend/src/features/myWork/MyWorkList.tsx` | 分组/平铺列表，`role="region" aria-label="My work items"` |
 | `frontend/src/features/myWork/MyWorkItemRow.tsx` | 条目行（`data-inbox-item-row` / `data-inbox-item-kind` / `data-inbox-item-key` / `data-github-read-tracking`、`_listRow_cnftv_1`） |
 | `frontend/src/features/myWork/InboxNotificationCard.tsx` | 通知卡片（Mark as read、回复表单、已回复链接） |
@@ -59,7 +60,9 @@
 - 顶部搜索框与视图 query 拼接后由 `filterAndSortMyWorkItems` 本地过滤排序；支持 query 记号：`group:`、`kind:` / `is:issue|is:pr|is:unread|is:read|is:open|is:closed|is:draft|is:merged`、`state:`、`repo:owner/repo`、`author:`、`assignee:`（`@me`/`me` 解析为当前登录名）、`label:`、`reason:`、`unread:true|false`、`sort:updated|created`、`order:asc|desc`，其余词作全文匹配（title / repo / #number / kindLabel / reasonLabel / labels / author）。
 - 行主链接：issue → `/issues/{n}?repo=owner%2Frepo`，pull_request → `/owner/repo/pulls/{n}`（`myWorkItemRoutePath`）；其它类型（release/commit/discussion 等）或无编号 → 外部 `htmlUrl` 新标签打开；行尾始终提供 `Open on GitHub` 外链。
 - 通知来源条目（`notificationId && unread`）提供行内 `Mark as read`（调 `inbox_mark_read` 后重新 `mywork_list`）。
-- 三态：首次加载 `Loading…`；失败 `Couldn't load items` + 错误 + `Try again`；已登录但无数据 `Nothing here` + `No assigned issues, review requests, or open pull requests.`；过滤无命中 `Nothing here` + `No items match this filter.`；未登录显示 `GitHubSignInPrompt`。
+- 三态：首次加载 `Loading…`；失败 `Couldn't load items` + 错误 + `Try again`；已登录但无数据 `Nothing here` + `No items match "<当前视图名>".`（原版文案，带视图名）；未登录显示 `GitHubSignInPrompt`。
+- 页面容器采用原版 `data-testid="my-work-inbox-view"`（`relative flex ... overflow-hidden`）+ `data-testid="my-work-list-pane"`（`relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden`）；顶栏标题为 `<span class="min-w-0 flex-1 truncate text-body-ui font-medium">My work</span>`，动作容器 `flex shrink-0 items-center justify-end gap-1`（与 `MyWorkDashboardActions` 一致）。
+- 对照 T19：`MyWorkItemRow` 的 `data-inbox-item-key` 改为原版 `${repoFullName}#${number}` 格式（无编号通知保留 `item.id`）。
 
 ### 3.2 Needs you（`/inbox/*`）
 
@@ -91,6 +94,9 @@
 
 ## 6. 已知差距
 
+- 原版 bundle 中 `/mywork` 通过 `list_inbox_issues` / `list_inbox_prs` + 本地 inbox store 聚合，且没有 `mywork_list` / `inbox_list` / `inbox_mark_read` / `inbox_respond` 命令；本还原保留这些重建侧聚合/写命令（`backend/src/commands/inbox.ts`）以提供真实 GitHub 数据，命令面与原版不同。
+- 原版视图标签条为 Tabs + 下拉菜单（`Edit` / `Duplicate` / `Reorder views` / `Delete`、`Delete view?` 确认对话框、`Views` 下拉切换），本还原为可横向滚动的 `role="tab"` 标签条 + `New view` 输入，尚未实现重排/复制/删除确认对话框及筛选编辑器（`Filter` / `Filters` / `Columns`）。
+- 原版 "Needs you" 页面属于 Cloud Projects 的 project inbox（`cloudProjectInbox`），不是 GitHub notifications；本还原的 `/inbox` 页面只是 GitHub notifications 的待办视图。
 - 通知列表一次最多 50 条（`per_page=50`），未实现分页/`Link` 头续页与“Load more”。
 - `GET /issues?filter=assigned` 不含被指派但非本人的团队指派（GitHub 行为）；未实现 `mentions:@me` 视图（search API 额度有限）与仓库级 `mywork` 视图。
 - 通知线程详情（`GET /notifications/threads/{id}`）与订阅管理、单个通知静音/退订未实现；回复仅支持 issue/PR 评论，不支持 review comment 线程定向回复或 discussion 回复。

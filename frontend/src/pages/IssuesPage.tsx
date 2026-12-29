@@ -40,7 +40,7 @@ export default function IssuesPage() {
   return (
     <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-2 px-3 py-1">
-        <h1 className="min-w-0 flex-1 truncate text-body-ui font-medium text-default">Issues</h1>
+        <span className="min-w-0 flex-1 truncate text-body-ui font-medium">Issues</span>
         <div className="flex shrink-0 items-center justify-end gap-1">
           <Button size="small" className="shrink-0" onClick={() => setDialogOpen(true)}>
             New issue

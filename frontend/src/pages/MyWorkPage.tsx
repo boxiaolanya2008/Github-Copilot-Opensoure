@@ -61,9 +61,10 @@ export default function MyWorkPage() {
   const loading = status === 'loading' && items.length === 0;
 
   return (
-    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+    <div className="relative flex h-full min-h-0 min-w-0 flex-1 overflow-hidden" data-testid="my-work-inbox-view">
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-testid="my-work-list-pane">
       <div className="flex shrink-0 items-center gap-2 px-3 py-1">
-        <h1 className="min-w-0 flex-1 truncate text-body-ui font-medium text-default">My work</h1>
+        <span className="min-w-0 flex-1 truncate text-body-ui font-medium">My work</span>
         {status === 'ready' && signedIn ? (
           <span className="hidden shrink-0 items-center gap-2 text-caption text-muted @2xl:flex">
             <span>{counts.total} items</span>
@@ -141,17 +142,14 @@ export default function MyWorkPage() {
           {filteredItems.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-1 px-4 py-10 text-center">
               <p className="text-body-ui font-medium text-default">Nothing here</p>
-              <p className="text-body-small text-muted">
-                {items.length === 0
-                  ? 'No assigned issues, review requests, or open pull requests.'
-                  : 'No items match this filter.'}
-              </p>
+              <p className="text-body-small text-muted">{`No items match "${activeView?.name ?? 'All'}".`}</p>
             </div>
           ) : (
             <MyWorkList items={filteredItems} grouped={grouped} onMarkRead={(item) => void handleMarkRead(item)} markingItemId={busyItemId} />
           )}
         </>
       )}
+      </div>
     </div>
   );
 }

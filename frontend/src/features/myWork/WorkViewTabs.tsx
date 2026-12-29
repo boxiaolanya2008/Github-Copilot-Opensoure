@@ -83,6 +83,7 @@ export function WorkViewTabs({ views, activeViewId, onSelect, activeQuery = '', 
           type="button"
           aria-label="New view"
           title="New view"
+          data-new-view=""
           className="inline-flex size-7 shrink-0 items-center justify-center rounded-small text-muted hover:bg-control-transparent-hover hover:text-default"
           onClick={() => setCreating(true)}
         >

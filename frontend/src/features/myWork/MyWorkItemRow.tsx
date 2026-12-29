@@ -66,7 +66,7 @@ export function MyWorkItemRow({ item, onMarkRead, markingRead }: MyWorkItemRowPr
     <div
       data-inbox-item-row=""
       data-inbox-item-kind={item.kind}
-      data-inbox-item-key={item.id}
+      data-inbox-item-key={item.number !== null ? `${item.repoFullName}#${item.number}` : item.id}
       data-github-read-tracking={item.unread ? undefined : 'true'}
       className="_listRow_cnftv_1 group/row relative flex items-start gap-3 rounded-[inherit] px-3 py-2.5 hover:bg-control-transparent-hover"
     >

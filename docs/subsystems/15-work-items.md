@@ -20,8 +20,9 @@
 | `frontend/src/features/workItems/IssueLabelChip.tsx` + `labelColors.ts` | 原版 20 色标签调色板最近色映射，`bg-label-{color}-rest text-label-{color}-rest` chip |
 | `frontend/src/features/workItems/format.ts` | 相对时间、状态文案 `Open`/`Closed`、aria 模板、错误文本 `errorText`、错误码提取 `errorCodeOf`、未登录判定 `isSignInRequired` |
 | `frontend/src/features/myWork/**` | My work 视图标签与 Inbox 状态封装（后端命令由 feat-06 提供） |
-| `frontend/src/pages/IssuesPage.tsx` | `/issues`（含 `/:owner/:repo/issues` 嵌套路由）：标题 `Issues`、`New issue`、视图标签（Open issues / Assigned to me / Closed issues）、搜索 `Search issues…`、列表（嵌套路由时带 `repos` 过滤）、新建成功后跳转详情 |
-| `frontend/src/pages/IssueDetailPage.tsx` | `/issues/:number?repo=owner/repo` 或 `/:owner/:repo/issues/:number`：优先读取嵌套路由 `owner/repo`，否则读 query `repo`，调用 `IssueDetailView` |
+| `frontend/src/pages/IssuesPage.tsx` | `/issues`（含 `/:owner/:repo/issues` 嵌套路由）：标题 `Issues`（原版 `span` + `min-w-0 flex-1 truncate text-body-ui font-medium`）、`New issue`、视图标签（Open issues / Assigned to me / Closed issues）、搜索 `Search issues…`、列表（嵌套路由时带 `repos` 过滤）、新建成功后跳转详情 |
+| `frontend/src/pages/IssueDetailPage.tsx` | `/issues/:number?repo=owner/repo` 或 `/:owner/:repo/issues/:number`：优先读取嵌套路由 `owner/repo`，否则读 query `repo`，用 `MyWorkDetailPane itemType="issue"`（`data-testid="my-work-detail-pane"`、`aria-label="Issue details"`）包裹 `IssueDetailView` |
+| `frontend/src/features/myWork/MyWorkDetailPane.tsx` | 原版详情窗格区域标签（`Issue details` / `Pull request details` / `Security alert details` / `Item details`），与 `MyWorkDetailPane-D4ieOzy5.js` 一致 |
 | `frontend/src/pages/MyWorkPage.tsx` / `InboxPage.tsx` | 由 feat-06 负责真实化，仍在 `/mywork/*`、`/inbox/*` |
 
 ## 2. 后端命令契约（真实 GitHub REST，经 `getGithubClient`）
@@ -81,6 +82,7 @@ npx tsc --noEmit -p frontend
 
 ## 7. 已知差距
 
+- 原版 bundle 的 issue 命令面还包括 `list_inbox_prs`、`list_inbox_issues`、`update_issue_comment`、`minimize_issue_comment`/`unminimize_issue_comment`、`set_issue_type`、`set_issue_milestone`、`set_issue_dependency`、`add_sub_issue`/`remove_sub_issue`/`reprioritize_sub_issue`、`set_close_issue_references`、`sub_issues_list`、`repo_issue_types`；本还原只实现 `list_inbox_issues`（含别名）及上表命令，`list_issues` 为重建侧别名。`list_repo_labels`、`update_issue`、`issues_*` 为重建侧扩展，不在原版 bundle 中。
 - `list_issues` 单次只取一页（搜索 50 条 / 仓库 100 条），返回 `hasMore`，前端暂未做“加载更多”翻页。
 - GitHub Search API 限流较严（30 req/min）；限流时返回 `github_rate_limited` 错误文案，前端显示在错误态，无自动降级。
 - 详情页正文与评论按纯文本 `whitespace-pre-wrap` 显示，未接入 Markdown 渲染。

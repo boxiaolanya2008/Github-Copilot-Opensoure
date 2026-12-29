@@ -51,7 +51,7 @@ export function IssueListView({ query, repos, viewName, selectedKeys, onSelectio
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-1 px-4 py-10 text-center">
         <p className="text-body-ui font-medium text-default">Nothing here</p>
-        <p className="text-body-small text-muted">{viewName ? `No items match "${viewName}".` : 'Items matching this filter will appear here.'}</p>
+        <p className="text-body-small text-muted">{viewName ? `No items match "${viewName}".` : 'No items loaded yet'}</p>
       </div>
     );
   }
