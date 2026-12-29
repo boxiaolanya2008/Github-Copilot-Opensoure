@@ -7,9 +7,9 @@ import { WordEditor } from './WordEditor';
 import type { OfficeArtifact, OfficeCanvasHostProps, OfficeKind } from './types';
 
 export const OFFICE_KIND_META: Record<OfficeKind, { label: string; extension: string; icon: string }> = {
-  word: { label: 'Word', extension: 'DOCX', icon: '/assets/word.svg' },
-  excel: { label: 'Excel', extension: 'XLSX', icon: '/assets/excel.svg' },
-  powerpoint: { label: 'PowerPoint', extension: 'PPTX', icon: '/assets/powerpoint.svg' },
+  word: { label: 'Word', extension: 'DOCX', icon: '/canvas-icons/word.svg' },
+  excel: { label: 'Excel', extension: 'XLSX', icon: '/canvas-icons/excel.svg' },
+  powerpoint: { label: 'PowerPoint', extension: 'PPTX', icon: '/canvas-icons/powerpoint.svg' },
 };
 
 function workingCopyNote(scope: OfficeArtifact['scope'], absolutePath: string | undefined): string | null {
