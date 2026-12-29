@@ -1,5 +1,6 @@
 import type { PullRequestCheck } from '@shared/domain/pullRequests';
 import { checksPillView, summarizePullRequestChecks } from '@shared/domain/pullRequests';
+import { Skeleton } from '@/components/ui';
 import { CheckCircleIcon, DotCircleIcon, XCircleIcon } from './icons';
 
 interface ChecksPillProps {
@@ -16,7 +17,7 @@ const TONE_CLASS: Record<string, string> = {
 
 export function ChecksPill({ checks, loading = false }: ChecksPillProps) {
   if (loading) {
-    return <span aria-hidden="true" className="inline-block h-5 w-10 animate-pulse rounded-small bg-muted align-middle" />;
+    return <Skeleton width={40} height={20} className="align-middle" />;
   }
   const view = checksPillView(summarizePullRequestChecks(checks));
   if (view.tone === 'muted') {

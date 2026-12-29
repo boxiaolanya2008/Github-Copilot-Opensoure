@@ -34,8 +34,11 @@ export function PullRequestFiles({ pullRequest, loading = false }: PullRequestFi
   }
   if (pullRequest.files.length === 0) {
     return (
-      <div className="flex h-full items-center justify-center px-6 py-8 text-caption text-muted">
-        No file changes are available for this pull request.
+      <div className="flex h-full items-center justify-center px-6 py-8">
+        <div className="flex flex-col items-center justify-center gap-1 rounded-large border border-muted px-6 py-8 text-center">
+          <p className="text-body-small font-medium text-default">No files changed</p>
+          <p className="text-caption text-muted">This pull request has no file changes.</p>
+        </div>
       </div>
     );
   }
