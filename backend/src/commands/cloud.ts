@@ -4,6 +4,7 @@ import {
   CloudClientError,
   buildAuthUrl,
   clearCloudSession,
+  createSingleInstanceDeepLinkHandler,
   exchangeTicket,
   fetchMe,
   getCloudStatus,
@@ -11,8 +12,10 @@ import {
   readCloudSession,
   resolveDbCloudBaseUrl,
   saveCloudSession,
+  type CloudDeepLinkRejectReason,
   type CloudFetch,
   type OpenBrowserResult,
+  type SingleInstanceDeepLinkHandler,
 } from '../cloud';
 import {
   CLOUD_COMMANDS,
@@ -33,6 +36,8 @@ export interface CloudCommandDeps {
   fetchImpl?: CloudFetch;
   openBrowser?: (url: string) => Promise<OpenBrowserResult>;
   now?: () => number;
+  argv?: readonly string[];
+  onDeepLinkHandler?: (handler: SingleInstanceDeepLinkHandler) => void;
 }
 
 interface PendingCloudAuth {
@@ -71,8 +76,8 @@ export function registerCommands(registry: CommandRegistry, deps: CloudCommandDe
 
   const handleAuthStart = async (): Promise<CloudAuthStartResult> => {
     const baseUrl = resolveDbCloudBaseUrl(db);
-    const authUrl = buildAuthUrl({ baseUrl });
     const state = randomUUID();
+    const authUrl = buildAuthUrl(baseUrl, state);
     pendingAuth = { state, authUrl, createdAt: now() };
     let opened = false;
     try {
@@ -91,10 +96,25 @@ export function registerCommands(registry: CommandRegistry, deps: CloudCommandDe
       broadcast({ type: CLOUD_EVENTS.authFailed, error: message, error_code: CLOUD_ERROR_CODES.ticketInvalid });
       throw commandError(message, CLOUD_ERROR_CODES.ticketInvalid);
     }
+    const rawState = typeof params.state === 'string' ? params.state.trim() : '';
+    if (pendingAuth) {
+      if (rawState !== pendingAuth.state) {
+        const message = 'The cloud sign-in state did not match the pending request. Start sign-in again.';
+        broadcast({ type: CLOUD_EVENTS.authFailed, error: message, error_code: CLOUD_ERROR_CODES.stateMismatch });
+        throw commandError(message, CLOUD_ERROR_CODES.stateMismatch);
+      }
+      pendingAuth = null;
+    }
     const baseUrl = resolveDbCloudBaseUrl(db);
     try {
       const exchanged = await exchangeTicket(ticket, { baseUrl, fetchImpl });
-      const user: CloudUser = await fetchMe(exchanged.token, { baseUrl: exchanged.baseUrl || baseUrl, fetchImpl });
+      let user: CloudUser | null = exchanged.user ?? null;
+      try {
+        user = await fetchMe(exchanged.token, { baseUrl: exchanged.baseUrl || baseUrl, fetchImpl });
+      } catch (caught) {
+        if (!user) throw caught;
+      }
+      if (!user) throw new CloudClientError('Cloud sign-in did not return a user.', CLOUD_ERROR_CODES.invalidResponse);
       saveCloudSession(db, {
         token: exchanged.token,
         account: user,
@@ -102,7 +122,6 @@ export function registerCommands(registry: CommandRegistry, deps: CloudCommandDe
         baseUrl: exchanged.baseUrl || baseUrl,
         updatedAt: new Date(now()).toISOString(),
       });
-      pendingAuth = null;
       broadcast({ type: CLOUD_EVENTS.authSucceeded, authenticated: true, account: user, user });
       return { authenticated: true, account: user, user };
     } catch (caught) {
@@ -112,6 +131,25 @@ export function registerCommands(registry: CommandRegistry, deps: CloudCommandDe
       throw commandError(message, code);
     }
   };
+
+  const rejectDeepLink = (reason: CloudDeepLinkRejectReason, _raw: string) => {
+    if (reason === 'invalid_url') return;
+    const error =
+      reason === 'state_mismatch'
+        ? 'The cloud sign-in link state did not match the pending request.'
+        : 'The cloud sign-in link did not include a ticket.';
+    const code = reason === 'state_mismatch' ? CLOUD_ERROR_CODES.stateMismatch : CLOUD_ERROR_CODES.ticketInvalid;
+    broadcast({ type: CLOUD_EVENTS.authFailed, error, error_code: code });
+  };
+
+  const deepLinkHandler = createSingleInstanceDeepLinkHandler({
+    argv: [...(deps.argv ?? process.argv)],
+    getPendingState: () => pendingAuth?.state ?? null,
+    callback: async (payload) => {
+      await handleAuthComplete({ ticket: payload.ticket, state: payload.state ?? undefined });
+    },
+    onRejected: rejectDeepLink,
+  });
 
   const handleStatus = (): CloudStatus => getCloudStatus(db, { now: now() });
 
@@ -161,4 +199,7 @@ export function registerCommands(registry: CommandRegistry, deps: CloudCommandDe
   registerIfAbsent(CLOUD_COMMANDS.status, handleStatus);
   registerIfAbsent(CLOUD_COMMANDS.me, handleMe);
   registerIfAbsent(CLOUD_COMMANDS.logout, handleLogout);
+
+  deps.onDeepLinkHandler?.(deepLinkHandler);
+  deepLinkHandler.handleInitialArgv();
 }
