@@ -22,7 +22,7 @@
 | `views/DevelopersSettingsView.tsx` | Debug tools：14 个调试开关（`developers.debug.*` 持久化，含 Azure DevOps integration）、`telemetry.enabled` 遥测开关（默认关闭）、Copilot quota / Previews 标题 |
 | `views/OtherSettingsViews.tsx` | Computer Use；Model providers（直接渲染 `features/modelProviders` 导出的 `ModelProvidersSettings`，含 Providers/Models 两个分区）；Cloud Projects；Voice dictation；Accounts（嵌入 `features/auth` 的 `AccountSettingsSection`，未加载时调用 `list_accounts`） |
 | `views/AdditionalSettingsViews.tsx` | Companion devices（Stream Deck pairing，调用 `stream_deck_pairing` 的 status/reveal/reset，不可用时如实显示 `Pairing status unavailable.`）；Managed settings（`managed-settings-account` + `managed-policies-*` 只读分区）；ExP & settings（`exp-flags-inspector`，基于 `featureFlagStore` 的真实 flags 与临时覆盖）；Environments（`environments-*` 分区）；Agency（`agency-settings`）；MCP servers / Plugins / Skills（直接渲染 `features/extensions` 的 `ExtensionsView`） |
-| `views/GitHubSettingsView.tsx` | GitHub：OAuth client ID（`github.oauthClientId`）与 PAT 登录（`account_sign_in({ host, token })`，成功后刷新账户列表；token 只提交给后端不写入设置）；`oauth-custom-override` 自定义 GitHub OAuth App 表单默认展开、无折叠开关（普通 `h3` 标题 + 说明文字 + 边框卡片内表单），保留保存/清除 override 与状态提示 |
+| `views/GitHubSettingsView.tsx` | GitHub：OAuth client ID（`github.oauthClientId`）与 PAT 登录（`account_sign_in({ host, token })`，成功后刷新账户列表；token 只提交给后端不写入设置）；`oauth-custom-override` 自定义 GitHub OAuth App 表单默认展开、无折叠开关（普通 `h3` 标题 + 说明文字 + 边框卡片内表单），保留保存/清除 override 与状态提示；间距链为 section 说明 → `mt-5`(20px) → 状态卡 → `gap-3`(12px) → 自定义标题/说明 → `mt-3`(12px) → 表单卡片 |
 
 ## 约定
 
