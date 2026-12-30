@@ -81,15 +81,15 @@
 | S61 | redo-61 | 会话中切换模式（Autopilot / Interactive 等） | complete | [research/61-mode.md](research/61-mode.md) | [subsystems/61-mode.md](subsystems/61-mode.md) |
 | S62 | redo-62 | 上下文用量底栏与弹层 | complete | [research/62-context-ui.md](research/62-context-ui.md)<br>[research/62-context.md](research/62-context.md) | [subsystems/62-context-ui.md](subsystems/62-context-ui.md)<br>[subsystems/62-context.md](subsystems/62-context.md) |
 | S63 | redo-63 | 第六轮全量审计报告 | complete | [research/63-full-audit.md](research/63-full-audit.md) | [subsystems/63-full-audit.md](subsystems/63-full-audit.md) |
-| S64 | redo-64 | 第六轮视觉 QA | missing | — | — |
+| S64 | redo-64 | 第六轮视觉 QA | complete | [research/64-visual-qa-round6.md](research/64-visual-qa-round6.md) | [subsystems/64-visual-qa-round6.md](subsystems/64-visual-qa-round6.md) |
 | S65 | redo-65 | 第六轮 Composer 控件与指定工作区新建会话（多文件按编号归入） | complete | [research/65-composer-footer.md](research/65-composer-footer.md)<br>[research/65-workspace-picker.md](research/65-workspace-picker.md) | [subsystems/65-composer-footer.md](subsystems/65-composer-footer.md)<br>[subsystems/65-workspace-picker.md](subsystems/65-workspace-picker.md) |
-| S66 | redo-66 | 登录持久化（cookie / Electron partition / SQLite 恢复） | missing | — | — |
-| S67 | redo-67 | 账户菜单向上展开 | missing | — | — |
-| S68 | redo-68 | 移除 Projects 分区与思考过程显示修复 | missing | — | — |
-| S69 | redo-69 | 移除工具下方重复结果行 | missing | — | — |
-| S70 | redo-70 | Composer 底栏可点击控件（工作区 / 模型 / 模式 / 上下文）与指定工作区新建会话 | missing | — | — |
-| S71 | redo-71 | 原版系统提示词提取与接入 | missing | — | — |
-| S72 | redo-72 | 默认桌面端启动（网页版仅 --web） | missing | — | — |
-| S73 | redo-73 | worktree 清理脚本 | missing | — | — |
+| S66 | redo-66 | 登录持久化（cookie / Electron partition / SQLite 恢复） | complete | [research/66-login-persist.md](research/66-login-persist.md) | [subsystems/66-login-persist.md](subsystems/66-login-persist.md) |
+| S67 | redo-67 | 账户菜单向上展开 | complete | [research/67-account-menu.md](research/67-account-menu.md) | [subsystems/67-account-menu.md](subsystems/67-account-menu.md) |
+| S68 | redo-68 | 移除 Projects 分区与思考过程显示修复 | complete | [research/68-remove-projects.md](research/68-remove-projects.md)<br>[research/68-thinking.md](research/68-thinking.md) | [subsystems/68-remove-projects.md](subsystems/68-remove-projects.md)<br>[subsystems/68-thinking.md](subsystems/68-thinking.md) |
+| S69 | redo-69 | 移除工具下方重复结果行 | complete | [research/69-tool-results.md](research/69-tool-results.md) | [subsystems/69-tool-results.md](subsystems/69-tool-results.md) |
+| S70 | redo-70 | Composer 底栏可点击控件（工作区 / 模型 / 模式 / 上下文）与指定工作区新建会话 | complete | [research/70-composer-controls.md](research/70-composer-controls.md) | [subsystems/70-composer-controls.md](subsystems/70-composer-controls.md) |
+| S71 | redo-71 | 原版系统提示词提取与接入 | complete | [research/71-system-prompt.md](research/71-system-prompt.md) | [subsystems/71-system-prompt.md](subsystems/71-system-prompt.md) |
+| S72 | redo-72 | 默认桌面端启动（网页版仅 --web） | complete | [research/72-desktop-default.md](research/72-desktop-default.md) | [subsystems/72-desktop-default.md](subsystems/72-desktop-default.md) |
+| S73 | redo-73 | worktree 清理脚本 | complete | [research/73-worktree-cleanup.md](research/73-worktree-cleanup.md) | [subsystems/73-worktree-cleanup.md](subsystems/73-worktree-cleanup.md) |
 
-汇总（生成日期 2026-12-30）：complete 62 / partial 1 / missing 9。
+汇总（生成日期 2026-12-30）：complete 71 / partial 1 / missing 0。

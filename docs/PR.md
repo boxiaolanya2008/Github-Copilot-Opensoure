@@ -152,3 +152,33 @@
 | #231 | docs: R4-33 record round-4 issues, PRs and regenerate index | feat/r4-fix-docs | merged | 2026-12-30 | — | 第五轮合并。 |
 | #282 | chore: R6-19 register round-6 domains and update changelog/conventions | feat/r6-19-conventions | open | 2026-12-30 | — | Closes #281；audit-coverage 登记 S59–S65 并重生成 COVERAGE/INDEX，CHANGELOG 3.6.0，README/README-ZH 第六轮说明，package.json 3.6.0；`node tools/audit-coverage.mjs --write --write-index` 通过。 |
 | #336 | chore: R7-10 register round-7 domains, i18n and docs conventions | feat/r7-10-conventions | open | 2026-12-30 | — | Closes #335；audit-coverage 登记 S66–S73 并重生成 COVERAGE/INDEX；CHANGELOG 3.7.0；README/README-ZH 第七轮说明；i18n 新增 28 条（21 条 bundle 逐字 + 7 条注明）；docs/research/27-i18n.md §14；tests/r7-conventions.test.ts 通过。 |
+| #346 | feat: R7-07 extract original system prompt and use it in agent requests | feat/r7-07-system-prompt | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #344 | fix: R7-04 display thinking/reasoning blocks from streamed events | feat/r7-04-thinking | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #342 | fix: R7-01 persist GitHub login session across restarts | feat/r7-01-login-persist | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #340 | feat: R7-08 default every launch to Electron desktop app | feat/r7-08-desktop-default | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #338 | fix: R7-05 stop rendering duplicate tool result rows below tools | feat/r7-05-tool-results | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #334 | fix: R7-02 open account menu upward from sidebar footer | feat/r7-02-account-menu | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #332 | feat: R7-06 composer footer clickable controls and workspace preselect | feat/r7-06-composer-controls | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #330 | feat: R7-03 remove Projects section and project entries from sidebar | feat/r7-03-remove-projects | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #328 | docs: R6-18 round-6 visual QA (clean cards, workspace grouping, composer, mode, context, SSE) | feat/r6-18-visual-qa | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #326 | chore: R7-09 safe worktree cleanup script | feat/r7-09-worktree-cleanup | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #322 | test: R6-21 align CSS and SSE tests with merged implementation | feat/r6-fix-tests | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #320 | feat: R6-13 restore composer footer with model, mode and context | feat/r6-13-composer-footer | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #318 | fix: R6-14 align chat layout density and width with original bundle | feat/r6-14-chat-layout | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #316 | feat: R6-07 follow-up consume R6-08 workspace fields in sidebar tree | feat/r6-07-sidebar-workspaces-r608 | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #314 | feat: R6-16 add round-6 workspace, sidebar, mode, context and SSE strings | feat/r6-16-i18n | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #312 | feat: R6-20 restore workspace picker dialog per original bundle | feat/r6-20-workspace-picker | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #311 | docs: R6-15 full audit of original JS/CSS/HTML against rebuilt UI | feat/r6-15-full-audit | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #308 | feat: R6-09 workspace switcher and new-session-in-workspace in composer | feat/r6-09-new-session-workspace | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #307 | feat: R6-12 add composer context usage indicator and popover | feat/r6-12-context-ui | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #304 | fix: R6-03 clean bash/search/web/mcp tool cards per original bundle | feat/r6-03-bash-search-clean | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #302 | fix: R6-04 clean diff/plan/approval/question cards per original bundle | feat/r6-04-misc-cards-clean | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #300 | feat: R6-06 add SSE client and merge events with WS transport | feat/r6-06-sse-frontend | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #298 | fix: R6-02 strip raw arguments and show only original tool output | feat/r6-02-generic-clean | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #296 | feat: R6-07 group sidebar sessions by workspace per original bundle | feat/r6-07-sidebar-workspaces | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #294 | feat: R6-05 add SSE event stream endpoint bridging server events | feat/r6-05-sse-backend | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #292 | feat: R6-08 add workspace-grouped session data and create-in-workspace RPC | feat/r6-08-sidebar-data | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #291 | feat: R6-11 add context window usage computation and commands | feat/r6-11-context-usage | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #290 | fix: R6-01 render file write/edit cards as clean diffs per original bundle | feat/r6-01-write-diff | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #286 | test: R6-17 round-6 workspace, mode, context, SSE and tool card tests | feat/r6-17-tests | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #284 | feat: R6-10 add composer mode switch control per original bundle | feat/r6-10-mode-switch | merged | 2026-12-30 | — | 第六/七轮合并。 |
