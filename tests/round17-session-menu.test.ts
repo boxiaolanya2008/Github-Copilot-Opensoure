@@ -35,8 +35,8 @@ describe('R17-02 session context menu (figure 45)', () => {
       'key="read-state"',
       'key="reveal"',
       'key="share-gist"',
-      "renderSubmenu('copy', 'Copy', copyItems)",
-      "renderSubmenu('open-in', 'Open in…', openInItems)",
+      "renderSubmenu('copy', 'Copy', copyItems, CopyIcon)",
+      "renderSubmenu('open-in', 'Open in…', openInItems, OpenInIcon)",
       'key="create-nested"',
       'key="archive"',
       'key="delete"',
@@ -81,8 +81,8 @@ describe('R17-02 session context menu (figure 45)', () => {
   });
 
   it('offers Copy and Open in… submenus with real actions', () => {
-    expect(source).toContain("renderSubmenu('copy', 'Copy', copyItems)");
-    expect(source).toContain("renderSubmenu('open-in', 'Open in…', openInItems)");
+    expect(source).toContain("renderSubmenu('copy', 'Copy', copyItems, CopyIcon)");
+    expect(source).toContain("renderSubmenu('open-in', 'Open in…', openInItems, OpenInIcon)");
     for (const label of ['Copy session ID', 'Copy title', 'Copy link', 'Copy pull request URL', 'Copy working directory']) {
       expect(source).toContain(label);
     }
