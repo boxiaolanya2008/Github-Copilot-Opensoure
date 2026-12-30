@@ -242,6 +242,9 @@ export function SessionWorkspaceTree({
       kind,
       workspaceId: firstWorkspaceId,
       workspaceIds: Array.from(workspaceIds),
+      workspaces: Array.from(workspaceIds)
+        .map((id) => workspacesById[id])
+        .filter((entry): entry is NonNullable<typeof entry> => Boolean(entry)),
       repositoryId: repositoryId ?? null,
       repositoryFullName,
       path: workspace?.path ?? workspace?.displayPath ?? sessionPath,

@@ -54,8 +54,9 @@ describe('R18-01 workspace context menu items and icons', () => {
       expect(item.slice(0, item.indexOf('</button>'))).toMatch(/<MenuIcon[^>]*>\s*<[A-Za-z]/);
     }
     expect(menuItems.filter((item) => item.includes('<MenuIcon')).length).toBeGreaterThanOrEqual(12);
-    expect(menu).toContain('size={16}');
-    expect(menu).toContain('size={14}');
+    expect(menu).toContain('width={16}');
+    expect(menu).toContain('height={16}');
+    expect(menu).toContain('width={14}');
   });
 
   it('provides real actions for every item', () => {
@@ -120,8 +121,8 @@ describe('R18-01 workspace context menu items and icons', () => {
   it('keeps native reveal/open bridge non-throwing without the desktop bridge', () => {
     const native = readSource(NATIVE_PATH);
     expect(native).toContain('copilotDesktop?: DesktopPathBridge');
-    expect(native).toContain('revealItem(path)');
-    expect(native).toContain('openPath(path)');
+    expect(native).toContain('copilotDesktop?.revealItem?.(path)');
+    expect(native).toContain('copilotDesktop?.openPath?.(path)');
     expect(native).toContain('export async function revealItemInFileManager(path: string): Promise<boolean>');
     expect(native).toContain('export async function openPathInDefaultApp(path: string): Promise<boolean>');
     expect(native).not.toContain('plugin:opener|reveal_item_in_dir');
