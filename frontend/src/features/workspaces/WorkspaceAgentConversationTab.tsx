@@ -54,7 +54,7 @@ export function WorkspaceAgentConversationTab({ workspace, activeView, onViewCha
             }`}
           >
             <WorkspaceIcon name="pr" size={14} />
-            PR #{pr.number}
+            {typeof pr.number === 'number' ? `PR #${pr.number}` : 'PR'}
           </button>
         ) : null}
       </div>
