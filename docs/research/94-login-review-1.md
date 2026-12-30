@@ -50,8 +50,9 @@ AccountDeviceCodeView 视觉）与 05（SignInPage 流程）实施。与 03 在 
 `duration-700`、`duration-1000`、`opacity-25`、`bg-fixed`、`bg-center`、`h-1/2`、`h-2/3`、`rounded`、`border-danger`
 （应为 `border-danger-muted` 或 `border-danger-emphasis`；当前失败横幅与 01 规范 §2.3/§3.4 的 `border-danger` 都是死类）、
 `divide-y`、`space-y-4`、`sm:text-center`、`justify-items-center`、`w-dvw`、`mask-image`、`blur-*`；
-01 规范 §2.4/§4.2 中的设备码字号类 `md:text-[30px]`、`text-[30px]`、`md:tracking-[0.16em]`、`tracking-[0.16em]`、`md:text-[24px]`
-也不存在（只有 `text-[20px]`、`text-[24px]`、`tracking-[0.12em]` 可用）。`md:px-6` 存在。
+01 规范旧稿 §2.4/§4.2 中的设备码字号类 `md:text-[30px]`、`text-[30px]`、`md:tracking-[0.16em]`、`tracking-[0.16em]`、`md:text-[24px]`
+也不存在（只有 `text-[20px]`、`text-[24px]`、`tracking-[0.12em]` 可用）；`md:px-6` 经复核同样不存在（`grep '\.md\\:px-6'` 无命中），
+页面横向内边距只用 `px-4`（或 `px-6`，二者均无断点前缀）。
 波浪的渐变/剪裁一律用 SVG `<defs>` 与内联 `style`，不依赖任意值 class。
 
 ## 3. 页面根与卡片（确认 440px）
@@ -145,7 +146,7 @@ AccountDeviceCodeView 视觉）与 05（SignInPage 流程）实施。与 03 在 
 
 | 态 | 头部 | 主体 | 底部 |
 | --- | --- | --- | --- |
-| idle（无账户） | Octocat 32 + h1 `Sign in to GitHub` + 品牌句 | 主 CTA `Sign in with GitHub`（`data-testid="sign-in-primary-device"`，`w-full`，size large，leadingVisual 可用现有 GitHub/设备图标 16px）+ 提示句 `Sign-in opens your default browser. Authorize the app there, then return here to continue.`（`text-body-small text-muted`）+ `<details data-testid="sign-in-more-options">`（`border-t border-muted pt-4`，summary `cursor-pointer select-none text-body-ui text-muted hover:text-default`，内层 `mt-4 flex flex-col gap-5`：浏览器 OAuth `GitHubBrowserLogin`、企业入口、`CloudBrowserLogin`） | 无 |
+| idle（无账户） | Octocat 32 + h1 `Sign in to GitHub` + 品牌句 | 主 CTA `Sign in with device code`（03/01 定稿文案，不带外链图标；`data-testid="sign-in-primary-device"`，`w-full`，size large）+ 提示句 `Sign-in opens your default browser. Authorize the app there, then return here to continue.`（`text-body-small text-muted`）+ `<details data-testid="sign-in-more-options">`（`border-t border-muted pt-4`，summary `cursor-pointer select-none text-body-ui text-muted hover:text-default`，内层 `mt-4 flex flex-col gap-5`：浏览器 OAuth `GitHubBrowserLogin`、企业入口、`CloudBrowserLogin`） | 无 |
 | idle（有默认账户） | 同上 | 主 CTA `Continue as @<login>`（`w-full`，`data-testid="sign-in-continue-as"`，可带 20px 头像 `size-5 rounded-full`）+ 次按钮 `Use a different account`（default，`w-full`，触发设备码）+ same details | 无 |
 | enterprise | 同上 | `EnterpriseAccountForm`，`onBack` 返回 idle；输入与按钮同宽 `w-full` | 返回按钮（default small） |
 | login | Octocat 32 + h1 `Sign in to GitHub`（失败态 `Authorization failed`） | `AccountDeviceCodeView`：三步视觉（`data-testid="device-code-step-1|2|3"`，`copying→1`、`copied/opening→2`、`opened/waiting→3`），代码卡片 `data-testid="device-code-card"`（`rounded-medium border border-muted bg-muted p-4 flex flex-col gap-3`，代码按钮见 §4），下方状态行 `text-body-small text-muted` gap-2，`Open browser` primary small + `Copy link` default small（`flex flex-wrap items-center gap-2`）；失败横幅见 §4 + `Try again`（primary small）/`Cancel`（default small） | `Cancel`（default small） |
@@ -188,7 +189,7 @@ details 与上方内容之间 `mt-5` 或外层 `gap-5` + details `border-t borde
    已在 §1/§4 更正。04 逐字复制该路径，不补 `z`。
 2. **01 规范 DOM 片段中的死类必须替换**（预编译 CSS 校验）：
    - `md:items-center` → 用 `items-center`（或 `sm:items-center`，存在）；
-   - `md:p-8` → `sm:p-8`；`md:py-12` → `py-8` 或 `py-12`；`md:px-6` 有效可保留；
+   - `md:p-8` → `sm:p-8`；`md:py-12` → `py-8` 或 `py-12`；`md:px-6` 不存在（初稿误判，复核 grep 无命中）→ 用 `px-4` 或 `px-6`；
    - `border-danger` → `border-danger-muted`（或 `border-danger-emphasis`）；`text-danger` 有效；
    - 设备码字号 `md:text-[30px]`/`text-[30px]`/`md:tracking-[0.16em]`/`tracking-[0.16em]`/`md:text-[24px]` 均不存在：
      定稿用 `font-mono text-[20px] tracking-[0.12em]`（bundle 原值，全部存在）；如需略大，只能 `text-[24px]` 单档，
@@ -211,3 +212,6 @@ details 与上方内容之间 `mt-5` 或外层 `gap-5` + details `border-t borde
 7. **`<main>` 与 `sign-in-page`**：01 让 `AuthBrandShell` 卡片用 `<main>`，`SignInPage` 保留 `data-testid="sign-in-page"` 外层；
    同意，整页只保留这一个 `<main>`。
 8. **01 §6.1 测试第 3 条**要求 class 含 `md:p-8`，按第 2 条改为 `sm:p-8`；01 §6.3 “代码 24–30px”改为 20px（或 24px 单档）。
+9. **01 修订 f61a406 后已无分歧**：01 已按本文定稿更新根/卡片/波浪 class、Octocat 路径、设备码 20px/0.12em 与卡片 `p-4`，
+   主 CTA 文案定稿 `Sign in with device code`（无外链图标）、可见 h1 `Sign in to GitHub`；并确认 `md:px-6` 亦不存在
+   （本文 §2/§9.2 已更正初稿误判）。
