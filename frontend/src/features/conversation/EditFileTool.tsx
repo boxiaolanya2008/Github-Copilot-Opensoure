@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRightIcon, CreateFileIcon, FileIcon, ToolIcon } from './icons';
 import type { ToolCardProps } from './types';
 import {
+  DIFF_ROW_HEIGHT,
   DiffLines,
   MAX_VISIBLE_DIFF_LINES,
   ToolMetaFooter,
@@ -243,7 +244,7 @@ export function EditFileTool({ message, className }: ToolCardProps) {
                 <div className="px-3 py-1.5 border-b border-muted">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0 flex-1 flex items-center">
-                      <span className="flex min-w-0 max-w-full items-center gap-1.5 text-muted">
+                      <span className="flex min-w-0 max-w-full items-center gap-1.5 text-muted text-body-ui leading-body-ui">
                         <span aria-hidden="true" className="inline-flex shrink-0">
                           <FileIcon size={12} />
                         </span>
@@ -266,7 +267,7 @@ export function EditFileTool({ message, className }: ToolCardProps) {
                       <div
                         ref={scrollRef}
                         className="isolate overflow-x-hidden overflow-y-auto"
-                        style={truncated ? { maxHeight: MAX_VISIBLE_DIFF_LINES * 20 } : undefined}
+                        style={truncated ? { maxHeight: MAX_VISIBLE_DIFF_LINES * DIFF_ROW_HEIGHT } : undefined}
                       >
                         <DiffLines rows={visibleLines} />
                       </div>

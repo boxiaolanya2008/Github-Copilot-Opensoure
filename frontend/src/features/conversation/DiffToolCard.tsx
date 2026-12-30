@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import type { DiffRow } from '@shared/domain/git';
 import { buildHunks, computeLineDiff, parseUnifiedDiff } from '@shared/domain/git';
 import { DiffHunkView, DiffStat } from '../diff';
@@ -49,6 +49,11 @@ interface ApplyPatchChange {
 
 const TRIGGER_CLASS =
   'flex w-full cursor-pointer items-center gap-2 text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
+const DIFF_BLOCK_STYLE = {
+  '--diff-gutter-old': '36px',
+  '--diff-gutter-new': '36px',
+  '--diff-gutter-sign': '20px',
+} as CSSProperties;
 
 export const DIFF_TOO_LARGE_MESSAGE = 'Diff too large; showing new content only';
 const MAX_DIFF_CHARS = 1_000_000;
@@ -627,6 +632,7 @@ export function DiffHunkBlocks({
       data-testid="diff-tool-surface"
       data-selectable="true"
       data-wrap="on"
+      style={DIFF_BLOCK_STYLE}
     >
       {hunks.map((hunk, hunkIndex) => {
         const headerRowIndex = rowIndex;
@@ -665,7 +671,7 @@ function SingleFileDiff({ file }: { file: DiffFileModel }) {
     <div data-testid="diff-tool-file" data-file-path={file.path} data-status={file.status}>
       <div
         data-testid="diff-tool-file-header"
-        className="flex items-center gap-2 border-b border-muted bg-muted px-3 py-1.5 text-body-small text-muted"
+        className="flex items-center gap-2 border-b border-muted bg-muted px-3 py-1.5 text-body-ui leading-body-ui text-muted"
       >
         <FileIcon size={12} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate font-mono" title={displayPath(file)}>
