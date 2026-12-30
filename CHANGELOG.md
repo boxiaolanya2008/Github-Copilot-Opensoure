@@ -2,6 +2,34 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.9.0] - 2026-12-30 — 第九轮收敛：登录/设备码重做、模型目录与状态栏、对话/输入栏保真、PR 页签与标题栏双击
+
+### Added
+- **登录与设备码重做（S94 / A 域）**：`/sign-in` 与设备码视图按原版 GitHub 品牌重做（Octocat、渐变波浪、三步设备码），默认登录改为设备码流程（不依赖 `redirect_uri`），浏览器 OAuth 降级为 Other sign-in options 次要路径；模型提供商 Refresh catalog 改为可勾选模型对话框；设置侧栏图标间距统一；会话状态栏支持上下文用量弹层与模型切换。
+- **对话区滚动与行保真（S95 / `r9b-conversation-composer`）**：
+  - 新增 `useConversationScroll`，修复滚轮滚动时消息列表跳回顶部，只在用户位于底部时自动跟随；新增悬浮滚动到底圆按钮。
+  - 每条助手消息只保留一个复制按钮与一个时间戳，修正单换行/连续空行；思考行完成态显示 `Thought for Ns`，图标默认尺寸 ≥14px。
+  - 新增 `DirectoryTree`（目录树渲染 `list_dir` 等文件列表），Create 卡片头显示 `Create <basename>` + `+N` 统计（`DiffStat`）。
+  - 工具卡片与工具分组展开/收起补 `grid-template-rows` 0fr↔1fr 动画与 chevron 过渡，保留折叠状态持久化与运行组自动展开。
+- **输入栏还原与 Library 文件选择（S95）**：新增 `LibraryMenu`、`useMentionItems`、`fileTypeIcons`（按语言/文件类型的 16px 图标）；修复 `@` 触发并可选文件/文件夹插入；补齐 Background / Artifacts 胶囊、`@` 与 `+` 按钮、麦克风、黑色圆形发送按钮、`Steer this session…` 占位（仅空值时显示）与底栏模型 · 模式状态。
+- **会话列表与工作区面板（S95）**：`features/chats` 会话列表与工作区会话树/文件面板滚动与展示核对，保持滚轮位置、去除重复操作控件。
+- **PR 页签与桌面标题栏（S96 / C 域）**：修复 Pull requests 列表页 Open / Closed / Merged / All 页签与搜索框/顶部按钮重叠；桌面端标题栏双击最大化/还原。
+- **i18n 与测试**：`catalog.ts` / `en.ts` / `zh-CN.ts` 登记第九轮 A/B 域新增文案；新增 `tests/r9a-*.test.ts`、`tests/r9b-*.test.ts`、`tests/r9c-*.test.ts` 等目标测试。
+
+### Fixed
+- 滚轮上滚后被消息更新/尺寸变化重置回顶部；助手消息重复复制按钮与多余空行；工具/思考图标过小；目录列表为扁平文本而非目录树。
+- 工具卡片/分组展开收起无过渡动画；输入栏 `@` 无法选择工作区文件、占位与 steered 文本重叠、发送按钮样式与原版不一致。
+- Pull requests 列表页页签与搜索框重叠；桌面端双击标题栏不能最大化/还原。
+
+### Changed
+- `frontend/src/features/{conversation,composer,chats,workspaces,diff}/README.md`：登记第九轮新增文件/组件（`useConversationScroll`、`DirectoryTree`、`LibraryMenu`、`fileTypeIcons`、`useMentionItems` 等）。
+- `tools/audit-coverage.mjs` 的 `DOMAINS` 增加 S94/S95/S96（由 R9-A-11 登记）；重生成 `docs/INDEX.md` 与 `docs/COVERAGE.md` 使 S95 `r9b-conversation-composer` 登记为 `complete`。
+- 新增 `docs/research/95-r9b-conversation-composer.md`、`docs/subsystems/95-r9b-conversation-composer.md` 与 `tests/r9b-conventions.test.ts`。
+- `package.json` 版本升至 3.9.0（由轮次收尾任务同步）；`docs/ISSUES.md` / `docs/PR.md` 追加第九轮记录。
+
+### Notes
+- 本轮各任务的 Issue / PR 编号由协调者合并后统一登记至 `docs/ISSUES.md` 与 `docs/PR.md`；S94/S95/S96 的 research/subsystem 文档随对应分支合并后，重跑 `node tools/audit-coverage.mjs --write-index` 即转为 `complete`。
+
 ## [3.8.0] - 2026-12-30 — 第八轮收敛：流式工具参数与实时 diff、SSE 平滑输出、工具卡片分组与语法高亮
 
 ### Added
