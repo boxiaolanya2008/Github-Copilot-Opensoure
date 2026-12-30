@@ -457,6 +457,7 @@ export default function ChatDetailPage() {
                     sessionId={sessionId}
                     sessionTitle={session?.title}
                     mode={mode}
+                    onModeChange={setMode}
                     selectedModelId={selectedModelId}
                     reasoningEffort={reasoningEffort}
                     contextWindow={contextWindow}
