@@ -1,0 +1,1950 @@
+{
+  "baseUrl": "http://localhost:5458",
+  "backendPort": 7926,
+  "startedAt": "2026-12-30T11:43:06.633Z",
+  "checks": {
+    "groups": {
+      "loaded": true,
+      "collapsed": {
+        "url": "/chats/sess_r8_groups",
+        "bodyText": "Audit the repository, inspect the config, run the tests and create the landing page. 3:11 Thought for 1s List dir: workspace root and 4 other tool calls +12 Tests pass and index.html is ready. 3:11 Edit app.ts and 2 other tool calls +3 -2 All checks pass and index.html is ready. 3:11",
+        "groupCount": 2,
+        "groups": [
+          {
+            "testid": "tool-call-group",
+            "text": "List dir: workspace root and 4 other tool calls +12",
+            "triggerText": "List dir: workspace root and 4 other tool calls +12",
+            "triggerTag": "BUTTON",
+            "expanded": "false",
+            "hasPanel": false,
+            "panelClass": null,
+            "panelBorderLeft": null,
+            "rect": {
+              "left": 576,
+              "top": 167,
+              "right": 1300,
+              "bottom": 187,
+              "width": 724,
+              "height": 20
+            },
+            "memberCount": 0
+          },
+          {
+            "testid": "tool-call-group",
+            "text": "Edit app.ts and 2 other tool calls +3 -2",
+            "triggerText": "Edit app.ts and 2 other tool calls +3 -2",
+            "triggerTag": "BUTTON",
+            "expanded": "false",
+            "hasPanel": false,
+            "panelClass": null,
+            "panelBorderLeft": null,
+            "rect": {
+              "left": 576,
+              "top": 264,
+              "right": 1300,
+              "bottom": 284,
+              "width": 724,
+              "height": 20
+            },
+            "memberCount": 0
+          }
+        ],
+        "rowCount": 1,
+        "rows": [
+          {
+            "label": "Thought for 1s",
+            "expanded": "false",
+            "testid": "assistant-reasoning-progress",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Thought for 1s",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          }
+        ],
+        "thoughtRows": [
+          {
+            "text": "Thought for 1s",
+            "className": "min-w-0 truncate"
+          }
+        ],
+        "connectors": [],
+        "footers": [],
+        "connectorClasses": [],
+        "diffClasses": [],
+        "highlightClasses": [
+          "not-prose rounded-compact bg-[var(--inline-code-background,var(--background-color-muted))] px-1 py-0.5 text-code-inline text-default"
+        ],
+        "toolGroupTestIds": [
+          "repository-group-row",
+          "repository-group-icon",
+          "repository-group-chevron",
+          "repository-group-actions",
+          "repository-group-new-workspace-action",
+          "repository-group-children-workspace:ws_r8_1t",
+          "repository-group-children-line-workspace:ws_r8_1t",
+          "tool-call-group",
+          "tool-call-group-header",
+          "tool-call-group-status-icon"
+        ]
+      },
+      "expandGroup": true,
+      "groupExpanded": {
+        "url": "/chats/sess_r8_groups",
+        "bodyText": "Audit the repository, inspect the config, run the tests and create the landing page. 3:11 Thought for 1s List dir: workspace root and 4 other tool calls +12 List dir path: . Completed 3:11 View app.ts Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12 Tests pass and index.html is ready. 3:11 Edit app.ts and 2 other tool calls +3 -2 All checks pass and index.html is ready. 3:11",
+        "groupCount": 2,
+        "groups": [
+          {
+            "testid": "tool-call-group",
+            "text": "List dir: workspace root and 4 other tool calls +12 List dir path: . Completed 3:11 View app.ts Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12",
+            "triggerText": "List dir: workspace root and 4 other tool calls +12",
+            "triggerTag": "BUTTON",
+            "expanded": "true",
+            "hasPanel": true,
+            "panelClass": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "panelBorderLeft": "1px solid rgba(0, 0, 0, 0.13)",
+            "rect": {
+              "left": 576,
+              "top": 167,
+              "right": 1300,
+              "bottom": 351,
+              "width": 724,
+              "height": 184
+            },
+            "memberCount": 13
+          },
+          {
+            "testid": "tool-call-group",
+            "text": "Edit app.ts and 2 other tool calls +3 -2",
+            "triggerText": "Edit app.ts and 2 other tool calls +3 -2",
+            "triggerTag": "BUTTON",
+            "expanded": "false",
+            "hasPanel": false,
+            "panelClass": null,
+            "panelBorderLeft": null,
+            "rect": {
+              "left": 576,
+              "top": 428,
+              "right": 1300,
+              "bottom": 448,
+              "width": 724,
+              "height": 20
+            },
+            "memberCount": 0
+          }
+        ],
+        "rowCount": 6,
+        "rows": [
+          {
+            "label": "Thought for 1s",
+            "expanded": "false",
+            "testid": "assistant-reasoning-progress",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Thought for 1s",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "List dir path: . Completed 3:11",
+            "expanded": "false",
+            "testid": "generic-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "View app.ts",
+            "expanded": "false",
+            "testid": "view-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11 View app.ts Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "Run the test suite npm test -- --run",
+            "expanded": "false",
+            "testid": "bash-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Run the test suite npm test -- --run",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "List workspace files Get-ChildItem -Recurse",
+            "expanded": "false",
+            "testid": "bash-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List workspace files Get-ChildItem -Recurse",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "Create index.html +12",
+            "expanded": "false",
+            "testid": "edit-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11 View app.ts Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          }
+        ],
+        "thoughtRows": [
+          {
+            "text": "Thought for 1s",
+            "className": "min-w-0 truncate"
+          }
+        ],
+        "connectors": [
+          {
+            "className": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "borderLeftWidth": "1px",
+            "borderLeftStyle": "solid",
+            "borderLeftColor": "rgba(0, 0, 0, 0.13)",
+            "paddingLeft": "16px",
+            "rect": {
+              "left": 583,
+              "top": 187,
+              "right": 1300,
+              "bottom": 351,
+              "width": 718,
+              "height": 164
+            }
+          }
+        ],
+        "footers": [],
+        "connectorClasses": [
+          "ml-[6.5px] border-l border-muted pt-2 pl-4"
+        ],
+        "diffClasses": [],
+        "highlightClasses": [
+          "min-w-0 max-w-[250px] truncate font-mono text-code-inline text-disabled",
+          "not-prose rounded-compact bg-[var(--inline-code-background,var(--background-color-muted))] px-1 py-0.5 text-code-inline text-default"
+        ],
+        "toolGroupTestIds": [
+          "repository-group-row",
+          "repository-group-icon",
+          "repository-group-chevron",
+          "repository-group-actions",
+          "repository-group-new-workspace-action",
+          "repository-group-children-workspace:ws_r8_1t",
+          "repository-group-children-line-workspace:ws_r8_1t",
+          "tool-call-group",
+          "tool-call-group-header",
+          "tool-call-group-status-icon",
+          "tool-call-group-panel"
+        ]
+      },
+      "expanded:npm test": {
+        "clicked": true,
+        "url": "/chats/sess_r8_groups",
+        "bodyText": "Audit the repository, inspect the config, run the tests and create the landing page. 3:11 Thought for 1s List dir: workspace root and 4 other tool calls +12 List dir path: . Completed 3:11 View app.ts Run the test suite $ npm test -- --run Test Files 3 passed (3) Tests 24 passed (24) Started Dec 31, 2026 · 3:11 AM Output 46 B List workspace files Get-ChildItem -Recurse Create index.html +12 Tests pass and index.html is ready. 3:11 Edit app.ts and 2 other tool calls +3 -2 All checks pass and index.html is ready. 3:11",
+        "groupCount": 2,
+        "groups": [
+          {
+            "testid": "tool-call-group",
+            "text": "List dir: workspace root and 4 other tool calls +12 List dir path: . Completed 3:11 View app.ts Run the test suite $ npm test -- --run Test Files 3 passed (3) Tests 24 passed (24) Started Dec 31, 2026 · 3:11 AM Output 46 B List workspace files Get-ChildItem -Recurse Create index.html +12",
+            "triggerText": "List dir: workspace root and 4 other tool calls +12",
+            "triggerTag": "BUTTON",
+            "expanded": "true",
+            "hasPanel": true,
+            "panelClass": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "panelBorderLeft": "1px solid rgba(0, 0, 0, 0.13)",
+            "rect": {
+              "left": 576,
+              "top": 167,
+              "right": 1300,
+              "bottom": 485,
+              "width": 724,
+              "height": 318
+            },
+            "memberCount": 13
+          },
+          {
+            "testid": "tool-call-group",
+            "text": "Edit app.ts and 2 other tool calls +3 -2",
+            "triggerText": "Edit app.ts and 2 other tool calls +3 -2",
+            "triggerTag": "BUTTON",
+            "expanded": "false",
+            "hasPanel": false,
+            "panelClass": null,
+            "panelBorderLeft": null,
+            "rect": {
+              "left": 576,
+              "top": 562,
+              "right": 1300,
+              "bottom": 582,
+              "width": 724,
+              "height": 20
+            },
+            "memberCount": 0
+          }
+        ],
+        "rowCount": 6,
+        "rows": [
+          {
+            "label": "Thought for 1s",
+            "expanded": "false",
+            "testid": "assistant-reasoning-progress",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Thought for 1s",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "List dir path: . Completed 3:11",
+            "expanded": "false",
+            "testid": "generic-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "View app.ts",
+            "expanded": "false",
+            "testid": "view-tool-call",
+            "hasMeta": true,
+            "hasMetaText": true,
+            "metaText": [
+              "Started Dec 31, 2026 ",
+              "Output 46 B"
+            ],
+            "hasCopyButton": true,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11 View app.ts Run the test suite $ npm test -- --run Test Files 3 passed (3) Tests 24 passed (24) Started Dec 31, 2026 · 3:11 AM Output 46 B List workspace files Get-ChildItem -Recurse Create index.html +12",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": [
+              "w-full overflow-hidden rounded-medium border border-muted bg-default",
+              "border-t border-muted"
+            ]
+          },
+          {
+            "label": "Run the test suite",
+            "expanded": "true",
+            "testid": "bash-tool-call",
+            "hasMeta": true,
+            "hasMetaText": true,
+            "metaText": [
+              "Started Dec 31, 2026 ",
+              "Output 46 B"
+            ],
+            "hasCopyButton": true,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Run the test suite $ npm test -- --run Test Files 3 passed (3) Tests 24 passed (24) Started Dec 31, 2026 · 3:11 AM Output 46 B",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": [
+              "w-full overflow-hidden rounded-medium border border-muted bg-default",
+              "border-t border-muted"
+            ]
+          },
+          {
+            "label": "List workspace files Get-ChildItem -Recurse",
+            "expanded": "false",
+            "testid": "bash-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List workspace files Get-ChildItem -Recurse",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "Create index.html +12",
+            "expanded": "false",
+            "testid": "edit-tool-call",
+            "hasMeta": true,
+            "hasMetaText": true,
+            "metaText": [
+              "Started Dec 31, 2026 ",
+              "Output 46 B"
+            ],
+            "hasCopyButton": true,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11 View app.ts Run the test suite $ npm test -- --run Test Files 3 passed (3) Tests 24 passed (24) Started Dec 31, 2026 · 3:11 AM Output 46 B List workspace files Get-ChildItem -Recurse Create index.html +12",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": [
+              "w-full overflow-hidden rounded-medium border border-muted bg-default",
+              "border-t border-muted"
+            ]
+          }
+        ],
+        "thoughtRows": [
+          {
+            "text": "Thought for 1s",
+            "className": "min-w-0 truncate"
+          }
+        ],
+        "connectors": [
+          {
+            "className": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "borderLeftWidth": "1px",
+            "borderLeftStyle": "solid",
+            "borderLeftColor": "rgba(0, 0, 0, 0.13)",
+            "paddingLeft": "16px",
+            "rect": {
+              "left": 583,
+              "top": 187,
+              "right": 1300,
+              "bottom": 485,
+              "width": 718,
+              "height": 298
+            }
+          }
+        ],
+        "footers": [
+          {
+            "testid": "tool-call-meta",
+            "text": "Started Dec 31, 2026 · 3:11 AM Output 46 B",
+            "rect": {
+              "left": 601,
+              "top": 377,
+              "right": 1299,
+              "bottom": 412,
+              "width": 699,
+              "height": 35
+            }
+          },
+          {
+            "testid": null,
+            "text": "Started Dec 31, 2026 · 3:11 AM",
+            "rect": {
+              "left": 613,
+              "top": 386,
+              "right": 775,
+              "bottom": 404,
+              "width": 163,
+              "height": 18
+            }
+          },
+          {
+            "testid": null,
+            "text": "Started",
+            "rect": {
+              "left": 613,
+              "top": 386,
+              "right": 650,
+              "bottom": 404,
+              "width": 38,
+              "height": 18
+            }
+          },
+          {
+            "testid": null,
+            "text": "Output 46 B",
+            "rect": {
+              "left": 791,
+              "top": 386,
+              "right": 856,
+              "bottom": 404,
+              "width": 65,
+              "height": 18
+            }
+          },
+          {
+            "testid": null,
+            "text": "Output",
+            "rect": {
+              "left": 791,
+              "top": 386,
+              "right": 829,
+              "bottom": 404,
+              "width": 38,
+              "height": 18
+            }
+          }
+        ],
+        "connectorClasses": [
+          "ml-[6.5px] border-l border-muted pt-2 pl-4"
+        ],
+        "diffClasses": [],
+        "highlightClasses": [
+          "whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default",
+          "min-w-0 whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-muted",
+          "min-w-0 max-w-[250px] truncate font-mono text-code-inline text-disabled",
+          "not-prose rounded-compact bg-[var(--inline-code-background,var(--background-color-muted))] px-1 py-0.5 text-code-inline text-default"
+        ],
+        "toolGroupTestIds": [
+          "repository-group-row",
+          "repository-group-icon",
+          "repository-group-chevron",
+          "repository-group-actions",
+          "repository-group-new-workspace-action",
+          "repository-group-children-workspace:ws_r8_1t",
+          "repository-group-children-line-workspace:ws_r8_1t",
+          "tool-call-group",
+          "tool-call-group-header",
+          "tool-call-group-status-icon",
+          "tool-call-group-panel",
+          "tool-call-meta"
+        ]
+      },
+      "expanded:Get-ChildItem": {
+        "clicked": true,
+        "url": "/chats/sess_r8_groups",
+        "bodyText": "Audit the repository, inspect the config, run the tests and create the landing page. 3:11 Thought for 1s List dir: workspace root and 4 other tool calls +12 List dir path: . Completed 3:11 View app.ts Run the test suite npm test -- --run List workspace files $ Get-ChildItem -Recurse Mode LastWriteTime Length Name ---- ------------- ------ ---- -a--- 12/30/2026 7:10 PM 118 README.md d---- 12/30/2026 7:10 PM src Started Dec 31, 2026 · 3:11 AM Output 227 B Create index.html +12 Tests pass and index.html is ready. 3:11 Edit app.ts and 2 other tool calls +3 -2 All checks pass and index.html is ready. 3:11",
+        "groupCount": 2,
+        "groups": [
+          {
+            "testid": "tool-call-group",
+            "text": "List dir: workspace root and 4 other tool calls +12 List dir path: . Completed 3:11 View app.ts Run the test suite npm test -- --run List workspace files $ Get-ChildItem -Recurse Mode LastWriteTime Length Name ---- ------------- ------ ---- -a--- 12/30/2026 7:10 PM 118 README.md d---- 12/30/2026 7:10 PM src Started Dec 31, 2026 · 3:11 AM Output 227 B Create index.html +12",
+            "triggerText": "List dir: workspace root and 4 other tool calls +12",
+            "triggerTag": "BUTTON",
+            "expanded": "true",
+            "hasPanel": true,
+            "panelClass": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "panelBorderLeft": "1px solid rgba(0, 0, 0, 0.13)",
+            "rect": {
+              "left": 576,
+              "top": 167,
+              "right": 1300,
+              "bottom": 525,
+              "width": 724,
+              "height": 358
+            },
+            "memberCount": 13
+          },
+          {
+            "testid": "tool-call-group",
+            "text": "Edit app.ts and 2 other tool calls +3 -2",
+            "triggerText": "Edit app.ts and 2 other tool calls +3 -2",
+            "triggerTag": "BUTTON",
+            "expanded": "false",
+            "hasPanel": false,
+            "panelClass": null,
+            "panelBorderLeft": null,
+            "rect": {
+              "left": 576,
+              "top": 602,
+              "right": 1300,
+              "bottom": 622,
+              "width": 724,
+              "height": 20
+            },
+            "memberCount": 0
+          }
+        ],
+        "rowCount": 6,
+        "rows": [
+          {
+            "label": "Thought for 1s",
+            "expanded": "false",
+            "testid": "assistant-reasoning-progress",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Thought for 1s",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "List dir path: . Completed 3:11",
+            "expanded": "false",
+            "testid": "generic-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "View app.ts",
+            "expanded": "false",
+            "testid": "view-tool-call",
+            "hasMeta": true,
+            "hasMetaText": true,
+            "metaText": [
+              "Started Dec 31, 2026 ",
+              "Output 227 B"
+            ],
+            "hasCopyButton": true,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11 View app.ts Run the test suite npm test -- --run List workspace files $ Get-ChildItem -Recurse Mode LastWriteTime Length Name ---- ------------- ------ ---- -a--- 12/30/2026 7:10 PM 118 README.md d---- 12/30/2026 7:10 PM src Started Dec 31, 2026 · 3:11 AM Output 227 B",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": [
+              "w-full overflow-hidden rounded-medium border border-muted bg-default",
+              "border-t border-muted"
+            ]
+          },
+          {
+            "label": "Run the test suite npm test -- --run",
+            "expanded": "false",
+            "testid": "bash-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Run the test suite npm test -- --run",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "List workspace files",
+            "expanded": "true",
+            "testid": "bash-tool-call",
+            "hasMeta": true,
+            "hasMetaText": true,
+            "metaText": [
+              "Started Dec 31, 2026 ",
+              "Output 227 B"
+            ],
+            "hasCopyButton": true,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List workspace files $ Get-ChildItem -Recurse Mode LastWriteTime Length Name ---- ------------- ------ ---- -a--- 12/30/2026 7:10 PM 118 README.md d---- 12/30/2026 7:10 PM src Started Dec 31, 2026 · 3:11 AM Output 227 B",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": [
+              "w-full overflow-hidden rounded-medium border border-muted bg-default",
+              "border-t border-muted"
+            ]
+          },
+          {
+            "label": "Create index.html +12",
+            "expanded": "false",
+            "testid": "edit-tool-call",
+            "hasMeta": true,
+            "hasMetaText": true,
+            "metaText": [
+              "Started Dec 31, 2026 ",
+              "Output 227 B"
+            ],
+            "hasCopyButton": true,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11 View app.ts Run the test suite npm test -- --run List workspace files $ Get-ChildItem -Recurse Mode LastWriteTime Length Name ---- ------------- ------ ---- -a--- 12/30/2026 7:10 PM 118 README.md d---- 12/30/2026 7:10 PM src Started Dec 31, 2026 · 3:11 AM Output 227 B",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": [
+              "w-full overflow-hidden rounded-medium border border-muted bg-default",
+              "border-t border-muted"
+            ]
+          }
+        ],
+        "thoughtRows": [
+          {
+            "text": "Thought for 1s",
+            "className": "min-w-0 truncate"
+          }
+        ],
+        "connectors": [
+          {
+            "className": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "borderLeftWidth": "1px",
+            "borderLeftStyle": "solid",
+            "borderLeftColor": "rgba(0, 0, 0, 0.13)",
+            "paddingLeft": "16px",
+            "rect": {
+              "left": 583,
+              "top": 187,
+              "right": 1300,
+              "bottom": 525,
+              "width": 718,
+              "height": 338
+            }
+          }
+        ],
+        "footers": [
+          {
+            "testid": "tool-call-meta",
+            "text": "Started Dec 31, 2026 · 3:11 AM Output 227 B",
+            "rect": {
+              "left": 601,
+              "top": 453,
+              "right": 1299,
+              "bottom": 488,
+              "width": 699,
+              "height": 35
+            }
+          },
+          {
+            "testid": null,
+            "text": "Started Dec 31, 2026 · 3:11 AM",
+            "rect": {
+              "left": 613,
+              "top": 462,
+              "right": 775,
+              "bottom": 480,
+              "width": 163,
+              "height": 18
+            }
+          },
+          {
+            "testid": null,
+            "text": "Started",
+            "rect": {
+              "left": 613,
+              "top": 462,
+              "right": 650,
+              "bottom": 480,
+              "width": 38,
+              "height": 18
+            }
+          },
+          {
+            "testid": null,
+            "text": "Output 227 B",
+            "rect": {
+              "left": 791,
+              "top": 462,
+              "right": 863,
+              "bottom": 480,
+              "width": 71,
+              "height": 18
+            }
+          },
+          {
+            "testid": null,
+            "text": "Output",
+            "rect": {
+              "left": 791,
+              "top": 462,
+              "right": 829,
+              "bottom": 480,
+              "width": 38,
+              "height": 18
+            }
+          }
+        ],
+        "connectorClasses": [
+          "ml-[6.5px] border-l border-muted pt-2 pl-4"
+        ],
+        "diffClasses": [],
+        "highlightClasses": [
+          "min-w-0 max-w-[250px] truncate font-mono text-code-inline text-disabled",
+          "whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default",
+          "min-w-0 whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-muted",
+          "not-prose rounded-compact bg-[var(--inline-code-background,var(--background-color-muted))] px-1 py-0.5 text-code-inline text-default"
+        ],
+        "toolGroupTestIds": [
+          "repository-group-row",
+          "repository-group-icon",
+          "repository-group-chevron",
+          "repository-group-actions",
+          "repository-group-new-workspace-action",
+          "repository-group-children-workspace:ws_r8_1t",
+          "repository-group-children-line-workspace:ws_r8_1t",
+          "tool-call-group",
+          "tool-call-group-header",
+          "tool-call-group-status-icon",
+          "tool-call-group-panel",
+          "tool-call-meta"
+        ]
+      },
+      "expanded:View app.ts": {
+        "clicked": true,
+        "url": "/chats/sess_r8_groups",
+        "bodyText": "Audit the repository, inspect the config, run the tests and create the landing page. 3:11 Thought for 1s List dir: workspace root and 4 other tool calls +12 List dir path: . Completed 3:11 View app.ts src/app.ts 1 export const app = 'old'; 2 const debug = true; 3 export function boot() { 4 return app; 5 } Started 2026年12月31日 3:11:24 Output 85 B Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12 Tests pass and index.html is ready. 3:11 Edit app.ts and 2 other tool calls +3 -2 All checks pass and index.html is ready. 3:11",
+        "groupCount": 2,
+        "groups": [
+          {
+            "testid": "tool-call-group",
+            "text": "List dir: workspace root and 4 other tool calls +12 List dir path: . Completed 3:11 View app.ts src/app.ts 1 export const app = 'old'; 2 const debug = true; 3 export function boot() { 4 return app; 5 } Started 2026年12月31日 3:11:24 Output 85 B Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12",
+            "triggerText": "List dir: workspace root and 4 other tool calls +12",
+            "triggerTag": "BUTTON",
+            "expanded": "true",
+            "hasPanel": true,
+            "panelClass": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "panelBorderLeft": "1px solid rgba(0, 0, 0, 0.13)",
+            "rect": {
+              "left": 576,
+              "top": 167,
+              "right": 1300,
+              "bottom": 547,
+              "width": 724,
+              "height": 380
+            },
+            "memberCount": 13
+          },
+          {
+            "testid": "tool-call-group",
+            "text": "Edit app.ts and 2 other tool calls +3 -2",
+            "triggerText": "Edit app.ts and 2 other tool calls +3 -2",
+            "triggerTag": "BUTTON",
+            "expanded": "false",
+            "hasPanel": false,
+            "panelClass": null,
+            "panelBorderLeft": null,
+            "rect": {
+              "left": 576,
+              "top": 624,
+              "right": 1300,
+              "bottom": 644,
+              "width": 724,
+              "height": 20
+            },
+            "memberCount": 0
+          }
+        ],
+        "rowCount": 6,
+        "rows": [
+          {
+            "label": "Thought for 1s",
+            "expanded": "false",
+            "testid": "assistant-reasoning-progress",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Thought for 1s",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "List dir path: . Completed 3:11",
+            "expanded": "false",
+            "testid": "generic-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "View app.ts",
+            "expanded": "true",
+            "testid": "view-tool-call",
+            "hasMeta": true,
+            "hasMetaText": true,
+            "metaText": [
+              "Started 2026年12月31日 3:11:24 Output 85 B Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12"
+            ],
+            "hasCopyButton": true,
+            "hasLineNumbers": true,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11 View app.ts src/app.ts 1 export const app = 'old'; 2 const debug = true; 3 export function boot() { 4 return app; 5 } Started 2026年12月31日 3:11:24 Output 85 B Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12",
+            "hasHighlightTokens": true,
+            "diffRowCount": 0,
+            "classes": [
+              "mb-2 mt-1 w-full overflow-hidden rounded-medium border border-muted bg-default",
+              "flex items-center gap-1.5 border-b border-muted px-3 py-1.5 text-body-small text-muted"
+            ]
+          },
+          {
+            "label": "Run the test suite npm test -- --run",
+            "expanded": "false",
+            "testid": "bash-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Run the test suite npm test -- --run",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "List workspace files Get-ChildItem -Recurse",
+            "expanded": "false",
+            "testid": "bash-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List workspace files Get-ChildItem -Recurse",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "Create index.html +12",
+            "expanded": "false",
+            "testid": "edit-tool-call",
+            "hasMeta": true,
+            "hasMetaText": true,
+            "metaText": [
+              "Started 2026年12月31日 3:11:24 Output 85 B Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12"
+            ],
+            "hasCopyButton": true,
+            "hasLineNumbers": true,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11 View app.ts src/app.ts 1 export const app = 'old'; 2 const debug = true; 3 export function boot() { 4 return app; 5 } Started 2026年12月31日 3:11:24 Output 85 B Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12",
+            "hasHighlightTokens": true,
+            "diffRowCount": 0,
+            "classes": [
+              "mb-2 mt-1 w-full overflow-hidden rounded-medium border border-muted bg-default",
+              "flex items-center gap-1.5 border-b border-muted px-3 py-1.5 text-body-small text-muted"
+            ]
+          }
+        ],
+        "thoughtRows": [
+          {
+            "text": "Thought for 1s",
+            "className": "min-w-0 truncate"
+          }
+        ],
+        "connectors": [
+          {
+            "className": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "borderLeftWidth": "1px",
+            "borderLeftStyle": "solid",
+            "borderLeftColor": "rgba(0, 0, 0, 0.13)",
+            "paddingLeft": "16px",
+            "rect": {
+              "left": 583,
+              "top": 187,
+              "right": 1300,
+              "bottom": 547,
+              "width": 718,
+              "height": 360
+            }
+          }
+        ],
+        "footers": [
+          {
+            "testid": "tool-call-meta",
+            "text": "Started 2026年12月31日 3:11:24 Output 85 B",
+            "rect": {
+              "left": 601,
+              "top": 403,
+              "right": 1299,
+              "bottom": 438,
+              "width": 699,
+              "height": 35
+            }
+          },
+          {
+            "testid": null,
+            "text": "Started 2026年12月31日 3:11:24",
+            "rect": {
+              "left": 613,
+              "top": 412,
+              "right": 783,
+              "bottom": 430,
+              "width": 170,
+              "height": 18
+            }
+          },
+          {
+            "testid": null,
+            "text": "Started",
+            "rect": {
+              "left": 613,
+              "top": 412,
+              "right": 650,
+              "bottom": 430,
+              "width": 38,
+              "height": 18
+            }
+          },
+          {
+            "testid": null,
+            "text": "Output 85 B",
+            "rect": {
+              "left": 799,
+              "top": 412,
+              "right": 864,
+              "bottom": 430,
+              "width": 65,
+              "height": 18
+            }
+          },
+          {
+            "testid": null,
+            "text": "Output",
+            "rect": {
+              "left": 799,
+              "top": 412,
+              "right": 837,
+              "bottom": 430,
+              "width": 38,
+              "height": 18
+            }
+          }
+        ],
+        "connectorClasses": [
+          "ml-[6.5px] border-l border-muted pt-2 pl-4"
+        ],
+        "diffClasses": [],
+        "highlightClasses": [
+          "min-w-0 whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default",
+          "min-w-0 max-w-[250px] truncate font-mono text-code-inline text-disabled",
+          "not-prose rounded-compact bg-[var(--inline-code-background,var(--background-color-muted))] px-1 py-0.5 text-code-inline text-default"
+        ],
+        "toolGroupTestIds": [
+          "repository-group-row",
+          "repository-group-icon",
+          "repository-group-chevron",
+          "repository-group-actions",
+          "repository-group-new-workspace-action",
+          "repository-group-children-workspace:ws_r8_1t",
+          "repository-group-children-line-workspace:ws_r8_1t",
+          "tool-call-group",
+          "tool-call-group-header",
+          "tool-call-group-status-icon",
+          "tool-call-group-panel",
+          "tool-call-meta"
+        ]
+      },
+      "expanded:Create index.html": {
+        "clicked": true,
+        "url": "/chats/sess_r8_groups",
+        "bodyText": "Audit the repository, inspect the config, run the tests and create the landing page. 3:11 Thought for 1s List dir: workspace root and 4 other tool calls +12 List dir path: . Completed 3:11 View app.ts Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12 index.html +12 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> 8 + <main> 9 + <h1>Hello</h1> 10 + </main> 11 + </body> 12 + </html> Started 2026年12月31日 3:11:30 Lines 12 Output 179 B Tests pass and index.html is ready. 3:11 Edit app.ts and 2 other tool calls +3 -2 All checks pass and index.html is ready. 3:11",
+        "groupCount": 2,
+        "groups": [
+          {
+            "testid": "tool-call-group",
+            "text": "List dir: workspace root and 4 other tool calls +12 List dir path: . Completed 3:11 View app.ts Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12 index.html +12 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> 8 + <main> 9 + <h1>Hello</h1> 10 + </main> 11 + </body>",
+            "triggerText": "List dir: workspace root and 4 other tool calls +12",
+            "triggerTag": "BUTTON",
+            "expanded": "true",
+            "hasPanel": true,
+            "panelClass": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "panelBorderLeft": "1px solid rgba(0, 0, 0, 0.13)",
+            "rect": {
+              "left": 576,
+              "top": 72,
+              "right": 1300,
+              "bottom": 618,
+              "width": 724,
+              "height": 546
+            },
+            "memberCount": 13
+          },
+          {
+            "testid": "tool-call-group",
+            "text": "Edit app.ts and 2 other tool calls +3 -2",
+            "triggerText": "Edit app.ts and 2 other tool calls +3 -2",
+            "triggerTag": "BUTTON",
+            "expanded": "false",
+            "hasPanel": false,
+            "panelClass": null,
+            "panelBorderLeft": null,
+            "rect": {
+              "left": 576,
+              "top": 695,
+              "right": 1300,
+              "bottom": 715,
+              "width": 724,
+              "height": 20
+            },
+            "memberCount": 0
+          }
+        ],
+        "rowCount": 6,
+        "rows": [
+          {
+            "label": "Thought for 1s",
+            "expanded": "false",
+            "testid": "assistant-reasoning-progress",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Thought for 1s",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "List dir path: . Completed 3:11",
+            "expanded": "false",
+            "testid": "generic-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "View app.ts",
+            "expanded": "false",
+            "testid": "view-tool-call",
+            "hasMeta": true,
+            "hasMetaText": true,
+            "metaText": [
+              "Started 2026年12月31日 3:11:30 Lines 12 Output 179 B"
+            ],
+            "hasCopyButton": false,
+            "hasLineNumbers": true,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11 View app.ts Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12 index.html +12 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> 8 + <ma",
+            "hasHighlightTokens": true,
+            "diffRowCount": 12,
+            "classes": [
+              "mb-2 w-full overflow-hidden rounded-medium border border-muted bg-default",
+              "px-3 py-1.5 border-b border-muted",
+              "relative bg-diffBlob-addLine",
+              "diff-change-outline",
+              "pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] bg-diffBlob-additionNum",
+              "flex h-full w-10 shrink-0 items-center justify-end pr-1 text-right select-none text-[color:var(--text-color-diffBlob-lineNum)]",
+              "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign"
+            ]
+          },
+          {
+            "label": "Run the test suite npm test -- --run",
+            "expanded": "false",
+            "testid": "bash-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Run the test suite npm test -- --run",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "List workspace files Get-ChildItem -Recurse",
+            "expanded": "false",
+            "testid": "bash-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List workspace files Get-ChildItem -Recurse",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "Create index.html +12",
+            "expanded": "true",
+            "testid": "edit-tool-call",
+            "hasMeta": true,
+            "hasMetaText": true,
+            "metaText": [
+              "Started 2026年12月31日 3:11:30 Lines 12 Output 179 B"
+            ],
+            "hasCopyButton": false,
+            "hasLineNumbers": true,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "List dir path: . Completed 3:11 View app.ts Run the test suite npm test -- --run List workspace files Get-ChildItem -Recurse Create index.html +12 index.html +12 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> 8 + <ma",
+            "hasHighlightTokens": true,
+            "diffRowCount": 12,
+            "classes": [
+              "mb-2 w-full overflow-hidden rounded-medium border border-muted bg-default",
+              "px-3 py-1.5 border-b border-muted",
+              "relative bg-diffBlob-addLine",
+              "diff-change-outline",
+              "pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] bg-diffBlob-additionNum",
+              "flex h-full w-10 shrink-0 items-center justify-end pr-1 text-right select-none text-[color:var(--text-color-diffBlob-lineNum)]",
+              "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign"
+            ]
+          }
+        ],
+        "thoughtRows": [
+          {
+            "text": "Thought for 1s",
+            "className": "min-w-0 truncate"
+          }
+        ],
+        "connectors": [
+          {
+            "className": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "borderLeftWidth": "1px",
+            "borderLeftStyle": "solid",
+            "borderLeftColor": "rgba(0, 0, 0, 0.13)",
+            "paddingLeft": "16px",
+            "rect": {
+              "left": 583,
+              "top": 92,
+              "right": 1300,
+              "bottom": 618,
+              "width": 718,
+              "height": 526
+            }
+          }
+        ],
+        "footers": [
+          {
+            "testid": "tool-call-meta",
+            "text": "Started 2026年12月31日 3:11:30 Lines 12 Output 179 B",
+            "rect": {
+              "left": 601,
+              "top": 538,
+              "right": 1299,
+              "bottom": 609,
+              "width": 699,
+              "height": 71
+            }
+          },
+          {
+            "testid": null,
+            "text": "Started 2026年12月31日 3:11:30",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "width": 0,
+              "height": 0
+            }
+          },
+          {
+            "testid": null,
+            "text": "Started",
+            "rect": {
+              "left": 613,
+              "top": 545,
+              "right": 650,
+              "bottom": 563,
+              "width": 38,
+              "height": 18
+            }
+          },
+          {
+            "testid": null,
+            "text": "Output 179 B",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "width": 0,
+              "height": 0
+            }
+          },
+          {
+            "testid": null,
+            "text": "Output",
+            "rect": {
+              "left": 613,
+              "top": 585,
+              "right": 650,
+              "bottom": 603,
+              "width": 38,
+              "height": 18
+            }
+          }
+        ],
+        "connectorClasses": [
+          "ml-[6.5px] border-l border-muted pt-2 pl-4"
+        ],
+        "diffClasses": [
+          "relative bg-diffBlob-addLine",
+          "diff-change-outline",
+          "pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] bg-diffBlob-additionNum",
+          "flex h-full w-10 shrink-0 items-center justify-end pr-1 text-right select-none text-[color:var(--text-color-diffBlob-lineNum)]",
+          "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign"
+        ],
+        "highlightClasses": [
+          "min-w-0 max-w-[250px] truncate font-mono text-code-inline text-disabled",
+          "not-prose rounded-compact bg-[var(--inline-code-background,var(--background-color-muted))] px-1 py-0.5 text-code-inline text-default"
+        ],
+        "toolGroupTestIds": [
+          "repository-group-row",
+          "repository-group-icon",
+          "repository-group-chevron",
+          "repository-group-actions",
+          "repository-group-new-workspace-action",
+          "repository-group-children-workspace:ws_r8_1t",
+          "repository-group-children-line-workspace:ws_r8_1t",
+          "tool-call-group",
+          "tool-call-group-header",
+          "tool-call-group-status-icon",
+          "tool-call-group-panel",
+          "tool-call-meta"
+        ]
+      }
+    },
+    "streaming": {
+      "loaded": true,
+      "frame0": {
+        "url": "/chats/sess_r8_streaming",
+        "bodyText": "Create the landing page and run the tests. 19:41 Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand Create index.html and 1 other tool call +7 Creating index.html with the first section now 19:42",
+        "groupCount": 1,
+        "groups": [
+          {
+            "testid": "tool-call-group",
+            "text": "Create index.html and 1 other tool call +7",
+            "triggerText": "Create index.html and 1 other tool call +7",
+            "triggerTag": "BUTTON",
+            "expanded": "false",
+            "hasPanel": false,
+            "panelClass": null,
+            "panelBorderLeft": null,
+            "rect": {
+              "left": 576,
+              "top": 167,
+              "right": 1300,
+              "bottom": 187,
+              "width": 724,
+              "height": 20
+            },
+            "memberCount": 0
+          }
+        ],
+        "rowCount": 1,
+        "rows": [
+          {
+            "label": "Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand",
+            "expanded": "false",
+            "testid": "assistant-reasoning-progress",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          }
+        ],
+        "thoughtRows": [],
+        "connectors": [],
+        "footers": [],
+        "connectorClasses": [],
+        "diffClasses": [],
+        "highlightClasses": [
+          "not-prose rounded-compact bg-[var(--inline-code-background,var(--background-color-muted))] px-1 py-0.5 text-code-inline text-default"
+        ],
+        "toolGroupTestIds": [
+          "repository-group-row",
+          "repository-group-icon",
+          "repository-group-chevron",
+          "repository-group-actions",
+          "repository-group-new-workspace-action",
+          "repository-group-children-workspace:ws_r8_1t",
+          "repository-group-children-line-workspace:ws_r8_1t",
+          "tool-call-group",
+          "tool-call-group-header",
+          "tool-call-group-status-icon"
+        ]
+      },
+      "expandStreamingGroup": false,
+      "frameExpanded": {
+        "url": "/chats/sess_r8_streaming",
+        "bodyText": "Create the landing page and run the tests. 19:41 Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand Create index.html and 1 other tool call +7 Create index.html … index.html 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> Started 2026年12月30日 19:42:09 Lines 7 Output 116 B Install dependencies npm install · 1m Creating index.html with the first section now 19:42",
+        "groupCount": 1,
+        "groups": [
+          {
+            "testid": "tool-call-group",
+            "text": "Create index.html and 1 other tool call +7 Create index.html … index.html 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> Started 2026年12月30日 19:42:09 Lines 7 Output 116 B Install dependencies npm install · 1m",
+            "triggerText": "Create index.html and 1 other tool call +7",
+            "triggerTag": "BUTTON",
+            "expanded": "true",
+            "hasPanel": true,
+            "panelClass": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "panelBorderLeft": "1px solid rgba(0, 0, 0, 0.13)",
+            "rect": {
+              "left": 576,
+              "top": 167,
+              "right": 1300,
+              "bottom": 513,
+              "width": 724,
+              "height": 346
+            },
+            "memberCount": 5
+          }
+        ],
+        "rowCount": 3,
+        "rows": [
+          {
+            "label": "Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand",
+            "expanded": "false",
+            "testid": "assistant-reasoning-progress",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "Create index.html …",
+            "expanded": "true",
+            "testid": "edit-tool-call",
+            "hasMeta": true,
+            "hasMetaText": true,
+            "metaText": [
+              "Started 2026年12月30日 19:42:09 Lines 7 Output 116 B Install dependencies npm install "
+            ],
+            "hasCopyButton": false,
+            "hasLineNumbers": true,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Create index.html … index.html 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> Started 2026年12月30日 19:42:09 Lines 7 Output 116 B Install dependencies npm install · 1m",
+            "hasHighlightTokens": true,
+            "diffRowCount": 7,
+            "classes": [
+              "mb-2 w-full overflow-hidden rounded-medium border border-muted bg-default",
+              "px-3 py-1.5 border-b border-muted",
+              "relative bg-diffBlob-addLine",
+              "diff-change-outline",
+              "pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] bg-diffBlob-additionNum",
+              "flex h-full w-10 shrink-0 items-center justify-end pr-1 text-right select-none text-[color:var(--text-color-diffBlob-lineNum)]",
+              "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign"
+            ]
+          },
+          {
+            "label": "Install dependencies npm install · 1m",
+            "expanded": "false",
+            "testid": "bash-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Install dependencies npm install · 1m",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          }
+        ],
+        "thoughtRows": [],
+        "connectors": [
+          {
+            "className": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "borderLeftWidth": "1px",
+            "borderLeftStyle": "solid",
+            "borderLeftColor": "rgba(0, 0, 0, 0.13)",
+            "paddingLeft": "16px",
+            "rect": {
+              "left": 583,
+              "top": 187,
+              "right": 1300,
+              "bottom": 513,
+              "width": 718,
+              "height": 326
+            }
+          }
+        ],
+        "footers": [
+          {
+            "testid": "tool-call-meta",
+            "text": "Started 2026年12月30日 19:42:09 Lines 7 Output 116 B",
+            "rect": {
+              "left": 601,
+              "top": 397,
+              "right": 1299,
+              "bottom": 468,
+              "width": 699,
+              "height": 71
+            }
+          },
+          {
+            "testid": null,
+            "text": "Started 2026年12月30日 19:42:09",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "width": 0,
+              "height": 0
+            }
+          },
+          {
+            "testid": null,
+            "text": "Started",
+            "rect": {
+              "left": 613,
+              "top": 404,
+              "right": 650,
+              "bottom": 422,
+              "width": 38,
+              "height": 18
+            }
+          },
+          {
+            "testid": null,
+            "text": "Output 116 B",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "width": 0,
+              "height": 0
+            }
+          },
+          {
+            "testid": null,
+            "text": "Output",
+            "rect": {
+              "left": 613,
+              "top": 444,
+              "right": 650,
+              "bottom": 462,
+              "width": 38,
+              "height": 18
+            }
+          }
+        ],
+        "connectorClasses": [
+          "ml-[6.5px] border-l border-muted pt-2 pl-4"
+        ],
+        "diffClasses": [
+          "relative bg-diffBlob-addLine",
+          "diff-change-outline",
+          "pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] bg-diffBlob-additionNum",
+          "flex h-full w-10 shrink-0 items-center justify-end pr-1 text-right select-none text-[color:var(--text-color-diffBlob-lineNum)]",
+          "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign"
+        ],
+        "highlightClasses": [
+          "min-w-0 max-w-[250px] truncate font-mono text-code-inline text-disabled",
+          "not-prose rounded-compact bg-[var(--inline-code-background,var(--background-color-muted))] px-1 py-0.5 text-code-inline text-default"
+        ],
+        "toolGroupTestIds": [
+          "repository-group-row",
+          "repository-group-icon",
+          "repository-group-chevron",
+          "repository-group-actions",
+          "repository-group-new-workspace-action",
+          "repository-group-children-workspace:ws_r8_1t",
+          "repository-group-children-line-workspace:ws_r8_1t",
+          "tool-call-group",
+          "tool-call-group-header",
+          "tool-call-group-status-icon",
+          "tool-call-group-panel",
+          "tool-call-meta"
+        ]
+      },
+      "frames": {
+        "ok": true,
+        "results": [
+          {
+            "text": "Create the landing page and run the tests. 19:41 Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand Create index.html and 1 other tool call +8 Create index.html … index.html 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> 8 + <main> Started 2026年12月30日 19:42:09 Lines 8 Output 127 B Install dependencies npm install · 1m Creating index.html with the first section now 19:42",
+            "diffAddLines": 8,
+            "diffDelLines": 0,
+            "disclosure": 3,
+            "store": {
+              "writeStatus": "running",
+              "writeArgs": 177,
+              "writeLines": 1,
+              "textTail": " `index.html` with the first section now"
+            }
+          },
+          {
+            "text": "Create the landing page and run the tests. 19:41 Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand Create index.html and 1 other tool call +11 Create index.html … index.html 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> 8 + <main> 9 + <h1>Hello</h1> 10 + </main> 11 + </body> Started 2026年12月30日 19:42:09 Lines 11 Output 170 B Install dependencies npm install · 1m Creating index.html with the first section now 19:42",
+            "diffAddLines": 11,
+            "diffDelLines": 0,
+            "disclosure": 3,
+            "store": {
+              "writeStatus": "running",
+              "writeArgs": 223,
+              "writeLines": 1,
+              "textTail": " `index.html` with the first section now"
+            }
+          },
+          {
+            "text": "Create the landing page and run the tests. 19:41 Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand Create index.html and 1 other tool call +12 Create index.html … index.html 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> 8 + <main> 9 + <h1>Hello</h1> 10 + </main> 11 + </body> 12 + </html> Started 2026年12月30日 19:42:09 Lines 12 Output 179 B Install dependencies npm install · 1m Creating index.html with the first section now 19:42",
+            "diffAddLines": 12,
+            "diffDelLines": 0,
+            "disclosure": 3,
+            "store": {
+              "writeStatus": "running",
+              "writeArgs": 234,
+              "writeLines": 1,
+              "textTail": " `index.html` with the first section now"
+            }
+          },
+          {
+            "text": "Create the landing page and run the tests. 19:41 Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand Create index.html and 1 other tool call +12 Create index.html … index.html 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> 8 + <main> 9 + <h1>Hello</h1> 10 + </main> 11 + </body> 12 + </html> Started 2026年12月30日 19:42:09 Lines 12 Output 179 B Install dependencies npm install · 1m Creating index.html with the first section now 19:42",
+            "diffAddLines": 12,
+            "diffDelLines": 0,
+            "disclosure": 3,
+            "store": {
+              "writeStatus": "running",
+              "writeArgs": 234,
+              "writeLines": 1,
+              "textTail": " `index.html` with the first section now"
+            }
+          },
+          {
+            "text": "Create the landing page and run the tests. 19:41 Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand Create index.html and 1 other tool call +12 Create index.html … index.html 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> 8 + <main> 9 + <h1>Hello</h1> 10 + </main> 11 + </body> 12 + </html> Started 2026年12月30日 19:42:09 Lines 12 Output 179 B Install dependencies npm install · 1m Creating index.html with the first section now — s 19:42",
+            "diffAddLines": 12,
+            "diffDelLines": 0,
+            "disclosure": 3,
+            "store": {
+              "writeStatus": "running",
+              "writeArgs": 234,
+              "writeLines": 1,
+              "textTail": " first section now — streaming smoothly."
+            }
+          }
+        ]
+      },
+      "frameAfterSimulatedUpdates": {
+        "url": "/chats/sess_r8_streaming",
+        "bodyText": "Create the landing page and run the tests. 19:41 Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand Create index.html and 1 other tool call +12 Create index.html … index.html 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> 8 + <main> 9 + <h1>Hello</h1> 10 + </main> 11 + </body> 12 + </html> Started 2026年12月30日 19:42:09 Lines 12 Output 179 B Install dependencies npm install · 1m Creating index.html with the first section now — streaming smoothly. 19:42",
+        "groupCount": 1,
+        "groups": [
+          {
+            "testid": "tool-call-group",
+            "text": "Create index.html and 1 other tool call +12 Create index.html … index.html 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> 8 + <main> 9 + <h1>Hello</h1> 10 + </main> 11 + </body> 12 + </html> Started 2026年12月30日 19:42:09 Lines 12 Output 179 B Install dependencies npm install · 1m",
+            "triggerText": "Create index.html and 1 other tool call +12",
+            "triggerTag": "BUTTON",
+            "expanded": "true",
+            "hasPanel": true,
+            "panelClass": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "panelBorderLeft": "1px solid rgba(0, 0, 0, 0.13)",
+            "rect": {
+              "left": 576,
+              "top": 167,
+              "right": 1300,
+              "bottom": 613,
+              "width": 724,
+              "height": 446
+            },
+            "memberCount": 5
+          }
+        ],
+        "rowCount": 3,
+        "rows": [
+          {
+            "label": "Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand",
+            "expanded": "false",
+            "testid": "assistant-reasoning-progress",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Thinking · Preparing the landing page markup before writing index.html. · Ctrl+Alt+R to expand",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          },
+          {
+            "label": "Create index.html …",
+            "expanded": "true",
+            "testid": "edit-tool-call",
+            "hasMeta": true,
+            "hasMetaText": true,
+            "metaText": [
+              "Started 2026年12月30日 19:42:09 Lines 12 Output 179 B Install dependencies npm install "
+            ],
+            "hasCopyButton": false,
+            "hasLineNumbers": true,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Create index.html … index.html 1 + <!doctype html> 2 + <html lang=\"en\"> 3 + <head> 4 + <meta charset=\"utf-8\" /> 5 + <title>Landing</title> 6 + </head> 7 + <body> 8 + <main> 9 + <h1>Hello</h1> 10 + </main> 11 + </body> 12 + </html> Started 2026年12月30日 19:42:09 Lines 12 Output 179 B Install dependenci",
+            "hasHighlightTokens": true,
+            "diffRowCount": 12,
+            "classes": [
+              "mb-2 w-full overflow-hidden rounded-medium border border-muted bg-default",
+              "px-3 py-1.5 border-b border-muted",
+              "relative bg-diffBlob-addLine",
+              "diff-change-outline",
+              "pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] bg-diffBlob-additionNum",
+              "flex h-full w-10 shrink-0 items-center justify-end pr-1 text-right select-none text-[color:var(--text-color-diffBlob-lineNum)]",
+              "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign"
+            ]
+          },
+          {
+            "label": "Install dependencies npm install · 1m",
+            "expanded": "false",
+            "testid": "bash-tool-call",
+            "hasMeta": false,
+            "hasMetaText": false,
+            "metaText": [],
+            "hasCopyButton": false,
+            "hasLineNumbers": false,
+            "hasCodeView": false,
+            "hasStreamingBadge": false,
+            "textSample": "Install dependencies npm install · 1m",
+            "hasHighlightTokens": false,
+            "diffRowCount": 0,
+            "classes": []
+          }
+        ],
+        "thoughtRows": [],
+        "connectors": [
+          {
+            "className": "ml-[6.5px] border-l border-muted pt-2 pl-4",
+            "borderLeftWidth": "1px",
+            "borderLeftStyle": "solid",
+            "borderLeftColor": "rgba(0, 0, 0, 0.13)",
+            "paddingLeft": "16px",
+            "rect": {
+              "left": 583,
+              "top": 187,
+              "right": 1300,
+              "bottom": 613,
+              "width": 718,
+              "height": 426
+            }
+          }
+        ],
+        "footers": [
+          {
+            "testid": "tool-call-meta",
+            "text": "Started 2026年12月30日 19:42:09 Lines 12 Output 179 B",
+            "rect": {
+              "left": 601,
+              "top": 497,
+              "right": 1299,
+              "bottom": 568,
+              "width": 699,
+              "height": 71
+            }
+          },
+          {
+            "testid": null,
+            "text": "Started 2026年12月30日 19:42:09",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "width": 0,
+              "height": 0
+            }
+          },
+          {
+            "testid": null,
+            "text": "Started",
+            "rect": {
+              "left": 613,
+              "top": 504,
+              "right": 650,
+              "bottom": 522,
+              "width": 38,
+              "height": 18
+            }
+          },
+          {
+            "testid": null,
+            "text": "Output 179 B",
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "width": 0,
+              "height": 0
+            }
+          },
+          {
+            "testid": null,
+            "text": "Output",
+            "rect": {
+              "left": 613,
+              "top": 544,
+              "right": 650,
+              "bottom": 562,
+              "width": 38,
+              "height": 18
+            }
+          }
+        ],
+        "connectorClasses": [
+          "ml-[6.5px] border-l border-muted pt-2 pl-4"
+        ],
+        "diffClasses": [
+          "relative bg-diffBlob-addLine",
+          "diff-change-outline",
+          "pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] bg-diffBlob-additionNum",
+          "flex h-full w-10 shrink-0 items-center justify-end pr-1 text-right select-none text-[color:var(--text-color-diffBlob-lineNum)]",
+          "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign"
+        ],
+        "highlightClasses": [
+          "min-w-0 max-w-[250px] truncate font-mono text-code-inline text-disabled",
+          "not-prose rounded-compact bg-[var(--inline-code-background,var(--background-color-muted))] px-1 py-0.5 text-code-inline text-default"
+        ],
+        "toolGroupTestIds": [
+          "repository-group-row",
+          "repository-group-icon",
+          "repository-group-chevron",
+          "repository-group-actions",
+          "repository-group-new-workspace-action",
+          "repository-group-children-workspace:ws_r8_1t",
+          "repository-group-children-line-workspace:ws_r8_1t",
+          "tool-call-group",
+          "tool-call-group-header",
+          "tool-call-group-status-icon",
+          "tool-call-group-panel",
+          "tool-call-meta"
+        ]
+      }
+    }
+  },
+  "consoleErrors": {
+    "groups": [],
+    "streaming": []
+  },
+  "sse": {
+    "backendPort": 7926,
+    "frontend": "http://localhost:5458",
+    "backend/events": {
+      "status": 200,
+      "headers": {
+        "cacheControl": "no-cache, no-transform",
+        "connection": "keep-alive",
+        "xAccelBuffering": "no",
+        "contentType": "text/event-stream; charset=utf-8"
+      },
+      "body": "retry: 3000\n\n: connected\n\n"
+    },
+    "backend/sse": {
+      "status": 200,
+      "headers": {
+        "cacheControl": "no-cache, no-transform",
+        "connection": "keep-alive",
+        "xAccelBuffering": "no",
+        "contentType": "text/event-stream; charset=utf-8"
+      },
+      "body": "retry: 3000\n\n: connected\n\n"
+    },
+    "frontend/events": {
+      "status": 200,
+      "headers": {
+        "cacheControl": "no-cache",
+        "connection": "keep-alive",
+        "xAccelBuffering": null,
+        "contentType": "text/html"
+      },
+      "body": "<!DOCTYPE html><html lang=\"en\" data-theme-source=\"github\"><head>\n  <script type=\"module\">import { injectIntoGlobalHook }"
+    },
+    "frontend/sse": {
+      "status": 200,
+      "headers": {
+        "cacheControl": "no-cache",
+        "connection": "keep-alive",
+        "xAccelBuffering": null,
+        "contentType": "text/html"
+      },
+      "body": "<!DOCTYPE html><html lang=\"en\" data-theme-source=\"github\"><head>\n  <script type=\"module\">import { injectIntoGlobalHook }"
+    }
+  },
+  "networkSse": [
+    "GET http://localhost:5458/events?token=dev-token&ws_port=5458"
+  ],
+  "finishedAt": "2026-12-30T11:43:29.345Z"
+}
