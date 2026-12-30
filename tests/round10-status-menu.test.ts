@@ -10,6 +10,8 @@ import {
   filterModelOptions,
   formatContextWindowLabel,
   formatEffortLabel,
+  normalizeConversationEffort,
+  resolveEffectiveContextWindow,
 } from '../frontend/src/features/conversation/ConversationStatusBar';
 import type { ComposerModelOption } from '../frontend/src/features/composer/types';
 
@@ -51,6 +53,23 @@ describe('R10-01 status menu pure helpers', () => {
     expect(formatContextWindowLabel(undefined)).toBe('');
     expect(formatContextWindowLabel(0)).toBe('');
   });
+
+  it('normalizes reasoning effort values and treats inherit as null', () => {
+    expect(normalizeConversationEffort('low')).toBe('low');
+    expect(normalizeConversationEffort(' HIGH ')).toBe('high');
+    expect(normalizeConversationEffort('max')).toBe('max');
+    expect(normalizeConversationEffort('medium')).toBeNull();
+    expect(normalizeConversationEffort(null)).toBeNull();
+    expect(normalizeConversationEffort(undefined)).toBeNull();
+  });
+
+  it('resolves the effective context window: session -> model/provider -> first model option', () => {
+    expect(resolveEffectiveContextWindow(200000, 1000000, [128000, 200000, 1000000])).toBe(200000);
+    expect(resolveEffectiveContextWindow(null, 256000, [128000, 200000, 256000, 1000000])).toBe(256000);
+    expect(resolveEffectiveContextWindow(undefined, undefined, [128000, 200000, 1000000])).toBe(128000);
+    expect(resolveEffectiveContextWindow(0, null, [128000])).toBe(128000);
+    expect(resolveEffectiveContextWindow(null, null, [])).toBeUndefined();
+  });
 });
 
 describe('R10-01 status menu structure', () => {
@@ -59,12 +78,12 @@ describe('R10-01 status menu structure', () => {
   it('adds optional backward-compatible props', () => {
     for (const prop of [
       'models?: ComposerModelOption[]',
-      'reasoningEffort?: string',
-      'effortOptions?: string[]',
-      'contextWindow?: number',
+      'reasoningEffort?: ConversationEffort | (string & {}) | null',
+      'effortOptions?: ConversationEffort[]',
+      'contextWindow?: number | null',
       'contextWindowOptions?: number[]',
-      'onSelectEffort?: (effort: string) => void',
-      'onSelectContextWindow?: (contextWindow: number) => void',
+      'onSelectEffort?: (effort: ConversationEffort | null) => void',
+      'onSelectContextWindow?: (contextWindow: number | null) => void',
     ]) {
       expect(source).toContain(prop);
     }
@@ -143,6 +162,20 @@ describe('R10-01 status menu structure', () => {
     expect(source).toContain('{showEffortRow ? (');
     expect(source).toContain('{showContextRow ? (');
   });
+
+  it('supports clearing effort/context with null through Default rows and tightens popover padding to mx-1', () => {
+    expect(source).toContain('data-testid="conversation-status-effort-default"');
+    expect(source).toContain('data-testid="conversation-status-context-default"');
+    expect(source).toContain('onClick={() => handleSelectEffort(null)}');
+    expect(source).toContain('onClick={() => handleSelectContextWindow(null)}');
+    expect(source).toContain('setOptimisticEffort(effort)');
+    expect(source).toContain('setOptimisticContextWindow(value)');
+    expect(source).toContain('getModelContextWindowOptions(selectedModelOption)');
+    expect(source).toContain('resolveEffectiveContextWindow(');
+    expect(source).not.toContain('mx-2');
+    expect(source).toContain('className="mx-1 flex flex-col');
+    expect(source).not.toContain('DEFAULT_CONTEXT_WINDOW = 200');
+  });
 });
 
 describe('R10-01 status bar rendering compatibility', () => {
@@ -161,6 +194,19 @@ describe('R10-01 status bar rendering compatibility', () => {
         onSelectContextWindow: () => undefined,
       }),
     );
+    const inherited = renderToStaticMarkup(
+      createElement(ConversationStatusBar, {
+        status: 'idle',
+        sessionId: 'session-1',
+        selectedModelId: 'gpt-5',
+        models: MODELS,
+        reasoningEffort: null,
+        contextWindow: null,
+        onSelectEffort: () => undefined,
+        onSelectContextWindow: () => undefined,
+      }),
+    );
+    expect(inherited).toContain('data-testid="conversation-status-bar"');
     expect(html).toContain('data-testid="conversation-status-bar"');
     expect(html).toContain('data-testid="conversation-status-model-button"');
     expect(html).toContain('GPT-5');
