@@ -81,8 +81,12 @@ function startDragging() {
   ipcRenderer.send('copilot:window-drag');
 }
 
-function checkForUpdates() {
-  return ipcRenderer.invoke('copilot:update-check');
+function checkForUpdates(options) {
+  return ipcRenderer.invoke('copilot:update-check', options && typeof options === 'object' ? options : {});
+}
+
+function setUpdatePreferences(preferences) {
+  return ipcRenderer.invoke('copilot:update-preferences', preferences && typeof preferences === 'object' ? preferences : {});
 }
 
 function downloadUpdate() {
@@ -125,6 +129,7 @@ contextBridge.exposeInMainWorld('copilotDesktop', {
   onDeepLink,
   getAppVersion,
   checkForUpdates,
+  setUpdatePreferences,
   downloadUpdate,
   installUpdate,
   getUpdateStatus,

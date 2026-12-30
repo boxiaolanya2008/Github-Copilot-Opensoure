@@ -23,6 +23,7 @@ import {
   updateStatusText,
   type UpdateStatus,
 } from '@shared/domain/updates';
+import { coerceSettingValue } from '@shared/domain/settings';
 
 const require = createRequire(import.meta.url);
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -340,6 +341,63 @@ describe('updater controller state machine', () => {
     expect(result.state).toBe('error');
     expect(result.error).toContain('HTTPS');
   });
+
+  it('honours the channel passed to check and the saved channel preference', async () => {
+    const prerelease = { version: '3.10.0-beta.1', url: 'https://github.com/o/r/releases/download/v3.10.0-beta.1/app.exe' };
+    const controller = updater.createUpdater({
+      currentVersion: '3.8.0',
+      requestText: releaseWithManifest(prerelease),
+    });
+    const stableResult = await controller.check({ channel: 'stable' });
+    expect(stableResult.state).toBe('not-available');
+    expect(stableResult.channel).toBe('stable');
+    controller.reset();
+    const betaResult = await controller.check({ channel: 'beta' });
+    expect(betaResult.state).toBe('available');
+    expect(betaResult.channel).toBe('beta');
+    controller.reset();
+    const prereleaseSetting = await controller.check({ channel: 'prerelease' });
+    expect(prereleaseSetting.state).toBe('available');
+
+    const saved = updater.createUpdater({
+      currentVersion: '3.8.0',
+      loadPreferences: () => ({ autoUpdate: true, channel: 'prerelease' }),
+      requestText: releaseWithManifest(prerelease),
+    });
+    expect(saved.getChannel()).toBe('beta');
+    expect((await saved.check()).state).toBe('available');
+  });
+
+  it('persists preferences and skips the startup check when autoUpdate is off', async () => {
+    let stored: Record<string, unknown> = {};
+    let requests = 0;
+    const controller = updater.createUpdater({
+      currentVersion: '3.8.0',
+      loadPreferences: () => stored,
+      savePreferences: (next: Record<string, unknown>) => {
+        stored = next;
+      },
+      autoCheckDelayMs: 5,
+      requestText: async () => {
+        requests += 1;
+        return {
+          status: 200,
+          body: JSON.stringify({ tag_name: 'v3.8.0', assets: [{ name: 'app.exe', browser_download_url: 'https://github.com/o/r/releases/download/v3.8.0/app.exe' }] }),
+        };
+      },
+    });
+    expect(controller.setPreferences({ autoUpdate: false, channel: 'prerelease' })).toEqual({ autoUpdate: false, channel: 'beta' });
+    expect(stored).toEqual({ autoUpdate: false, channel: 'beta' });
+    controller.startAutoCheck();
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 30));
+    expect(requests).toBe(0);
+
+    controller.setPreferences({ autoUpdate: true });
+    controller.startAutoCheck();
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 40));
+    expect(requests).toBe(1);
+    expect(controller.getStatus().state).toBe('not-available');
+  });
 });
 
 describe('desktop main and preload wiring', () => {
@@ -368,10 +426,22 @@ describe('desktop main and preload wiring', () => {
     ]) {
       expect(preload, `preload must expose ${name}`).toContain(name);
     }
-    expect(preload).toContain("ipcRenderer.invoke('copilot:update-check')");
+    expect(preload).toContain("ipcRenderer.invoke('copilot:update-check'");
     expect(preload).toContain("ipcRenderer.invoke('copilot:update-download')");
     expect(preload).toContain("ipcRenderer.invoke('copilot:update-install')");
+    expect(preload).toContain("ipcRenderer.invoke('copilot:update-preferences'");
     expect(preload).toContain("ipcRenderer.on('copilot:update-status'");
+    expect(preload).toContain('setUpdatePreferences');
+  });
+
+  it('passes the channel and autoUpdate preferences through IPC and starts a startup check', () => {
+    const main = read('desktop/main.cjs');
+    const updaterSource = read('desktop/updater.cjs');
+    expect(main).toContain('loadPreferences: loadUpdatePreferences');
+    expect(main).toContain('savePreferences: saveUpdatePreferences');
+    expect(main).toContain('startAutoCheck()');
+    expect(updaterSource).toContain("ipcMain.handle('copilot:update-check', (_event, options) => updater.check(options && typeof options === 'object' ? options : {}))");
+    expect(updaterSource).toContain("ipcMain.handle('copilot:update-preferences'");
   });
 });
 
@@ -408,5 +478,19 @@ describe('Updates settings view', () => {
     expect(bridge).toContain("from '@shared/domain/updates'");
     expect(bridge).toContain('updateStatusText');
     expect(bridge).toContain('window as UpdateBridgeWindow).copilotDesktop');
+  });
+
+  it('offers only channel values accepted by the settings schema', () => {
+    const bridge = read('frontend/src/features/productUpdates/updateBridge.ts');
+    const values = [...bridge.matchAll(/\{ value: '(stable|prerelease|beta)', label:/g)].map((match) => match[1]);
+    expect(values).toEqual(['stable', 'prerelease']);
+    for (const value of values) {
+      expect(coerceSettingValue('updates.channel', value).ok, `updates.channel must accept ${value}`).toBe(true);
+    }
+    expect(coerceSettingValue('updates.channel', 'beta').ok).toBe(false);
+    expect(view).toContain('setUpdatePreferences');
+    expect(view).toContain('checkForUpdates({ channel, autoUpdate })');
+    expect(view).toContain('changeAutoUpdate');
+    expect(view).toContain('changeChannel');
   });
 });

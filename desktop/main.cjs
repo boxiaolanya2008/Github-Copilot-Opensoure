@@ -3,7 +3,7 @@
 const { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } = require('electron');
 const { spawn } = require('node:child_process');
 const { createServer } = require('node:http');
-const { createReadStream, existsSync, statSync } = require('node:fs');
+const { createReadStream, existsSync, readFileSync, statSync, writeFileSync } = require('node:fs');
 const net = require('node:net');
 const { extname, join, resolve, sep } = require('node:path');
 const { createUpdater, registerUpdateIpc } = require('./updater.cjs');
@@ -400,11 +400,36 @@ function registerIpcHandlers() {
 
 let updateController = null;
 
+function updatePreferencesPath() {
+  return join(app.getPath('userData'), 'updates.json');
+}
+
+function loadUpdatePreferences() {
+  const file = updatePreferencesPath();
+  if (!existsSync(file)) return {};
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    log(`could not read update preferences: ${error instanceof Error ? error.message : String(error)}`);
+    return {};
+  }
+}
+
+function saveUpdatePreferences(preferences) {
+  try {
+    writeFileSync(updatePreferencesPath(), JSON.stringify(preferences), 'utf8');
+  } catch (error) {
+    log(`could not save update preferences: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
 function createUpdateController() {
   if (updateController) return updateController;
   updateController = createUpdater({
     getCurrentVersion: () => app.getVersion(),
     getDownloadDir: () => join(app.getPath('userData'), 'updates'),
+    loadPreferences: loadUpdatePreferences,
+    savePreferences: saveUpdatePreferences,
     quit: () => app.quit(),
     log: (message) => log(`updater: ${message}`),
   });
@@ -503,5 +528,6 @@ if (!gotSingleInstanceLock) {
     lastLoadUrl = loadUrl;
     mainWindow = createMainWindow(loadUrl);
     applyTitleBarOverlay(mainWindow);
+    if (updateController) updateController.startAutoCheck();
   });
 }
