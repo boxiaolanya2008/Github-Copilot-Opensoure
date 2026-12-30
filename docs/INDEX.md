@@ -15,7 +15,7 @@
 | S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛 / S59–S65 第六轮收敛 / S66–S73 第七轮收敛 / S74–S89 第八轮收敛） |
 | S94 | [SPEC.md](SPEC.md) | present | v2 保真契约与线协议规格 |
 
-## 领域登记表（S01–S89）
+## 领域登记表（S01–S96）
 
 | ID | 成员 | 领域 | 状态 | research | subsystem |
 |---|---|---|---|---|---|
@@ -107,5 +107,8 @@
 | S87 | redo-87 | 工具卡片折叠状态管理 | complete | [research/87-tool-disclosure.md](research/87-tool-disclosure.md) | [subsystems/87-tool-disclosure.md](subsystems/87-tool-disclosure.md) |
 | S88 | redo-88 | 行 diff 算法（lineDiff） | complete | [research/88-line-diff.md](research/88-line-diff.md) | [subsystems/88-line-diff.md](subsystems/88-line-diff.md) |
 | S89 | redo-89 | 流式 UI 与第八轮流式测试 | complete | [research/89-streaming-ui.md](research/89-streaming-ui.md) | [subsystems/89-streaming-ui.md](subsystems/89-streaming-ui.md) |
+| S94 | redo-94 | 第九轮 A 域：登录重设计 / 模型提供商 / 设置侧栏 / 状态栏 | missing | — | — |
+| S95 | redo-95 | 第九轮 B 域：对话与输入栏 | missing | — | — |
+| S96 | redo-96 | 第九轮 C 域：PR 页签与桌面标题栏 | missing | — | — |
 
-汇总（生成日期 2026-12-30）：complete 87 / partial 1 / missing 0。
+汇总（生成日期 2026-12-30）：complete 87 / partial 1 / missing 3。
