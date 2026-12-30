@@ -77,10 +77,26 @@ function listSourceFiles(): string[] {
 
 const badTokenChars = /[;{}<>"'\\]/;
 
+// SVG attributes such as transform="rotate(-90 8 8)" are string literals too, so whitespace
+// splitting yields fragments like "rotate(-90" that are not class tokens. Arbitrary-value class
+// tokens keep their parentheses balanced (e.g. w-[min(32rem,calc(100vw-2rem))]); reject the rest.
+function hasBalancedParens(part: string): boolean {
+  let depth = 0;
+  for (const ch of part) {
+    if (ch === '(') depth += 1;
+    else if (ch === ')') {
+      depth -= 1;
+      if (depth < 0) return false;
+    }
+  }
+  return depth === 0;
+}
+
 function isClassCandidate(part: string): boolean {
   if (part.length < 3 || part.length > 90) return false;
   if (!/^!?[a-z[]/.test(part)) return false;
   if (badTokenChars.test(part)) return false;
+  if (!hasBalancedParens(part)) return false;
   if (part.endsWith(':')) return false;
   if (!/[:\-[\]]/.test(part)) return false;
   return true;
