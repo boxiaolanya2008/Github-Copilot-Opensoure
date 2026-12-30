@@ -8,7 +8,7 @@
 | 指标 | 数值 |
 |---|---|
 | 提取资产条目 | 1854（ok 1854 / fail 0） |
-| 已归类到 R01–R55 | 1852 |
+| 已归类到 R01–R58 | 1852 |
 | 非代码元数据 | 2 |
 | 未归类 | 0 |
 | 原始大小（raw / comp） | 81580824 / 23489296 字节 |
@@ -32,7 +32,7 @@
 | `metadata` | 非代码元数据 | 2 |
 | `html` | HTML 入口 | 2 |
 
-## 领域矩阵（R01–R55）
+## 领域矩阵（R01–R58）
 
 | ID | 成员 | 领域 | research | subsystem | 文档状态 | 资产数 | 类别分布 |
 |---|---|---|---|---|---|---|---|
@@ -90,6 +90,9 @@
 | R52 | redo-52 | 第三轮视觉 QA | `docs/research/52-visual-qa-round3.md` | `docs/subsystems/52-visual-qa-round3.md` | complete | 0 | — |
 | R54 | redo-54 | 对话区组件完整还原 | `docs/research/53-conversation-ui.md`<br>`docs/research/54-conv-approvals.md`<br>`docs/research/54-conv-attachments.md`<br>`docs/research/54-conv-chat-page.md`<br>`docs/research/54-conv-data.md`<br>`docs/research/54-conv-errors.md`<br>`docs/research/54-conv-events.md`<br>`docs/research/54-conv-file-preview.md`<br>`docs/research/54-conv-icons.md`<br>`docs/research/54-conv-markdown.md`<br>`docs/research/54-conv-message-actions.md`<br>`docs/research/54-conv-message-bubble.md`<br>`docs/research/54-conv-model-change.md`<br>`docs/research/54-conv-questions.md`<br>`docs/research/54-conv-registry.md`<br>`docs/research/54-conv-status.md`<br>`docs/research/54-conv-thinking.md`<br>`docs/research/54-conv-timeline.md`<br>`docs/research/54-conv-todo-plan.md`<br>`docs/research/54-conv-tool-bash.md`<br>`docs/research/54-conv-tool-diff.md`<br>`docs/research/54-conv-tool-files.md`<br>`docs/research/54-conv-tool-mcp.md`<br>`docs/research/54-conv-tool-search.md`<br>`docs/research/54-conv-toolcall.md` | `docs/subsystems/53-conversation-ui.md`<br>`docs/subsystems/54-conv-approvals.md`<br>`docs/subsystems/54-conv-attachments.md`<br>`docs/subsystems/54-conv-chat-page.md`<br>`docs/subsystems/54-conv-data.md`<br>`docs/subsystems/54-conv-errors.md`<br>`docs/subsystems/54-conv-events.md`<br>`docs/subsystems/54-conv-file-preview.md`<br>`docs/subsystems/54-conv-icons.md`<br>`docs/subsystems/54-conv-markdown.md`<br>`docs/subsystems/54-conv-message-actions.md`<br>`docs/subsystems/54-conv-message-bubble.md`<br>`docs/subsystems/54-conv-model-change.md`<br>`docs/subsystems/54-conv-questions.md`<br>`docs/subsystems/54-conv-registry.md`<br>`docs/subsystems/54-conv-status.md`<br>`docs/subsystems/54-conv-thinking.md`<br>`docs/subsystems/54-conv-timeline.md`<br>`docs/subsystems/54-conv-todo-plan.md`<br>`docs/subsystems/54-conv-tool-bash.md`<br>`docs/subsystems/54-conv-tool-diff.md`<br>`docs/subsystems/54-conv-tool-files.md`<br>`docs/subsystems/54-conv-tool-mcp.md`<br>`docs/subsystems/54-conv-tool-search.md`<br>`docs/subsystems/54-conv-toolcall.md` | complete | 0 | — |
 | R55 | redo-55 | 第四轮视觉 QA | `docs/research/55-visual-qa-round4.md` | `docs/subsystems/55-visual-qa-round4.md` | complete | 0 | — |
+| R56 | redo-56 | 对话工具卡片与斜杠菜单还原（第五轮） | `docs/research/56-bash-card.md`<br>`docs/research/56-chat-layout.md`<br>`docs/research/56-conversation-css.md`<br>`docs/research/56-diff-cards.md`<br>`docs/research/56-markdown-polish.md`<br>`docs/research/56-mcp-plan-cards.md`<br>`docs/research/56-message-polish.md`<br>`docs/research/56-search-web.md`<br>`docs/research/56-slash-commands.md`<br>`docs/research/56-slash-menu.md`<br>`docs/research/56-tool-card-shell.md`<br>`docs/research/56-view-tool.md`<br>`docs/research/56-write-tools.md` | `docs/subsystems/56-bash-card.md`<br>`docs/subsystems/56-chat-layout.md`<br>`docs/subsystems/56-conversation-css.md`<br>`docs/subsystems/56-diff-cards.md`<br>`docs/subsystems/56-markdown-polish.md`<br>`docs/subsystems/56-mcp-plan-cards.md`<br>`docs/subsystems/56-message-polish.md`<br>`docs/subsystems/56-search-web.md`<br>`docs/subsystems/56-slash-commands.md`<br>`docs/subsystems/56-slash-menu.md`<br>`docs/subsystems/56-tool-card-shell.md`<br>`docs/subsystems/56-view-tool.md`<br>`docs/subsystems/56-write-tools.md` | complete | 0 | — |
+| R57 | redo-57 | Electron 桌面壳与桌面构建/启动（第五轮） | `docs/research/57-desktop-runtime.md`<br>`docs/research/57-desktop-shell.md` | `docs/subsystems/57-desktop-shell.md` | complete | 0 | — |
+| R58 | redo-58 | 第五轮视觉 QA | — | — | missing | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -165,8 +168,8 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 53 / partial 1 / missing 0（共 54）
-- docs/research 编号文件数：53；docs/subsystems 编号文件数：54
+- 领域文档：complete 55 / partial 1 / missing 1（共 57）
+- docs/research 编号文件数：55；docs/subsystems 编号文件数：56
 
 ## 归类规则摘要
 
