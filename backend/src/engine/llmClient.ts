@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { listRecords, readKv } from '../db';
+import { advanceToolArgumentText, type ToolArgumentTextState, type ToolCallStreamDelta } from '../llm/client';
 
 export const MODEL_PROVIDER_COLLECTION = 'model_providers';
 export const ACTIVE_MODEL_KV_KEY = 'active_model';
@@ -67,6 +68,7 @@ export interface StreamChatOptions {
   signal?: AbortSignal;
   onDelta?: (text: string) => void;
   onReasoningDelta?: (text: string) => void;
+  onToolCallDelta?: (delta: ToolCallStreamDelta) => void;
 }
 
 export interface StreamChatResult {
@@ -503,6 +505,7 @@ async function streamOpenAiCompatible(options: StreamChatOptions): Promise<Strea
   let usage: ChatUsage | undefined;
   let finishReason: string | undefined;
   const pendingCalls = new Map<number, { id: string; name: string; arguments: string }>();
+  const toolTextStates = new Map<number, ToolArgumentTextState>();
 
   await readSseData(
     response,
@@ -544,7 +547,19 @@ async function streamOpenAiCompatible(options: StreamChatOptions): Promise<Strea
             const fn = isRecord(rawCall.function) ? rawCall.function : null;
             if (fn) {
               if (typeof fn.name === 'string') entry.name += fn.name;
-              if (typeof fn.arguments === 'string') entry.arguments += fn.arguments;
+              if (typeof fn.arguments === 'string' && fn.arguments.length > 0) {
+                entry.arguments += fn.arguments;
+                const textState = advanceToolArgumentText(entry.arguments, toolTextStates.get(index));
+                if (textState) toolTextStates.set(index, textState.state);
+                options.onToolCallDelta?.({
+                  index,
+                  id: entry.id || `call_${index}`,
+                  name: entry.name,
+                  argumentsDelta: fn.arguments,
+                  arguments: entry.arguments,
+                  ...(textState && textState.delta.length > 0 ? { contentField: textState.state.field, contentDelta: textState.delta } : {}),
+                });
+              }
             }
             pendingCalls.set(index, entry);
           }
@@ -559,7 +574,7 @@ async function streamOpenAiCompatible(options: StreamChatOptions): Promise<Strea
     .sort((a, b) => a[0] - b[0])
     .filter(([, entry]) => entry.name.length > 0)
     .map(([index, entry]) => ({
-      id: entry.id || `call_${index}_${Math.random().toString(16).slice(2, 10)}`,
+      id: entry.id || `call_${index}`,
       name: entry.name,
       arguments: safeParseArguments(entry.arguments),
     }));
@@ -665,7 +680,10 @@ async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatRe
   let reasoning = '';
   let usage: ChatUsage | undefined;
   let finishReason: string | undefined;
-  const toolBlocks = new Map<number, { id: string; name: string; inputJson: string; initialInput?: Record<string, unknown> }>();
+  const toolBlocks = new Map<
+    number,
+    { id: string; name: string; inputJson: string; initialInput?: Record<string, unknown>; textState?: ToolArgumentTextState }
+  >();
 
   const flushToolBlocks = (): ToolCallSpec[] => {
     const calls: ToolCallSpec[] = [];
@@ -728,7 +746,19 @@ async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatRe
           }
         } else if (delta.type === 'input_json_delta' && typeof delta.partial_json === 'string') {
           const block = toolBlocks.get(index);
-          if (block) block.inputJson += delta.partial_json;
+          if (block && delta.partial_json.length > 0) {
+            block.inputJson += delta.partial_json;
+            const textState = advanceToolArgumentText(block.inputJson, block.textState);
+            if (textState) block.textState = textState.state;
+            options.onToolCallDelta?.({
+              index,
+              id: block.id || `toolu_${index}`,
+              name: block.name,
+              argumentsDelta: delta.partial_json,
+              arguments: block.inputJson,
+              ...(textState && textState.delta.length > 0 ? { contentField: textState.state.field, contentDelta: textState.delta } : {}),
+            });
+          }
         }
         return;
       }

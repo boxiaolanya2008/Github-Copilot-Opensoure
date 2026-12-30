@@ -221,6 +221,70 @@ export interface SseEvent {
   data: string;
 }
 
+export interface ToolCallStreamDelta {
+  index: number;
+  id: string;
+  name: string;
+  argumentsDelta: string;
+  arguments: string;
+  contentField?: string;
+  contentDelta?: string;
+}
+
+export interface ToolArgumentTextState {
+  field: string;
+  length: number;
+}
+
+const STREAMED_STRING_FIELD_PATTERN = /"(content|new_string|new_str|file_text|text|old_string)"\s*:\s*"/;
+
+function decodePartialJsonString(raw: string): string {
+  let out = '';
+  for (let index = 0; index < raw.length; index += 1) {
+    const ch = raw[index];
+    if (ch === '"') break;
+    if (ch !== '\\') {
+      out += ch;
+      continue;
+    }
+    if (index + 1 >= raw.length) break;
+    const escape = raw[index + 1];
+    if (escape === 'u') {
+      const hex = raw.slice(index + 2, index + 6);
+      if (hex.length < 4 || !/^[0-9a-fA-F]{4}$/.test(hex)) break;
+      out += String.fromCharCode(parseInt(hex, 16));
+      index += 5;
+      continue;
+    }
+    const simple: Record<string, string> = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
+    if (escape in simple) {
+      out += simple[escape];
+      index += 1;
+      continue;
+    }
+    break;
+  }
+  return out;
+}
+
+export function advanceToolArgumentText(
+  argumentsJson: string,
+  previous: ToolArgumentTextState | undefined,
+): { state: ToolArgumentTextState; delta: string } | null {
+  let state = previous;
+  if (!state) {
+    const match = STREAMED_STRING_FIELD_PATTERN.exec(argumentsJson);
+    if (!match) return null;
+    state = { field: match[1], length: 0 };
+  }
+  const fieldPattern = new RegExp(`"${state.field}"\\s*:\\s*"`);
+  const match = fieldPattern.exec(argumentsJson);
+  if (!match) return null;
+  const decoded = decodePartialJsonString(argumentsJson.slice(match.index + match[0].length));
+  const next = { field: state.field, length: decoded.length };
+  return { state: next, delta: decoded.slice(Math.min(state.length, decoded.length)) };
+}
+
 export async function* readSseStream(stream: ReadableStream<Uint8Array>): AsyncGenerator<SseEvent> {
   const reader = stream.getReader();
   const decoder = new TextDecoder();
@@ -326,8 +390,8 @@ interface PartialToolCall {
 function finalizeToolCalls(map: Map<number, PartialToolCall>): LlmToolCall[] {
   return [...map.entries()]
     .sort((a, b) => a[0] - b[0])
-    .map(([index, call], position) => ({
-      id: call.id || `call_${index}_${position}`,
+    .map(([index, call]) => ({
+      id: call.id || `call_${index}`,
       name: call.name,
       arguments: call.arguments.trim() ? call.arguments : '{}',
     }))
@@ -364,6 +428,7 @@ async function streamOpenAiChat(options: StreamChatOptions): Promise<LlmStreamRe
   let finishReason: string | null = null;
   let usage: LlmUsage | undefined;
   const pendingTools = new Map<number, PartialToolCall>();
+  const toolTextStates = new Map<number, ToolArgumentTextState>();
 
   for await (const event of readSseStream(response.body)) {
     const data = event.data.trim();
@@ -400,7 +465,20 @@ async function streamOpenAiChat(options: StreamChatOptions): Promise<LlmStreamRe
       if (id) entry.id = id;
       const fn = isRecord(rawCall.function) ? rawCall.function : {};
       if (typeof fn.name === 'string' && fn.name.length > 0) entry.name += fn.name;
-      if (typeof fn.arguments === 'string' && fn.arguments.length > 0) entry.arguments += fn.arguments;
+      const fragment = typeof fn.arguments === 'string' ? fn.arguments : '';
+      if (fragment.length > 0) {
+        entry.arguments += fragment;
+        const textState = advanceToolArgumentText(entry.arguments, toolTextStates.get(index));
+        if (textState) toolTextStates.set(index, textState.state);
+        options.onToolCallDelta?.({
+          index,
+          id: entry.id || `call_${index}`,
+          name: entry.name,
+          argumentsDelta: fragment,
+          arguments: entry.arguments,
+          ...(textState && textState.delta.length > 0 ? { contentField: textState.state.field, contentDelta: textState.delta } : {}),
+        });
+      }
       pendingTools.set(index, entry);
     }
   }
@@ -533,6 +611,7 @@ async function streamAnthropicChat(options: StreamChatOptions): Promise<LlmStrea
   let finishReason: string | null = null;
   let usage: LlmUsage | undefined;
   const toolBlocks = new Map<number, PartialToolCall>();
+  const toolTextStates = new Map<number, ToolArgumentTextState>();
   const completedCalls: LlmToolCall[] = [];
 
   const finishToolBlock = (index: number) => {
@@ -595,7 +674,19 @@ async function streamAnthropicChat(options: StreamChatOptions): Promise<LlmStrea
         options.onDelta?.(delta.text);
       } else if (delta.type === 'input_json_delta' && typeof delta.partial_json === 'string') {
         const block = toolBlocks.get(index);
-        if (block) block.arguments += delta.partial_json;
+        if (block && delta.partial_json.length > 0) {
+          block.arguments += delta.partial_json;
+          const textState = advanceToolArgumentText(block.arguments, toolTextStates.get(index));
+          if (textState) toolTextStates.set(index, textState.state);
+          options.onToolCallDelta?.({
+            index,
+            id: block.id || `toolu_${index}`,
+            name: block.name,
+            argumentsDelta: delta.partial_json,
+            arguments: block.arguments,
+            ...(textState && textState.delta.length > 0 ? { contentField: textState.state.field, contentDelta: textState.delta } : {}),
+          });
+        }
       }
       continue;
     }
@@ -662,6 +753,7 @@ export interface StreamChatOptions {
   maxTokens?: number;
   temperature?: number;
   onDelta?: (text: string) => void;
+  onToolCallDelta?: (delta: ToolCallStreamDelta) => void;
   onToolCall?: (toolCall: LlmToolCall) => void;
   onDone?: (result: LlmStreamResult) => void;
   onError?: (error: LlmRequestError) => void;

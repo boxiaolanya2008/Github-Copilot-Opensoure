@@ -54,6 +54,7 @@ export type ChatEventType =
   | 'reasoning_delta'
   | 'reasoning'
   | 'tool_call'
+  | 'tool_call_delta'
   | 'tool_update'
   | 'tool_result'
   | 'plan_update'
@@ -75,6 +76,7 @@ export const SESSION_EVENT_SOURCE_TYPES = {
   reasoningDelta: 'assistant.reasoning_delta',
   reasoning: 'assistant.reasoning',
   toolStart: 'tool.execution_start',
+  toolCallDelta: 'assistant.tool_call_delta',
   toolUpdate: 'tool.execution_update',
   toolComplete: 'tool.execution_complete',
   planChanged: 'session.plan_changed',
@@ -137,6 +139,16 @@ export interface SessionToolStartEventData {
   turnId?: string;
   status: 'running';
   startedAt: string;
+}
+
+export interface SessionToolCallDeltaEventData {
+  toolCallId: string;
+  toolName?: string;
+  turnId?: string;
+  argumentsDelta: string;
+  contentField?: string;
+  contentDelta?: string;
+  index?: number;
 }
 
 export interface SessionToolUpdateEventData {

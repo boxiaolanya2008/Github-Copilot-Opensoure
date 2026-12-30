@@ -1,10 +1,13 @@
 export {
+  advanceToolArgumentText,
   fetchProviderModels,
   readSseStream,
   streamChat,
   testProviderConnection,
   type SseEvent,
   type StreamChatOptions,
+  type ToolArgumentTextState,
+  type ToolCallStreamDelta,
 } from './client';
 export {
   buildModelInfo,
