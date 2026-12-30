@@ -39,6 +39,7 @@ import { filterSlashCommands } from './slashCommands';
 import { applyTriggerSelection, filterMentionItems, findComposerTrigger } from './mentions';
 import { attachmentsFromFileList, extractTransferFiles, hasFileTransfer } from './attachments';
 import { ComposerMenu, ComposerMenuItem } from './ComposerMenu';
+import { SlashCommandMenu, type SlashCommandOption } from './SlashCommandMenu';
 import { useAutoGrow } from './useAutoGrow';
 import { useComposerModels } from './useComposerModels';
 import { useWorkspaceOptions } from './useWorkspaces';
@@ -61,6 +62,23 @@ interface PopupItem {
   title: string;
   description: string;
   insertText: string;
+  badge?: string;
+}
+
+type SlashCommandMeta = {
+  action?: string;
+  isSkill?: boolean;
+  isClientCommand?: boolean;
+  badge?: string;
+};
+
+function slashCommandBadge(entry: unknown): string | undefined {
+  const meta = entry as SlashCommandMeta;
+  if (meta.badge) return meta.badge;
+  if (meta.isSkill) return 'Skill';
+  if (meta.isClientCommand) return 'Command';
+  if (meta.action && meta.action !== 'deterministic') return 'Prompt';
+  return undefined;
 }
 
 const TRIGGER_ICON = { '/': SlashIcon, '@': FileIcon, '#': CommentIcon, '&': CommentIcon } as const;
@@ -222,8 +240,9 @@ export function MessageComposer({
       return filterSlashCommands(trigger.query, surface).map((entry) => ({
         key: entry.command,
         title: entry.command,
-        description: entry.label === entry.command ? entry.description : `${entry.label} — ${entry.description}`,
+        description: entry.description,
         insertText: `${entry.command} `,
+        badge: slashCommandBadge(entry),
       }));
     }
     if (!mentionItems) return [];
@@ -234,6 +253,17 @@ export function MessageComposer({
       insertText: `${trigger.trigger}${item.label} `,
     }));
   }, [trigger, surface, mentionItems]);
+
+  const slashOptions = useMemo<SlashCommandOption[]>(() => {
+    if (trigger?.kind !== 'command') return [];
+    return popupItems.map((item) => ({
+      key: item.key,
+      command: item.title,
+      description: item.description,
+      badge: item.badge,
+      query: trigger.query,
+    }));
+  }, [popupItems, trigger]);
 
   const syncTrigger = useCallback(() => {
     const element = textareaRef.current;
@@ -473,23 +503,36 @@ export function MessageComposer({
             {isHomeSurface ? (
               <span data-invertocat-anchor="" aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-12" />
             ) : null}
-            {trigger && popupItems.length > 0 ? (
+            {trigger?.kind === 'command' ? (
+              <SlashCommandMenu
+                open
+                options={slashOptions}
+                activeIndex={activeIndex}
+                onActiveIndexChange={setActiveIndex}
+                onSelect={(option) => {
+                  const item = popupItems.find((candidate) => candidate.key === option.key);
+                  if (item) selectPopupItem(item);
+                }}
+                onClose={() => {
+                  setTrigger(null);
+                  requestAnimationFrame(() => textareaRef.current?.focus());
+                }}
+              />
+            ) : trigger && popupItems.length > 0 ? (
               <ComposerMenu
                 open
                 onClose={() => setTrigger(null)}
                 side="top"
                 align="start"
                 role="listbox"
-                ariaLabel={trigger.kind === 'command' ? 'Slash commands' : mentionSectionTitle(trigger.trigger)}
+                ariaLabel={mentionSectionTitle(trigger.trigger)}
                 anchorWidth
                 className="w-full max-w-[766px]"
               >
-                {trigger.kind === 'mention' ? (
-                  <div className="flex items-center gap-1 px-2 pt-1.5 pb-1 text-caption font-medium text-muted">
-                    <TriggerIcon size={12} />
-                    <span>{mentionSectionTitle(trigger.trigger)}</span>
-                  </div>
-                ) : null}
+                <div className="flex items-center gap-1 px-2 pt-1.5 pb-1 text-caption font-medium text-muted">
+                  <TriggerIcon size={12} />
+                  <span>{mentionSectionTitle(trigger.trigger)}</span>
+                </div>
                 {popupItems.map((item, index) => (
                   <ComposerMenuItem
                     key={item.key}
