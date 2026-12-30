@@ -7,6 +7,7 @@ import {
   maskApiKey,
   normalizeBaseUrl,
   normalizeContextWindow,
+  normalizeProviderHeaders,
   parseModelId,
   resolveReasoningEffortOptions,
   type LlmModelInfo,
@@ -16,7 +17,7 @@ import {
 } from '../../../shared/src/domain/llm';
 import { deleteRecord, getRecord, listRecords, readKv, upsertRecord, writeKv } from '../db';
 
-function normalizeRecord(raw: ModelProviderRecord): ModelProviderRecord {
+export function normalizeRecord(raw: ModelProviderRecord): ModelProviderRecord {
   const kind: LlmProviderKind = isLlmProviderKind(raw.kind) ? raw.kind : 'openai';
   const contextWindow = normalizeContextWindow(raw.contextWindow);
   const record: ModelProviderRecord = {
@@ -31,6 +32,8 @@ function normalizeRecord(raw: ModelProviderRecord): ModelProviderRecord {
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date(0).toISOString(),
   };
   if (contextWindow !== null) record.contextWindow = contextWindow;
+  const headers = normalizeProviderHeaders(raw.headers);
+  if (Object.keys(headers).length > 0) record.headers = headers;
   return record;
 }
 
@@ -66,6 +69,7 @@ export function toModelProviderSummary(record: ModelProviderRecord): ModelProvid
     updatedAt: record.updatedAt,
   };
   if (record.contextWindow !== undefined) summary.contextWindow = record.contextWindow;
+  if (record.headers && Object.keys(record.headers).length > 0) summary.headers = { ...record.headers };
   return summary;
 }
 
