@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CheckIcon, CONVERSATION_ICON_SIZE, CopyIcon } from './icons';
+import { CheckIcon, CONVERSATION_ICON_SIZE, CopyIcon, EditIcon } from './icons';
 import { MarkdownLite } from './MarkdownLite';
 import { formatFullTimestamp, formatTimestamp } from './format';
 import type { ConversationRole } from './types';
@@ -38,7 +38,18 @@ export interface MessageBubbleProps {
   streaming?: boolean;
   status?: string;
   className?: string;
+  onEditMessage?: (messageId: string, nextText: string) => void;
 }
+
+const EDIT_TEXTAREA_CLASS =
+  'block w-full min-w-[280px] resize-y rounded-small border border-muted bg-default px-2 py-1.5 text-body-medium text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
+
+const EDIT_ACTION_BUTTON_CLASS =
+  'rounded-small px-2 py-0.5 text-body-small transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
+
+const EDIT_SAVE_BUTTON_CLASS = `${EDIT_ACTION_BUTTON_CLASS} border border-muted bg-default text-default hover:bg-control-transparent-hover`;
+
+const EDIT_CANCEL_BUTTON_CLASS = `${EDIT_ACTION_BUTTON_CLASS} text-muted hover:text-default`;
 
 function useCopyText(text: string): [boolean, () => void] {
   const [copied, setCopied] = useState(false);
@@ -113,11 +124,41 @@ export function MessageBubble({
   streaming = false,
   status,
   className,
+  onEditMessage,
 }: MessageBubbleProps) {
   const [copied, copy] = useCopyText(content);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(content);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const effectiveStatus = status ?? (streaming ? 'streaming' : 'complete');
   const isStreaming = streaming || effectiveStatus === 'streaming';
   const displayedContent = useSmoothStream(content, role === 'assistant' && isStreaming);
+
+  useEffect(() => {
+    if (!editing) setDraft(content);
+  }, [content, editing]);
+
+  useEffect(() => {
+    if (editing) textareaRef.current?.focus();
+  }, [editing]);
+
+  const startEditing = useCallback(() => {
+    setDraft(content);
+    setEditing(true);
+  }, [content]);
+
+  const cancelEditing = useCallback(() => {
+    setEditing(false);
+    setDraft(content);
+  }, [content]);
+
+  const commitEditing = useCallback(() => {
+    const next = draft.trim();
+    if (next.length === 0 || !messageId || !onEditMessage) return;
+    setEditing(false);
+    if (next === content) return;
+    onEditMessage(messageId, next);
+  }, [draft, messageId, onEditMessage, content]);
 
   if (role === 'system') {
     return (
@@ -139,25 +180,77 @@ export function MessageBubble({
 
   if (role === 'user') {
     const pending = status === 'pending' || status === 'optimistic';
+    const editable = !pending && Boolean(messageId) && typeof onEditMessage === 'function';
     return (
       <div
         className={className ?? 'group/message my-2 flex w-full justify-end'}
         data-testid="conversation-message-row"
         data-role="user"
         data-status={status ?? 'complete'}
+        data-editing={editing ? 'true' : undefined}
         data-entities="row"
       >
         <div className="w-fit min-w-0 max-w-full @[540px]:max-w-[80%]">
-          <div
-            data-testid="user-message-bubble"
-            data-user-message-bubble=""
-            data-a11y-chat-announcement="conversation"
-            data-markdown-compact=""
-            data-selectable="true"
-            className={`${USER_BUBBLE_BASE_CLASS} ${pending ? USER_BUBBLE_PENDING_CLASS : USER_BUBBLE_DEFAULT_CLASS}`}
-          >
-            <MarkdownLite text={content} className={MARKDOWN_ROOT_CLASS} />
-          </div>
+          {editing ? (
+            <div
+              data-testid="user-message-edit"
+              data-editing="true"
+              className={`${USER_BUBBLE_BASE_CLASS} ${USER_BUBBLE_DEFAULT_CLASS} flex flex-col gap-2`}
+            >
+              <textarea
+                ref={textareaRef}
+                data-testid="user-message-edit-input"
+                aria-label="Edit message"
+                value={draft}
+                rows={Math.min(12, Math.max(2, draft.split('\n').length))}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault();
+                    commitEditing();
+                  } else if (event.key === 'Escape') {
+                    event.preventDefault();
+                    cancelEditing();
+                  }
+                }}
+                className={EDIT_TEXTAREA_CLASS}
+              />
+              <div className="flex items-center justify-end gap-1">
+                <button
+                  type="button"
+                  data-testid="user-message-edit-cancel"
+                  aria-label="Cancel edit"
+                  title="Cancel edit"
+                  onClick={cancelEditing}
+                  className={EDIT_CANCEL_BUTTON_CLASS}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  data-testid="user-message-edit-save"
+                  aria-label="Update message"
+                  title="Update message"
+                  onClick={commitEditing}
+                  className={EDIT_SAVE_BUTTON_CLASS}
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div
+              data-testid="user-message-bubble"
+              data-user-message-bubble=""
+              data-a11y-chat-announcement="conversation"
+              data-markdown-compact=""
+              data-selectable="true"
+              onDoubleClick={editable && !editing ? startEditing : undefined}
+              className={`${USER_BUBBLE_BASE_CLASS} ${pending ? USER_BUBBLE_PENDING_CLASS : USER_BUBBLE_DEFAULT_CLASS}`}
+            >
+              <MarkdownLite text={content} className={MARKDOWN_ROOT_CLASS} />
+            </div>
+          )}
           <div data-testid="user-message-actions" className={USER_ACTIONS_CLASS}>
             <span className={USER_ACTION_INNER_CLASS}>
               {pending ? (
@@ -167,6 +260,19 @@ export function MessageBubble({
                   createdAt={createdAt}
                   className="rounded-tiny! text-body-small text-muted focus-visible:!outline-offset-2"
                 />
+              ) : null}
+              {editable && !editing ? (
+                <button
+                  type="button"
+                  data-testid="user-message-edit-button"
+                  data-edit-message-button=""
+                  aria-label="Edit message"
+                  title="Edit"
+                  onClick={startEditing}
+                  className={ACTION_BUTTON_CLASS}
+                >
+                  <EditIcon size={CONVERSATION_ICON_SIZE.action} className="shrink-0" />
+                </button>
               ) : null}
               <CopyButton label="Copy user message" description="Copy" copied={copied} onCopy={copy} />
             </span>

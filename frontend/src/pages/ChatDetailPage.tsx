@@ -16,6 +16,7 @@ import { DEFAULT_SMALL_BUTTON_CLASS, GHOST_ICON_BUTTON_CLASS } from '@/shell/cla
 import { PlayIcon } from '@/shell/icons';
 import { RightPanel, RightPanelToggle } from '@/features/rightPanel';
 import { sessionActions, useSessionStore } from '@/stores/sessionStore';
+import { EditMessageDialog } from '@/features/conversation/EditMessageDialog';
 
 const STEER_PLACEHOLDER = 'Steer this session…';
 const MODEL_SETTINGS_TAB = 'model-providers';
@@ -98,6 +99,9 @@ export default function ChatDetailPage() {
   const [sessionMissing, setSessionMissing] = useState(false);
   const [composerHeight, setComposerHeight] = useState(0);
   const [headerActionsWidth, setHeaderActionsWidth] = useState(0);
+  const [pendingEdit, setPendingEdit] = useState<{ messageId: string; text: string } | null>(null);
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [revertWarnings, setRevertWarnings] = useState<string[]>([]);
 
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerAreaRef = useRef<HTMLDivElement>(null);
@@ -228,6 +232,31 @@ export default function ChatDetailPage() {
     if (!sessionId) return;
     void sessionActions.retryLastMessage(sessionId);
   }, [sessionId]);
+
+  const handleRequestEditMessage = useCallback((messageId: string, nextText: string) => {
+    setRevertWarnings([]);
+    setPendingEdit({ messageId, text: nextText });
+  }, []);
+
+  const commitEditMessage = useCallback(
+    async (revertCode: boolean) => {
+      if (!sessionId || !pendingEdit || editSubmitting) return;
+      const { messageId, text } = pendingEdit;
+      setEditSubmitting(true);
+      try {
+        const result = await sessionActions.editMessage(sessionId, messageId, text, {
+          revertCode,
+          modelId: selectedModelId,
+        });
+        setRevertWarnings(result.warnings ?? []);
+        setPendingEdit(null);
+        if (result.ok) requestAnimationFrame(() => scrollToBottom('auto'));
+      } finally {
+        setEditSubmitting(false);
+      }
+    },
+    [sessionId, pendingEdit, editSubmitting, selectedModelId, scrollToBottom],
+  );
 
   const handleRetryLoad = useCallback(() => {
     if (!sessionId) return;
@@ -384,6 +413,7 @@ export default function ChatDetailPage() {
                     loading={messagesLoading && messages.length === 0}
                     error={messagesError}
                     onRetry={handleRetryLoad}
+                    onEditMessage={handleRequestEditMessage}
                   />
                 )}
               </div>
@@ -413,6 +443,25 @@ export default function ChatDetailPage() {
                   className="conversation-status-area @container pointer-events-auto mx-auto w-full max-w-[800px] pr-[max(0px,calc(1.5rem-var(--conversation-composer-scrollbar-inset,var(--conversation-scrollbar-overlay-inset,0px))))] pb-2 pl-5"
                 >
                   {showNoModelNotice ? <ModelProviderNotice onOpenSettings={handleOpenModelSettings} /> : null}
+                  {revertWarnings.length > 0 ? (
+                    <div
+                      role="status"
+                      data-testid="edit-message-revert-warnings"
+                      className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-large border border-muted bg-default px-3 py-2 text-body-small text-muted"
+                    >
+                      <span className="min-w-0 break-words">
+                        Some files could not be reverted: {revertWarnings.join('; ')}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="edit-message-revert-warnings-dismiss"
+                        onClick={() => setRevertWarnings([])}
+                        className="shrink-0 rounded-medium border border-muted bg-default px-2.5 py-1 text-body-small text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  ) : null}
                   {sendError ? (
                     <div
                       role="alert"
@@ -481,6 +530,14 @@ export default function ChatDetailPage() {
         )}
       </div>
       <RightPanel sessionId={sessionId} />
+      <EditMessageDialog
+        open={pendingEdit !== null}
+        busy={editSubmitting}
+        onOpenChange={(open) => {
+          if (!open) setPendingEdit(null);
+        }}
+        onConfirm={(revertCode) => void commitEditMessage(revertCode)}
+      />
     </div>
   );
 }
