@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
+import { buildSystemPrompt, promptModeForSessionType } from '../../../shared/src/domain/prompts';
 import { NO_MODEL_PROVIDER_MESSAGE } from '../../../shared/src/domain/sessions';
 import { getRecord, listRecords, upsertRecord } from '../db';
 import {
@@ -188,8 +189,9 @@ function loadWorkspaceContext(
   db: DatabaseSync,
   sessionId: string,
   options: StartRunOptions,
-): { workspacePath?: string; workspaceId?: string } {
+): { workspacePath?: string; workspaceId?: string; sessionType?: string } {
   const session = getRecord<Record<string, unknown>>(db, SESSION_COLLECTION, sessionId);
+  const sessionType = session && typeof session.sessionType === 'string' ? session.sessionType : undefined;
   const workspaceId =
     isNonEmptyString(options.workspaceId) && typeof options.workspaceId === 'string'
       ? options.workspaceId
@@ -213,7 +215,11 @@ function loadWorkspaceContext(
       }
     }
   }
-  return { ...(workspacePath ? { workspacePath } : {}), ...(workspaceId ? { workspaceId } : {}) };
+  return {
+    ...(workspacePath ? { workspacePath } : {}),
+    ...(workspaceId ? { workspaceId } : {}),
+    ...(sessionType ? { sessionType } : {}),
+  };
 }
 
 function loadHistory(db: DatabaseSync, sessionId: string): StoredMessage[] {
@@ -242,16 +248,6 @@ function buildTurnMessages(history: StoredMessage[], systemPrompt: string): Chat
   }
   const limited = turns.slice(-HISTORY_MESSAGE_LIMIT);
   return [{ role: 'system', content: systemPrompt }, ...limited];
-}
-
-function buildSystemPrompt(workspacePath: string | undefined): string {
-  const lines = [
-    'You are GitHub Copilot, an AI coding assistant running inside the Copilot desktop app.',
-    'Answer concisely and helpfully. When the user asks about files or commands in the open workspace, use the available tools instead of guessing.',
-  ];
-  if (workspacePath) lines.push(`Workspace root: ${workspacePath}`);
-  else lines.push('No workspace folder is open; file, shell and git tools are unavailable.');
-  return lines.join('\n');
 }
 
 type DynamicModule = Record<string, unknown>;
@@ -514,8 +510,15 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
 
       const workspace = loadWorkspaceContext(db, run.sessionId, run.options);
       const history = loadHistory(db, run.sessionId);
-      const turnMessages = buildTurnMessages(history, buildSystemPrompt(workspace.workspacePath));
       const tooling = await resolveTooling();
+      const systemPrompt = buildSystemPrompt({
+        cwd: workspace.workspacePath,
+        tools: tooling.definitions.map((definition) => definition.name),
+        mode: promptModeForSessionType(workspace.sessionType),
+        model: resolved.model,
+        platform: process.platform,
+      });
+      const turnMessages = buildTurnMessages(history, systemPrompt);
 
       for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
         if (disposed || run.cancelled || run.finished) return;
