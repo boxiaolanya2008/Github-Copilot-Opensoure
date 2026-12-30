@@ -1,10 +1,16 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { StreamingIndicator, type StreamingIndicatorStatus } from './StreamingIndicator';
 import { capitalizeFirst, formatModelName } from './format';
-import UsageSummary, { USAGE_ACTION_ROW_CLASS, type ConversationUsage } from './UsageSummary';
+import UsageSummary, {
+  USAGE_ACTION_ROW_CLASS,
+  formatContextLimit,
+  formatTokenCount,
+  formatUsagePercent,
+  type ConversationUsage,
+} from './UsageSummary';
 import { useContextUsage, type ContextUsageLike, type ContextTokenUsage, type ContextUsageWindow } from '@/features/composer/ComposerContextMenu';
 import { MODE_LABELS } from '@/features/composer/composerStrings';
-import type { ComposerMode } from '@/features/composer/types';
+import type { ComposerMode, ComposerModelOption } from '@/features/composer/types';
 import {
   describeModelLabel,
   resolveModelOption,
@@ -43,11 +49,65 @@ export interface ConversationStatusBarProps {
   modeLabel?: string;
   running?: boolean;
   elapsedMs?: number;
+  models?: ComposerModelOption[];
+  reasoningEffort?: string;
+  effortOptions?: string[];
+  contextWindow?: number;
+  contextWindowOptions?: number[];
   onSelectModel?: (modelId: string) => void;
+  onSelectEffort?: (effort: string) => void;
+  onSelectContextWindow?: (contextWindow: number) => void;
   onOpenModelSettings?: () => void;
   onStop?: () => void;
   onRetry?: () => void;
   className?: string;
+}
+
+export const DEFAULT_EFFORT_OPTIONS: readonly string[] = ['low', 'high', 'max'];
+export const DEFAULT_CONTEXT_WINDOW_OPTIONS: readonly number[] = [128_000, 200_000, 1_000_000];
+
+export function formatEffortLabel(effort: string): string {
+  const trimmed = effort.trim();
+  if (!trimmed) return '';
+  return capitalizeFirst(trimmed);
+}
+
+export function filterModelOptions(models: ComposerModelOption[], query: string): ComposerModelOption[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return models;
+  return models.filter((option) => {
+    const haystack = [option.label, option.id, option.providerName, option.description]
+      .filter((part): part is string => typeof part === 'string' && part.length > 0)
+      .join(' ')
+      .toLowerCase();
+    return haystack.includes(needle);
+  });
+}
+
+function resolveEffortChoices(current: string | undefined, provided?: string[]): string[] {
+  const base = (provided && provided.length > 0 ? provided : DEFAULT_EFFORT_OPTIONS)
+    .map((option) => option.trim())
+    .filter((option) => option.length > 0);
+  const choices = Array.from(new Set(base));
+  const normalizedCurrent = current?.trim();
+  if (normalizedCurrent && !choices.some((option) => option.toLowerCase() === normalizedCurrent.toLowerCase())) {
+    choices.push(normalizedCurrent);
+  }
+  return choices;
+}
+
+function resolveContextWindowChoices(current: number | undefined, provided?: number[]): number[] {
+  const base = (provided && provided.length > 0 ? provided : DEFAULT_CONTEXT_WINDOW_OPTIONS).filter(
+    (value) => typeof value === 'number' && Number.isFinite(value) && value > 0,
+  );
+  const choices = new Set<number>(base);
+  if (typeof current === 'number' && Number.isFinite(current) && current > 0) choices.add(current);
+  return [...choices].sort((left, right) => left - right);
+}
+
+export function formatContextWindowLabel(value: number | undefined): string {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return '';
+  return formatContextLimit(value) ?? formatTokenCount(value);
 }
 
 const BUSY_STATUSES = new Set([
@@ -103,11 +163,16 @@ const BUTTON_CLASS =
   'inline-flex shrink-0 items-center gap-1 rounded-medium border border-muted bg-default px-2 py-0.5 text-body-small text-default transition-colors hover:bg-control-transparent-hover disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
 const TRIGGER_CLASS =
   'inline-flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default data-popup-open:bg-control-transparent-hover';
-const POPOVER_CLASS =
-  'absolute bottom-full left-0 z-overlay mb-2 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-large surface-floating !gap-0 !p-0 shadow-[var(--shadow-floating-border-medium)]';
+const MENU_CONTAINER_CLASS = 'absolute bottom-full left-0 z-overlay mb-2 flex items-start gap-1';
+const MENU_PANEL_CLASS =
+  'flex max-h-[calc(100vh-2rem)] flex-col overflow-y-auto rounded-large surface-floating !p-0 shadow-[var(--shadow-floating-border-medium)]';
+const CONTEXT_POPOVER_CLASS =
+  'absolute bottom-full right-0 z-overlay mb-2 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-large surface-floating !gap-0 !p-0 shadow-[var(--shadow-floating-border-medium)]';
 const POPOVER_WIDE_CLASS = 'w-80 max-w-none';
 const POPOVER_NARROW_CLASS = 'w-48 max-w-none';
 const DOT_CLASS = 'size-2 shrink-0 rounded-full';
+const SEARCH_INPUT_CLASS =
+  'h-8 w-full rounded-medium border border-control-rest bg-default px-3 text-body-medium text-default placeholder:text-control-placeholder focus:outline-borderColor-accent-emphasis focus:outline-2 focus:-outline-offset-1';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const STATUS_DOT_TONES: Record<string, string> = {
@@ -121,6 +186,8 @@ const STATUS_DOT_TONES: Record<string, string> = {
   done: 'bg-success-emphasis',
   idle: 'bg-neutral-emphasis',
 };
+
+type StatusSubmenu = 'model' | 'effort' | 'context' | null;
 
 function formatStatusLabel(status: ConversationStatus): string {
   const known = STATUS_LABELS[status];
@@ -229,6 +296,22 @@ function ChevronGlyph() {
   );
 }
 
+function ChevronRightGlyph() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12" className="ml-1 shrink-0 text-muted" fill="currentColor">
+      <path d="M6.2 4.2 10 8l-3.8 3.8-1.1-1.1L7.8 8 5.1 5.3l1.1-1.1Z" />
+    </svg>
+  );
+}
+
+function ModelGlyph() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" className="shrink-0 text-muted" fill="currentColor">
+      <path d="M8 1.5 9.9 6.1 14.5 8 9.9 9.9 8 14.5 6.1 9.9 1.5 8l4.6-1.9L8 1.5Z" />
+    </svg>
+  );
+}
+
 function ContextRingGlyph({ percent }: { percent: number }) {
   const value = Math.max(0, Math.min(100, Number.isFinite(percent) ? percent : 0));
   const radius = 6;
@@ -255,6 +338,133 @@ function ContextRingGlyph({ percent }: { percent: number }) {
   );
 }
 
+interface ContextSegment {
+  key: string;
+  label: string;
+  tokens: number;
+  percent: number;
+  tokensLabel: string;
+  colorClassName: string;
+}
+
+function buildContextSegments(usage: ConversationUsage, limit: number): ContextSegment[] {
+  if (limit <= 0) return [];
+  const inputLimit = usage.inputTokenLimit ?? limit;
+  const bufferBase = usage.bufferTokens;
+  const buffer = bufferBase === undefined ? undefined : bufferBase + Math.max(limit - inputLimit, 0);
+  const definitions: Array<{ key: string; label: string; colorClassName: string; tokens: number | undefined }> = [
+    { key: 'system', label: 'System prompt', colorClassName: 'bg-accent-emphasis', tokens: usage.systemTokens },
+    {
+      key: 'system-tools',
+      label: 'System tools',
+      colorClassName: 'bg-done-emphasis',
+      tokens:
+        usage.toolDefinitionsTokens === undefined
+          ? undefined
+          : Math.max(usage.toolDefinitionsTokens - (usage.mcpToolsTokens ?? 0), 0),
+    },
+    { key: 'mcp-tools', label: 'MCP tools', colorClassName: 'bg-sponsors-emphasis', tokens: usage.mcpToolsTokens },
+    { key: 'messages', label: 'Messages', colorClassName: 'bg-success-emphasis', tokens: usage.conversationTokens },
+    {
+      key: 'free-space',
+      label: 'Free space',
+      colorClassName: 'bg-neutral-muted',
+      tokens: buffer === undefined ? undefined : Math.max(limit - (usage.contextTokens ?? 0) - buffer, 0),
+    },
+    { key: 'buffer', label: 'Buffer', colorClassName: 'bg-neutral-muted', tokens: buffer },
+  ];
+  const segments: ContextSegment[] = [];
+  for (const definition of definitions) {
+    const tokens = definition.tokens;
+    if (tokens === undefined || !Number.isFinite(tokens) || tokens <= 0) continue;
+    segments.push({
+      key: definition.key,
+      label: definition.label,
+      tokens,
+      percent: (tokens / limit) * 100,
+      tokensLabel: formatTokenCount(tokens),
+      colorClassName: definition.colorClassName,
+    });
+  }
+  return segments;
+}
+
+function ContextUsageSection({ usage }: { usage: ConversationUsage }) {
+  const [expanded, setExpanded] = useState(false);
+  const breakdownId = useId();
+  const limit = usage.contextLimit ?? usage.contextWindow ?? 0;
+  if (limit <= 0) return null;
+
+  const contextTokens = usage.contextTokens ?? 0;
+  const percent = Math.max(0, Math.min(100, (contextTokens / limit) * 100));
+  const percentLabel = formatUsagePercent(percent);
+  const limitLabel = formatContextLimit(limit) ?? formatTokenCount(limit);
+  const segments = buildContextSegments(usage, limit);
+
+  return (
+    <div data-testid="usage-context-row" className="flex items-start gap-x-3 px-1 py-2">
+      <span className="flex h-6 shrink-0 items-center whitespace-nowrap text-body-small text-muted">Context</span>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {segments.length > 0 ? (
+          <>
+            <button
+              type="button"
+              data-testid="usage-context-toggle"
+              aria-expanded={expanded}
+              aria-controls={breakdownId}
+              aria-label={`${percentLabel} of ${limitLabel} context used. Toggle breakdown`}
+              onClick={() => setExpanded((value) => !value)}
+              className="-mx-1 flex w-[calc(100%+0.5rem)] flex-col rounded-medium px-1 pb-0.5 text-left transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+            >
+              <span aria-hidden="true" className="flex h-6 w-full items-center">
+                <span className="flex h-1.5 w-full items-stretch rounded-full bg-neutral-muted">
+                  {segments.map((segment) => (
+                    <span
+                      key={segment.key}
+                      className={`relative flex border-r border-[color:var(--background-color-default)] transition-[width] duration-200 ease-out first:rounded-l-full last:rounded-r-full last:border-r-0 ${segment.percent > 0 ? 'min-w-0.5' : ''}`}
+                      style={{ width: `${segment.percent}%` }}
+                    >
+                      <span className={`min-w-0 flex-1 rounded-[inherit] ${segment.colorClassName}`} />
+                    </span>
+                  ))}
+                </span>
+              </span>
+              <span className="flex items-center justify-between gap-x-2 text-body-small text-default">
+                <span className="tabular-nums">{percentLabel}</span>
+                <span className="shrink-0 tabular-nums text-muted">{limitLabel}</span>
+              </span>
+            </button>
+            {expanded ? (
+              <div id={breakdownId} data-testid="usage-context-breakdown" className="mt-1.5 flex min-w-0 flex-col">
+                {segments.map((segment) => (
+                  <div
+                    key={segment.key}
+                    data-context-breakdown-row=""
+                    aria-label={`${segment.label}, ${formatUsagePercent(segment.percent)}, ${segment.tokensLabel}`}
+                    className="flex min-h-6 min-w-0 items-center gap-x-1 rounded-small px-1 py-[3px] text-caption text-muted"
+                  >
+                    <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${segment.colorClassName}`} />
+                    <span aria-hidden="true" className="min-w-0 truncate">
+                      {segment.label}
+                    </span>
+                    <span aria-hidden="true" className="ml-auto shrink-0 tabular-nums">
+                      {segment.tokensLabel}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <span className="text-body-small text-default">
+            Used {percentLabel} of {limitLabel}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ConversationStatusBar({
   status,
   model,
@@ -265,7 +475,14 @@ export function ConversationStatusBar({
   modeLabel,
   running,
   elapsedMs,
+  models,
+  reasoningEffort,
+  effortOptions,
+  contextWindow,
+  contextWindowOptions,
   onSelectModel,
+  onSelectEffort,
+  onSelectContextWindow,
   onOpenModelSettings,
   onStop,
   onRetry,
@@ -298,11 +515,24 @@ export function ConversationStatusBar({
   const rootRef = useRef<HTMLDivElement>(null);
   const modelButtonRef = useRef<HTMLButtonElement>(null);
   const ringRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const submenuRef = useRef<HTMLDivElement>(null);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
+  const [submenu, setSubmenu] = useState<StatusSubmenu>(null);
+  const [modelQuery, setModelQuery] = useState('');
   const [optimisticModelId, setOptimisticModelId] = useState<string | null>(null);
+  const [optimisticEffort, setOptimisticEffort] = useState<string | null>(null);
+  const [optimisticContextWindow, setOptimisticContextWindow] = useState<number | null>(null);
 
-  const catalog = useComposerModels({ sessionId: sessionId || undefined });
+  useEffect(() => {
+    setOptimisticEffort(null);
+  }, [reasoningEffort]);
+  useEffect(() => {
+    setOptimisticContextWindow(null);
+  }, [contextWindow]);
+
+  const catalog = useComposerModels({ models, sessionId: sessionId || undefined });
   const catalogState: ComposerModelLabelState = {
     models: catalog.models,
     loading: catalog.loading,
@@ -325,18 +555,46 @@ export function ConversationStatusBar({
   const contextPercentLabel = `${Math.round(contextPercent)}%`;
   const contextAriaLabel = `${contextPercentLabel} context used. Show context usage`;
 
+  const currentEffort = (optimisticEffort ?? reasoningEffort ?? '').trim();
+  const currentContextWindow = optimisticContextWindow ?? contextWindow ?? normalizedUsage?.contextLimit;
+  const showEffortRow =
+    reasoningEffort !== undefined || (effortOptions?.length ?? 0) > 0 || typeof onSelectEffort === 'function';
+  const showContextRow =
+    contextWindow !== undefined ||
+    (contextWindowOptions?.length ?? 0) > 0 ||
+    typeof onSelectContextWindow === 'function';
+  const effortChoices = resolveEffortChoices(currentEffort || undefined, effortOptions);
+  const contextWindowChoices = resolveContextWindowChoices(currentContextWindow, contextWindowOptions);
+  const filteredModels = filterModelOptions(catalog.models, modelQuery);
+  const tokensOnlyUsage: ConversationUsage | null = normalizedUsage
+    ? {
+        inputTokens: normalizedUsage.inputTokens,
+        outputTokens: normalizedUsage.outputTokens,
+        cachedTokens: normalizedUsage.cachedTokens,
+        reasoningTokens: normalizedUsage.reasoningTokens,
+      }
+    : null;
+
   useEffect(() => {
     if (!modelMenuOpen && !contextOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
         setModelMenuOpen(false);
         setContextOpen(false);
+        setSubmenu(null);
+        setModelQuery('');
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        const wasMenuOpen = modelMenuOpen;
+        const wasContextOpen = contextOpen;
         setModelMenuOpen(false);
         setContextOpen(false);
+        setSubmenu(null);
+        setModelQuery('');
+        if (wasMenuOpen) modelButtonRef.current?.focus();
+        else if (wasContextOpen) ringRef.current?.focus();
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
@@ -347,9 +605,24 @@ export function ConversationStatusBar({
     };
   }, [modelMenuOpen, contextOpen]);
 
+  useEffect(() => {
+    if (!modelMenuOpen || !submenu) return;
+    if (submenu === 'model') {
+      searchInputRef.current?.focus();
+      return;
+    }
+    const container = submenuRef.current;
+    const target =
+      container?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]') ??
+      container?.querySelector<HTMLElement>('[role="menuitemradio"]');
+    target?.focus();
+  }, [modelMenuOpen, submenu]);
+
   const toggleModelMenu = () => {
     const next = !modelMenuOpen;
     setModelMenuOpen(next);
+    setSubmenu(null);
+    setModelQuery('');
     if (next) setContextOpen(false);
   };
 
@@ -358,26 +631,90 @@ export function ConversationStatusBar({
     setContextOpen(next);
     if (next) {
       setModelMenuOpen(false);
+      setSubmenu(null);
+      setModelQuery('');
       void context.refresh();
     }
+  };
+
+  const closeModelMenu = () => {
+    setModelMenuOpen(false);
+    setSubmenu(null);
+    setModelQuery('');
   };
 
   const handleSelectModel = (modelId: string) => {
     setOptimisticModelId(modelId);
     setModelMenuOpen(false);
+    setSubmenu(null);
+    setModelQuery('');
     modelButtonRef.current?.focus();
     onSelectModel?.(modelId);
   };
 
+  const handleSelectEffort = (effort: string) => {
+    setOptimisticEffort(effort);
+    closeModelMenu();
+    modelButtonRef.current?.focus();
+    onSelectEffort?.(effort);
+  };
+
+  const handleSelectContextWindow = (value: number) => {
+    setOptimisticContextWindow(value);
+    closeModelMenu();
+    modelButtonRef.current?.focus();
+    onSelectContextWindow?.(value);
+  };
+
   const handleOpenModelSettings = () => {
-    setModelMenuOpen(false);
+    closeModelMenu();
     onOpenModelSettings?.();
+  };
+
+  const moveSubmenuFocus = (event: ReactKeyboardEvent<HTMLElement>, direction: 1 | -1) => {
+    const items = Array.from(
+      submenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]') ?? [],
+    );
+    if (items.length === 0) return;
+    const currentIndex = items.indexOf(document.activeElement as HTMLElement);
+    const nextIndex =
+      currentIndex < 0
+        ? direction > 0
+          ? 0
+          : items.length - 1
+        : (currentIndex + direction + items.length) % items.length;
+    event.preventDefault();
+    items[nextIndex]?.focus();
+  };
+
+  const handleSubmenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowDown') moveSubmenuFocus(event, 1);
+    else if (event.key === 'ArrowUp') moveSubmenuFocus(event, -1);
+  };
+
+  const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      const first = submenuRef.current?.querySelector<HTMLElement>('[role="menuitemradio"], [role="menuitem"]');
+      if (first) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+    if (event.key === 'Enter') {
+      const first = filteredModels[0];
+      if (first) {
+        event.preventDefault();
+        handleSelectModel(first.id);
+      }
+    }
   };
 
   const indicatorStatus = busy ? INDICATOR_STATUSES[status] ?? 'tool' : 'idle';
   const indicatorLabel = label.replace(/…$/, '');
   const dotTone = STATUS_DOT_TONES[status] ?? (busy ? 'bg-accent-emphasis' : 'bg-neutral-emphasis');
   const emptyMenuMessage = catalog.loading ? 'Loading models…' : 'No models configured';
+  const contextWindowLabel = formatContextWindowLabel(currentContextWindow) || 'Default';
 
   return (
     <div
@@ -419,56 +756,214 @@ export function ConversationStatusBar({
           <ChevronGlyph />
         </button>
         {modelMenuOpen ? (
-          <div
-            id={modelMenuId}
-            role="menu"
-            aria-label="Model"
-            data-testid="conversation-status-model-menu"
-            className={POPOVER_CLASS}
-          >
-            <div className="mx-2 flex flex-col">
-              {hasModels ? (
-                catalog.models.map((option) => {
-                  const checked = option.id === activeModelId;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={checked}
-                      data-testid="conversation-status-model-option"
-                      data-model-id={option.id}
-                      title={option.description ?? option.label}
-                      onClick={() => handleSelectModel(option.id)}
-                      className={USAGE_ACTION_ROW_CLASS}
-                    >
-                      <span aria-hidden="true" className="w-4 shrink-0 text-default">
-                        {checked ? '✓' : ''}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                      {option.providerName ? (
-                        <span className="shrink-0 text-muted">{option.providerName}</span>
-                      ) : null}
-                    </button>
-                  );
-                })
-              ) : (
-                <p role="status" aria-busy={catalog.loading || undefined} className="px-2 py-1 text-body-small text-muted">
-                  {emptyMenuMessage}
-                </p>
-              )}
-              {!hasModels && !catalog.loading && onOpenModelSettings ? (
+          <div data-testid="conversation-status-menu" className={MENU_CONTAINER_CLASS}>
+            <div
+              id={modelMenuId}
+              role="menu"
+              aria-label="Model"
+              data-testid="conversation-status-model-menu"
+              className={`${MENU_PANEL_CLASS} w-56`}
+            >
+              <div className="mx-2 flex flex-col py-1">
                 <button
                   type="button"
                   role="menuitem"
-                  data-testid="conversation-status-open-model-settings"
-                  onClick={handleOpenModelSettings}
+                  aria-haspopup="menu"
+                  aria-expanded={submenu === 'model'}
+                  data-testid="conversation-status-menu-model"
+                  onClick={() => setSubmenu((current) => (current === 'model' ? null : 'model'))}
                   className={USAGE_ACTION_ROW_CLASS}
                 >
-                  <span className="min-w-0 flex-1 truncate">Open Settings → Model providers</span>
+                  <span className="shrink-0">Model</span>
+                  <span className="ml-auto min-w-0 truncate pl-2 text-muted">{modelLabel}</span>
+                  <ChevronRightGlyph />
                 </button>
-              ) : null}
+                {showEffortRow ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-haspopup="menu"
+                    aria-expanded={submenu === 'effort'}
+                    data-testid="conversation-status-menu-effort"
+                    onClick={() => setSubmenu((current) => (current === 'effort' ? null : 'effort'))}
+                    className={USAGE_ACTION_ROW_CLASS}
+                  >
+                    <span className="shrink-0">Effort</span>
+                    <span className="ml-auto min-w-0 truncate pl-2 text-muted">
+                      {formatEffortLabel(currentEffort) || 'Default'}
+                    </span>
+                    <ChevronRightGlyph />
+                  </button>
+                ) : null}
+                {showContextRow ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-haspopup="menu"
+                    aria-expanded={submenu === 'context'}
+                    data-testid="conversation-status-menu-context"
+                    onClick={() => setSubmenu((current) => (current === 'context' ? null : 'context'))}
+                    className={USAGE_ACTION_ROW_CLASS}
+                  >
+                    <span className="shrink-0">Context</span>
+                    <span className="ml-auto min-w-0 truncate pl-2 text-muted">{contextWindowLabel}</span>
+                    <ChevronRightGlyph />
+                  </button>
+                ) : null}
+                {catalog.error ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="conversation-status-menu-retry"
+                    onClick={() => catalog.reload()}
+                    className={USAGE_ACTION_ROW_CLASS}
+                  >
+                    <span className="min-w-0 flex-1 truncate">Retry</span>
+                  </button>
+                ) : null}
+              </div>
             </div>
+            {submenu === 'model' ? (
+              <div
+                ref={submenuRef}
+                role="menu"
+                aria-label="Model"
+                data-testid="conversation-status-model-submenu"
+                onKeyDown={handleSubmenuKeyDown}
+                className={`${MENU_PANEL_CLASS} w-72`}
+              >
+                <div className="border-b border-muted px-2 py-1">
+                  <input
+                    ref={searchInputRef}
+                    type="search"
+                    role="searchbox"
+                    value={modelQuery}
+                    onChange={(event) => setModelQuery(event.target.value)}
+                    onKeyDown={handleSearchKeyDown}
+                    placeholder="Search models"
+                    aria-label="Search models"
+                    data-testid="conversation-status-model-search"
+                    className={SEARCH_INPUT_CLASS}
+                  />
+                </div>
+                <div className="mx-2 flex flex-col py-1">
+                  {hasModels ? (
+                    filteredModels.length > 0 ? (
+                      filteredModels.map((option) => {
+                        const checked = option.id === activeModelId;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            role="menuitemradio"
+                            aria-checked={checked}
+                            data-testid="conversation-status-model-option"
+                            data-model-id={option.id}
+                            title={option.description ?? option.label}
+                            onClick={() => handleSelectModel(option.id)}
+                            className={USAGE_ACTION_ROW_CLASS}
+                          >
+                            <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                              {checked ? '✓' : ''}
+                            </span>
+                            <ModelGlyph />
+                            <span className="min-w-0 flex-1 truncate pl-1">{option.label}</span>
+                            {option.providerName ? (
+                              <span className="shrink-0 text-muted">{option.providerName}</span>
+                            ) : null}
+                          </button>
+                        );
+                      })
+                    ) : (
+                      <p role="status" className="px-2 py-1 text-body-small text-muted">
+                        No models found
+                      </p>
+                    )
+                  ) : (
+                    <p role="status" aria-busy={catalog.loading || undefined} className="px-2 py-1 text-body-small text-muted">
+                      {emptyMenuMessage}
+                    </p>
+                  )}
+                  {!hasModels && !catalog.loading && onOpenModelSettings ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="conversation-status-open-model-settings"
+                      onClick={handleOpenModelSettings}
+                      className={USAGE_ACTION_ROW_CLASS}
+                    >
+                      <span className="min-w-0 flex-1 truncate">Open Settings → Model providers</span>
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+            {submenu === 'effort' && showEffortRow ? (
+              <div
+                ref={submenuRef}
+                role="menu"
+                aria-label="Effort"
+                data-testid="conversation-status-effort-submenu"
+                onKeyDown={handleSubmenuKeyDown}
+                className={`${MENU_PANEL_CLASS} w-48`}
+              >
+                <div className="mx-2 flex flex-col py-1">
+                  {effortChoices.map((option) => {
+                    const checked = currentEffort.toLowerCase() === option.toLowerCase();
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={checked}
+                        data-testid="conversation-status-effort-option"
+                        data-effort={option.toLowerCase()}
+                        onClick={() => handleSelectEffort(option)}
+                        className={USAGE_ACTION_ROW_CLASS}
+                      >
+                        <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                          {checked ? '✓' : ''}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{formatEffortLabel(option)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+            {submenu === 'context' && showContextRow ? (
+              <div
+                ref={submenuRef}
+                role="menu"
+                aria-label="Context"
+                data-testid="conversation-status-context-submenu"
+                onKeyDown={handleSubmenuKeyDown}
+                className={`${MENU_PANEL_CLASS} w-48`}
+              >
+                <div className="mx-2 flex flex-col py-1">
+                  {contextWindowChoices.map((option) => {
+                    const checked = currentContextWindow === option;
+                    return (
+                      <button
+                        key={option}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={checked}
+                        data-testid="conversation-status-context-option"
+                        data-context-window={option}
+                        onClick={() => handleSelectContextWindow(option)}
+                        className={USAGE_ACTION_ROW_CLASS}
+                      >
+                        <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                          {checked ? '✓' : ''}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{formatContextWindowLabel(option)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </span>
@@ -499,9 +994,9 @@ export function ConversationStatusBar({
               aria-label="Context usage"
               tabIndex={-1}
               data-testid="status-context-popover"
-              className={`${POPOVER_CLASS} ${contextHasData ? POPOVER_WIDE_CLASS : POPOVER_NARROW_CLASS}`}
+              className={`${CONTEXT_POPOVER_CLASS} ${contextHasData ? POPOVER_WIDE_CLASS : POPOVER_NARROW_CLASS}`}
             >
-              <div className="mx-2 flex flex-col">
+              <div className="mx-2 flex flex-col divide-y divide-subtle">
                 {context.error ? (
                   <div role="status" className="flex flex-col gap-1 px-1 py-2">
                     <p data-testid="status-context-error" className="text-body-small text-muted">
@@ -517,7 +1012,10 @@ export function ConversationStatusBar({
                     </button>
                   </div>
                 ) : normalizedUsage && contextHasData ? (
-                  <UsageSummary usage={normalizedUsage} className="!gap-y-0 divide-y divide-subtle [&>div]:px-1 [&>div]:py-2" />
+                  <>
+                    <UsageSummary usage={tokensOnlyUsage ?? {}} className="!gap-y-0 [&>div]:px-1 [&>div]:py-2" />
+                    <ContextUsageSection usage={normalizedUsage} />
+                  </>
                 ) : context.loading ? (
                   <p role="status" aria-busy="true" className="px-1 py-2 text-body-small text-muted">
                     Loading context usage…
