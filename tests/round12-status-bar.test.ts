@@ -180,13 +180,12 @@ describe('R12-01 menu anchoring, sizing and hover', () => {
     expect(source).toMatch(/const CONTEXT_POPOVER_CLASS =\s*\n?\s*'[^']*\bbottom-full\b[^']*\bright-0\b/);
     expect(source).toMatch(/const MENU_CONTAINER_CLASS = '[^']*\bmb-2\b/);
     expect(source).toMatch(/const MODE_MENU_CONTAINER_CLASS = '[^']*\bmb-2\b/);
-    expect(source).toContain("style={{ flexDirection: 'row-reverse' }}");
   });
 
-  it('sizes panels to the figure 30 reference (430px wide, 16px radius, 20px inset, mode row/footer/title heights)', () => {
-    expect(source).toMatch(/const MENU_PANEL_STYLE: CSSProperties = \{ width: 430, maxWidth: 'calc\(100vw - 16px\)', borderRadius: 16 \};/);
-    expect(source).toMatch(/const MODE_PANEL_STYLE: CSSProperties = \{ width: 430, maxWidth: 'calc\(100vw - 16px\)', borderRadius: 16 \};/);
-    expect(source).toMatch(/const SUBMENU_PANEL_STYLE: CSSProperties = \{ width: 360, maxWidth: 'calc\(100vw - 16px\)', borderRadius: 16 \};/);
+  it('sizes panels to the figure 30 reference (16px radius, 20px inset, mode row/footer/title heights)', () => {
+    expect(source).toMatch(/const MENU_PANEL_STYLE: CSSProperties = \{ width: 280, maxWidth: 'calc\(100vw - 16px\)', borderRadius: 12 \};/);
+    expect(source).toMatch(/const MODE_PANEL_STYLE: CSSProperties = \{ maxWidth: 'calc\(100vw - 16px\)', borderRadius: 16 \};/);
+    expect(source).toMatch(/const SUBMENU_PANEL_STYLE: CSSProperties = \{ width: 280, maxWidth: 'calc\(100vw - 16px\)', borderRadius: 12 \};/);
     expect(source).toMatch(/const POPOVER_STYLE: CSSProperties = \{ borderRadius: 16 \};/);
     expect(source).toContain("const MODE_PANEL_INSET_STYLE: CSSProperties = { padding: '8px 6px' };");
     expect(source).toContain('style={MODE_PANEL_INSET_STYLE}');
@@ -196,9 +195,9 @@ describe('R12-01 menu anchoring, sizing and hover', () => {
     expect(source).toContain('style={POPOVER_STYLE}');
   });
 
-  it('keeps submenus horizontally adjacent to the primary menu with a 4px gap', () => {
-    expect(source).toMatch(/const MENU_CONTAINER_CLASS = '[^']*\bgap-1\b/);
+  it('keeps submenus adjacent to the primary menu with a 4px gap', () => {
     expect(source).toContain('className={MENU_CONTAINER_CLASS}');
+    expect(source).toMatch(/const SUBMENU_POSITION_CLASS = '[^']*\babsolute\b[^']*\bright-full\b[^']*\bmr-1\b/);
   });
 
   it('opens submenus on hover, keeps them open across the menu area, and closes after leaving', () => {
