@@ -112,11 +112,9 @@ function slashCommandBadge(entry: unknown): string | undefined {
 const TRIGGER_ICON = { '/': SlashIcon, '@': FileIcon, '#': CommentIcon, '&': CommentIcon } as const;
 
 export const COMPOSER_SURFACE_STYLE: CSSProperties = {
-  backgroundColor: 'var(--background-color-default, #ffffff)',
+  backgroundColor: 'color-mix(in srgb, var(--background-color-default, #ffffff) 78%, transparent)',
   backdropFilter: 'blur(var(--blur-xl, 24px)) saturate(150%)',
   WebkitBackdropFilter: 'blur(var(--blur-xl, 24px)) saturate(150%)',
-  borderRadius: 'var(--radius-large, 0.75rem)',
-  boxShadow: 'var(--elevation-composer, 0 1px 3px rgba(0, 0, 0, 0.12))',
 };
 
 interface PickedWorkspace {
@@ -830,8 +828,6 @@ export function MessageComposer({
   return (
     <div
       ref={rootRef}
-      data-composer-surface=""
-      style={COMPOSER_SURFACE_STYLE}
       className={joinClassNames(
         'relative',
         isHomeSurface && 'in-data-[home-background]:home-glass-composer',
@@ -893,14 +889,15 @@ export function MessageComposer({
           ) : null}
           <div
             data-prompt-composer-v2=""
+            data-composer-surface=""
             data-command-context="prompt-composer"
+            style={COMPOSER_SURFACE_STYLE}
             className={joinClassNames(
               'relative flex min-w-0 flex-col [min-inline-size:0]',
-              'bg-default transition-[border-color] duration-100 rounded-large',
+              'transition-[border-color] duration-100 rounded-large',
               composerBoxToneClass({ mode: activeMode, isFocusWithin, isRaised: isFocusWithin || isDropTarget, isDropTarget }),
               surface === 'home' && 'z-20',
               isFocusWithin && 'z-raised',
-              disabled && 'bg-control-disabled',
             )}
             onFocus={() => setIsFocusWithin(true)}
             onBlur={(event) => {
