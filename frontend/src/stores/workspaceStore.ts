@@ -653,21 +653,76 @@ export function selectRecentWorkspaceId(state: Pick<WorkspaceState, 'workspaceOr
   return recent?.id ?? null;
 }
 
+export type MentionWorkspaceCollection =
+  | readonly WorkspaceSummary[]
+  | Readonly<Record<string, WorkspaceSummary>>;
+
 export interface MentionWorkspaceSources {
   explicitWorkspaceId?: string | null;
   sessionWorkspaceId?: string | null;
+  sessionWorkspacePath?: string | null;
   activeWorkspaceId?: string | null;
   recentWorkspaceId?: string | null;
 }
 
-export function resolveMentionWorkspaceId(sources: MentionWorkspaceSources): string | null {
+function normalizeWorkspacePathRef(value: string): string {
+  const trimmed = value.trim().replace(/\\/g, '/');
+  return trimmed.length > 1 ? trimmed.replace(/\/+$/, '') : trimmed;
+}
+
+function workspaceCollectionList(workspaces: MentionWorkspaceCollection): WorkspaceSummary[] {
+  return Array.isArray(workspaces) ? [...workspaces] : Object.values(workspaces);
+}
+
+export function matchWorkspaceId(candidate: string, workspaces: MentionWorkspaceCollection): string | null {
+  const trimmed = candidate.trim();
+  if (!trimmed) return null;
+  const list = workspaceCollectionList(workspaces);
+  if (list.length === 0) return null;
+  const lower = trimmed.toLowerCase();
+  const byId = list.find((workspace) => workspace.id === trimmed) ?? list.find((workspace) => workspace.id.toLowerCase() === lower);
+  if (byId) return byId.id;
+  const normalizedCandidate = normalizeWorkspacePathRef(trimmed);
+  if (normalizedCandidate.length > 0) {
+    const pathValues = (workspace: WorkspaceSummary) => [workspace.path, workspace.displayPath].filter((value): value is string => typeof value === 'string');
+    const exactPath = list.find((workspace) =>
+      pathValues(workspace).some((value) => normalizeWorkspacePathRef(value) === normalizedCandidate),
+    );
+    if (exactPath) return exactPath.id;
+    const lowerCandidate = normalizedCandidate.toLowerCase();
+    const loosePath = list.find((workspace) =>
+      pathValues(workspace).some((value) => normalizeWorkspacePathRef(value).toLowerCase() === lowerCandidate),
+    );
+    if (loosePath) return loosePath.id;
+  }
+  const byName = list.filter(
+    (workspace) =>
+      workspace.name.trim().toLowerCase() === lower ||
+      (workspace.repositoryFullName ?? '').trim().toLowerCase() === lower,
+  );
+  return byName.length === 1 ? byName[0].id : null;
+}
+
+export function resolveMentionWorkspaceId(
+  sources: MentionWorkspaceSources,
+  workspaces?: MentionWorkspaceCollection | null,
+): string | null {
+  const known = workspaces ? workspaceCollectionList(workspaces) : [];
   for (const candidate of [
     sources.explicitWorkspaceId,
     sources.sessionWorkspaceId,
+    sources.sessionWorkspacePath,
     sources.activeWorkspaceId,
     sources.recentWorkspaceId,
   ]) {
-    if (typeof candidate === 'string' && candidate.trim().length > 0) return candidate.trim();
+    if (typeof candidate !== 'string' || candidate.trim().length === 0) continue;
+    const trimmed = candidate.trim();
+    if (known.length > 0) {
+      const matched = matchWorkspaceId(trimmed, known);
+      if (matched) return matched;
+      continue;
+    }
+    return trimmed;
   }
   return null;
 }

@@ -383,8 +383,8 @@ export function MessageComposer({
   const libraryActive = Boolean(libraryTrigger) || (libraryOpen && !trigger);
   const mentionMenuActive = libraryActive;
   const mentionHookOptions = useMemo(
-    () => ({ workspaceId: workspaceId ?? undefined, enabled: mentionMenuActive }),
-    [workspaceId, mentionMenuActive],
+    () => ({ workspaceId: activeWorkspaceId ?? undefined, enabled: mentionMenuActive }),
+    [activeWorkspaceId, mentionMenuActive],
   );
   const sharedMentionState = sharedUseMentionItems ? sharedUseMentionItems(mentionHookOptions) : null;
   const fallbackMentionState = useFallbackMentionItems({

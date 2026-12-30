@@ -272,6 +272,42 @@ function requireRecord(db: DatabaseSync, id: string): WorkspaceRecord {
   return record;
 }
 
+export interface WorkspaceReferenceRecord {
+  id: string;
+  name: string;
+  path: string;
+  repositoryFullName?: string | null;
+}
+
+export function findWorkspaceByReference<T extends WorkspaceReferenceRecord>(
+  records: readonly T[],
+  reference: string,
+): T | null {
+  const trimmed = reference.trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+  const byId = records.find((record) => record.id === trimmed) ?? records.find((record) => record.id.toLowerCase() === lower);
+  if (byId) return byId;
+  const normalizedReference = normalizeForCompare(expandHome(trimmed));
+  const byPath = records.find((record) => normalizeForCompare(expandHome(record.path)) === normalizedReference);
+  if (byPath) return byPath;
+  const byName = records.filter(
+    (record) =>
+      record.name.trim().toLowerCase() === lower ||
+      (record.repositoryFullName ?? '').trim().toLowerCase() === lower ||
+      basename(record.path).toLowerCase() === lower,
+  );
+  return byName.length === 1 ? byName[0] : null;
+}
+
+function requireFilesRecord(db: DatabaseSync, reference: string): WorkspaceRecord {
+  const direct = readOne(db, reference);
+  if (direct) return direct;
+  const resolved = findWorkspaceByReference(readAllRecords(db), reference);
+  if (!resolved) throw commandError('Workspace not found.', 'workspace_not_found');
+  return resolved;
+}
+
 function requireDirectory(record: WorkspaceRecord): string {
   if (!existsSync(record.path) || !statSync(record.path).isDirectory()) {
     throw commandError(`The folder for this workspace no longer exists: ${record.path}`, 'workspace_path_missing');
@@ -657,7 +693,7 @@ export function registerCommands(
   register('pick_workspace_directory', handlePickDirectory);
 
   const listFiles = (params: Record<string, unknown>) =>
-    filesPayload(requireRecord(db, requireId(params)), params.path, { recursive: params.recursive === true });
+    filesPayload(requireFilesRecord(db, requireId(params)), params.path, { recursive: params.recursive === true });
   register(WORKSPACE_COMMANDS.listFiles, listFiles);
   register(WORKSPACE_COMMANDS.listWorkspaceDirectory, listFiles);
   register('list_workspace_files', listFiles);
