@@ -65,3 +65,41 @@ div[data-testid="tool-call-row"] (flex justify-start)
 - 行内仅一个带边框圆角的卡片；头行保留 `data-disclosure-row-button` 与 `aria-expanded`，兼容列表容器点击委托。
 - 验证命令：`npx tsc --noEmit -p frontend/tsconfig.json`（本模块文件无错误；仓库已有的 `toolRegistry.tsx` 错误不属于本任务）；
   `npx vitest run tests/conversation-tools.test.ts tests/workspace-picker.test.ts`。
+
+## 5. R6-02 通用/查看类卡片去冗余（2026-12-30）
+
+用户截图 #12/#13 指出通用/查看类工具卡片仍铺开原始 JSON 参数、`arguments` 键值对与对象结果字段。按原版 bundle
+重新核对后，本任务只做“精简内容”清理，不改动专用卡片（Bash / Write / Edit / Diff / MCP / Plan 等）。
+
+### 5.1 本次读取的原版文件与关键符号
+
+| 源文件 | 关键位置/符号 | 结论 |
+|---|---|---|
+| `useConversationTaskOpener-Bff7rtj7.js` | `Az`（约 356KB–365KB，通用工具行）、`jz`（展开面板）、`Vj`（参数转 JSON/文本）、`Hj`（头部折叠态参数摘要）、`rz`（`Arguments` 明细行）、`qie`/`JD`（`tool-call-meta`）、`nO`（流式输出分片合并） | 原版头行是 `MT` 单行 disclosure，右侧可带 `Hj` 生成的单条 `key: value` 摘要；展开体 `_T` 的内容是输出 `<pre>`，元信息在 `JD` 页脚 |
+| `useConversationTaskOpener-Bff7rtj7.js` | `Qce`/`D2`/`k2`/`Zce`/`w2`/`x2`（约 850KB–862KB，`view-tool-call`）、`uhe`/`Qme`/`phe`/`Ive`/`fhe` | 原版 `view`/`read` 卡片：`View <basename>` 头行；文件模式走 `eC` 代码查看器（带行号、`maxLines: 18`、`Show more`），目录模式直接把结果文本放进 `<pre>` |
+| `StartupPermissionPrompt-B3VSX06M.js` | `mn`/`_T`（约 14.7KB，单层卡片）、`hn`（明细行）、`Ht`（Raw output 弹窗触发）、`nr`/`tr`/`er`（文件头）、`Jt`/`sT`（折叠面板） | `_T` 头部 `dl` 只承载 `details`（`Progress`、`Arguments` 等），输出区 `data-testid="tool-call-output"` 只放内容与空态，没有 “Output” 标题行；无原始 JSON 输出时走 `emptyMessage` |
+| `Conversation-DTjFx5aJ.js` | 约 54.6KB（`tool-call-list-item`、`[data-disclosure-row-button]` 点击委托） | 头行按钮必须保留 `data-disclosure-row-button` 与 `aria-expanded`，容器靠它展开/收起 |
+| `useWebSocketTransport-B_zITPWP.js` | `kfe`（工具别名）、`uhe`/`Qme`/`phe`/`Ive`/`fhe`（查看类解析）、`Yme`/`Vme`（标题词汇） | 原版无 `list_dir` 注册项，未知工具标题由通用标签 `Vme` 生成：`list_dir` → `List dir` |
+| `sessionDisclosure-CTf4nkfc.js` | `i`/`a`（`Expand nested sessions` 折叠图标） | 仅是侧栏嵌套会话 disclosure，不参与工具卡片渲染；确认无需照搬 |
+| `frontend/src/styles/original/app-base.part*.css` | `rounded-medium`、`rounded-small`、`border-muted`、`bg-default`、`text-muted`、`text-disabled`、`max-h-44` | 通用卡片沿用原版 token：单层 `rounded-medium border border-muted bg-default`，内容区 `px-3 py-2`，截断 `max-h-44 overflow-auto`，正文等宽 `text-code-block leading-code-block` |
+
+### 5.2 对照改动
+
+| 项目 | R6-02 之前 | R6-02 之后 |
+|---|---|---|
+| 参数 JSON 块 | `ToolCallRow` 对所有非 bash 变体渲染 `tool-call-arguments` 的 `JSON.stringify(args, null, 2)` | 删除参数块，不再渲染 `Arguments` JSON/`tool-call-arguments` |
+| 输出标题 | 输出区顶部渲染 `<span>Output</span>` 与右侧 Raw output 按钮 | 去掉 “Output” 字段名，只在截断时保留右上 `Raw output` / `Show less` 按钮（`tool-call-raw-output`） |
+| 通用头行摘要 | 取首个命中值（`summarizeArguments` 返回裸值，如 `List dir .`） | 按原版 `Hj` 取 `query`/`title`/`body` 或首个标量参数字段 → `key: value` 折叠摘要（如 `path: .`），CSS `max-w-[250px] truncate text-disabled` |
+| 对象结果兜底 | `extractResult` 对无法识别的对象/数组 `JSON.stringify` 成原始 JSON（即“元素数据”类展示） | 不再序列化对象/数组；无 `output`/`content`/`text`/`result`/`error` 时输出为空并走空态 |
+| `list_dir` 内容 | 展开显示 `Arguments {"path":"."}` + `Output` 文本块 | 通用卡片（`generic-tool-call`）标题 `List dir`，展开体用 `directory-listing` 渲染文件夹/文件图标 + 名称（目录追加 `/`），空目录显示 `(empty directory)`，无 JSON、无重复头部 |
+| 见 56-view-tool.md R6-02 节 | `ViewTool` 文件内容为纯 `<pre>`，对象结果未知字段会 JSON 序列化 | 文件模式带行号（起始行取 `view_range[0]`，默认 1）；未知对象结果不 JSON 序列化；`parseListingEntries`/`FolderIcon` 导出供通用卡片复用 |
+
+保留项：`renderRegisteredTool` 优先逻辑；`ToolCardShell` 头行/单层卡片结构；testid `tool-call-row`、`tool-call-list-item`、
+`tool-call-status`、`tool-call-card`、`tool-call-result`、`tool-call-error`、`tool-call-error-preview`、`tool-call-meta`、
+`tool-call-raw-output`、`tool-call-duration`、`bash-tool-call`/`edit-tool-call`/`search-tool-call`/`view-tool-call`/`generic-tool-call`、
+`directory-listing`。`tool-call-arguments` 仅从 `ToolCallRow` 通用卡片移除。
+
+### 5.3 验证（R6-02）
+
+- `npx tsc --noEmit -p frontend/tsconfig.json` → 退出码 0。
+- `npx vitest run tests/conversation-tools.test.ts tests/conversation-components.test.ts` → 2 files passed，33 passed / 17 skipped（2026-12-30）。

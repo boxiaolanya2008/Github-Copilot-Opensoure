@@ -52,6 +52,8 @@ export interface ToolCardShellProps {
 
 - 卡片内部 section 使用 `px-3 py-2`；首段不加边框，后续段加 `border-t border-muted`。
 - 输出区使用 `data-testid="tool-call-result"` / `data-testid="tool-call-output"`（按原版）；错误文本 `text-danger`。
+- 通用/查看类卡片只显示原版头行 + 原版内容：输出文本、目录项列表（`directory-listing`）或错误；不渲染参数 JSON 块、
+  `Arguments` 字段名或对象结果的原始 JSON。折叠态参数摘要只保留原版 `key: value` 单行形式。
 - 元信息 `dl`：`flex flex-wrap gap-x-4 gap-y-1 border-t border-muted px-3 py-2 text-body-small text-muted`，
   `data-testid="tool-call-meta"`、`data-agent-transcript-ancillary=""`。
 - 头行按钮必须由 `ToolCardShell` 渲染（保留 `data-disclosure-row-button` 与 `aria-expanded`），不要再在卡片内部
@@ -62,6 +64,7 @@ export interface ToolCardShellProps {
 - `ToolCallRowProps` 字段与默认值不变。
 - testid：`tool-call-row`、`tool-call-list-item`、`bash-tool-call`、`edit-tool-call`、`search-tool-call`、
   `view-tool-call`、`generic-tool-call`、`tool-call-status`、`tool-call-card`、`tool-call-result`、`tool-call-output`、
-  `tool-call-error`、`tool-call-error-preview`、`tool-call-arguments`、`tool-call-meta`、`tool-call-raw-output`、
-  `tool-call-duration`。
+  `tool-call-error`、`tool-call-error-preview`、`tool-call-meta`、`tool-call-raw-output`、`directory-listing`、
+  `tool-call-duration`。R6-02 起 `ToolCallRow` 不再输出 `tool-call-arguments`（参数 JSON 块已移除）。
 - 耗时格式与原版 `lO` 对齐：`<60s` 为 `${s}s`，`<60m` 为 `${m}m ${s}s`（整分为 `${m}m`），否则 `${h}h ${m}m`。
+- R6-02 原版对照与改动记录见 `docs/research/56-tool-card-shell.md` §5（读取 `useConversationTaskOpener-Bff7rtj7.js`、`StartupPermissionPrompt-B3VSX06M.js`、`Conversation-DTjFx5aJ.js`、`useWebSocketTransport-B_zITPWP.js`、`sessionDisclosure-CTf4nkfc.js` 与 `app-base.part*.css`）。

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { renderRegisteredTool } from './toolRegistry';
 import { ToolCardShell, type ToolStatusKind } from './ToolCardShell';
 import { FileIcon, SearchIcon, TerminalIcon, ToolIcon } from './icons';
+import { FolderIcon, parseListingEntries } from './ViewTool';
 import { capitalizeFirst, truncateCommand } from './format';
 
 const BASH_TOOLS = new Set(['bash', 'shell', 'terminal', 'command', 'run_command', 'execute', 'powershell', 'cmd']);
@@ -76,33 +77,13 @@ function humanizeToolName(toolName: string): string {
 
 function summarizeArguments(args: Record<string, unknown> | null): string {
   if (!args) return '';
-  const preferred = [
-    'title',
-    'description',
-    'query',
-    'url',
-    'path',
-    'file_path',
-    'name',
-    'pattern',
-    'command',
-    'prompt',
-    'text',
-    'id',
-    'target',
-  ];
-  const readValue = (value: unknown): string => {
-    if (typeof value === 'string' && value.trim().length > 0) return truncateCommand(value.trim());
-    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-    return '';
-  };
-  for (const key of preferred) {
-    const value = readValue(args[key]);
-    if (value) return value;
+  for (const key of ['query', 'title', 'body']) {
+    const value = readString(args, [key]);
+    if (value) return truncateCommand(value);
   }
-  for (const value of Object.values(args)) {
-    const text = readValue(value);
-    if (text) return text;
+  for (const [key, value] of Object.entries(args)) {
+    if (typeof value === 'string' && value.trim().length > 0) return `${key}: ${truncateCommand(value.trim())}`;
+    if (typeof value === 'number' || typeof value === 'boolean') return `${key}: ${String(value)}`;
   }
   return '';
 }
@@ -190,11 +171,7 @@ function extractResult(result: unknown, depth = 0): ResultParts {
     }
     if (error) return { output: '', error };
   }
-  try {
-    return { output: JSON.stringify(result, null, 2), error: '' };
-  } catch {
-    return { output: '', error: '' };
-  }
+  return { output: '', error: '' };
 }
 
 function variantOf(toolKey: string, labelOverride: string | undefined): ToolVariant {
@@ -348,20 +325,26 @@ export function ToolCallRow({
 
   const { output, error } = extractResult(result);
   const errorText = error || (failed && !output ? 'No error details' : '');
-  const argsText = args ? JSON.stringify(args, null, 2) : typeof rawArguments === 'string' ? rawArguments : '';
+  const listingEntries = variant === 'generic' && !failed ? parseListingEntries(toolName, result, content, failed) : null;
+  const hasListing = listingEntries !== null && listingEntries.length > 0;
+  const listingClamped = listingEntries !== null && listingEntries.length > OUTPUT_MAX_LINES;
+  const visibleEntries =
+    listingEntries && listingClamped && !showRaw ? listingEntries.slice(0, OUTPUT_MAX_LINES) : listingEntries ?? [];
   const emptyResultText = running
     ? 'Running...'
     : failed
       ? 'No error details'
       : variant === 'view'
         ? 'No content'
-        : 'No output';
+        : listingEntries !== null
+          ? '(empty directory)'
+          : 'No output';
   const statusLabel = statusLabelOf(status, success, running);
   const displayName = toolName?.trim() || 'Tool call';
 
   const clampedOutput = clampText(output);
   const clampedError = clampText(errorText);
-  const outputClamped = clampedOutput.isClamped || clampedError.isClamped;
+  const outputClamped = clampedOutput.isClamped || clampedError.isClamped || listingClamped;
   const displayOutput = showRaw ? output : clampedOutput.text;
   const displayError = showRaw ? errorText : clampedError.text;
   const clampClass = outputClamped && !showRaw ? 'max-h-44 overflow-auto' : '';
@@ -373,8 +356,7 @@ export function ToolCallRow({
   if (output.length > 0) metaItems.push({ label: 'Output', value: formatByteSize(byteLength(output)) });
 
   const hasCommand = variant === 'bash';
-  const showArgs = argsText.length > 0 && (variant !== 'bash' || !command);
-  const firstSectionIsOutput = !hasCommand && !showArgs;
+  const firstSectionIsOutput = !hasCommand;
 
   return (
     <ToolCardShell
@@ -404,26 +386,12 @@ export function ToolCallRow({
           </pre>
         </div>
       ) : null}
-      {showArgs ? (
-        <div
-          className={`px-3 py-2 ${hasCommand ? 'border-t border-muted' : ''}`.trim()}
-          data-testid="tool-call-arguments"
-        >
-          <pre
-            className="select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default"
-            data-selectable="true"
-          >
-            {argsText}
-          </pre>
-        </div>
-      ) : null}
       <div
         className={`px-3 py-2 ${firstSectionIsOutput ? '' : 'border-t border-muted'}`.trim()}
         data-testid="tool-call-result"
       >
-        <div className="mb-1 flex items-center justify-between gap-2 text-caption text-muted">
-          <span>Output</span>
-          {outputClamped ? (
+        {outputClamped ? (
+          <div className="mb-1 flex justify-end">
             <button
               type="button"
               data-testid="tool-call-raw-output"
@@ -434,8 +402,30 @@ export function ToolCallRow({
             >
               {showRaw ? 'Show less' : 'Raw output'}
             </button>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
+        {hasListing ? (
+          <div
+            data-testid="directory-listing"
+            data-selectable="true"
+            className={`py-1 ${clampClass}`.trim()}
+          >
+            {visibleEntries.map((entry, index) => (
+              <div
+                key={`${entry.name}:${index}`}
+                className="flex items-center gap-2 py-0.5 font-mono text-code-block leading-code-block"
+              >
+                <span aria-hidden="true" className="inline-flex shrink-0 text-muted">
+                  {entry.isDir ? <FolderIcon size={12} /> : <FileIcon size={12} />}
+                </span>
+                <span className="min-w-0 truncate text-default">
+                  {entry.name}
+                  {entry.isDir ? '/' : ''}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {displayError ? (
           <pre
             data-testid="tool-call-error"
@@ -445,7 +435,7 @@ export function ToolCallRow({
             {displayError}
           </pre>
         ) : null}
-        {displayOutput ? (
+        {!hasListing && displayOutput ? (
           <pre
             className={`select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block ${
               failed ? 'text-danger' : 'text-muted'
@@ -455,7 +445,7 @@ export function ToolCallRow({
             {displayOutput}
           </pre>
         ) : null}
-        {!errorText && !output ? (
+        {!errorText && !output && !hasListing ? (
           <p className="text-body-ui leading-body-ui text-muted">{emptyResultText}</p>
         ) : null}
       </div>
