@@ -84,7 +84,7 @@ Not covered by this reviewer: no live browser walk-through of the edit → dialo
    - `R18-05/R18-17 Pulse token arrows`: `toMatch(/↑/)` / `toMatch(/↓/)` vs SVG icon components `TokenArrowUpIcon`/`TokenArrowDownIcon` (R18-05).
    - `R18-03 session menu icons`: counts literal `<svg` occurrences (≥6) but the menu uses `createIcon` components (R18-03).
    - `R18-01/R18-20 workspace context menu`: 2 cases, same literal `<svg` count / icon-component mismatch (R18-01).
-   Reported to r18-integration on board #533; owner to relax to icon-component/`data-testid` assertions. The product-side implementations were verified by their own task tests.
+   Reported to r18-integration on board #533; fixed on `feat/r18-10-integration` `1f51367` (relaxed to icon-component / `data-testid` assertions). Verified: with master `a717358` merged into that branch, `npx vitest run tests/round18-integration.test.ts` = 17 passed / 1 skipped / 0 failed (was 4 failed). The product-side implementations were verified by their own task tests.
 2. `tests/round18-edit-message.test.ts` + `tests/round18-edit-backend.test.ts` are both on master `0b44346` and green — the two tasks' overlapping edits were resolved in favour of R18-15.
 3. `docs/research/100-provider-headers.md` / `docs/subsystems/100-provider-headers.md` exist on master; they are not listed in the S01–S101 `docs/INDEX.md` registry table (only S101 round summary is), consistent with how the registry is organised by domain rather than by document.
 
