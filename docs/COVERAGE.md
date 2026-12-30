@@ -108,22 +108,22 @@
 | R71 | redo-71 | 原版系统提示词提取与接入 | `docs/research/71-system-prompt.md` | `docs/subsystems/71-system-prompt.md` | complete | 0 | — |
 | R72 | redo-72 | 默认桌面端启动（网页版仅 --web） | `docs/research/72-desktop-default.md` | `docs/subsystems/72-desktop-default.md` | complete | 0 | — |
 | R73 | redo-73 | worktree 清理脚本 | `docs/research/73-worktree-cleanup.md` | `docs/subsystems/73-worktree-cleanup.md` | complete | 0 | — |
-| R74 | redo-74 | 流式工具参数增量（后端 + 前端） | — | — | missing | 0 | — |
-| R75 | redo-75 | 写入/编辑文件逐行实时 diff | — | — | missing | 0 | — |
-| R76 | redo-76 | SSE 逐 token 平滑输出（no-buffer / flush / rAF） | — | — | missing | 0 | — |
-| R77 | redo-77 | 工具调用分组头与折叠 | — | — | missing | 0 | — |
-| R78 | redo-78 | 时间线左侧连接线与工序节点 | — | — | missing | 0 | — |
-| R79 | redo-79 | View 卡片（语法高亮 + 行号 + footer meta + 复制） | — | — | missing | 0 | — |
-| R80 | redo-80 | Bash / PowerShell 卡片 | — | — | missing | 0 | — |
-| R81 | redo-81 | ToolCodeView 代码视图组件 | — | — | missing | 0 | — |
-| R82 | redo-82 | 工具卡片外壳 ToolCardShell | — | — | missing | 0 | — |
-| R83 | redo-83 | 工具卡片标题与 Thought for 行 | — | — | missing | 0 | — |
-| R84 | redo-84 | 流式消息平滑渲染 | — | — | missing | 0 | — |
-| R85 | redo-85 | 第八轮视觉 QA | — | — | missing | 0 | — |
-| R86 | redo-86 | 原版工具卡片 UI 调研 | — | — | missing | 0 | — |
-| R87 | redo-87 | 工具卡片折叠状态管理 | — | — | missing | 0 | — |
-| R88 | redo-88 | 行 diff 算法（lineDiff） | — | — | missing | 0 | — |
-| R89 | redo-89 | 流式 UI 与第八轮流式测试 | — | — | missing | 0 | — |
+| R74 | redo-74 | 流式工具参数增量（后端 + 前端） | `docs/research/74-streaming-tool-args.md`<br>`docs/research/74-tool-stream-frontend.md` | `docs/subsystems/74-streaming-tool-args.md`<br>`docs/subsystems/74-tool-stream-frontend.md` | complete | 0 | — |
+| R75 | redo-75 | 写入/编辑文件逐行实时 diff | `docs/research/75-write-diff-live.md` | `docs/subsystems/75-write-diff-live.md` | complete | 0 | — |
+| R76 | redo-76 | SSE 逐 token 平滑输出（no-buffer / flush / rAF） | `docs/research/76-sse-smooth.md` | `docs/subsystems/76-sse-smooth.md` | complete | 0 | — |
+| R77 | redo-77 | 工具调用分组头与折叠 | `docs/research/77-tool-groups.md` | `docs/subsystems/77-tool-groups.md` | complete | 0 | — |
+| R78 | redo-78 | 时间线左侧连接线与工序节点 | `docs/research/78-tree-line.md` | `docs/subsystems/78-tree-line.md` | complete | 0 | — |
+| R79 | redo-79 | View 卡片（语法高亮 + 行号 + footer meta + 复制） | `docs/research/79-view-card.md` | `docs/subsystems/79-view-card.md` | complete | 0 | — |
+| R80 | redo-80 | Bash / PowerShell 卡片 | `docs/research/80-bash-card.md` | `docs/subsystems/80-bash-card.md` | complete | 0 | — |
+| R81 | redo-81 | ToolCodeView 代码视图组件 | `docs/research/81-tool-code-view.md` | `docs/subsystems/81-tool-code-view.md` | complete | 0 | — |
+| R82 | redo-82 | 工具卡片外壳 ToolCardShell | `docs/research/82-tool-card-shell.md` | `docs/subsystems/82-tool-card-shell.md` | complete | 0 | — |
+| R83 | redo-83 | 工具卡片标题与 Thought for 行 | `docs/research/83-tool-titles.md` | `docs/subsystems/83-tool-titles.md` | complete | 0 | — |
+| R84 | redo-84 | 流式消息平滑渲染 | `docs/research/84-smooth-render.md` | `docs/subsystems/84-smooth-render.md` | complete | 0 | — |
+| R85 | redo-85 | 第八轮视觉 QA | `docs/research/85-visual-qa-round8.md` | `docs/subsystems/85-visual-qa-round8.md` | complete | 0 | — |
+| R86 | redo-86 | 原版工具卡片 UI 调研 | `docs/research/86-original-tool-ui.md` | `docs/subsystems/86-original-tool-ui.md` | complete | 0 | — |
+| R87 | redo-87 | 工具卡片折叠状态管理 | `docs/research/87-tool-disclosure.md` | `docs/subsystems/87-tool-disclosure.md` | complete | 0 | — |
+| R88 | redo-88 | 行 diff 算法（lineDiff） | `docs/research/88-line-diff.md` | `docs/subsystems/88-line-diff.md` | complete | 0 | — |
+| R89 | redo-89 | 流式 UI 与第八轮流式测试 | `docs/research/89-streaming-ui.md` | `docs/subsystems/89-streaming-ui.md` | complete | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -199,8 +199,8 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 71 / partial 1 / missing 16（共 88）
-- docs/research 编号文件数：71；docs/subsystems 编号文件数：72
+- 领域文档：complete 87 / partial 1 / missing 0（共 88）
+- docs/research 编号文件数：91；docs/subsystems 编号文件数：92
 
 ## 归类规则摘要
 

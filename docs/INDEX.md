@@ -91,21 +91,21 @@
 | S71 | redo-71 | 原版系统提示词提取与接入 | complete | [research/71-system-prompt.md](research/71-system-prompt.md) | [subsystems/71-system-prompt.md](subsystems/71-system-prompt.md) |
 | S72 | redo-72 | 默认桌面端启动（网页版仅 --web） | complete | [research/72-desktop-default.md](research/72-desktop-default.md) | [subsystems/72-desktop-default.md](subsystems/72-desktop-default.md) |
 | S73 | redo-73 | worktree 清理脚本 | complete | [research/73-worktree-cleanup.md](research/73-worktree-cleanup.md) | [subsystems/73-worktree-cleanup.md](subsystems/73-worktree-cleanup.md) |
-| S74 | redo-74 | 流式工具参数增量（后端 + 前端） | missing | — | — |
-| S75 | redo-75 | 写入/编辑文件逐行实时 diff | missing | — | — |
-| S76 | redo-76 | SSE 逐 token 平滑输出（no-buffer / flush / rAF） | missing | — | — |
-| S77 | redo-77 | 工具调用分组头与折叠 | missing | — | — |
-| S78 | redo-78 | 时间线左侧连接线与工序节点 | missing | — | — |
-| S79 | redo-79 | View 卡片（语法高亮 + 行号 + footer meta + 复制） | missing | — | — |
-| S80 | redo-80 | Bash / PowerShell 卡片 | missing | — | — |
-| S81 | redo-81 | ToolCodeView 代码视图组件 | missing | — | — |
-| S82 | redo-82 | 工具卡片外壳 ToolCardShell | missing | — | — |
-| S83 | redo-83 | 工具卡片标题与 Thought for 行 | missing | — | — |
-| S84 | redo-84 | 流式消息平滑渲染 | missing | — | — |
-| S85 | redo-85 | 第八轮视觉 QA | missing | — | — |
-| S86 | redo-86 | 原版工具卡片 UI 调研 | missing | — | — |
-| S87 | redo-87 | 工具卡片折叠状态管理 | missing | — | — |
-| S88 | redo-88 | 行 diff 算法（lineDiff） | missing | — | — |
-| S89 | redo-89 | 流式 UI 与第八轮流式测试 | missing | — | — |
+| S74 | redo-74 | 流式工具参数增量（后端 + 前端） | complete | [research/74-streaming-tool-args.md](research/74-streaming-tool-args.md)<br>[research/74-tool-stream-frontend.md](research/74-tool-stream-frontend.md) | [subsystems/74-streaming-tool-args.md](subsystems/74-streaming-tool-args.md)<br>[subsystems/74-tool-stream-frontend.md](subsystems/74-tool-stream-frontend.md) |
+| S75 | redo-75 | 写入/编辑文件逐行实时 diff | complete | [research/75-write-diff-live.md](research/75-write-diff-live.md) | [subsystems/75-write-diff-live.md](subsystems/75-write-diff-live.md) |
+| S76 | redo-76 | SSE 逐 token 平滑输出（no-buffer / flush / rAF） | complete | [research/76-sse-smooth.md](research/76-sse-smooth.md) | [subsystems/76-sse-smooth.md](subsystems/76-sse-smooth.md) |
+| S77 | redo-77 | 工具调用分组头与折叠 | complete | [research/77-tool-groups.md](research/77-tool-groups.md) | [subsystems/77-tool-groups.md](subsystems/77-tool-groups.md) |
+| S78 | redo-78 | 时间线左侧连接线与工序节点 | complete | [research/78-tree-line.md](research/78-tree-line.md) | [subsystems/78-tree-line.md](subsystems/78-tree-line.md) |
+| S79 | redo-79 | View 卡片（语法高亮 + 行号 + footer meta + 复制） | complete | [research/79-view-card.md](research/79-view-card.md) | [subsystems/79-view-card.md](subsystems/79-view-card.md) |
+| S80 | redo-80 | Bash / PowerShell 卡片 | complete | [research/80-bash-card.md](research/80-bash-card.md) | [subsystems/80-bash-card.md](subsystems/80-bash-card.md) |
+| S81 | redo-81 | ToolCodeView 代码视图组件 | complete | [research/81-tool-code-view.md](research/81-tool-code-view.md) | [subsystems/81-tool-code-view.md](subsystems/81-tool-code-view.md) |
+| S82 | redo-82 | 工具卡片外壳 ToolCardShell | complete | [research/82-tool-card-shell.md](research/82-tool-card-shell.md) | [subsystems/82-tool-card-shell.md](subsystems/82-tool-card-shell.md) |
+| S83 | redo-83 | 工具卡片标题与 Thought for 行 | complete | [research/83-tool-titles.md](research/83-tool-titles.md) | [subsystems/83-tool-titles.md](subsystems/83-tool-titles.md) |
+| S84 | redo-84 | 流式消息平滑渲染 | complete | [research/84-smooth-render.md](research/84-smooth-render.md) | [subsystems/84-smooth-render.md](subsystems/84-smooth-render.md) |
+| S85 | redo-85 | 第八轮视觉 QA | complete | [research/85-visual-qa-round8.md](research/85-visual-qa-round8.md) | [subsystems/85-visual-qa-round8.md](subsystems/85-visual-qa-round8.md) |
+| S86 | redo-86 | 原版工具卡片 UI 调研 | complete | [research/86-original-tool-ui.md](research/86-original-tool-ui.md) | [subsystems/86-original-tool-ui.md](subsystems/86-original-tool-ui.md) |
+| S87 | redo-87 | 工具卡片折叠状态管理 | complete | [research/87-tool-disclosure.md](research/87-tool-disclosure.md) | [subsystems/87-tool-disclosure.md](subsystems/87-tool-disclosure.md) |
+| S88 | redo-88 | 行 diff 算法（lineDiff） | complete | [research/88-line-diff.md](research/88-line-diff.md) | [subsystems/88-line-diff.md](subsystems/88-line-diff.md) |
+| S89 | redo-89 | 流式 UI 与第八轮流式测试 | complete | [research/89-streaming-ui.md](research/89-streaming-ui.md) | [subsystems/89-streaming-ui.md](subsystems/89-streaming-ui.md) |
 
-汇总（生成日期 2026-12-30）：complete 71 / partial 1 / missing 16。
+汇总（生成日期 2026-12-30）：complete 87 / partial 1 / missing 0。

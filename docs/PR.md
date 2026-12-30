@@ -183,3 +183,14 @@
 | #286 | test: R6-17 round-6 workspace, mode, context, SSE and tool card tests | feat/r6-17-tests | merged | 2026-12-30 | — | 第六/七轮合并。 |
 | #284 | feat: R6-10 add composer mode switch control per original bundle | feat/r6-10-mode-switch | merged | 2026-12-30 | — | 第六/七轮合并。 |
 | #349 | chore: R8-16 register round-8 streaming/tool domains and update conventions | feat/r8-16-conventions | open | 2026-12-30 | — | Closes #349；audit-coverage 登记 S74–S89 并修复 slug 归属冲突，重生成 COVERAGE/INDEX，CHANGELOG 3.8.0，README/README-ZH 第八轮说明，package.json 3.8.0，tests/r8-conventions.test.ts 通过。 |
+| #369 | fix: R8-24 unify tool card started format and add create copy button | feat/r8-24-fix-format | merged | 2026-12-31 | — | 第八轮合并。 |
+| #367 | fix: R8-23 tool card Duration/Started meta and running group auto-expand | feat/r8-23-fix-duration | merged | 2026-12-31 | — | 第八轮合并。 |
+| #365 | fix: R8-22 preserve session history message timing and tool metadata | feat/r8-22-fix-history | merged | 2026-12-31 | — | 第八轮合并。 |
+| #363 | fix: R8-25 proxy /events and /sse in Vite dev server | feat/r8-25-fix-proxy | merged | 2026-12-31 | — | 第八轮合并。 |
+| #361 | docs: R8-15 add round-8 visual QA for streaming diff and tool cards | feat/r8-15-qa | merged | 2026-12-31 | — | 第八轮合并。 |
+| #359 | chore: R8-16 register round-8 streaming/tool domains and update conventions | feat/r8-16-conventions | merged | 2026-12-31 | — | 第八轮合并。 |
+| #357 | perf: R8-13 smooth token rendering in message bubbles per frame | feat/r8-13-smooth-message | merged | 2026-12-31 | — | 第八轮合并。 |
+| #356 | perf: R8-04 stream SSE tokens smoothly at upstream speed | feat/r8-04-sse-smooth | merged | 2026-12-31 | — | 第八轮合并。 |
+| #354 | feat: R8-14 add round-8 streaming and tool card strings | feat/r8-14-i18n | merged | 2026-12-31 | — | 第八轮合并。 |
+| #351 | feat: R8-19 add line diff and streaming diff helpers | feat/r8-19-line-diff | merged | 2026-12-31 | — | 第八轮合并。 |
+| #348 | test: R8-05 streaming diff and smooth SSE contract tests | feat/r8-05-stream-tests | merged | 2026-12-31 | — | 第八轮合并。 |
