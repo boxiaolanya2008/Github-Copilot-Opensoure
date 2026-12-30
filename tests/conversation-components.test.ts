@@ -41,26 +41,30 @@ const hasLoadingRow = existsSync(LOADING_ROW_PATH);
 const hasLoadingIndicator = existsSync(LOADING_INDICATOR_PATH);
 
 describe('ThoughtRow / ReasoningBlock', () => {
-  it.skipIf(!hasThoughtRow)('ThoughtRow exports the component and delegates to ReasoningActivityRow', () => {
+  it.skipIf(!hasThoughtRow)('ThoughtRow exports the reasoning activity row with the original Thinking/Thought wording', () => {
     const source = readSource(THOUGHT_ROW_PATH);
     expect(source).toMatch(/export (function|const) ThoughtRow\b/);
-    expect(source).toContain("from './ReasoningBlock'");
-    expect(source).toContain('ReasoningActivityRow');
-    expect(source).toContain('data-standalone-reasoning');
-    expect(source).toContain('data-entities="reasoning"');
-    expect(source).toContain('REASONING_COLLAPSED_SETTING_KEY');
-  });
-
-  it.skipIf(!hasReasoningBlock)('ReasoningBlock exports the reasoning activity row with the original Thinking/Thought wording', () => {
-    const source = readSource(REASONING_BLOCK_PATH);
-    expect(source).toMatch(/export (function|const) ReasoningBlock\b/);
     expect(source).toMatch(/export (function|const) ReasoningActivityRow\b/);
+    expect(source).toContain('ReasoningActivityRow');
     expect(source).toContain("'Thinking'");
     expect(source).toContain('formatThoughtDuration');
     expect(source).toContain('formatDurationMs');
     expect(source).toContain('assistant-reasoning-toggle');
     expect(source).toContain('assistant-reasoning-body');
     expect(source).toContain('data-disclosure-row-button');
+    expect(source).toContain('data-standalone-reasoning');
+    expect(source).toContain('data-entities="reasoning"');
+    expect(source).toContain('REASONING_COLLAPSED_SETTING_KEY');
+  });
+
+  it.skipIf(!hasReasoningBlock)('ReasoningBlock renders ReasoningActivityRow and re-exports it from ThoughtRow', () => {
+    const source = readSource(REASONING_BLOCK_PATH);
+    expect(source).toMatch(/export (function|const) ReasoningBlock\b/);
+    expect(source).toMatch(/export\s*\{[^}]*\bReasoningActivityRow\b[^}]*\}\s*from\s*'\.\/ThoughtRow'/);
+    expect(source).toMatch(/import\s*\{[^}]*\bReasoningActivityRow\b[^}]*\}\s*from\s*'\.\/ThoughtRow'/);
+    expect(source).toContain('<ReasoningActivityRow');
+    expect(source).toContain('data-standalone-reasoning');
+    expect(source).toContain('data-entities="reasoning"');
   });
 
   it.skipIf(hasReasoningBlock)('ReasoningBlock.tsx is not merged in this branch; ThoughtRow carries the reasoning row contract', () => {

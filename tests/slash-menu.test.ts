@@ -91,9 +91,15 @@ describe('slash command registry matches the original bundle', () => {
 });
 
 describe('filterSlashCommands', () => {
-  it('returns every command for an empty query', () => {
-    expect(filterSlashCommands('')).toHaveLength(SLASH_COMMANDS.length);
-    expect(filterSlashCommands('   ')).toHaveLength(SLASH_COMMANDS.length);
+  it('returns every visible command for an empty query and hides restricted entries', () => {
+    const restricted = SLASH_COMMANDS.filter((entry) => entry.hidden || entry.staffOnly);
+    expect(SLASH_COMMANDS).toHaveLength(71);
+    expect(restricted.map((entry) => entry.command).sort()).toEqual(['/blame', '/gist', '/pr-resolve-comment']);
+    expect(filterSlashCommands('')).toHaveLength(SLASH_COMMANDS.length - restricted.length);
+    expect(filterSlashCommands('   ')).toHaveLength(SLASH_COMMANDS.length - restricted.length);
+    for (const entry of restricted) {
+      expect(filterSlashCommands('', 'workspace').map((item) => item.command)).not.toContain(entry.command);
+    }
   });
 
   it('matches commands by prefix or substring, trimmed and case-insensitive', () => {
@@ -105,10 +111,18 @@ describe('filterSlashCommands', () => {
 
     for (const entry of filterSlashCommands('review')) {
       expect(
-        entry.command.toLowerCase().includes('review') || entry.label.toLowerCase().includes('review'),
+        entry.command.toLowerCase().includes('review') ||
+          entry.label.toLowerCase().includes('review') ||
+          entry.description.toLowerCase().includes('review') ||
+          entry.keywords.join(' ').toLowerCase().includes('review'),
         `${entry.command} does not match query "review"`,
       ).toBe(true);
     }
+  });
+
+  it('fuzzy matches the command name by subsequence', () => {
+    expect(filterSlashCommands('rvw').map((entry) => entry.command)).toContain('/review');
+    expect(filterSlashCommands('rubber-duck').map((entry) => entry.command)).toContain('/rubber-duck');
   });
 
   it('matches against the label text as well as the command name', () => {
@@ -213,7 +227,9 @@ describe('tool card shell contract', () => {
     const namedExport = /export\s+(?:async\s+)?(?:function|const|class)\s+ToolCardShell\b/.test(shell);
     const exportList = /export\s*\{[^}]*\bToolCardShell\b[^}]*\}/.test(shell);
     expect(namedExport || exportList).toBe(true);
-    expect(hasAntiOverlapMetrics(shell)).toBe(true);
+    expect(shell).toMatch(/\bleading-body-ui\b/);
+    expect(shell).not.toMatch(/\bleading-none\b/);
+    expect(shell).not.toMatch(/lineHeight:\s*0\b/);
 
     const row = readSource(TOOL_CALL_ROW_PATH);
     expect(row).toMatch(/import\s*\{[^}]*\bToolCardShell\b[^}]*\}\s*from\s*['"]\.\/ToolCardShell['"]/);
