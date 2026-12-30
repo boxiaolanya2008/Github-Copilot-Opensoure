@@ -18,7 +18,7 @@ vi.mock('../backend/src/db', () => ({
 }));
 import {
   CONTEXT_WINDOW_OPTIONS,
-  DEFAULT_CONTEXT_WINDOW,
+  DEFAULT_MODEL_CONTEXT_WINDOW,
   REASONING_EFFORTS,
   formatContextWindowLabel,
   modelSupportsReasoningEffort,
@@ -98,12 +98,14 @@ describe('shared model capability helpers', () => {
     expect(normalizeContextWindow(128_000)).toBe(128_000);
     expect(normalizeContextWindow('200000')).toBe(200_000);
     expect(normalizeContextWindow(12)).toBeNull();
+    expect(normalizeContextWindow(1024)).toBeNull();
+    expect(normalizeContextWindow(1025)).toBe(1025);
     expect(normalizeContextWindow('nope')).toBeNull();
   });
 
   it('formats and resolves context window choices', () => {
     expect(CONTEXT_WINDOW_OPTIONS).toEqual([128_000, 200_000, 1_000_000]);
-    expect(DEFAULT_CONTEXT_WINDOW).toBe(200_000);
+    expect(DEFAULT_MODEL_CONTEXT_WINDOW).toBe(128_000);
     expect(formatContextWindowLabel(128_000)).toBe('128K');
     expect(formatContextWindowLabel(200_000)).toBe('200K');
     expect(formatContextWindowLabel(1_000_000)).toBe('1M');
@@ -219,6 +221,36 @@ describe('LLM request body construction', () => {
       await server.close();
     }
   });
+
+  it('engine client applies effort and default max_tokens to Anthropic requests', async () => {
+    const server = await startCaptureServer((_body, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.end(
+        [
+          'event: content_block_delta',
+          'data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}',
+          '',
+          'event: message_stop',
+          'data: {"type":"message_stop"}',
+          '',
+          '',
+        ].join('\n'),
+      );
+    });
+    try {
+      await engineStreamChat({
+        provider: { id: 'prov', name: 'Capture', kind: 'anthropic', baseUrl: server.url, apiKey: 'sk-test', models: [], enabled: true },
+        model: 'claude-sonnet-4-5',
+        messages: [{ role: 'user', content: 'hi' }],
+        reasoningEffort: 'max',
+      } as Parameters<typeof engineStreamChat>[0]);
+      expect(server.bodies[0].output_config).toEqual({ effort: 'max' });
+      expect(server.bodies[0].max_tokens).toBe(8192);
+      expect('reasoning_effort' in server.bodies[0]).toBe(false);
+    } finally {
+      await server.close();
+    }
+  });
 });
 
 describe('composer model option helpers', () => {
@@ -255,8 +287,8 @@ describe('composer model option helpers', () => {
     expect(describeModelReasoningEffort('low')).toBe('Low');
     expect(describeModelReasoningEffort('max')).toBe('Max');
     expect(describeModelReasoningEffort(null)).toBe('');
-    expect(resolveModelContextWindow(null)).toBe(200_000);
-    expect(resolveModelContextWindow(128_000)).toBe(128_000);
+    expect(resolveModelContextWindow(null)).toBe(128_000);
+    expect(resolveModelContextWindow(200_000)).toBe(200_000);
     expect(resolveModelContextWindow('bad', 1_000_000)).toBe(1_000_000);
     expect(describeModelContextWindow(1_000_000)).toBe('1M');
     expect(describeModelContextWindow(undefined)).toBe('');

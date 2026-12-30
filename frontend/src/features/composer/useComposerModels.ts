@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  DEFAULT_CONTEXT_WINDOW,
+  DEFAULT_MODEL_CONTEXT_WINDOW,
   REASONING_EFFORTS,
   formatContextWindowLabel,
   normalizeContextWindow,
@@ -62,8 +62,8 @@ export function resolveModelReasoningEffort(value: unknown): ReasoningEffort | n
   return normalizeReasoningEffort(value);
 }
 
-export function resolveModelContextWindow(value: unknown, fallback: number = DEFAULT_CONTEXT_WINDOW): number {
-  return normalizeContextWindow(value) ?? normalizeContextWindow(fallback) ?? DEFAULT_CONTEXT_WINDOW;
+export function resolveModelContextWindow(value: unknown, fallback: number = DEFAULT_MODEL_CONTEXT_WINDOW): number {
+  return normalizeContextWindow(value) ?? normalizeContextWindow(fallback) ?? DEFAULT_MODEL_CONTEXT_WINDOW;
 }
 
 export function describeModelReasoningEffort(value: unknown): string {
