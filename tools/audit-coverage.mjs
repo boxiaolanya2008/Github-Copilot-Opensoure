@@ -119,6 +119,7 @@ const DOMAINS = [
   [95, 'r9b-conversation-composer', '第九轮 B 域：对话与输入栏'],
   [96, 'r9c-pr-titlebar', '第九轮 C 域：PR 页签与桌面标题栏'],
   [98, 'r10-status-effort-context', '第十轮：状态栏菜单（Model/Effort/Context）/ Tokens 缓存命中率 / 会话偏好透传 / @ 不预置 / OAuth 自定义区块'],
+  [101, 'r18-edits-context-tokens', '第十八轮：供应商自定义请求头 / 工作区右键删除与菜单图标 / 会话菜单图标 / 上下文弹层间距 / Pulse 旁 token 箭头 / 消息细节 / 编辑消息回退代码 / 删除状态栏 Retry'],
 ].map(([id, slug, title]) => ({
   id,
   code: String(id).padStart(2, '0'),
@@ -406,7 +407,7 @@ function scanDocs(dir, pattern) {
     const m = file.match(pattern);
     if (!m) continue;
     const numericId = Number(m[1]);
-    const slugPart = file.replace(/\.md$/i, '').replace(/^\d{2}[-_.]/, '');
+    const slugPart = file.replace(/\.md$/i, '').replace(/^\d{2,3}[-_.]/, '');
     const slugMatches = DOMAINS.filter((d) => d.slugs.includes(slugPart));
     const sameId = DOMAINS.filter((d) => d.id === numericId);
     const matched = sameId.find((d) => d.slugs.includes(slugPart)) ?? slugMatches[0] ?? sameId[0];
@@ -453,8 +454,8 @@ function audit() {
     perDomainAssets.get(domain).push(key);
   }
 
-  const researchDocs = scanDocs(RESEARCH_DIR, /^(\d{2})[-_.].*\.md$/i);
-  const subsystemDocs = scanDocs(SUBSYSTEMS_DIR, /^(\d{2})[-_.].*\.md$/i);
+  const researchDocs = scanDocs(RESEARCH_DIR, /^(\d{2,3})[-_.].*\.md$/i);
+  const subsystemDocs = scanDocs(SUBSYSTEMS_DIR, /^(\d{2,3})[-_.].*\.md$/i);
 
   const domains = DOMAINS.map((d) => {
     const r = researchDocs.get(d.id) || [];
