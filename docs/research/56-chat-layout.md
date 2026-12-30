@@ -64,7 +64,31 @@ div.relative.flex.h-full.min-h-0.flex-col (会话主面板)
 
 `ConversationTimelineProps` 与时间线内部逻辑（加载/错误/空态/提示/工具调用显隐）保持不变。
 
-## 5. 验证
+## 5. R5-23：展开工具卡片后的自动跟随（修复 QA #12 遮挡）
+
+原版依据（`Conversation-DTjFx5aJ.js`、`useConversationTaskOpener-Bff7rtj7.js`）：
+
+- 滚动容器内联 `overflowAnchor: 'none'`，不使用浏览器 scroll anchoring，而由自定义跟随逻辑控制（`isFollowingBottom` / `forceScrollToBottom` / `Wt` 与 transcript content 高度变化同步）。
+- 跟随底部时，内容（消息、工具卡片展开、流式输出）增高会保持贴底；用户向上滚动离开底部后不再强制跟随。
+- composer 仍是底部绝对悬浮层，内容不被覆盖依赖 `M + 64` 的底部占位与 `scroll-padding-bottom`；`M` 为 composer 区域实测高度。
+
+R5-09 已实现 `M + 64` 动态占位与 `scroll-padding-bottom`，但只在 `messages` / `composerHeight` 变化时贴底；展开工具卡片只改变 DOM 高度、不改变这两个依赖，因此在底部点击展开 `Create index.html` 后 `scrollTop` 不变，卡片长到 composer 覆盖区下方（QA 测得重叠 127px）。
+
+R5-23 修改 `frontend/src/pages/ChatDetailPage.tsx`：
+
+- 给时间线/空态内容包一层 `transcriptRef` 容器；`ResizeObserver` 观察它，内容高度变化且 `atBottomRef` 为真时把 `conversation-body` 贴到底部。
+- 同时用 `MutationObserver`（`childList`/`subtree`/`characterData`）触发同一贴底逻辑，保证展开/折叠等 DOM 变更在下一微任务即可贴底，不依赖渲染帧调度（headless 等空闲场景下 ResizeObserver 回调可能延迟到下一帧）。
+- 滚动容器内联 `overflowAnchor: 'none'`，与原始跟随逻辑一致，避免浏览器 scroll anchoring 与自定义贴底冲突。
+- 未在底部（用户上滚阅读）时不强制滚动；动态 spacer 与 `scroll-padding-bottom` 保持不变，内容始终可完整滚到 composer 上方。
+
+## 6. 验证
 
 - `npx tsc --noEmit -p frontend/tsconfig.json`：本任务涉及的 `ChatDetailPage.tsx`、`ConversationTimeline.tsx` 无错误；仓库当前另有 6 条 `frontend/src/features/conversation/toolRegistry.tsx` 的既有类型错误（非本任务文件，基线已存在）。
 - `npx vitest run tests/conversation-components.test.ts`：6 条失败均为 `ConversationEmptyState` 的既有断言（期望 `setInterval` 等，与本任务无关），其余通过；`tests/conversation-tools.test.ts` 通过。
+- R5-23 复测（`docs/qa/round5/seed-round5.mjs` + 临时后端 7806 + `vite` 5186 + `capture-round5.mjs`，输出写临时目录不覆盖仓库截图）：
+  - `npx tsc --noEmit -p frontend/tsconfig.json`：0 错误。
+  - 底部折叠态：末卡 y=680..700，composer 区域顶 873，无重叠。
+  - 展开 `View .`：卡片 y=468..660，`scrollTop` 439→611（自动贴底），与 composer 重叠 0px。
+  - 展开 `Create index.html`（不手动滚动）：卡片 y=248..700，`scrollTop` 611→1043（自动贴底），与 composer 区域重叠 0px、覆盖区以下 0px（修复前重叠 127px、263px 落在覆盖区以下）。
+  - 用户上滚（`scrollTop=100`）后展开卡片：`scrollTop` 保持 100，不被强制拉到底；手动滚到底后卡片完整可见。
+  - 控制台错误 0 条。

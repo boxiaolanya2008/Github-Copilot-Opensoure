@@ -99,6 +99,7 @@ export default function ChatDetailPage() {
   const [composerHeight, setComposerHeight] = useState(0);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const transcriptRef = useRef<HTMLDivElement>(null);
   const composerAreaRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
   const initialPromptRef = useRef<string | null>(null);
@@ -225,6 +226,29 @@ export default function ChatDetailPage() {
   const showEmptyState = messages.length === 0 && !messagesLoading && !messagesError;
 
   useLayoutEffect(() => {
+    const element = transcriptRef.current;
+    if (!element) return;
+    const pinIfAtBottom = () => {
+      if (!atBottomRef.current) return;
+      const scroller = scrollRef.current;
+      if (!scroller) return;
+      scroller.scrollTop = scroller.scrollHeight;
+    };
+    const resizeObserver =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(pinIfAtBottom);
+    resizeObserver?.observe(element);
+    const mutationObserver =
+      typeof MutationObserver === 'undefined'
+        ? null
+        : new MutationObserver(pinIfAtBottom);
+    mutationObserver?.observe(element, { childList: true, subtree: true, characterData: true });
+    return () => {
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+    };
+  }, [sessionId, sessionNotFound, showEmptyState]);
+
+  useLayoutEffect(() => {
     const element = composerAreaRef.current;
     if (!element) return;
     const update = () => {
@@ -320,26 +344,28 @@ export default function ChatDetailPage() {
               className="peer relative min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
               data-testid="conversation-body"
               data-viewport-at-bottom={showScrollToBottom ? 'false' : 'true'}
-              style={{ scrollPaddingBottom: composerHeight + COMPOSER_BOTTOM_GAP }}
+              style={{ overflowAnchor: 'none', scrollPaddingBottom: composerHeight + COMPOSER_BOTTOM_GAP }}
             >
-              {showEmptyState ? (
-                <div className="w-full pt-[10px] pb-6" data-conversation-empty-state="">
-                  <div className="pr-6 pl-5" data-conversation-row-layout="">
-                    <div className="flex min-w-0 flex-col pt-3 pb-2">
-                      <ConversationEmptyState sessionId={sessionId} />
+              <div ref={transcriptRef}>
+                {showEmptyState ? (
+                  <div className="w-full pt-[10px] pb-6" data-conversation-empty-state="">
+                    <div className="pr-6 pl-5" data-conversation-row-layout="">
+                      <div className="flex min-w-0 flex-col pt-3 pb-2">
+                        <ConversationEmptyState sessionId={sessionId} />
+                      </div>
                     </div>
                   </div>
-                </div>
-              ) : (
-                <ConversationTimeline
-                  messages={messages}
-                  streaming={running}
-                  sessionId={sessionId}
-                  loading={messagesLoading && messages.length === 0}
-                  error={messagesError}
-                  onRetry={handleRetryLoad}
-                />
-              )}
+                ) : (
+                  <ConversationTimeline
+                    messages={messages}
+                    streaming={running}
+                    sessionId={sessionId}
+                    loading={messagesLoading && messages.length === 0}
+                    error={messagesError}
+                    onRetry={handleRetryLoad}
+                  />
+                )}
+              </div>
               <div
                 aria-hidden="true"
                 data-testid="conversation-bottom-spacer"
