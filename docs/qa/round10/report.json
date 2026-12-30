@@ -1,0 +1,501 @@
+{
+  "meta": {
+    "capturedAt": "2026-12-30T13:13:18.400Z",
+    "baseUrl": "http://localhost:5468",
+    "repo": "D:/31702/github-copilot-opensoure",
+    "repoAtStart": {
+      "branch": "master",
+      "commit": "8bded98"
+    },
+    "viewport": {
+      "width": 1600,
+      "height": 1000
+    },
+    "sessionId": "sess_r10_status",
+    "screenshotDir": "screens",
+    "tempDb": "C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-LQBmXI\\qa.db",
+    "workspaceDir": "C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-LQBmXI\\workspace",
+    "finishedAt": "2026-12-30T13:13:46.644Z",
+    "repoAtFinish": {
+      "branch": "master",
+      "commit": "23a6d6e"
+    },
+    "r10Branches": {
+      "feat/r10-01-status-menu": {
+        "exists": true,
+        "head": "27f4735",
+        "mergedIntoHead": true
+      },
+      "feat/r10-02-context-tokens": {
+        "exists": true,
+        "head": "58b6607",
+        "mergedIntoHead": true
+      },
+      "feat/r10-03-session-prefs": {
+        "exists": true,
+        "head": "27f4735",
+        "mergedIntoHead": true
+      },
+      "feat/r10-04-model-catalog": {
+        "exists": true,
+        "head": "202432e",
+        "mergedIntoHead": false
+      },
+      "feat/r10-05-composer-at": {
+        "exists": true,
+        "head": "6841044",
+        "mergedIntoHead": true
+      },
+      "feat/r10-06-oauth-section": {
+        "exists": true,
+        "head": "aca25b1",
+        "mergedIntoHead": true
+      },
+      "feat/r10-07-i18n": {
+        "exists": true,
+        "head": "27f4735",
+        "mergedIntoHead": true
+      }
+    }
+  },
+  "checks": {
+    "statusBar": {
+      "chatReady": true,
+      "base": {
+        "barRect": {
+          "left": 560,
+          "top": 964,
+          "right": 1316,
+          "bottom": 992,
+          "width": 756,
+          "height": 28
+        },
+        "barText": "Idle claude-sonnet-4-5 Interactive",
+        "modelButtonRect": {
+          "left": 603.5,
+          "top": 965,
+          "right": 735.5,
+          "bottom": 991,
+          "width": 132.1,
+          "height": 26
+        },
+        "modelButtonText": "claude-sonnet-4-5",
+        "modelLabelText": "claude-sonnet-4-5",
+        "modeRect": {
+          "left": 743.5,
+          "top": 968,
+          "right": 798.7,
+          "bottom": 988,
+          "width": 55.2,
+          "height": 20
+        },
+        "ringRect": {
+          "left": 806.7,
+          "top": 964,
+          "right": 834.7,
+          "bottom": 992,
+          "width": 28,
+          "height": 28
+        },
+        "composerRect": {
+          "left": 280,
+          "top": 917,
+          "right": 1600,
+          "bottom": 1000,
+          "width": 1320,
+          "height": 83
+        },
+        "composerAreaPresent": true,
+        "viewport": {
+          "width": 1600,
+          "height": 1000
+        }
+      },
+      "level1": [
+        {
+          "role": "menu",
+          "testid": "conversation-status-model-menu",
+          "rect": {
+            "left": 603.5,
+            "top": 795,
+            "right": 787.6,
+            "bottom": 957,
+            "width": 184.2,
+            "height": 162
+          },
+          "triggerRect": {
+            "left": 603.5,
+            "top": 965,
+            "right": 735.5,
+            "bottom": 991,
+            "width": 132.1,
+            "height": 26
+          },
+          "rightEdgeDeltaFromTrigger": 52.1,
+          "rightGapToViewport": 812.4,
+          "leftGapToViewport": 603.5,
+          "topGapToViewport": 795,
+          "bottomGapToViewport": 43,
+          "withinViewport": true,
+          "overflowsRight": false,
+          "overflowsLeft": false,
+          "overflowsBottom": false,
+          "overlapsComposer": true,
+          "text": "✓ claude-sonnet-4-5 QA Provider claude-opus-4-1 QA Provider gpt-4o QA Provider gpt-4o-mini QA Provider o3-mini QA Provider",
+          "items": [
+            {
+              "tag": "button",
+              "role": "menuitemradio",
+              "testid": "conversation-status-model-option",
+              "text": "✓ claude-sonnet-4-5 QA Provider",
+              "ariaHaspopup": null,
+              "ariaExpanded": null,
+              "ariaChecked": "true",
+              "rect": {
+                "left": 608.5,
+                "top": 796,
+                "right": 782.6,
+                "bottom": 828,
+                "width": 174.2,
+                "height": 32
+              }
+            },
+            {
+              "tag": "button",
+              "role": "menuitemradio",
+              "testid": "conversation-status-model-option",
+              "text": "claude-opus-4-1 QA Provider",
+              "ariaHaspopup": null,
+              "ariaExpanded": null,
+              "ariaChecked": "false",
+              "rect": {
+                "left": 608.5,
+                "top": 828,
+                "right": 782.6,
+                "bottom": 860,
+                "width": 174.2,
+                "height": 32
+              }
+            },
+            {
+              "tag": "button",
+              "role": "menuitemradio",
+              "testid": "conversation-status-model-option",
+              "text": "gpt-4o QA Provider",
+              "ariaHaspopup": null,
+              "ariaExpanded": null,
+              "ariaChecked": "false",
+              "rect": {
+                "left": 608.5,
+                "top": 860,
+                "right": 782.6,
+                "bottom": 892,
+                "width": 174.2,
+                "height": 32
+              }
+            },
+            {
+              "tag": "button",
+              "role": "menuitemradio",
+              "testid": "conversation-status-model-option",
+              "text": "gpt-4o-mini QA Provider",
+              "ariaHaspopup": null,
+              "ariaExpanded": null,
+              "ariaChecked": "false",
+              "rect": {
+                "left": 608.5,
+                "top": 892,
+                "right": 782.6,
+                "bottom": 924,
+                "width": 174.2,
+                "height": 32
+              }
+            },
+            {
+              "tag": "button",
+              "role": "menuitemradio",
+              "testid": "conversation-status-model-option",
+              "text": "o3-mini QA Provider",
+              "ariaHaspopup": null,
+              "ariaExpanded": null,
+              "ariaChecked": "false",
+              "rect": {
+                "left": 608.5,
+                "top": 924,
+                "right": 782.6,
+                "bottom": 956,
+                "width": 174.2,
+                "height": 32
+              }
+            }
+          ],
+          "inputs": []
+        }
+      ],
+      "submenus": {
+        "model": {
+          "keyword": "Model",
+          "reopened": true,
+          "found": false,
+          "trigger": {
+            "clicked": false,
+            "menuItemTexts": [
+              "✓ claude-sonnet-4-5 QA Provider",
+              "claude-opus-4-1 QA Provider",
+              "gpt-4o QA Provider",
+              "gpt-4o-mini QA Provider",
+              "o3-mini QA Provider"
+            ]
+          },
+          "reason": "No level-1 menu item starting with \"Model\" in captured build"
+        },
+        "effort": {
+          "keyword": "Effort",
+          "reopened": true,
+          "found": false,
+          "trigger": {
+            "clicked": false,
+            "menuItemTexts": [
+              "✓ claude-sonnet-4-5 QA Provider",
+              "claude-opus-4-1 QA Provider",
+              "gpt-4o QA Provider",
+              "gpt-4o-mini QA Provider",
+              "o3-mini QA Provider"
+            ]
+          },
+          "reason": "No level-1 menu item starting with \"Effort\" in captured build"
+        },
+        "context": {
+          "keyword": "Context",
+          "reopened": true,
+          "found": false,
+          "trigger": {
+            "clicked": false,
+            "menuItemTexts": [
+              "✓ claude-sonnet-4-5 QA Provider",
+              "claude-opus-4-1 QA Provider",
+              "gpt-4o QA Provider",
+              "gpt-4o-mini QA Provider",
+              "o3-mini QA Provider"
+            ]
+          },
+          "reason": "No level-1 menu item starting with \"Context\" in captured build"
+        }
+      },
+      "contextPopoverOpen": true,
+      "contextPopover": {
+        "open": true,
+        "rect": {
+          "left": 806.7,
+          "top": 809.4,
+          "right": 1126.7,
+          "bottom": 956,
+          "width": 320,
+          "height": 146.6
+        },
+        "triggerRect": {
+          "left": 806.7,
+          "top": 964,
+          "right": 834.7,
+          "bottom": 992,
+          "width": 28,
+          "height": 28
+        },
+        "rightEdgeDeltaFromTrigger": 292,
+        "rightGapToViewport": 473.3,
+        "withinViewport": true,
+        "overlapsComposer": true,
+        "text": "Tokens Sent to model ↑ 48.2K (16.4K cached) Received from model ↓ 9.1K (2.6K reasoning) Cache hit 34.0% Context 26% 200K",
+        "tokensSection": {
+          "rect": {
+            "left": 815.7,
+            "top": 810.4,
+            "right": 1117.7,
+            "bottom": 891.3,
+            "width": 302,
+            "height": 81
+          },
+          "text": "Tokens Sent to model ↑ 48.2K (16.4K cached) Received from model ↓ 9.1K (2.6K reasoning) Cache hit 34.0%"
+        },
+        "tokensHasArrows": true,
+        "tokensHasCached": true,
+        "tokensHasReasoning": true,
+        "cacheHitRate": "cached) Received from model ↓ 9.1K (2.6K reasoning) Cache hit 34.0%",
+        "contextRow": {
+          "rect": {
+            "left": 815.7,
+            "top": 891.3,
+            "right": 1117.7,
+            "bottom": 955,
+            "width": 302,
+            "height": 63.7
+          },
+          "text": "Context 26% 200K"
+        },
+        "contextLabel": {
+          "text": "Context",
+          "rect": {
+            "left": 819.7,
+            "top": 899.3,
+            "right": 923.7,
+            "bottom": 923.3,
+            "width": 104,
+            "height": 24
+          },
+          "leftInsetFromPopover": 13
+        },
+        "contextLabelLeftBlankWidth": 13,
+        "breakdownRowCount": 0,
+        "breakdownRows": [],
+        "svgCount": 0,
+        "hasToggleButton": true
+      }
+    },
+    "composerAt": {
+      "before": {
+        "textareaFound": true,
+        "textareaValue": "",
+        "mentionButtonRect": {
+          "left": 597,
+          "top": 925,
+          "right": 625,
+          "bottom": 953,
+          "width": 28,
+          "height": 28
+        },
+        "mentionButtonLabel": "Repository file or folder…",
+        "libraryOpen": false,
+        "composerRect": {
+          "left": 280,
+          "top": 917,
+          "right": 1600,
+          "bottom": 1000,
+          "width": 1320,
+          "height": 83
+        }
+      },
+      "clicked": true,
+      "after": {
+        "textareaValue": "",
+        "textareaEmpty": true,
+        "selectionStart": 0,
+        "libraryOpen": true,
+        "libraryRect": {
+          "left": 561,
+          "top": 844,
+          "right": 1315,
+          "bottom": 914,
+          "width": 754,
+          "height": 70
+        },
+        "libraryLabel": "Library",
+        "libraryText": "Library No results found.",
+        "optionCount": 0,
+        "optionTexts": [],
+        "composerRect": {
+          "left": 280,
+          "top": 917,
+          "right": 1600,
+          "bottom": 1000,
+          "width": 1320,
+          "height": 83
+        },
+        "placeholderVisible": true
+      }
+    },
+    "githubOAuth": {
+      "settingsLoaded": true,
+      "githubTabClicked": true,
+      "sectionFound": true,
+      "defaultState": {
+        "found": true,
+        "sectionRect": {
+          "left": 601,
+          "top": 343,
+          "right": 1239,
+          "bottom": 676.5,
+          "width": 638,
+          "height": 333.5
+        },
+        "headingTag": "h3",
+        "headingText": "Use a custom GitHub OAuth App",
+        "headingRect": {
+          "left": 601,
+          "top": 343,
+          "right": 1239,
+          "bottom": 363,
+          "width": 638,
+          "height": 20
+        },
+        "toggleTag": null,
+        "toggleText": null,
+        "toggleRect": null,
+        "ariaExpanded": null,
+        "toggleChevron": null,
+        "hasCollapseToggle": false,
+        "visibleInputCount": 2,
+        "inputRects": [
+          {
+            "left": 618,
+            "top": 455,
+            "right": 1222,
+            "bottom": 488.5,
+            "width": 604,
+            "height": 33.5
+          },
+          {
+            "left": 618,
+            "top": 544.5,
+            "right": 1222,
+            "bottom": 578,
+            "width": 604,
+            "height": 33.5
+          }
+        ],
+        "inputsVisibleByDefault": true,
+        "expandedByDefault": true,
+        "detailsOpen": null,
+        "text": "Use a custom GitHub OAuth App Override the OAuth App configured by the app with your own GitHub OAuth App on this device. Leave these empty to keep using the app configuration. Custom OAuth client ID Not a secret. Only enter a value to override the app configuration. Custom OAuth client secret Only used by the local backend to exchange GitHub OAuth codes for tokens. Stored locally on this device a",
+        "containerRect": {
+          "left": 601,
+          "top": 416,
+          "right": 1239,
+          "bottom": 676.5,
+          "width": 638,
+          "height": 260.5
+        }
+      },
+      "toggleClicked": false,
+      "afterToggle": {
+        "skipped": "no collapse toggle; section is always expanded"
+      }
+    }
+  },
+  "consoleErrors": {
+    "statusBar": [],
+    "composerAt": [],
+    "githubOAuth": []
+  },
+  "serverReady": {
+    "backend": true,
+    "vite": true
+  },
+  "notes": [
+    "Level-1 model menu has no Model/Effort/Context submenu items in the captured build; submenu checks are reported as not found (feature not present in this build), not as pass."
+  ],
+  "featureStatus": {
+    "statusBarSubmenus": "not-found-in-captured-build",
+    "contextTokensBlock": true,
+    "composerAtClearsTextarea": true,
+    "githubOAuthDefaultExpanded": true
+  },
+  "serverLogs": {
+    "backend": [
+      "[backend] ws://127.0.0.1:7936?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-LQBmXI\\qa.db modules=30 methods=510"
+    ],
+    "vite": [
+      "\u001b[32m\u001b[1mVITE\u001b[22m v6.4.6\u001b[39m  \u001b[2mready in \u001b[0m\u001b[1m500\u001b[22m\u001b[2m\u001b[0m ms\u001b[22m",
+      "\u001b[32m➜\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://127.0.0.1:\u001b[1m5468\u001b[22m/\u001b[39m"
+    ]
+  }
+}
