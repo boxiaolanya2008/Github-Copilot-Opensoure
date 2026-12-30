@@ -1384,6 +1384,13 @@ export const catalog = {
     cacheHit: "Cache hit {rate}",
     sentToModel: "Sent to model",
     receivedFromModel: "Received from model",
+    systemTools: "System tools",
+    mcpTools: "MCP tools",
+    freeSpace: "Free space",
+    buffer: "Buffer",
+    contextUsageBreakdown: "Context usage breakdown",
+    contextUsedOfLimit: "Used {percent}% of {limit}",
+    contextToggleBreakdown: "{percent}% of {limit} context used. Toggle breakdown",
   },
   loginPersist: {
     restoringSession: "Restoring session",
