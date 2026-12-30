@@ -79,7 +79,7 @@ function renderInline(nodes: InlineNode[], keyPrefix: string): ReactNode[] {
             data-selectable="true"
             target={external ? '_blank' : undefined}
             rel={external ? 'noopener noreferrer' : undefined}
-            className="text-accent underline hover:underline !cursor-pointer select-text"
+            className="text-accent hover:underline !cursor-pointer select-text"
           >
             {children}
           </a>
@@ -147,8 +147,9 @@ function CodeBlockView({
   const normalized = code.replace(/\r\n?/g, '\n');
   const lines = normalized.split('\n');
   const lineCount = normalized.endsWith('\n') ? lines.length - 1 : lines.length;
-  const displayLanguage = formatLanguage(language);
-  const copyLabel = language ? `Copy ${displayLanguage} code` : 'Copy code';
+  const effectiveLanguage = language ?? 'plaintext';
+  const displayLanguage = formatLanguage(effectiveLanguage);
+  const copyLabel = `Copy ${displayLanguage} code`;
   const collapseCandidate = collapsible && lineCount > COLLAPSIBLE_LINE_LIMIT;
 
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
@@ -176,7 +177,7 @@ function CodeBlockView({
 
   const codeElement = (
     <pre className={`m-0 font-mono ${CODE_SIZE_CLASS}`}>
-      <code className={language ? `language-${language}` : undefined}>{normalized}</code>
+      <code className={`language-${effectiveLanguage}`}>{normalized}</code>
     </pre>
   );
 
@@ -203,6 +204,7 @@ function CodeBlockView({
             type="button"
             aria-label={copyLabel}
             title={copied ? 'Copied' : copyLabel}
+            data-copied={copied || undefined}
             onClick={handleCopy}
             className="inline-flex size-6 items-center justify-center rounded-small text-muted hover:bg-button-invisible-hover hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
           >
@@ -219,7 +221,7 @@ function CodeBlockView({
         data-testid="code-block-scroll"
         className={`overflow-x-auto p-4 pt-2 outline-none${overflowing ? ' focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default' : ''}${collapseCandidate && !expanded ? ' max-h-96 overflow-y-hidden' : ''}`}
       >
-        <div ref={contentRef} className="flex w-fit min-w-full">
+        <div ref={contentRef} className={`flex w-fit min-w-full${showLineNumbers ? ' relative isolate' : ''}`}>
           {showLineNumbers ? (
             <div
               className={`mr-4 shrink-0 cursor-default text-right text-muted select-none font-mono whitespace-pre ${CODE_SIZE_CLASS}`}
@@ -249,16 +251,50 @@ function CodeBlockView({
   );
 }
 
-const ALERT_STYLES: Record<string, { borderClass: string; colorClass: string; borderStyle?: CSSProperties }> = {
-  NOTE: { borderClass: 'border-l-[3px] border-accent-emphasis', colorClass: 'text-accent' },
-  TIP: { borderClass: 'border-l-[3px] border-success-emphasis', colorClass: 'text-success' },
+function AlertIcon({ type }: { type: string }) {
+  if (type === 'TIP') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M8 1.75a4.25 4.25 0 0 0-2.6 7.61c.36.28.6.7.6 1.16v.23h4v-.23c0-.46.24-.88.6-1.16A4.25 4.25 0 0 0 8 1.75Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M6.25 12.75h3.5M6.75 14.25h2.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (type === 'WARNING' || type === 'CAUTION') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M8 2.25 14 13H2L8 2.25Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+        <path d="M8 6.25v3.25M8 11.5v.25" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (type === 'IMPORTANT') {
+    return (
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.2" />
+        <path d="M8 7.25V11M8 5v.25" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.2" />
+      <path d="M8 7.5v3M8 5v.25" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+const ALERT_STYLES: Record<string, { label: string; borderClass: string; colorClass: string; borderStyle?: CSSProperties }> = {
+  NOTE: { label: 'Note', borderClass: 'border-accent-emphasis', colorClass: 'text-accent' },
+  TIP: { label: 'Tip', borderClass: 'border-success-emphasis', colorClass: 'text-success' },
   IMPORTANT: {
-    borderClass: 'border-l-[3px]',
+    label: 'Important',
+    borderClass: '',
     colorClass: 'text-done',
     borderStyle: { borderColor: 'var(--text-color-done)' },
   },
-  WARNING: { borderClass: 'border-l-[3px] border-attention-emphasis', colorClass: 'text-attention' },
-  CAUTION: { borderClass: 'border-l-[3px] border-danger-emphasis', colorClass: 'text-danger' },
+  WARNING: { label: 'Warning', borderClass: 'border-attention-emphasis', colorClass: 'text-attention' },
+  CAUTION: { label: 'Caution', borderClass: 'border-danger-emphasis', colorClass: 'text-danger' },
 };
 
 const ALERT_MARKER_RE = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][^\S\n]*(?:\n|$)?/i;
@@ -421,10 +457,13 @@ function renderBlock(block: BlockNode, key: string, options: RenderOptions): Rea
         return (
           <div
             key={key}
-            className={`my-3 py-1 pl-4 ${style.borderClass}`}
+            className={`my-3 border-l-[3px] py-1 pl-4 text-default ${style.borderClass}`}
             style={style.borderStyle}
           >
-            <p className={`!mb-1 flex items-center gap-2 font-medium ${style.colorClass}`}>{alert.type}</p>
+            <p className={`!mb-1 flex items-center gap-2 font-medium ${style.colorClass}`}>
+              <AlertIcon type={alert.type} />
+              {style.label}
+            </p>
             <div className="[&>p:last-child]:!mb-0">
               {alert.blocks.map((child, index) => renderBlock(child, `${key}-a${index}`, options))}
             </div>
@@ -481,7 +520,10 @@ export function MarkdownLite({
     [showLineNumbers, collapsibleCode],
   );
   return (
-    <div className={className ? `prose ${className}` : 'prose'} data-markdown-root="">
+    <div
+      className={`prose prose-sm w-full min-w-0 max-w-none text-default [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden${className ? ` ${className}` : ''}`}
+      data-markdown-root=""
+    >
       {blocks.map((block, index) => renderBlock(block, `b${index}`, options))}
       {streaming ? (
         <span
