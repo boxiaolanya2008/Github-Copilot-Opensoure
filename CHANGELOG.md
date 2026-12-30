@@ -2,6 +2,34 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.8.0] - 2026-12-30 — 第八轮收敛：流式工具参数与实时 diff、SSE 平滑输出、工具卡片分组与语法高亮
+
+### Added
+- **写入/编辑文件逐行实时 diff（S75 / `75-write-diff-live`）**：写/创建/编辑文件工具在参数流式到达时按行实时渲染 diff，不再等待工具调用结束才一次性展示。
+- **流式工具参数增量（S74 / `74-streaming-tool-args`、`74-tool-stream-frontend`）**：后端把工具调用参数的增量（tool_call_delta）逐步推送给前端，前端累积参数并驱动工具卡片实时更新。
+- **SSE 逐 token 平滑输出（S76 / `76-sse-smooth`）**：后端 SSE 关闭缓冲（`X-Accel-Buffering: no` / no-buffer）并逐事件 flush，前端用 `requestAnimationFrame` 按帧平滑消费 token，避免整段突现。
+- **工具调用分组头与折叠（S77 / `77-tool-groups`）**：连续的工具调用归入同一分组，提供分组头（标题 + 状态 + 折叠开关）并可展开/收起；工具卡片折叠状态统一管理（S87 / `87-tool-disclosure`）。
+- **时间线左侧连接线与 Thought for 行（S78 / `78-tree-line`、S83 / `83-tool-titles`）**：对话时间线增加左侧连接线与工序节点；思考过程显示为 `Thought for …` 行。
+- **工具卡片重做（S79–S82）**：
+  - Bash / PowerShell 卡片（`80-bash-card`）与 View 卡片（`79-view-card`）：语法高亮、行号、footer meta（耗时/退出码/路径等）与复制按钮。
+  - 共用 `ToolCodeView` 代码视图与行级 diff 算法 `lineDiff`（`81-tool-code-view`、`88-line-diff`）。
+  - 统一 `ToolCardShell` 外壳（`82-tool-card-shell`）：标题、状态、chevron 与内容区一致。
+- **流式消息平滑渲染（S84 / `84-smooth-render`）**：助手消息在流式接收与工具参数更新时平滑渲染，避免整块文字跳动。
+- **第八轮视觉 QA（S85 / `85-visual-qa-round8`）、原版工具 UI 调研（S86 / `86-original-tool-ui`）与流式 UI 测试（S89 / `89-streaming-ui`）**：对照原版 bundle 的工具卡片 JS/CSS 核对结构、类名与文案，并补充流式渲染/工具卡片测试。
+
+### Fixed
+- 工具卡片在流式阶段显示占位与渐进内容，完成后补齐 footer meta 与复制操作；不再出现空卡或闪烁。
+- 修复 SSE 通道下 token 到达后界面批量跳变的问题（分帧平滑输出）。
+
+### Changed
+- `tools/audit-coverage.mjs`：`DOMAINS` 登记 S74 `streaming-tool-args` / `tool-stream-frontend` / `tool-stream-backend`、S75 `write-diff-live`、S76 `sse-smooth`、S77 `tool-groups`、S78 `tree-line`、S79 `view-card`、S80 `bash-card`、S81 `tool-code-view`、S82 `tool-card-shell` / `tool-shell`、S83 `tool-titles`、S84 `smooth-render` / `smooth-message`、S85 `visual-qa-round8`、S86 `original-tool-ui` / `original-research`、S87 `tool-disclosure` / `disclosure-state`、S88 `line-diff`、S89 `streaming-ui` / `stream-tests`；文档扫描在同编号领域存在时优先归该领域，旧文档（如 `56-bash-card.md`、`56-tool-card-shell.md`）不再被新 slug 抢走；重生成 `docs/COVERAGE.md` 与 `docs/INDEX.md`（未合并文档如实保留 `missing`）。
+- `README.md` / `README-ZH.md`：同步第八轮变更（流式工具参数与实时 diff、SSE 平滑输出、工具分组与连接线、工具卡片语法高亮/行号/footer meta/复制、`ToolCodeView`/`lineDiff`、流式消息平滑渲染）。
+- `package.json` 版本升至 3.8.0；`docs/ISSUES.md` / `docs/PR.md` 追加第八轮记录（本任务先行登记）。
+- 新增 `tests/r8-conventions.test.ts` 断言 CHANGELOG 3.8.0、`docs/INDEX.md` 含 S74–S89、关键文件与仓库约定文件存在。
+
+### Notes
+- 本轮各任务的 Issue / PR 编号由协调者合并后统一登记至 `docs/ISSUES.md` 与 `docs/PR.md`；S74–S89 的 research/subsystem 文档随对应分支合并后，重跑 `node tools/audit-coverage.mjs --write --write-index` 即转为 `complete`。
+
 ## [3.7.0] - 2026-12-30 — 第七轮收敛：登录持久化、账户菜单、思考/工具显示修复、Composer 控件与系统提示词
 
 ### Added

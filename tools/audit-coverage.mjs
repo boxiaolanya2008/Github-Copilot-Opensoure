@@ -81,7 +81,7 @@ const DOMAINS = [
   [52, 'visual-qa-round3', '第三轮视觉 QA'],
   [54, 'conversation-ui', '对话区组件完整还原'],
   [55, 'visual-qa-round4', '第四轮视觉 QA'],
-  [56, 'conversation-tools', '对话工具卡片与斜杠菜单还原（第五轮）'],
+  [56, ['conversation-tools', 'bash-card', 'tool-card-shell'], '对话工具卡片与斜杠菜单还原（第五轮）'],
   [57, 'desktop-shell', 'Electron 桌面壳与桌面构建/启动（第五轮）'],
   [58, 'visual-qa-round5', '第五轮视觉 QA'],
   [59, 'sse', 'SSE 事件流（后端 /events + 前端 sseClient，与 WS 合并）'],
@@ -99,6 +99,22 @@ const DOMAINS = [
   [71, 'system-prompt', '原版系统提示词提取与接入'],
   [72, 'desktop-default', '默认桌面端启动（网页版仅 --web）'],
   [73, 'worktree-cleanup', 'worktree 清理脚本'],
+  [74, ['streaming-tool-args', 'tool-stream-frontend', 'tool-stream-backend'], '流式工具参数增量（后端 + 前端）'],
+  [75, 'write-diff-live', '写入/编辑文件逐行实时 diff'],
+  [76, 'sse-smooth', 'SSE 逐 token 平滑输出（no-buffer / flush / rAF）'],
+  [77, 'tool-groups', '工具调用分组头与折叠'],
+  [78, 'tree-line', '时间线左侧连接线与工序节点'],
+  [79, 'view-card', 'View 卡片（语法高亮 + 行号 + footer meta + 复制）'],
+  [80, 'bash-card', 'Bash / PowerShell 卡片'],
+  [81, 'tool-code-view', 'ToolCodeView 代码视图组件'],
+  [82, ['tool-card-shell', 'tool-shell'], '工具卡片外壳 ToolCardShell'],
+  [83, 'tool-titles', '工具卡片标题与 Thought for 行'],
+  [84, ['smooth-render', 'smooth-message'], '流式消息平滑渲染'],
+  [85, 'visual-qa-round8', '第八轮视觉 QA'],
+  [86, ['original-tool-ui', 'original-research'], '原版工具卡片 UI 调研'],
+  [87, ['tool-disclosure', 'disclosure-state'], '工具卡片折叠状态管理'],
+  [88, 'line-diff', '行 diff 算法（lineDiff）'],
+  [89, ['streaming-ui', 'stream-tests'], '流式 UI 与第八轮流式测试'],
 ].map(([id, slug, title]) => ({
   id,
   code: String(id).padStart(2, '0'),
@@ -388,10 +404,8 @@ function scanDocs(dir, pattern) {
     const numericId = Number(m[1]);
     const slugPart = file.replace(/\.md$/i, '').replace(/^\d{2}[-_.]/, '');
     const slugMatches = DOMAINS.filter((d) => d.slugs.includes(slugPart));
-    const matched =
-      slugMatches.find((d) => d.id === numericId) ??
-      slugMatches[0] ??
-      DOMAINS.find((d) => d.id === numericId);
+    const sameId = DOMAINS.filter((d) => d.id === numericId);
+    const matched = sameId.find((d) => d.slugs.includes(slugPart)) ?? slugMatches[0] ?? sameId[0];
     const id = matched ? matched.id : numericId;
     if (!found.has(id)) found.set(id, []);
     found.get(id).push(file);
@@ -590,7 +604,7 @@ function renderIndex(result) {
   lines.push(`| S90 | ${docCell('docs/COVERAGE.md', 'COVERAGE.md')} | ${docState('docs/COVERAGE.md')} | 资产到领域覆盖矩阵、类别统计、哈希 chunk 解析、未归类清单（\`tools/audit-coverage.mjs\`） |`);
   lines.push(`| S91 | ${docCell('docs/ISSUES.md', 'ISSUES.md')} | ${docState('docs/ISSUES.md')} | Issue 记录 |`);
   lines.push(`| S92 | ${docCell('docs/PR.md', 'PR.md')} | ${docState('docs/PR.md')} | Pull Request 记录 |`);
-  lines.push(`| S93 | ${docCell('docs/PLAN.md', 'PLAN.md')} | ${docState('docs/PLAN.md')} | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛 / S59–S65 第六轮收敛 / S66–S73 第七轮收敛） |`);
+  lines.push(`| S93 | ${docCell('docs/PLAN.md', 'PLAN.md')} | ${docState('docs/PLAN.md')} | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛 / S59–S65 第六轮收敛 / S66–S73 第七轮收敛 / S74–S89 第八轮收敛） |`);
   lines.push(`| S94 | ${docCell('docs/SPEC.md', 'SPEC.md')} | ${docState('docs/SPEC.md')} | v2 保真契约与线协议规格 |`);
   lines.push('');
   lines.push(`## 领域登记表（S01–S${lastCode}）`);

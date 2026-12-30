@@ -115,6 +115,24 @@ The conversation timeline (`frontend/src/features/conversation/`) reproduces the
   usage, file previews, loading rows, and the empty-state carousel.
 - Backend `session_event` stream (delta / tool_call / tool_result / status / error) aligned with these parts.
 
+## Round 8 changes
+
+- **Live diff for file writes/edits**: write and edit tool cards render a line-by-line diff while the tool
+  arguments are still streaming in, instead of waiting for the call to finish.
+- **Streaming tool arguments**: the backend pushes incremental `tool_call` arguments and the frontend
+  accumulates them, so tool cards update live as a tool call is being built.
+- **Smooth SSE output**: the SSE endpoint disables proxy buffering and flushes every event; the frontend
+  consumes tokens on animation frames so text appears smoothly rather than in bursts.
+- **Tool groups, timeline line and Thought for row**: consecutive tool calls are grouped under a collapsible
+  group header; the timeline shows a left connector line with step nodes, and thinking is shown as a
+  `Thought for …` row.
+- **Tool cards**: Bash/PowerShell and View cards render syntax highlighting, line numbers, footer meta
+  (duration/exit code/path) and a copy button; the shared `ToolCodeView` and `lineDiff` helpers back them,
+  all inside the common `ToolCardShell` (title, status, chevron).
+- **Smooth message rendering**: assistant messages render smoothly while streaming text and tool arguments
+  arrive.
+- **i18n and QA**: round-8 strings and visual QA docs are tracked as S85 / S89 in `docs/INDEX.md`.
+
 ## Round 7 changes
 
 - **Persistent sign-in**: the signed-in account is persisted through cookies, the Electron persistent

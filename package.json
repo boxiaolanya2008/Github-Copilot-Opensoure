@@ -1,7 +1,7 @@
 {
   "name": "copilot-rebuild",
   "private": true,
-  "version": "3.6.0",
+  "version": "3.8.0",
   "type": "module",
   "main": "desktop/main.cjs",
   "workspaces": [

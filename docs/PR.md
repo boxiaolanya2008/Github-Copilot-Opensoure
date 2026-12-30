@@ -182,3 +182,4 @@
 | #290 | fix: R6-01 render file write/edit cards as clean diffs per original bundle | feat/r6-01-write-diff | merged | 2026-12-30 | — | 第六/七轮合并。 |
 | #286 | test: R6-17 round-6 workspace, mode, context, SSE and tool card tests | feat/r6-17-tests | merged | 2026-12-30 | — | 第六/七轮合并。 |
 | #284 | feat: R6-10 add composer mode switch control per original bundle | feat/r6-10-mode-switch | merged | 2026-12-30 | — | 第六/七轮合并。 |
+| #349 | chore: R8-16 register round-8 streaming/tool domains and update conventions | feat/r8-16-conventions | open | 2026-12-30 | — | Closes #349；audit-coverage 登记 S74–S89 并修复 slug 归属冲突，重生成 COVERAGE/INDEX，CHANGELOG 3.8.0，README/README-ZH 第八轮说明，package.json 3.8.0，tests/r8-conventions.test.ts 通过。 |

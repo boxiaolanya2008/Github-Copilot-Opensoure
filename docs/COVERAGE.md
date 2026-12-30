@@ -8,7 +8,7 @@
 | 指标 | 数值 |
 |---|---|
 | 提取资产条目 | 1854（ok 1854 / fail 0） |
-| 已归类到 R01–R73 | 1852 |
+| 已归类到 R01–R89 | 1852 |
 | 非代码元数据 | 2 |
 | 未归类 | 0 |
 | 原始大小（raw / comp） | 81580824 / 23489296 字节 |
@@ -32,7 +32,7 @@
 | `metadata` | 非代码元数据 | 2 |
 | `html` | HTML 入口 | 2 |
 
-## 领域矩阵（R01–R73）
+## 领域矩阵（R01–R89）
 
 | ID | 成员 | 领域 | research | subsystem | 文档状态 | 资产数 | 类别分布 |
 |---|---|---|---|---|---|---|---|
@@ -108,6 +108,22 @@
 | R71 | redo-71 | 原版系统提示词提取与接入 | `docs/research/71-system-prompt.md` | `docs/subsystems/71-system-prompt.md` | complete | 0 | — |
 | R72 | redo-72 | 默认桌面端启动（网页版仅 --web） | `docs/research/72-desktop-default.md` | `docs/subsystems/72-desktop-default.md` | complete | 0 | — |
 | R73 | redo-73 | worktree 清理脚本 | `docs/research/73-worktree-cleanup.md` | `docs/subsystems/73-worktree-cleanup.md` | complete | 0 | — |
+| R74 | redo-74 | 流式工具参数增量（后端 + 前端） | — | — | missing | 0 | — |
+| R75 | redo-75 | 写入/编辑文件逐行实时 diff | — | — | missing | 0 | — |
+| R76 | redo-76 | SSE 逐 token 平滑输出（no-buffer / flush / rAF） | — | — | missing | 0 | — |
+| R77 | redo-77 | 工具调用分组头与折叠 | — | — | missing | 0 | — |
+| R78 | redo-78 | 时间线左侧连接线与工序节点 | — | — | missing | 0 | — |
+| R79 | redo-79 | View 卡片（语法高亮 + 行号 + footer meta + 复制） | — | — | missing | 0 | — |
+| R80 | redo-80 | Bash / PowerShell 卡片 | — | — | missing | 0 | — |
+| R81 | redo-81 | ToolCodeView 代码视图组件 | — | — | missing | 0 | — |
+| R82 | redo-82 | 工具卡片外壳 ToolCardShell | — | — | missing | 0 | — |
+| R83 | redo-83 | 工具卡片标题与 Thought for 行 | — | — | missing | 0 | — |
+| R84 | redo-84 | 流式消息平滑渲染 | — | — | missing | 0 | — |
+| R85 | redo-85 | 第八轮视觉 QA | — | — | missing | 0 | — |
+| R86 | redo-86 | 原版工具卡片 UI 调研 | — | — | missing | 0 | — |
+| R87 | redo-87 | 工具卡片折叠状态管理 | — | — | missing | 0 | — |
+| R88 | redo-88 | 行 diff 算法（lineDiff） | — | — | missing | 0 | — |
+| R89 | redo-89 | 流式 UI 与第八轮流式测试 | — | — | missing | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -183,7 +199,7 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 71 / partial 1 / missing 0（共 72）
+- 领域文档：complete 71 / partial 1 / missing 16（共 88）
 - docs/research 编号文件数：71；docs/subsystems 编号文件数：72
 
 ## 归类规则摘要
