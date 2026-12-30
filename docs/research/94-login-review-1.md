@@ -128,18 +128,19 @@ AccountDeviceCodeView 视觉）与 05（SignInPage 流程）实施。与 03 在 
 - 窄屏（<640px）：L1–L3 波浪高度收缩到视口底部 28%（`height: 28vh; min-height: 200px` 由 CSS 内联或 SVG 宽高比控制）；
   L0 柔光 opacity 降至上表 70%；卡片占满宽度减去 `px-4`，不遮罩卡片；横向 `overflow-hidden` 防止漂移出滚动条。
   超宽屏（≥1600px）：SVG `preserveAspectRatio="xMidYMax slice"` 自动铺满，不重复平铺。
-- 动效实现（**最终定稿，与 03 的 `94-login-review-2.md` §4 一致：rAF + `data-animated`，不用局部 `<style>`**；
-  预编译 CSS 无波浪 keyframes 且 `styles/original` 被 `tools/css-verify.mjs` 冻结，禁止新增 CSS 文件/类）：
-  `AuthWaveBackdrop` 内 `useEffect` 用 `requestAnimationFrame` 对 L1/L2/L3 的 `<g>` 写
-  `transform="translate(tx 0)"`，`tx = amplitude * sin(2π * t / period + phase)`，参数见上表（L1 ±20px/22s/相位 0，
-  L2 ∓16px/16s/2π/3，L3 ±12px/11s/4π/3）；`matchMedia('(prefers-reduced-motion: reduce)')` 为 true 时只画静态帧并写
-  `data-animated="false"`，否则 `data-animated="true"`；监听 `change` 与 `visibilitychange`（隐藏时暂停），卸载
-  `cancelAnimationFrame`；rAF 回调只改 3 个 `<g>` 的 transform 属性，不触发 React 重渲染。宽屏 SVG
-  `preserveAspectRatio="xMidYMax slice"`；入场淡入用既有 `motion-safe:animate-fade-in`（类存在）。
-  （01 规范 §2.2 的局部 `<style>` + `@keyframes auth-wave-*` 方案经 03 §4 裁决不采用；本文初稿曾撤回 rAF，现按 03 定稿恢复。）
-- 测试可断言：`data-testid="auth-wave-backdrop"` 存在；`aria-hidden="true"`；`[data-wave-layer]` 数量为 3（`far|mid|near`）+ 柔光层；
-  每层 `fill` / `stopColor` 含 `var(--true-color-`；无任何 `#rrggbb`/`rgb(` 字面量；无 `--auth-*` 自定义变量；源码含
-  `prefers-reduced-motion` 与 `data-animated`、`requestAnimationFrame`、`cancelAnimationFrame`；不引用 `.glb`；
+- 动效实现（**最终定稿，以 03 的 `94-login-review-2.md` PR #410 最新版 commit ceb3ae9 为准：组件内局部 `<style>` +
+  `@keyframes`；rAF 方案撤回，不再要求**；不触碰 `frontend/src/styles/original/**`，`tools/css-verify.mjs` 不受影响）：
+  `AuthWaveBackdrop` 内联 `<style>` 声明 `@keyframes auth-wave-drift`（`translateX(-4%)` ↔ `translateX(4%)`，L1 22s、
+  L2 16s `alternate-reverse`、L3 11s，`ease-in-out infinite alternate`）与可选 `@keyframes auth-wave-float`
+  （`translateY(-8px)` ↔ `translateY(8px)`，柔光层 18s）；`.auth-wave-animated` / `.auth-wave-layer` 只在该组件内联
+  `<style>` 中使用，不写入 `styles/original`；同段 `<style>` 写
+  `@media (prefers-reduced-motion: reduce) { .auth-wave-animated { animation: none !important; } }`，静止帧保留全部波浪。
+  层级仍为 `absolute inset-0 z-0` + 根 `relative isolate` + 卡片 `relative z-10`；根元素写 `data-animated="true|false"`
+  （与 03 ceb3ae9 一致，供测试断言 reduced-motion 静止）。宽屏 SVG `preserveAspectRatio="xMidYMax slice"`；
+  入场淡入只用既有 `motion-safe:animate-fade-in`（类存在）。
+- 测试可断言：`data-testid="auth-wave-backdrop"` 存在；`aria-hidden="true"`；`data-animated`；`[data-wave-layer]` 数量为 3
+  （`far|mid|near`）+ 柔光层；每层 `fill` / `stopColor` 含 `var(--true-color-`；无任何 `#rrggbb`/`rgb(` 字面量；
+  无 `--auth-*` 自定义变量；源码含 `prefers-reduced-motion` 与 `@keyframes auth-wave-`；不引用 `.glb`；
   容器 class 含 `pointer-events-none` 与 `z-0`。
 
 ## 6. 四态布局
@@ -165,8 +166,8 @@ details 与上方内容之间 `mt-5` 或外层 `gap-5` + details `border-t borde
    自身不再渲染 h1）。
 3. `AuthWaveBackdrop.tsx`：3 条波浪 + 柔光层，`absolute inset-0 z-0 pointer-events-none`，仅用
    `var(--true-color-cyan|violet|pink|green)` 与 `var(--background-color-default)`，无 hex/`rgb(`/新变量；
-   `data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、`data-animated`；rAF 漂移 + `prefers-reduced-motion`
-   静态帧（`matchMedia`），不用局部 `<style>`，不引用 `.glb`。
+   `data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、`data-animated`；组件内联 `<style>` 的
+   `@keyframes auth-wave-*` + `prefers-reduced-motion` 静止规则（不用 rAF），不引用 `.glb`。
 4. `AccountDeviceCodeView.tsx` 保留全部既有导出与文案；含 `device-code-card`、`device-code-step-1|2|3` 与状态映射；
    代码按钮用白名单类（`text-[20px]` 或 `text-[24px]`，`tracking-[0.12em]`）；reduced-motion 跳过 8×50ms 抖动（03 第 5 条）。
 5. 新建测试可静态断言上述 class/字符串/属性（node 环境，无需真实渲染）；不新增 `styles/original/**` 中的 CSS 文件。
@@ -197,9 +198,9 @@ details 与上方内容之间 `mt-5` 或外层 `gap-5` + details `border-t borde
 3. **波浪背景定位**：01 用 `fixed inset-0 -z-10`。定稿用 `absolute inset-0 z-0`，页面根 `relative isolate`、卡片 `relative z-10`：
    避免负 z 在无隔离祖先时被不透明祖先背景（AppShell/body 的 `bg-default`）吞没，也避免 fixed 在滚动容器中不随滚动。
    若 04 坚持 `fixed`，页面根必须同时保留 `isolate` 且不得给根以外任何祖先设背景遮挡。
-4. **波浪动效**：按 03 §4 裁决，采用 rAF 漂移 + `data-animated` + `matchMedia` reduced-motion 静态帧（见 §5），
-   01 的局部 `<style>` + `@keyframes auth-wave-*` 方案不采用；层数/透明度/位置取本文 §5 表格（4 层，浅色 0.18/0.16/0.12，
-   深色 0.22/0.20/0.16）。
+4. **波浪动效**：按 03 最新版（commit ceb3ae9，PR #410）裁决，采用组件内局部 `<style>` + `@keyframes auth-wave-drift/float`
+   + `prefers-reduced-motion` 下 `animation: none` + 根元素 `data-animated`；rAF 方案撤回，不再要求。层数/透明度/位置取本文
+   §5 表格（4 层，浅色 0.18/0.16/0.12，深色 0.22/0.20/0.16）。
 5. **h1 与品牌句**：01 的“卡片头部行 Octocat 32 + 可见 h1 `Sign in to GitHub`，品牌句作为 children”与本文一致；
    补充：440px 卡片内品牌句只用 `text-title-medium leading-[32px]`，不要带 `lg:text-title-large lg:leading-[44px]`
    （该组类存在，但在 lg 视口下 44px 行高在 440 卡片里过大）；品牌句加 `aria-hidden="true"`（原版装饰句）或保持普通段落均可，
