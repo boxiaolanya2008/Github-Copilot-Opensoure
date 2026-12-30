@@ -115,6 +115,19 @@ The conversation timeline (`frontend/src/features/conversation/`) reproduces the
   usage, file previews, loading rows, and the empty-state carousel.
 - Backend `session_event` stream (delta / tool_call / tool_result / status / error) aligned with these parts.
 
+## Round 6 changes
+
+- **Tool cards without raw payloads**: write / create / edit / delete file cards show only the diff; generic tool
+  cards render only the original output, with no raw JSON or argument dumps.
+- **SSE event stream**: the backend exposes an `/events` SSE endpoint and the frontend has an `sseClient` that is
+  merged with the WebSocket transport, so session events stream over either channel.
+- **Sidebar grouped by workspace**: Sessions in the sidebar are grouped by workspace, with workspace switching.
+- **New session in a chosen workspace**: New session can target a specific workspace/folder, and the mode
+  (Autopilot / Interactive, …) can be switched inside a conversation.
+- **Context usage moved to the composer**: context usage moved from the sidebar to the composer footer with a
+  popover, backed by new context commands and UI.
+- **Audit and QA**: full round-6 audit and visual QA docs are tracked as S63 / S64 in `docs/INDEX.md`.
+
 ## Process
 
 1. Read-only `[planner]` members survey every file in `github-app-no-soure/` and write
