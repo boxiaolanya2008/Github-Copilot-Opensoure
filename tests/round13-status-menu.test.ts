@@ -117,11 +117,11 @@ describe('R13-01 compact menu sizing', () => {
     expect(source).toContain("const SUBMENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };");
     expect(source).not.toMatch(/const MENU_PANEL_STYLE[^;]*width: 430/);
     expect(source).not.toMatch(/const SUBMENU_PANEL_STYLE[^;]*width: 360/);
-    expect(source).toContain("const PRIMARY_LIST_STYLE: CSSProperties = { padding: '6px', gap: 2 };");
-    expect(source).toContain("const SUBMENU_LIST_STYLE: CSSProperties = { padding: '4px' };");
+    expect(source).toContain("const PRIMARY_LIST_STYLE: CSSProperties = { padding: '4px', gap: 2 };");
+    expect(source).toContain("const SUBMENU_LIST_STYLE: CSSProperties = { padding: '2px' };");
     const row = extractConst(source, 'MENU_ROW_STYLE');
-    expect(row).toContain('minHeight: 32');
-    expect(row).toContain('fontSize: 13');
+    expect(row).toContain('minHeight: 26');
+    expect(row).toContain('fontSize: 12');
     expect(row).not.toContain('minHeight: 44');
   });
 
@@ -138,6 +138,6 @@ describe('R13-01 compact menu sizing', () => {
       expect(source).toContain(`data-testid="${testId}"`);
     }
     expect(source).toContain('<ChevronRightGlyph />');
-    expect(source).toMatch(/const SEARCH_INPUT_CLASS =\s*\n?\s*'h-8 /);
+    expect(source).toMatch(/const SEARCH_INPUT_CLASS =\s*\n?\s*'h-7 /);
   });
 });

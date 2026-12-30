@@ -406,8 +406,12 @@ export default function ChatDetailPage() {
               </button>
             ) : null}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
-              <div ref={composerAreaRef} data-testid="conversation-composer-area" className="pointer-events-none">
-                <div className="conversation-status-area @container pointer-events-auto mx-auto w-full max-w-[800px] pr-[max(0px,calc(1.5rem-var(--conversation-composer-scrollbar-inset,var(--conversation-scrollbar-overlay-inset,0px))))] pb-2 pl-5">
+              <div data-testid="conversation-composer-area" className="pointer-events-none">
+                <div
+                  ref={composerAreaRef}
+                  data-testid="conversation-composer-status-area"
+                  className="conversation-status-area @container pointer-events-auto mx-auto w-full max-w-[800px] pr-[max(0px,calc(1.5rem-var(--conversation-composer-scrollbar-inset,var(--conversation-scrollbar-overlay-inset,0px))))] pb-2 pl-5"
+                >
                   {showNoModelNotice ? <ModelProviderNotice onOpenSettings={handleOpenModelSettings} /> : null}
                   {sendError ? (
                     <div
