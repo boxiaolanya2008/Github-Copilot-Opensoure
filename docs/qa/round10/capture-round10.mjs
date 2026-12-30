@@ -816,15 +816,26 @@ try {
   await runComposerAt();
   await runGitHubOAuth();
   const submenus = report.checks.statusBar?.submenus || {};
+  const submenuStatus = {};
+  for (const keyword of ['model', 'effort', 'context']) {
+    submenuStatus[keyword] = submenus[keyword]?.found ? 'present' : 'not-found-in-captured-build';
+  }
   report.featureStatus = {
-    statusBarSubmenus: Object.values(submenus).some((entry) => entry?.found) ? 'present' : 'not-found-in-captured-build',
+    statusBarSubmenus: submenuStatus,
     contextTokensBlock: Boolean(report.checks.statusBar?.contextPopover?.tokensSection),
     composerAtClearsTextarea: report.checks.composerAt?.after?.textareaEmpty ?? null,
     githubOAuthDefaultExpanded: report.checks.githubOAuth?.defaultState?.expandedByDefault ?? null,
   };
-  if (report.featureStatus.statusBarSubmenus !== 'present') {
+  const missingSubmenus = Object.entries(submenuStatus)
+    .filter(([, status]) => status !== 'present')
+    .map(([keyword]) => keyword);
+  if (missingSubmenus.length > 0) {
+    const seenItems =
+      Object.values(submenus)
+        .map((entry) => entry?.trigger?.menuItemTexts)
+        .find((items) => Array.isArray(items) && items.length > 0) || [];
     report.notes.push(
-      'Level-1 model menu has no Model/Effort/Context submenu items in the captured build; submenu checks are reported as not found (feature not present in this build), not as pass.',
+      `Status bar level-1 menu is missing submenu rows for: ${missingSubmenus.join(', ')}; submenu checks for those are reported as not found in the captured build (not as pass). Captured level-1 items: ${JSON.stringify(seenItems)}.`,
     );
   }
 } catch (error) {
