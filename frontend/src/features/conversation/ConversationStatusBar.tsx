@@ -13,6 +13,7 @@ import { MODE_LABELS } from '@/features/composer/composerStrings';
 import type { ComposerMode, ComposerModelOption } from '@/features/composer/types';
 import {
   describeModelLabel,
+  getModelContextWindowOptions,
   resolveModelOption,
   useComposerModels,
   type ComposerModelLabelState,
@@ -39,6 +40,8 @@ export type ConversationStatus =
   | 'done'
   | (string & {});
 
+export type ConversationEffort = 'low' | 'high' | 'max';
+
 export interface ConversationStatusBarProps {
   status: ConversationStatus;
   model?: string | null;
@@ -50,21 +53,39 @@ export interface ConversationStatusBarProps {
   running?: boolean;
   elapsedMs?: number;
   models?: ComposerModelOption[];
-  reasoningEffort?: string;
-  effortOptions?: string[];
-  contextWindow?: number;
+  reasoningEffort?: ConversationEffort | (string & {}) | null;
+  effortOptions?: ConversationEffort[];
+  contextWindow?: number | null;
   contextWindowOptions?: number[];
   onSelectModel?: (modelId: string) => void;
-  onSelectEffort?: (effort: string) => void;
-  onSelectContextWindow?: (contextWindow: number) => void;
+  onSelectEffort?: (effort: ConversationEffort | null) => void;
+  onSelectContextWindow?: (contextWindow: number | null) => void;
   onOpenModelSettings?: () => void;
   onStop?: () => void;
   onRetry?: () => void;
   className?: string;
 }
 
-export const DEFAULT_EFFORT_OPTIONS: readonly string[] = ['low', 'high', 'max'];
+export const DEFAULT_EFFORT_OPTIONS: readonly ConversationEffort[] = ['low', 'high', 'max'];
 export const DEFAULT_CONTEXT_WINDOW_OPTIONS: readonly number[] = [128_000, 200_000, 1_000_000];
+const EFFORT_VALUES: readonly ConversationEffort[] = DEFAULT_EFFORT_OPTIONS;
+
+export function normalizeConversationEffort(value: string | null | undefined): ConversationEffort | null {
+  const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return EFFORT_VALUES.find((effort) => effort === normalized) ?? null;
+}
+
+export function resolveEffectiveContextWindow(
+  sessionContextWindow: number | null | undefined,
+  modelContextWindow: number | null | undefined,
+  modelOptionValues: readonly number[],
+): number | undefined {
+  const valid = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0;
+  if (valid(sessionContextWindow)) return sessionContextWindow;
+  if (valid(modelContextWindow)) return modelContextWindow;
+  return modelOptionValues.find(valid);
+}
 
 export function formatEffortLabel(effort: string): string {
   const trimmed = effort.trim();
@@ -84,14 +105,12 @@ export function filterModelOptions(models: ComposerModelOption[], query: string)
   });
 }
 
-function resolveEffortChoices(current: string | undefined, provided?: string[]): string[] {
-  const base = (provided && provided.length > 0 ? provided : DEFAULT_EFFORT_OPTIONS)
-    .map((option) => option.trim())
-    .filter((option) => option.length > 0);
-  const choices = Array.from(new Set(base));
-  const normalizedCurrent = current?.trim();
-  if (normalizedCurrent && !choices.some((option) => option.toLowerCase() === normalizedCurrent.toLowerCase())) {
-    choices.push(normalizedCurrent);
+function resolveEffortChoices(provided?: ConversationEffort[]): ConversationEffort[] {
+  const base = provided && provided.length > 0 ? provided : DEFAULT_EFFORT_OPTIONS;
+  const choices: ConversationEffort[] = [];
+  for (const option of base) {
+    const normalized = normalizeConversationEffort(option);
+    if (normalized && !choices.includes(normalized)) choices.push(normalized);
   }
   return choices;
 }
@@ -522,14 +541,14 @@ export function ConversationStatusBar({
   const [submenu, setSubmenu] = useState<StatusSubmenu>(null);
   const [modelQuery, setModelQuery] = useState('');
   const [optimisticModelId, setOptimisticModelId] = useState<string | null>(null);
-  const [optimisticEffort, setOptimisticEffort] = useState<string | null>(null);
-  const [optimisticContextWindow, setOptimisticContextWindow] = useState<number | null>(null);
+  const [optimisticEffort, setOptimisticEffort] = useState<ConversationEffort | null | undefined>(undefined);
+  const [optimisticContextWindow, setOptimisticContextWindow] = useState<number | null | undefined>(undefined);
 
   useEffect(() => {
-    setOptimisticEffort(null);
+    setOptimisticEffort(undefined);
   }, [reasoningEffort]);
   useEffect(() => {
-    setOptimisticContextWindow(null);
+    setOptimisticContextWindow(undefined);
   }, [contextWindow]);
 
   const catalog = useComposerModels({ models, sessionId: sessionId || undefined });
@@ -555,16 +574,47 @@ export function ConversationStatusBar({
   const contextPercentLabel = `${Math.round(contextPercent)}%`;
   const contextAriaLabel = `${contextPercentLabel} context used. Show context usage`;
 
-  const currentEffort = (optimisticEffort ?? reasoningEffort ?? '').trim();
-  const currentContextWindow = optimisticContextWindow ?? contextWindow ?? normalizedUsage?.contextLimit;
+  const activeEffort =
+    optimisticEffort !== undefined ? optimisticEffort : normalizeConversationEffort(reasoningEffort);
+  const selectedModelOption = resolvedSelection ?? resolveModelOption(catalog.models, activeModelId);
+  const modelContextWindowValue = (selectedModelOption as (ComposerModelOption & { contextWindow?: unknown }) | null)
+    ?.contextWindow;
+  const modelContextWindow = isFiniteNumber(modelContextWindowValue) && modelContextWindowValue > 0
+    ? modelContextWindowValue
+    : undefined;
+  const modelContextChoices = getModelContextWindowOptions(selectedModelOption).map((option) => option.value);
+  const usageContextWindow =
+    isFiniteNumber(normalizedUsage?.contextLimit) && normalizedUsage.contextLimit > 0
+      ? normalizedUsage.contextLimit
+      : undefined;
+  const explicitContextWindow = isFiniteNumber(contextWindow) && contextWindow > 0 ? contextWindow : undefined;
+  const sessionContextWindow =
+    contextWindow === undefined ? usageContextWindow : explicitContextWindow;
+  const selectedContextWindow =
+    optimisticContextWindow !== undefined
+      ? optimisticContextWindow
+      : contextWindow === undefined
+        ? (usageContextWindow ?? null)
+        : contextWindow === null
+          ? null
+          : explicitContextWindow ?? null;
+  const effectiveContextWindow = resolveEffectiveContextWindow(
+    selectedContextWindow,
+    modelContextWindow,
+    modelContextChoices,
+  );
   const showEffortRow =
     reasoningEffort !== undefined || (effortOptions?.length ?? 0) > 0 || typeof onSelectEffort === 'function';
   const showContextRow =
     contextWindow !== undefined ||
     (contextWindowOptions?.length ?? 0) > 0 ||
-    typeof onSelectContextWindow === 'function';
-  const effortChoices = resolveEffortChoices(currentEffort || undefined, effortOptions);
-  const contextWindowChoices = resolveContextWindowChoices(currentContextWindow, contextWindowOptions);
+    typeof onSelectContextWindow === 'function' ||
+    hasModels;
+  const effortChoices = resolveEffortChoices(effortOptions);
+  const contextWindowChoices = resolveContextWindowChoices(
+    selectedContextWindow ?? effectiveContextWindow,
+    contextWindowOptions && contextWindowOptions.length > 0 ? contextWindowOptions : modelContextChoices,
+  );
   const filteredModels = filterModelOptions(catalog.models, modelQuery);
   const tokensOnlyUsage: ConversationUsage | null = normalizedUsage
     ? {
@@ -652,14 +702,14 @@ export function ConversationStatusBar({
     onSelectModel?.(modelId);
   };
 
-  const handleSelectEffort = (effort: string) => {
+  const handleSelectEffort = (effort: ConversationEffort | null) => {
     setOptimisticEffort(effort);
     closeModelMenu();
     modelButtonRef.current?.focus();
     onSelectEffort?.(effort);
   };
 
-  const handleSelectContextWindow = (value: number) => {
+  const handleSelectContextWindow = (value: number | null) => {
     setOptimisticContextWindow(value);
     closeModelMenu();
     modelButtonRef.current?.focus();
@@ -714,7 +764,8 @@ export function ConversationStatusBar({
   const indicatorLabel = label.replace(/…$/, '');
   const dotTone = STATUS_DOT_TONES[status] ?? (busy ? 'bg-accent-emphasis' : 'bg-neutral-emphasis');
   const emptyMenuMessage = catalog.loading ? 'Loading models…' : 'No models configured';
-  const contextWindowLabel = formatContextWindowLabel(currentContextWindow) || 'Default';
+  const contextWindowLabel = formatContextWindowLabel(effectiveContextWindow) || 'Default';
+  const effortLabel = activeEffort ? formatEffortLabel(activeEffort) : 'Default';
 
   return (
     <div
@@ -764,7 +815,7 @@ export function ConversationStatusBar({
               data-testid="conversation-status-model-menu"
               className={`${MENU_PANEL_CLASS} w-56`}
             >
-              <div className="mx-2 flex flex-col py-1">
+              <div className="mx-1 flex flex-col py-1">
                 <button
                   type="button"
                   role="menuitem"
@@ -789,9 +840,7 @@ export function ConversationStatusBar({
                     className={USAGE_ACTION_ROW_CLASS}
                   >
                     <span className="shrink-0">Effort</span>
-                    <span className="ml-auto min-w-0 truncate pl-2 text-muted">
-                      {formatEffortLabel(currentEffort) || 'Default'}
-                    </span>
+                    <span className="ml-auto min-w-0 truncate pl-2 text-muted">{effortLabel}</span>
                     <ChevronRightGlyph />
                   </button>
                 ) : null}
@@ -846,7 +895,7 @@ export function ConversationStatusBar({
                     className={SEARCH_INPUT_CLASS}
                   />
                 </div>
-                <div className="mx-2 flex flex-col py-1">
+                <div className="mx-1 flex flex-col py-1">
                   {hasModels ? (
                     filteredModels.length > 0 ? (
                       filteredModels.map((option) => {
@@ -907,9 +956,22 @@ export function ConversationStatusBar({
                 onKeyDown={handleSubmenuKeyDown}
                 className={`${MENU_PANEL_CLASS} w-48`}
               >
-                <div className="mx-2 flex flex-col py-1">
+                <div className="mx-1 flex flex-col py-1">
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={activeEffort === null}
+                    data-testid="conversation-status-effort-default"
+                    onClick={() => handleSelectEffort(null)}
+                    className={USAGE_ACTION_ROW_CLASS}
+                  >
+                    <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                      {activeEffort === null ? '✓' : ''}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">Default</span>
+                  </button>
                   {effortChoices.map((option) => {
-                    const checked = currentEffort.toLowerCase() === option.toLowerCase();
+                    const checked = activeEffort === option;
                     return (
                       <button
                         key={option}
@@ -917,7 +979,7 @@ export function ConversationStatusBar({
                         role="menuitemradio"
                         aria-checked={checked}
                         data-testid="conversation-status-effort-option"
-                        data-effort={option.toLowerCase()}
+                        data-effort={option}
                         onClick={() => handleSelectEffort(option)}
                         className={USAGE_ACTION_ROW_CLASS}
                       >
@@ -940,9 +1002,22 @@ export function ConversationStatusBar({
                 onKeyDown={handleSubmenuKeyDown}
                 className={`${MENU_PANEL_CLASS} w-48`}
               >
-                <div className="mx-2 flex flex-col py-1">
+                <div className="mx-1 flex flex-col py-1">
+                  <button
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={selectedContextWindow === null}
+                    data-testid="conversation-status-context-default"
+                    onClick={() => handleSelectContextWindow(null)}
+                    className={USAGE_ACTION_ROW_CLASS}
+                  >
+                    <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                      {selectedContextWindow === null ? '✓' : ''}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">Default</span>
+                  </button>
                   {contextWindowChoices.map((option) => {
-                    const checked = currentContextWindow === option;
+                    const checked = selectedContextWindow === option;
                     return (
                       <button
                         key={option}
@@ -996,7 +1071,7 @@ export function ConversationStatusBar({
               data-testid="status-context-popover"
               className={`${CONTEXT_POPOVER_CLASS} ${contextHasData ? POPOVER_WIDE_CLASS : POPOVER_NARROW_CLASS}`}
             >
-              <div className="mx-2 flex flex-col divide-y divide-subtle">
+              <div className="mx-1 flex flex-col divide-y divide-subtle">
                 {context.error ? (
                   <div role="status" className="flex flex-col gap-1 px-1 py-2">
                     <p data-testid="status-context-error" className="text-body-small text-muted">
