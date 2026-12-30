@@ -163,7 +163,9 @@ function electronBinaryPath() {
 function resolveDesktopLaunch() {
   const desktopScript = resolve(root, 'scripts/desktop.mjs');
   if (existsSync(desktopScript)) {
-    return { command: process.execPath, args: [desktopScript, '--dev'], description: 'scripts/desktop.mjs --dev' };
+    // Servers are already managed here, so launch the shell without --dev
+    // (--dev delegates back to scripts/dev.mjs, which would recurse into this launcher).
+    return { command: process.execPath, args: [desktopScript], description: 'scripts/desktop.mjs (FRONTEND_URL)' };
   }
   const electron = electronBinaryPath();
   if (electron) {
