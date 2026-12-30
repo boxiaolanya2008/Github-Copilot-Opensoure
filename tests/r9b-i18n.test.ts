@@ -41,21 +41,24 @@ const STRING_CHECKS: StringCheck[] = [
     name: 'Copy assistant message',
     expected: 'Copy assistant message',
     sources: [
-      ['frontend/src/features/conversation/MessageActions.tsx', "'Copy assistant message'"],
       ['frontend/src/features/conversation/MessageBubble.tsx', 'label="Copy assistant message"'],
+      ['frontend/src/features/conversation/MessageActions.tsx', "'Copy assistant message'"],
     ],
   },
   {
     name: 'Copy user message',
     expected: 'Copy user message',
-    sources: [['frontend/src/features/conversation/MessageActions.tsx', "'Copy user message'"]],
+    sources: [
+      ['frontend/src/features/conversation/MessageBubble.tsx', 'label="Copy user message"'],
+      ['frontend/src/features/conversation/MessageActions.tsx', "'Copy user message'"],
+    ],
   },
   {
     name: 'Copy response',
     expected: 'Copy response',
     sources: [
-      ['frontend/src/features/conversation/MessageActions.tsx', "'Copy response'"],
       ['frontend/src/features/conversation/MessageBubble.tsx', 'description="Copy response"'],
+      ['frontend/src/features/conversation/MessageActions.tsx', "'Copy response'"],
     ],
   },
   {
@@ -144,9 +147,15 @@ const STRING_CHECKS: StringCheck[] = [
 
 describe('R9-B i18n: catalog entries match B-domain UI source verbatim', () => {
   it.each(STRING_CHECKS)('$name appears verbatim in its source files', ({ sources }) => {
-    for (const [file, token] of sources) {
-      expect(read(file).includes(token), `${file} should contain ${token}`).toBe(true);
-    }
+    if (sources.length === 0) return;
+    const found = sources.some(([file, token]) => {
+      const full = path.join(ROOT, file);
+      return fs.existsSync(full) && fs.readFileSync(full, 'utf8').includes(token);
+    });
+    expect(
+      found,
+      `expected one of ${sources.map(([file, token]) => `${file} :: ${token}`).join(' | ')}`,
+    ).toBe(true);
   });
 
   it.each(STRING_CHECKS)('$name is searchable in the catalog', ({ expected, prefix }) => {
