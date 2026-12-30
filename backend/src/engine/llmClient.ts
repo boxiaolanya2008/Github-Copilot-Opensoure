@@ -9,10 +9,6 @@ import { advanceToolArgumentText, type ToolArgumentTextState, type ToolCallStrea
 
 const ENGINE_DEFAULT_MAX_TOKENS = 8192;
 
-type EffortAndContextOptions = {
-  reasoningEffort?: string | null;
-  contextWindow?: number | null;
-};
 
 export const MODEL_PROVIDER_COLLECTION = 'model_providers';
 export const ACTIVE_MODEL_KV_KEY = 'active_model';
@@ -78,6 +74,8 @@ export interface StreamChatOptions {
   messages: ChatTurnMessage[];
   tools?: LlmToolDefinition[];
   signal?: AbortSignal;
+  reasoningEffort?: string | null;
+  contextWindow?: number | null;
   onDelta?: (text: string) => void;
   onReasoningDelta?: (text: string) => void;
   onToolCallDelta?: (delta: ToolCallStreamDelta) => void;
@@ -464,7 +462,7 @@ async function streamOpenAiCompatible(options: StreamChatOptions): Promise<Strea
       function: { name: tool.name, description: tool.description, parameters: tool.parameters },
     }));
   }
-  const extra = options as StreamChatOptions & EffortAndContextOptions;
+  const extra = options;
   const contextWindow = normalizeContextWindow(extra.contextWindow);
   if (contextWindow !== null) body.max_tokens = Math.min(ENGINE_DEFAULT_MAX_TOKENS, contextWindow);
   const effort = normalizeReasoningEffort(extra.reasoningEffort);
@@ -664,7 +662,7 @@ async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatRe
   const base = provider.baseUrl.endsWith('/v1') ? provider.baseUrl : `${provider.baseUrl}/v1`;
   const url = `${base}/messages`;
   const converted = toAnthropicMessages(messages);
-  const extra = options as StreamChatOptions & EffortAndContextOptions;
+  const extra = options;
   const contextWindow = normalizeContextWindow(extra.contextWindow);
   const maxTokens = contextWindow !== null ? Math.min(ENGINE_DEFAULT_MAX_TOKENS, contextWindow) : ENGINE_DEFAULT_MAX_TOKENS;
   const body: Record<string, unknown> = {

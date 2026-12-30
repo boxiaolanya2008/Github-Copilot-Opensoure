@@ -276,6 +276,23 @@ interface MessageComposerExtraProps {
   backgroundExpanded?: boolean;
 }
 
+function replaceQueryTokenAtCaret(
+  source: string,
+  start: number,
+  end: number,
+  query: string,
+  replacement: string,
+): { text: string; caret: number } | null {
+  if (!query) return null;
+  const tokenStart = end - query.length;
+  if (tokenStart < 0 || source.slice(tokenStart, end) !== query) return null;
+  if (tokenStart > 0 && !/\s/.test(source[tokenStart - 1])) return null;
+  const before = source.slice(0, tokenStart);
+  const needsSpace = before.length > 0 && !/\s$/.test(before);
+  const inserted = `${needsSpace ? ' ' : ''}${replacement}`;
+  return { text: `${before}${inserted}${source.slice(end)}`, caret: tokenStart + inserted.length };
+}
+
 function MenuNote({ children, tone }: { children: ReactNode; tone?: 'danger' }) {
   return (
     <div className={joinClassNames('px-2 py-1.5 text-body-small', tone === 'danger' ? 'text-danger' : 'text-muted')}>
@@ -519,10 +536,17 @@ export function MessageComposer({
       } else {
         const start = Math.max(0, Math.min(element?.selectionStart ?? source.length, source.length));
         const end = Math.max(start, Math.min(element?.selectionEnd ?? source.length, source.length));
-        const before = source.slice(0, start);
-        const needsSpace = before.length > 0 && !/\s$/.test(before);
-        const inserted = `${needsSpace ? ' ' : ''}@${target} `;
-        next = { text: `${before}${inserted}${source.slice(end)}`, caret: start + inserted.length };
+        const replaced = libraryQuery
+          ? replaceQueryTokenAtCaret(source, start, end, libraryQuery, `@${target} `)
+          : null;
+        if (replaced) {
+          next = replaced;
+        } else {
+          const before = source.slice(0, start);
+          const needsSpace = before.length > 0 && !/\s$/.test(before);
+          const inserted = `${needsSpace ? ' ' : ''}@${target} `;
+          next = { text: `${before}${inserted}${source.slice(end)}`, caret: start + inserted.length };
+        }
       }
       setValue(next.text);
       setTrigger(null);
@@ -536,7 +560,7 @@ export function MessageComposer({
         resize();
       });
     },
-    [libraryTrigger, textareaRef, value, resize],
+    [libraryTrigger, libraryQuery, textareaRef, value, resize],
   );
 
   useEffect(() => {

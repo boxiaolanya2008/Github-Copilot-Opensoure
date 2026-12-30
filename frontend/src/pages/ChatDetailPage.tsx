@@ -92,6 +92,7 @@ export default function ChatDetailPage() {
   const models = useSessionStore((state) => state.models);
   const activeModelId = useSessionStore((state) => state.activeModelId);
   const modelsLoaded = useSessionStore((state) => state.modelsLoaded);
+  const activeWorkspaceId = useSessionStore((state) => state.activeWorkspaceId);
 
   const [mode, setMode] = useState<ComposerMode>('interactive');
   const [sessionMissing, setSessionMissing] = useState(false);
@@ -445,6 +446,7 @@ export default function ChatDetailPage() {
                     onModeChange={setMode}
                     models={composerModels}
                     onModelChange={setSelectedModelId}
+                    workspaceId={session?.workspaceId ?? activeWorkspaceId ?? undefined}
                     busy={running}
                     onStop={handleStop}
                     onSend={(text, attachments) => void handleSend(text, attachments)}
@@ -457,7 +459,7 @@ export default function ChatDetailPage() {
                     mode={mode}
                     selectedModelId={selectedModelId}
                     reasoningEffort={reasoningEffort}
-                    contextWindow={contextWindow ?? undefined}
+                    contextWindow={contextWindow}
                     running={running}
                     onSelectModel={setSelectedModelId}
                     onSelectEffort={handleSelectEffort}
