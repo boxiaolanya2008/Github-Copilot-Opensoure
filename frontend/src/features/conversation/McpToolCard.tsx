@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRightIcon } from './icons';
+import { ChevronRightIcon, ErrorIcon, McpIcon } from './icons';
 import { formatTimestamp } from './format';
 import type { ConversationMessage } from './types';
 
@@ -23,7 +23,7 @@ interface McpToolMessage extends ConversationMessage {
 }
 
 const TRIGGER_CLASS =
-  'flex w-full cursor-pointer items-center gap-2 text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
+  'group flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
 
 const OFFICE_SERVER_LABELS: Record<string, string> = {
   powerpoint: 'PowerPoint',
@@ -121,6 +121,23 @@ function normalizeArguments(raw: unknown, content: string): Record<string, unkno
   }
 }
 
+export interface McpProgressParts {
+  headline: string;
+  details: string | null;
+}
+
+/** Splits a progress line the way the original `dw()` helper does: numeric prefix, headline, optional details. */
+export function parseMcpProgress(text: string): McpProgressParts | null {
+  const trimmed = text.trim().replace(/^\d+(?:\.\d+)?:\s*/, '').trimStart();
+  if (!trimmed) return null;
+  const newline = trimmed.indexOf('\n');
+  const firstLine = (newline === -1 ? trimmed : trimmed.slice(0, newline)).trim();
+  const rest = newline === -1 ? '' : trimmed.slice(newline + 1).trim();
+  const headline = firstLine.replace(/:$/, '').trim();
+  if (!headline) return null;
+  return { headline, details: rest || null };
+}
+
 function firstString(record: Record<string, unknown>, keys: string[]): string {
   for (const key of keys) {
     const value = record[key];
@@ -170,45 +187,13 @@ function extractResult(result: unknown, depth = 0): ResultParts {
   }
 }
 
-/** Strips the `MCP server '<name>':` / `MCP request failed:` prefixes the original client removes. */
+/** Strips the `MCP server '<name>':` / `MCP request failed:` prefixes the original client removes (`Dz`). */
 function cleanMcpError(error: string): string {
   return error
     .trim()
     .replace(/^MCP server '[^']+':\s*/i, '')
     .replace(/^MCP request failed:\s*/i, '')
     .trim();
-}
-
-function McpToolIcon({ size = 14, className }: { size?: number; className?: string }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 16 16"
-      fill="currentColor"
-      aria-hidden="true"
-      focusable="false"
-      className={className}
-    >
-      <path d="M6.5 1.75a.75.75 0 0 1 1.5 0V4h1V1.75a.75.75 0 0 1 1.5 0V4h1.25c.41 0 .75.34.75.75v3.5a4.25 4.25 0 0 1-3.5 4.175V14.5a.75.75 0 0 1-1.5 0v-2.075A4.25 4.25 0 0 1 4 8.25v-3.5c0-.41.34-.75.75-.75H6V1.75Zm-.75 3V8.25a2.75 2.75 0 0 0 5.5 0V4.75h-5.5Z" />
-    </svg>
-  );
-}
-
-function McpErrorIcon({ size = 14, className }: { size?: number; className?: string }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 16 16"
-      fill="currentColor"
-      aria-hidden="true"
-      focusable="false"
-      className={className}
-    >
-      <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM8 3a5 5 0 1 1 0 10A5 5 0 0 1 8 3Zm-.75 2.5h1.5v3.25h-1.5V5.5Zm0 4.25h1.5v1.5h-1.5v-1.5Z" />
-    </svg>
-  );
 }
 
 export function McpToolCard({ message, className }: ToolCardProps) {
@@ -230,13 +215,24 @@ export function McpToolCard({ message, className }: ToolCardProps) {
   const argsText = args ? JSON.stringify(args, null, 2) : typeof message.arguments === 'string' ? message.arguments : '';
   const preview = argumentPreview(args);
   const { output, error } = extractResult(message.result ?? mcpMessage.derivedDisplayResult);
-  const cleanedError = failed ? cleanMcpError(error) : '';
-  const errorText = cleanedError || (failed && !output ? 'No error details' : '');
-  const progressText = (mcpMessage.progressMessage ?? mcpMessage.ahpInvocationMessage ?? '').trim();
+  const rawError = failed ? (message.error ?? error ?? output ?? '') : '';
+  const errorText = failed ? cleanMcpError(rawError) : '';
+  const content = failed ? errorText : output || (typeof message.output === 'string' ? message.output : '');
+  const progressText = (
+    mcpMessage.progressMessage ??
+    mcpMessage.ahpInvocationMessage ??
+    message.progress ??
+    ''
+  ).trim();
+  const progress = parseMcpProgress(progressText);
   const statusLabel = running ? 'Running' : failed ? 'Failed' : cancelled ? 'Cancelled' : 'Completed';
   const statusClass = running ? 'text-muted' : failed || cancelled ? 'text-danger' : 'text-muted';
   const emptyResultText = running ? 'Running...' : failed ? 'No error details' : 'No output';
   const labelText = serverLabel ? `${serverLabel} · ${toolLabel}` : toolLabel;
+  const runningProgressLabel = running && progress?.details ? progress.details : null;
+  const displayLabel = runningProgressLabel ?? labelText;
+  const contextText = failed ? errorText : preview;
+  const hasDetails = (running && !!progressText) || argsText.length > 0;
   const dataStatus = running ? 'running' : failed ? 'failed' : message.status ?? 'complete';
 
   return (
@@ -250,30 +246,39 @@ export function McpToolCard({ message, className }: ToolCardProps) {
       data-tool-call-list-item-key={message.toolCallId ?? message.id}
       data-a11y-announcement-id={message.toolCallId ?? message.id}
     >
-      <div className="w-full min-w-0" style={{ marginBottom: 8 }}>
+      <div className="mb-2 w-full min-w-0">
         <div data-a11y-chat-announcement="tool-call" className="min-w-0">
           <button
             type="button"
             data-disclosure-row-button=""
             aria-expanded={open}
+            aria-label={running && progress ? `${labelText}: ${progress.headline}` : undefined}
+            title={message.toolName || labelText}
             onClick={() => setOpen((value) => !value)}
             className={TRIGGER_CLASS}
           >
-            <span className="shrink-0 text-muted">
-              {failed ? (
-                <McpErrorIcon size={14} className="text-danger" />
-              ) : (
-                <McpToolIcon size={14} />
-              )}
+            <span
+              className="flex size-3.5 shrink-0 items-center justify-center"
+              aria-hidden="true"
+            >
+              {failed ? <ErrorIcon size={12} className="text-danger" /> : <McpIcon size={12} />}
             </span>
-            <span className="flex h-[1lh] min-w-0 items-baseline gap-1.5">
-              <span className="min-w-0 truncate text-default" title={message.toolName || labelText}>
-                {labelText}
+            <span className="flex min-w-0 flex-1 items-center gap-1">
+              <span
+                className={contextText && !open ? 'shrink-0' : 'min-w-0 truncate'}
+                data-conversation-activity-slot="label"
+              >
+                {displayLabel}
               </span>
               {running ? <span className="shrink-0 text-disabled">…</span> : null}
-              {preview && !open ? (
-                <span className="min-w-0 max-w-[250px] truncate font-mono text-code-inline text-disabled">
-                  {preview}
+              {contextText && !open ? (
+                <span
+                  data-testid={failed ? 'tool-call-error-preview' : 'tool-call-argument-preview'}
+                  className={`min-w-0 max-w-[250px] truncate text-body-ui leading-body-ui text-disabled ${
+                    failed ? '' : 'font-mono'
+                  }`}
+                >
+                  {contextText}
                 </span>
               ) : null}
             </span>
@@ -296,66 +301,62 @@ export function McpToolCard({ message, className }: ToolCardProps) {
               <ChevronRightIcon size={12} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
             </span>
           </button>
-          {errorText && !open ? (
-            <p className="mt-0.5 truncate pl-6 text-caption text-danger" data-testid="tool-call-error-preview">
-              {errorText}
-            </p>
-          ) : null}
           {open ? (
             <div
-              className="mt-1 w-full overflow-hidden rounded-medium border border-muted bg-default"
+              className="mb-2 w-full overflow-hidden rounded-medium border border-muted bg-default"
               data-testid="tool-call-output"
             >
-              <div className="flex items-center justify-between gap-3 border-b border-muted px-3 py-1.5 text-body-small text-muted">
-                <span className="min-w-0 truncate font-mono">{message.toolName ?? labelText}</span>
-                <span className={failed ? 'shrink-0 text-danger' : 'shrink-0'}>{statusLabel}</span>
-              </div>
-              {running && progressText ? (
-                <div className="border-b border-muted px-3 py-2" data-testid="tool-call-progress">
-                  <div className="mb-1 text-caption text-muted">Progress</div>
-                  <pre
-                    className="select-text whitespace-pre-wrap break-all text-body-ui leading-body-ui text-muted"
-                    data-selectable="true"
-                  >
-                    {progressText}
-                  </pre>
+              {hasDetails ? (
+                <div className={`px-3 py-2 ${content ? 'border-b border-muted' : ''}`}>
+                  <dl className="min-w-0 space-y-2">
+                    {running && progressText ? (
+                      <div className="min-w-0" data-testid="tool-call-progress">
+                        <dt className="mb-1 text-body-small text-muted">Progress</dt>
+                        <dd className="min-w-0">
+                          <span
+                            className="block break-all text-body-ui leading-body-ui text-muted"
+                            data-selectable="true"
+                          >
+                            {progressText}
+                          </span>
+                        </dd>
+                      </div>
+                    ) : null}
+                    {argsText.length > 0 ? (
+                      <div className="min-w-0" data-testid="tool-call-arguments">
+                        <dt className="mb-1 text-body-small text-muted">Arguments</dt>
+                        <dd className="min-w-0">
+                          <pre
+                            className="max-h-40 min-w-0 overflow-auto whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default"
+                            data-selectable="true"
+                          >
+                            {argsText}
+                          </pre>
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
                 </div>
               ) : null}
-              {argsText.length > 0 ? (
-                <div className="border-b border-muted px-3 py-2" data-testid="tool-call-arguments">
-                  <div className="mb-1 text-caption text-muted">Arguments</div>
-                  <pre
-                    className="select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default"
-                    data-selectable="true"
-                  >
-                    {argsText}
-                  </pre>
+              <div className="relative w-full" data-testid="tool-call-output-body">
+                <div
+                  data-testid="tool-call-result"
+                  data-selectable={content ? 'true' : undefined}
+                  className="px-3 py-2"
+                >
+                  {content ? (
+                    <pre
+                      data-testid={failed ? 'tool-call-error' : undefined}
+                      className={`min-w-0 whitespace-pre-wrap break-all font-mono text-code-block leading-code-block ${
+                        failed ? 'text-danger' : 'text-default'
+                      }`}
+                    >
+                      {content}
+                    </pre>
+                  ) : (
+                    <div className="text-body-ui leading-body-ui text-muted">{emptyResultText}</div>
+                  )}
                 </div>
-              ) : null}
-              <div className="px-3 py-2" data-testid="tool-call-result">
-                <div className="mb-1 text-caption text-muted">Output</div>
-                {errorText ? (
-                  <pre
-                    data-testid="tool-call-error"
-                    className="select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-danger"
-                    data-selectable="true"
-                  >
-                    {errorText}
-                  </pre>
-                ) : null}
-                {output ? (
-                  <pre
-                    className={`select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block ${
-                      failed ? 'text-danger' : 'text-muted'
-                    }`}
-                    data-selectable="true"
-                  >
-                    {output}
-                  </pre>
-                ) : null}
-                {!errorText && !output ? (
-                  <p className="text-body-small text-muted">{emptyResultText}</p>
-                ) : null}
               </div>
             </div>
           ) : null}

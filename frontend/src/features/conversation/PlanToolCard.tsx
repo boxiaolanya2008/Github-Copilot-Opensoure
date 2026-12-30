@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRightIcon } from './icons';
+import { ChevronRightIcon, ErrorIcon, SuccessIcon } from './icons';
 import { normalizeTodoStatus, TodoList, type PlanTodoItem } from './TodoList';
 import type { ConversationMessage } from './types';
 
@@ -82,6 +82,48 @@ export function parsePlanItems(source: unknown): PlanTodoItem[] {
   return items;
 }
 
+/** Counts progress following the original `Gce()`: checklist text counts every matching line, arrays count valid items. */
+export function countPlanProgress(source: unknown): { total: number; completed: number } {
+  const unwrapped = unwrapSource(source);
+  if (typeof unwrapped === 'string') {
+    let total = 0;
+    let completed = 0;
+    for (const line of unwrapped.split('\n')) {
+      const match = line.match(CHECKLIST_LINE);
+      if (!match) continue;
+      total += 1;
+      if ((match[1] ?? '').toLowerCase() === 'x') completed += 1;
+    }
+    return { total, completed };
+  }
+  if (!Array.isArray(unwrapped)) return { total: 0, completed: 0 };
+  let total = 0;
+  let completed = 0;
+  for (const entry of unwrapped) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const record = entry as Record<string, unknown>;
+    if (
+      typeof record.content !== 'string' &&
+      typeof record.title !== 'string' &&
+      typeof record.text !== 'string'
+    ) {
+      continue;
+    }
+    total += 1;
+    const entryStatus = typeof record.status === 'string' ? record.status.toLowerCase() : '';
+    if (
+      entryStatus === 'completed' ||
+      entryStatus === 'done' ||
+      record.done === true ||
+      record.completed === true ||
+      record.checked === true
+    ) {
+      completed += 1;
+    }
+  }
+  return { total, completed };
+}
+
 function extractError(result: unknown): string {
   if (result === null || result === undefined) return '';
   if (typeof result === 'string') return result.trim();
@@ -118,7 +160,7 @@ export function PlanToolCard({ message, className }: ToolCardProps) {
   const status = (message.status ?? '').trim().toLowerCase();
   const running = status === 'running' || status === 'streaming';
   const failed = status === 'failed' || status === 'error' || message.success === false;
-  const completed = !running && !failed;
+  const completedStatus = status === 'completed';
 
   const [open, setOpen] = useState(items.length > 0);
   const userToggled = useRef(false);
@@ -129,9 +171,14 @@ export function PlanToolCard({ message, className }: ToolCardProps) {
 
   const total = items.length;
   const completedCount = items.filter((item) => normalizeTodoStatus(item.status) === 'completed').length;
+  const progress = countPlanProgress(rawArguments);
   const title = running ? 'Updating todo list' : 'Updated todo list';
   const summary =
-    total > 0 ? `${completedCount}/${total} done` : running ? 'Updating' : 'No checklist items';
+    progress.total > 0
+      ? `${progress.completed}/${progress.total} done`
+      : running
+        ? 'Updating'
+        : 'No checklist items';
   const trailing = failed ? null : summary;
   const errorText = failed ? extractError(message.result) || extractError(message.content) || 'No error details' : '';
   const emptyText = running ? 'Updating' : failed ? '' : 'No checklist items';
@@ -142,19 +189,10 @@ export function PlanToolCard({ message, className }: ToolCardProps) {
   };
 
   const statusIcon = failed ? (
-    <svg width={12} height={12} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false" className="shrink-0 text-danger">
-      <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM7.25 4.5h1.5v4.5h-1.5V4.5Zm0 5.75h1.5v1.5h-1.5v-1.5Z" />
-    </svg>
-  ) : completed ? (
-    <svg width={12} height={12} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false" className="shrink-0 text-success">
-      <path d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm3.1 4.3-4.2 4.4-2.05-2.05a.75.75 0 0 0-1.06 1.06l2.6 2.6a.75.75 0 0 0 1.07 0l4.7-4.95a.75.75 0 0 0-1.06-1.06Z" />
-    </svg>
-  ) : (
-    <svg width={12} height={12} viewBox="0 0 16 16" fill="none" aria-hidden="true" focusable="false" className="shrink-0 animate-spin text-muted">
-      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
-      <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
+    <ErrorIcon size={12} className="text-danger" />
+  ) : completedStatus ? (
+    <SuccessIcon size={12} className="text-success" />
+  ) : null;
 
   return (
     <div
@@ -164,22 +202,32 @@ export function PlanToolCard({ message, className }: ToolCardProps) {
       data-tool-status={running ? 'running' : failed ? 'failed' : status || 'complete'}
       data-plan-tool={isPlanTool(message.toolName) ? 'true' : undefined}
     >
-      <div className="w-full min-w-0" style={{ marginBottom: 8 }} data-testid="tool-call-list-item" data-tool-call-list-item-key={message.toolCallId ?? message.id}>
+      <div className="mb-2 w-full min-w-0" data-testid="tool-call-list-item" data-tool-call-list-item-key={message.toolCallId ?? message.id}>
         <button
           type="button"
           data-testid="plan-tool-card-toggle"
           data-disclosure-row-button=""
           aria-expanded={open}
           onClick={toggle}
-          className="flex w-full cursor-pointer items-center gap-2 text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+          className="group flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
         >
-          {statusIcon}
-          <span className="min-w-0 truncate text-default">{title}</span>
-          {running ? <span className="shrink-0 text-disabled">…</span> : null}
-          <span className="ml-auto flex shrink-0 items-center gap-2">
-            {trailing ? <span className="text-caption tabular-nums text-muted">{trailing}</span> : null}
-            <ChevronRightIcon size={12} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
+          <span className="flex size-3.5 shrink-0 items-center justify-center" aria-hidden="true">
+            {statusIcon}
           </span>
+          <span className="flex min-w-0 flex-1 items-center gap-1">
+            <span className="shrink-0" data-conversation-activity-slot="label">
+              {title}
+            </span>
+            {trailing ? (
+              <span className="shrink-0 text-body-ui text-disabled" data-coordinator-event-ancillary="">
+                {trailing}
+              </span>
+            ) : null}
+          </span>
+          <ChevronRightIcon
+            size={12}
+            className={`shrink-0 text-muted transition-transform ${open ? 'rotate-90' : ''}`}
+          />
         </button>
         {errorText && !open ? (
           <p className="mt-0.5 truncate pl-6 text-caption text-danger" data-testid="plan-tool-card-error-preview">

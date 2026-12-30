@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Button } from '../../components/ui/Button';
-import { ChevronRightIcon, ThoughtBalloonIcon, ToolIcon } from './icons';
+import { ChevronLeftIcon, ChevronRightIcon, ErrorIcon, ThoughtBalloonIcon } from './icons';
 import type { ConversationMessage } from './types';
 
 const SKIPPED_MARKER = '[Skipped by user]';
@@ -11,7 +11,14 @@ const QUESTION_UNAVAILABLE = 'Question unavailable';
 const QUESTION_PENDING = 'Question pending';
 
 const TRIGGER_CLASS =
-  'flex w-full cursor-pointer items-center gap-2 text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
+  'group flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
+
+const RECOMMENDED_SUFFIX = /\s*\(recommended\)\s*$/i;
+
+function splitRecommendedLabel(label: string): { text: string; recommended: boolean } {
+  const text = label.replace(RECOMMENDED_SUFFIX, '');
+  return text && text !== label ? { text, recommended: true } : { text: label, recommended: false };
+}
 
 const CHOICE_BUTTON_CLASS =
   'group/choice relative flex min-h-8 w-full items-start gap-2 rounded-medium px-3 py-1.5 pr-9 text-left text-body-medium leading-body-medium text-default hover:bg-muted focus:bg-muted focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
@@ -914,13 +921,15 @@ function QuestionAnswerRow({
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex min-w-0 items-start gap-1 text-body-ui leading-body-ui" data-selectable="true">
-          <span className={tone === 'danger' ? 'text-danger' : 'text-muted'}>{label}</span>
-          {preview ? (
-            <>
-              {' '}
-              <span className="whitespace-pre-wrap text-disabled">{preview}</span>
-            </>
-          ) : null}
+          <span className="min-w-0 flex-1 break-words">
+            <span className={tone === 'danger' ? 'text-danger' : 'text-muted'}>{label}</span>
+            {preview ? (
+              <>
+                {' '}
+                <span className="whitespace-pre-wrap text-disabled">{preview}</span>
+              </>
+            ) : null}
+          </span>
         </div>
       </div>
     </div>
@@ -1227,21 +1236,26 @@ export function QuestionToolCard({ message, className, onAnswer }: QuestionToolC
       items[(index + delta + items.length) % items.length]?.focus();
       return;
     }
-    if (/^[1-9]$/.test(event.key) && !event.repeat) {
-      const position = Number(event.key);
-      const option = currentQuestion.options[position - 1];
-      if (option) {
-        event.preventDefault();
-        containerRef.current
-          ?.querySelectorAll<HTMLElement>('button[data-decision-item]')
-          [position - 1]?.focus();
-        pickOption(currentQuestion, option);
-        return;
-      }
-      if (currentQuestion.allowOther && position === currentQuestion.options.length + 1) {
-        event.preventDefault();
-        containerRef.current?.querySelector<HTMLTextAreaElement>('textarea[data-typed-question]')?.focus();
-      }
+    if (multiMode && !reviewing && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+      if (isTextInput && (target as HTMLTextAreaElement).value !== '') return;
+      event.preventDefault();
+      goToStep(event.key === 'ArrowLeft' ? step - 1 : step + 1);
+      return;
+    }
+    if (!currentQuestion || event.shiftKey || event.repeat || !/^[a-z]$/i.test(event.key)) return;
+    const position = event.key.toLowerCase().charCodeAt(0) - 96;
+    const option = currentQuestion.options[position - 1];
+    if (option) {
+      event.preventDefault();
+      containerRef.current
+        ?.querySelectorAll<HTMLElement>('button[data-decision-item]')
+        [position - 1]?.focus();
+      pickOption(currentQuestion, option);
+      return;
+    }
+    if (currentQuestion.allowOther && position === currentQuestion.options.length + 1) {
+      event.preventDefault();
+      containerRef.current?.querySelector<HTMLTextAreaElement>('textarea[data-question-input]')?.focus();
     }
   };
 
@@ -1284,15 +1298,22 @@ export function QuestionToolCard({ message, className, onAnswer }: QuestionToolC
           onClick={() => setOpen((value) => !value)}
           className={TRIGGER_CLASS}
         >
-          <span className={`shrink-0 ${failed ? 'text-danger' : 'text-muted'}`}>
-            <ToolIcon size={12} />
-          </span>
-          <span className={`shrink-0 ${failed ? 'text-danger' : 'text-muted'}`}>{headerLabel}</span>
           <span
-            className={`min-w-0 truncate ${failed ? 'text-danger' : 'text-disabled'}`}
-            title={previewText}
+            className={`flex size-3.5 shrink-0 items-center justify-center ${failed ? 'text-danger' : 'text-muted'}`}
+            aria-hidden="true"
           >
-            {previewText}
+            {failed ? <ErrorIcon size={12} /> : <ThoughtBalloonIcon size={12} />}
+          </span>
+          <span className="flex min-w-0 flex-1 items-center gap-1">
+            <span className={`shrink-0 ${failed ? 'text-danger' : 'text-muted'}`} data-conversation-activity-slot="label">
+              {headerLabel}
+            </span>
+            <span
+              className={`min-w-0 truncate ${failed ? 'text-danger' : 'text-disabled'}`}
+              title={previewText}
+            >
+              {previewText}
+            </span>
           </span>
           <span className="ml-auto flex shrink-0 items-center gap-2">
             <span
@@ -1397,12 +1418,13 @@ export function QuestionToolCard({ message, className, onAnswer }: QuestionToolC
                     <div data-testid="user-input-choices" className="flex flex-col px-2 py-2">
                       {currentQuestion.options.map((option, index) => {
                         const picked = currentSelected.includes(option.value);
+                        const label = splitRecommendedLabel(option.label);
                         return (
                           <button
                             key={option.id}
                             type="button"
                             data-decision-item=""
-                            data-dispatch-choice={option.label}
+                            data-dispatch-choice={label.text}
                             data-selected={picked || undefined}
                             aria-pressed={currentQuestion.kind === 'multi' ? picked : undefined}
                             aria-disabled={currentSkipped || undefined}
@@ -1420,7 +1442,13 @@ export function QuestionToolCard({ message, className, onAnswer }: QuestionToolC
                               data-step-text=""
                               className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${picked ? 'font-medium' : ''}`}
                             >
-                              {option.label}
+                              {label.text}
+                              {label.recommended ? (
+                                <>
+                                  {' '}
+                                  <span className="whitespace-nowrap font-normal text-muted">(Recommended)</span>
+                                </>
+                              ) : null}
                             </span>
                           </button>
                         );
@@ -1471,6 +1499,35 @@ export function QuestionToolCard({ message, className, onAnswer }: QuestionToolC
                 )}
 
                 <div className="flex items-center justify-end gap-2 px-4 pb-2">
+                  {multiMode ? (
+                    <div className="mr-auto flex items-center gap-2" data-step-nav="">
+                      <button
+                        type="button"
+                        aria-label="Previous question"
+                        title="Previous"
+                        disabled={step === 0}
+                        onClick={() => goToStep(step - 1)}
+                        className="inline-flex size-7 items-center justify-center rounded-medium text-muted hover:bg-muted hover:text-default disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                      >
+                        <ChevronLeftIcon size={14} />
+                      </button>
+                      <span className="min-w-[3.25rem] text-center text-body-medium leading-body-ui tabular-nums text-muted">
+                        {reviewing || step >= questions.length
+                          ? 'Review'
+                          : `${Math.min(step + 1, questions.length)} of ${questions.length}`}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Next question"
+                        title="Next"
+                        disabled={reviewing || step >= questions.length}
+                        onClick={() => goToStep(step + 1)}
+                        className="inline-flex size-7 items-center justify-center rounded-medium text-muted hover:bg-muted hover:text-default disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                      >
+                        <ChevronRightIcon size={14} />
+                      </button>
+                    </div>
+                  ) : null}
                   {!reviewing && currentQuestion ? (
                     <Button
                       size="small"
