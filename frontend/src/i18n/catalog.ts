@@ -280,6 +280,8 @@ export const catalog = {
     addMadeWithAiLabel: "Add 'Made with AI' label to generated images",
     toolPermissions: "Tool permissions",
     toolPermissionsDescription: "Choose when new local sessions ask before running tools.",
+    askEveryTime: "Ask every time",
+    assisted: "Assisted",
     agentAssessment: "Agent assessment",
     commitAttribution: "Commit attribution",
     memory: "Memory",
@@ -1413,6 +1415,7 @@ export const catalog = {
     selectWorkspace: "Select workspace",
     selectMode: "Select mode",
     modelAriaLabel: "Model: {model}",
+    modeAriaLabel: "Mode: {mode}",
   },
   systemPrompt: {
     systemPrompt: "System prompt",
