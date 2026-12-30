@@ -107,8 +107,8 @@
 | S87 | redo-87 | 工具卡片折叠状态管理 | complete | [research/87-tool-disclosure.md](research/87-tool-disclosure.md) | [subsystems/87-tool-disclosure.md](subsystems/87-tool-disclosure.md) |
 | S88 | redo-88 | 行 diff 算法（lineDiff） | complete | [research/88-line-diff.md](research/88-line-diff.md) | [subsystems/88-line-diff.md](subsystems/88-line-diff.md) |
 | S89 | redo-89 | 流式 UI 与第八轮流式测试 | complete | [research/89-streaming-ui.md](research/89-streaming-ui.md) | [subsystems/89-streaming-ui.md](subsystems/89-streaming-ui.md) |
-| S94 | redo-94 | 第九轮 A 域：登录重设计 / 模型提供商 / 设置侧栏 / 状态栏 | missing | — | — |
-| S95 | redo-95 | 第九轮 B 域：对话与输入栏 | missing | — | — |
-| S96 | redo-96 | 第九轮 C 域：PR 页签与桌面标题栏 | missing | — | — |
+| S94 | redo-94 | 第九轮 A 域：登录重设计 / 模型提供商 / 设置侧栏 / 状态栏 | complete | [research/94-auth-flow.md](research/94-auth-flow.md)<br>[research/94-login-redesign.md](research/94-login-redesign.md)<br>[research/94-login-review-1.md](research/94-login-review-1.md)<br>[research/94-login-review-2.md](research/94-login-review-2.md)<br>[research/94-model-providers.md](research/94-model-providers.md)<br>[research/94-oauth-device.md](research/94-oauth-device.md)<br>[research/94-session-status-bar.md](research/94-session-status-bar.md)<br>[research/94-settings-sidebar.md](research/94-settings-sidebar.md) | [subsystems/94-auth-flow.md](subsystems/94-auth-flow.md)<br>[subsystems/94-login-redesign.md](subsystems/94-login-redesign.md)<br>[subsystems/94-model-providers.md](subsystems/94-model-providers.md)<br>[subsystems/94-oauth-device.md](subsystems/94-oauth-device.md)<br>[subsystems/94-session-status-bar.md](subsystems/94-session-status-bar.md)<br>[subsystems/94-settings-sidebar.md](subsystems/94-settings-sidebar.md) |
+| S95 | redo-95 | 第九轮 B 域：对话与输入栏 | complete | [research/95-r9b-conversation-composer.md](research/95-r9b-conversation-composer.md)<br>[research/95-r9b-i18n-check.md](research/95-r9b-i18n-check.md) | [subsystems/95-r9b-conversation-composer.md](subsystems/95-r9b-conversation-composer.md) |
+| S96 | redo-96 | 第九轮 C 域：PR 页签与桌面标题栏 | complete | [research/96-r9c-pr-titlebar.md](research/96-r9c-pr-titlebar.md) | [subsystems/96-r9c-pr-titlebar.md](subsystems/96-r9c-pr-titlebar.md) |
 
-汇总（生成日期 2026-12-30）：complete 87 / partial 1 / missing 3。
+汇总（生成日期 2026-12-30）：complete 90 / partial 1 / missing 0。
