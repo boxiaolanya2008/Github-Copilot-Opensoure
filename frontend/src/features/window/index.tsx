@@ -6,6 +6,7 @@ import {
   getDesktopPlatform,
   initializeAppZoom,
   isDesktopRuntime,
+  isMacOsPlatform,
   isWindowsPlatform,
   resetZoom,
   subscribeWindowFocusAndVisibility,
@@ -17,6 +18,81 @@ import {
   zoomOut,
   type ResizeDirection,
 } from '@/lib/native';
+
+interface CustomTitlebarBridge {
+  platform?: string;
+  toggleMaximize?: () => void;
+}
+
+interface CustomTitlebarWindow extends Window {
+  copilotDesktop?: CustomTitlebarBridge;
+}
+
+const TITLEBAR_INTERACTIVE_SELECTOR =
+  'button, a, input, textarea, select, label, [contenteditable="true"], [role="button"], [role="link"], [data-tauri-drag-region="false"]';
+
+function getCustomTitlebarBridge(): CustomTitlebarBridge | null {
+  if (typeof window === 'undefined') return null;
+  return (window as CustomTitlebarWindow).copilotDesktop ?? null;
+}
+
+function isTitlebarInteractiveTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return true;
+  return Boolean(target.closest(TITLEBAR_INTERACTIVE_SELECTOR));
+}
+
+function isTitlebarDragRegionTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (isTitlebarInteractiveTarget(target)) return false;
+  const region = target.closest('[data-tauri-drag-region]');
+  if (!region) return false;
+  return region.getAttribute('data-tauri-drag-region') !== 'false';
+}
+
+function isTitlebarScrollbarHit(target: EventTarget | null, clientX: number, clientY: number): boolean {
+  if (!(target instanceof HTMLElement) || typeof getComputedStyle !== 'function') return false;
+  const style = getComputedStyle(target);
+  const rect = target.getBoundingClientRect();
+  const scrollsVertically = style.overflowY === 'auto' || style.overflowY === 'scroll';
+  const scrollsHorizontally = style.overflowX === 'auto' || style.overflowX === 'scroll';
+  if (scrollsVertically && clientX >= rect.left + target.clientWidth) return true;
+  if (scrollsHorizontally && clientY >= rect.top + target.clientHeight) return true;
+  return false;
+}
+
+function customTitlebarToggleAllowed(): boolean {
+  const bridge = getCustomTitlebarBridge();
+  if (bridge?.platform === 'darwin') return false;
+  if (isMacOsPlatform()) return false;
+  if (!isDesktopRuntime()) return false;
+  if (typeof document === 'undefined') return false;
+  return document.documentElement.hasAttribute('data-windows-custom-titlebar');
+}
+
+function toggleCustomTitlebarMaximize(): void {
+  const bridge = getCustomTitlebarBridge();
+  if (bridge && typeof bridge.toggleMaximize === 'function') {
+    bridge.toggleMaximize();
+    return;
+  }
+  void getCurrentWindow().toggleMaximize();
+}
+
+export function useCustomTitlebarDoubleClick(): void {
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onDoubleClick = (event: globalThis.MouseEvent) => {
+      if (event.button !== 0 || event.defaultPrevented) return;
+      if (!customTitlebarToggleAllowed()) return;
+      if (isTitlebarScrollbarHit(event.target, event.clientX, event.clientY)) return;
+      if (!isTitlebarDragRegionTarget(event.target)) return;
+      event.preventDefault();
+      toggleCustomTitlebarMaximize();
+    };
+    window.addEventListener('dblclick', onDoubleClick, true);
+    return () => window.removeEventListener('dblclick', onDoubleClick, true);
+  }, []);
+}
 
 const TRAFFIC_LIGHT_SIZE = 14;
 const TRAFFIC_LIGHT_COLORS = {
@@ -486,6 +562,7 @@ export function WindowChrome({ children, className }: WindowChromeProps) {
   const platform = getDesktopPlatform();
   const fullscreen = useFullscreenState();
   useWindowsCustomTitlebar(fullscreen);
+  useCustomTitlebarDoubleClick();
   useZoomShortcuts();
 
   useEffect(() => {

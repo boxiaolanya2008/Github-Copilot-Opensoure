@@ -373,12 +373,10 @@ function registerIpcHandlers() {
   ipcMain.on('copilot:window-drag', (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (!win || win.isDestroyed()) return;
-    if (win.isMaximized()) {
-      win.unmaximize();
-      return;
-    }
+    // Restoring a maximized window on mousedown would let the following dblclick maximize it again.
+    if (win.isMaximized()) return;
     try {
-      win.startDragging();
+      if (typeof win.startDragging === 'function') win.startDragging();
     } catch {
       // startDragging is unsupported on some Linux window managers.
     }

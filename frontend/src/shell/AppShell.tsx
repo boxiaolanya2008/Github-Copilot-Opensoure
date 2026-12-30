@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { useCustomTitlebarDoubleClick } from '@/features/window';
 import { cx } from '@/lib/utils';
 import { PATHS } from '@/router/paths';
 import { useAccountStore } from '@/stores/accountStore';
@@ -163,6 +164,7 @@ export function AppShell({ children }: AppShellProps) {
   const { pathname, search } = useLocation();
   const isAuthenticated = useAccountStore((state) => state.isAuthenticated);
   const bare = pathname === PATHS.signIn || pathname === PATHS.onboarding;
+  useCustomTitlebarDoubleClick();
 
   useLayoutEffect(() => {
     applyDefaultDocumentChrome();
