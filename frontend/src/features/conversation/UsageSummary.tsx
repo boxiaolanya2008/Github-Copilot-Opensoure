@@ -36,9 +36,9 @@ interface ContextSegment {
 }
 
 const DEFAULT_CONTAINER_CLASS = 'flex flex-col gap-y-2 border-t border-muted px-4 py-2';
-const ROW_CLASS = 'flex flex-col gap-y-0.5';
-const ROW_LABEL_CLASS = 'text-body-small text-muted';
-const ROW_VALUE_CLASS = 'min-w-0 text-body-small text-default';
+const ROW_CLASS = 'grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-x-2';
+const ROW_LABEL_CLASS = 'flex min-h-6 items-center whitespace-nowrap text-body-small text-muted';
+const ROW_VALUE_CLASS = 'flex min-w-0 flex-col gap-y-0.5 text-body-small text-default';
 
 // Original Lh is reused by the context popover's "Compact conversation" row.
 export const USAGE_ACTION_ROW_CLASS =
@@ -128,6 +128,18 @@ export function formatUsagePercent(percent: number): string {
   return `${Math.round(percent)}%`;
 }
 
+export function formatCacheHitRate(cachedTokens: number | undefined, inputTokens: number | undefined): string {
+  const input = inputTokens ?? 0;
+  const cached = cachedTokens ?? 0;
+  if (!Number.isFinite(input) || !Number.isFinite(cached) || input <= 0) return '—';
+  const rate = Math.max(0, Math.min(100, (cached / input) * 100));
+  return `${rate.toFixed(1)}%`;
+}
+
+export function formatCacheHitLabel(cachedTokens: number | undefined, inputTokens: number | undefined): string {
+  return `Cache hit ${formatCacheHitRate(cachedTokens, inputTokens)}`;
+}
+
 export function usagePercentToneClass(percent: number): string {
   if (percent > 90) return 'text-danger';
   if (percent > 75) return 'text-attention';
@@ -169,7 +181,7 @@ function TokenLine({
 }: {
   direction: 'input' | 'output';
   total: number;
-  subset?: number;
+  subset: number;
 }) {
   const isInput = direction === 'input';
   const label = isInput ? 'Sent to model' : 'Received from model';
@@ -177,24 +189,13 @@ function TokenLine({
   return (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1" title={label}>
       <span className="sr-only">{label}</span>
-      <span className="inline-flex items-center gap-x-1">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          width="12"
-          height="12"
-          className="inline shrink-0 text-muted"
-          fill="currentColor"
-        >
-          {isInput ? <path d="M8 2.5 12.5 7h-3v6.5h-3V7h-3L8 2.5Z" /> : <path d="M8 13.5 3.5 9h3V2.5h3V9h3L8 13.5Z" />}
-        </svg>
-        <span className="tabular-nums">{formatTokenCount(total)}</span>
+      <span aria-hidden="true" className="shrink-0 text-muted">
+        {isInput ? '↑' : '↓'}
       </span>
-      {subset !== undefined && subset > 0 ? (
-        <span className="whitespace-nowrap text-muted">
-          ({formatTokenCount(subset)} {subsetLabel})
-        </span>
-      ) : null}
+      <span className="shrink-0 tabular-nums">{formatTokenCount(total)}</span>
+      <span className="whitespace-nowrap text-muted">
+        ({formatTokenCount(subset)} {subsetLabel})
+      </span>
     </span>
   );
 }
@@ -252,7 +253,7 @@ function ContextBreakdown({
   const resolvedTabStop = tabStopKey && segments.some((segment) => segment.key === tabStopKey) ? tabStopKey : null;
 
   return (
-    <div role="group" aria-label="Context usage breakdown" className="-mx-1 mt-1.5 -my-[3px] flex flex-col">
+    <div role="group" aria-label="Context usage breakdown" className="mt-1 flex flex-col">
       {segments.map((segment, index) => {
         const highlighted = activeKey === segment.key;
         const dimmed = activeKey !== null && !highlighted;
@@ -287,19 +288,19 @@ function ContextBreakdown({
             }}
             onBlur={() => setFocus(null)}
             onKeyDown={(event) => handleRowKeyDown(event, index)}
-            className={`flex min-h-6 min-w-0 items-center gap-x-1 rounded-small px-1 py-[3px] text-caption outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default data-[roving-focused=true]:outline-solid data-[roving-focused=true]:outline-2 data-[roving-focused=true]:-outline-offset-1 data-[roving-focused=true]:outline-focus-default ${highlighted ? 'bg-control-transparent-hover text-default' : 'text-muted'}`}
+            className={`flex min-h-6 min-w-0 items-center gap-x-2 rounded-small px-1 py-[3px] text-caption outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default data-[roving-focused=true]:outline-solid data-[roving-focused=true]:outline-2 data-[roving-focused=true]:-outline-offset-1 data-[roving-focused=true]:outline-focus-default ${highlighted ? 'bg-control-transparent-hover text-default' : 'text-muted'}`}
           >
             <span
               aria-hidden="true"
               className={`size-2 shrink-0 rounded-full transition-opacity ${color}${dimmed ? ' opacity-30' : ''}`}
             />
-            <span aria-hidden="true" className="min-w-0 truncate">
+            <span aria-hidden="true" className="min-w-0 flex-1 truncate">
               {segment.label}
             </span>
-            <span aria-hidden="true" className="shrink-0 pr-3 tabular-nums">
+            <span aria-hidden="true" className="w-10 shrink-0 text-right tabular-nums">
               {formatUsagePercent(segment.percent)}
             </span>
-            <span aria-hidden="true" className="ml-auto shrink-0 tabular-nums">
+            <span aria-hidden="true" className="w-14 shrink-0 text-right tabular-nums">
               {segment.tokensLabel}
             </span>
           </div>
@@ -351,31 +352,18 @@ export function UsageSummary({ usage, className }: UsageSummaryProps) {
         <div className={ROW_CLASS} data-testid="usage-tokens">
           <dt className={ROW_LABEL_CLASS}>Tokens</dt>
           <dd className={ROW_VALUE_CLASS}>
-            <span className="flex flex-col gap-y-0.5">
-              <TokenLine
-                direction="input"
-                total={usage.inputTokens ?? 0}
-                subset={usage.cachedTokens !== undefined && usage.cachedTokens > 0 ? usage.cachedTokens : undefined}
-              />
-              <TokenLine
-                direction="output"
-                total={usage.outputTokens ?? 0}
-                subset={
-                  usage.reasoningTokens !== undefined && usage.reasoningTokens > 0 ? usage.reasoningTokens : undefined
-                }
-              />
+            <TokenLine direction="input" total={usage.inputTokens ?? 0} subset={usage.cachedTokens ?? 0} />
+            <TokenLine direction="output" total={usage.outputTokens ?? 0} subset={usage.reasoningTokens ?? 0} />
+            <span className="truncate text-caption text-muted" data-testid="usage-cache-hit">
+              {formatCacheHitLabel(usage.cachedTokens, usage.inputTokens)}
             </span>
           </dd>
         </div>
       ) : null}
       {hasContext ? (
-        <div
-          ref={rowContainerRef}
-          className="flex flex-col @min-[20rem]:grid @min-[20rem]:grid-cols-[6.5rem_1fr] @min-[20rem]:items-start @min-[20rem]:gap-x-3"
-          data-testid="usage-context-row"
-        >
-          <dt className="flex min-h-6 items-center pb-0.5 whitespace-nowrap text-body-ui text-muted">Context</dt>
-          <dd className="flex min-w-0 flex-col">
+        <div ref={rowContainerRef} className={ROW_CLASS} data-testid="usage-context-row">
+          <dt className={ROW_LABEL_CLASS}>Context</dt>
+          <dd className={ROW_VALUE_CLASS}>
             {segments.length > 0 ? (
               <>
                 <button
