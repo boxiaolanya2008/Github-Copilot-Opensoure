@@ -5,7 +5,6 @@ import { SessionWorkspaceTree } from './SessionWorkspaceTree';
 import { SidebarFooter } from './SidebarFooter';
 import { SidebarHeaderBar } from './SidebarHeaderBar';
 import { SidebarNav } from './SidebarNav';
-import { SidebarProjects } from './SidebarProjects';
 import { sidebarActions, sidebarStore, SIDEBAR_WIDTH_LIMITS, useSidebarStore } from './sidebarStore';
 import type { SidebarProjectRow, SidebarUser } from './useSidebarData';
 
@@ -25,7 +24,8 @@ function sidebarStoreWidth(): number {
 
 export interface SidebarProps {
   signedIn?: boolean;
-  projects: SidebarProjectRow[];
+  /** 保留以兼容 AppShell 调用；侧栏已不再渲染 Projects 区。 */
+  projects?: SidebarProjectRow[];
   user: SidebarUser;
   repositoryNames: Record<string, string>;
   workspaceNames: Record<string, string>;
@@ -34,7 +34,6 @@ export interface SidebarProps {
 
 export function Sidebar({
   signedIn = true,
-  projects,
   user,
   repositoryNames,
   workspaceNames,
@@ -60,7 +59,7 @@ export function Sidebar({
 
   useEffect(() => {
     updateScrollFade();
-  }, [projects, repositoryNames, updateScrollFade]);
+  }, [repositoryNames, workspaceNames, updateScrollFade]);
 
   const beginResize = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
@@ -189,7 +188,6 @@ export function Sidebar({
                   <SidebarNav signedIn={signedIn} onEditSidebar={() => undefined} />
                   {signedIn ? (
                     <div>
-                      <SidebarProjects projects={projects} />
                       <SessionWorkspaceTree
                         repositoryNames={repositoryNames}
                         workspaceNames={workspaceNames}
