@@ -33,7 +33,7 @@ const A_STRING_CHECKS: Array<{ label: string; expected: string }> = [
   {
     label: 'redirect_uri rejected message',
     expected:
-      'GitHub rejected the redirect URI for this app. Use device code instead, or register this callback URL in the GitHub OAuth App settings.',
+      'GitHub rejected the redirect URI for this app. Register the callback URL in your GitHub OAuth App settings, or use device code instead.',
   },
   { label: 'Cloud sign-in', expected: 'Cloud sign-in' },
   {

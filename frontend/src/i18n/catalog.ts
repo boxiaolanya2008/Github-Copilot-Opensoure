@@ -510,7 +510,7 @@ export const catalog = {
     openGitHub: "Open GitHub",
     cloudSignIn: "Cloud sign-in",
     redirectUriRejected:
-      "GitHub rejected the redirect URI for this app. Use device code instead, or register this callback URL in the GitHub OAuth App settings.",
+      "GitHub rejected the redirect URI for this app. Register the callback URL in your GitHub OAuth App settings, or use device code instead.",
     signInCodeExpiredUnreachable:
       "Your sign-in code expired while {host} couldn't be reached. Check your connection or VPN, then get a new code.",
     signInCodeExpired: "Your sign-in code expired. Get a new code to keep going.",
