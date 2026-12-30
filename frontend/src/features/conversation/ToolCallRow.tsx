@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { renderRegisteredTool } from './toolRegistry';
 import { ToolCardShell, type ToolStatusKind } from './ToolCardShell';
 import { FileIcon, SearchIcon, TerminalIcon, ToolIcon } from './icons';
-import { FolderIcon, parseListingEntries } from './ViewTool';
+import { parseListingEntries } from './ViewTool';
+import { DirectoryTree } from './DirectoryTree';
 import { capitalizeFirst } from './format';
 import { describeToolCall, parseToolArguments, readArgumentString } from './toolTitles';
 
@@ -295,15 +296,12 @@ export function ToolCallRow({
   const errorText = error || (failed && !output ? 'No error details' : '');
   const listingEntries = variant === 'generic' && !failed ? parseListingEntries(toolName, result, content, failed) : null;
   const hasListing = listingEntries !== null && listingEntries.length > 0;
-  const listingClamped = listingEntries !== null && listingEntries.length > OUTPUT_MAX_LINES;
-  const visibleEntries =
-    listingEntries && listingClamped && !showRaw ? listingEntries.slice(0, OUTPUT_MAX_LINES) : listingEntries ?? [];
   const statusLabel = statusLabelOf(status, success, running);
   const displayName = toolName?.trim() || 'Tool call';
 
   const clampedOutput = clampText(output);
   const clampedError = clampText(errorText);
-  const outputClamped = clampedOutput.isClamped || clampedError.isClamped || listingClamped;
+  const outputClamped = clampedOutput.isClamped || clampedError.isClamped;
   const displayOutput = showRaw ? output : clampedOutput.text;
   const displayError = showRaw ? errorText : clampedError.text;
   const clampClass = outputClamped && !showRaw ? 'max-h-44 overflow-auto' : '';
@@ -367,28 +365,7 @@ export function ToolCallRow({
                   </button>
                 </div>
               ) : null}
-              {hasListing ? (
-                <div
-                  data-testid="directory-listing"
-                  data-selectable="true"
-                  className={`py-1 ${clampClass}`.trim()}
-                >
-                  {visibleEntries.map((entry, index) => (
-                    <div
-                      key={`${entry.name}:${index}`}
-                      className="flex items-center gap-2 py-0.5 font-mono text-code-block leading-code-block"
-                    >
-                      <span aria-hidden="true" className="inline-flex shrink-0 text-muted">
-                        {entry.isDir ? <FolderIcon size={12} /> : <FileIcon size={12} />}
-                      </span>
-                      <span className="min-w-0 truncate text-default">
-                        {entry.name}
-                        {entry.isDir ? '/' : ''}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
+              {hasListing && listingEntries ? <DirectoryTree entries={listingEntries} /> : null}
               {displayError ? (
                 <pre
                   data-testid="tool-call-error"
