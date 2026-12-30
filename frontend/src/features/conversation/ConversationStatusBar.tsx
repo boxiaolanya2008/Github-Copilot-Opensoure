@@ -15,8 +15,8 @@ import UsageSummary, {
   type ConversationUsage,
 } from './UsageSummary';
 import { useContextUsage, type ContextUsageLike, type ContextTokenUsage, type ContextUsageWindow } from '@/features/composer/ComposerContextMenu';
-import { MODE_DESCRIPTIONS, MODE_LABELS, MODE_MENU_TITLE, MODE_ORDER } from '@/features/composer/composerStrings';
-import { persistSessionMode } from '@/features/composer/ComposerModeMenu';
+import { MODE_LABELS, MODE_MENU_TITLE, MODE_ORDER } from '@/features/composer/composerStrings';
+import { ModeMenuPanel, persistSessionMode } from '@/features/composer/ComposerModeMenu';
 import type { ComposerMode, ComposerModelOption } from '@/features/composer/types';
 import {
   describeModelLabel,
@@ -205,20 +205,13 @@ const POPOVER_WIDE_CLASS = 'w-80 max-w-none';
 const POPOVER_NARROW_CLASS = 'w-48 max-w-none';
 const MENU_PANEL_STYLE: CSSProperties = { width: 430, maxWidth: 'calc(100vw - 16px)', borderRadius: 16 };
 const MODE_PANEL_STYLE: CSSProperties = { width: 430, maxWidth: 'calc(100vw - 16px)', borderRadius: 16 };
+// ModeMenuPanel carries 14px horizontal padding; 6px here brings the total inset to the figure 30 20px spec.
+const MODE_PANEL_INSET_STYLE: CSSProperties = { padding: '8px 6px' };
 const SUBMENU_PANEL_STYLE: CSSProperties = { width: 360, maxWidth: 'calc(100vw - 16px)', borderRadius: 16 };
 const POPOVER_STYLE: CSSProperties = { borderRadius: 16 };
 const PRIMARY_LIST_STYLE: CSSProperties = { padding: '12px 12px', gap: 4 };
 const SUBMENU_LIST_STYLE: CSSProperties = { padding: '8px 4px' };
 const MENU_ROW_STYLE: CSSProperties = { minHeight: 44, padding: '10px 8px', gap: 8, borderRadius: 8 };
-const MODE_TITLE_STYLE: CSSProperties = { display: 'flex', height: 36, alignItems: 'center', padding: '0 20px' };
-const MODE_OPTIONS_STYLE: CSSProperties = { display: 'flex', flexDirection: 'column', padding: '0 12px', gap: 2 };
-const MODE_ROW_STYLE: CSSProperties = { minHeight: 74, padding: '12px 8px', gap: 10, borderRadius: 10 };
-const MODE_FOOTER_STYLE: CSSProperties = {
-  height: 52,
-  padding: '0 20px',
-  borderTop: '1px solid var(--border-color-muted, #d1d9e0)',
-  borderRadius: '0 0 16px 16px',
-};
 const SUBMENU_HOVER_CLOSE_DELAY_MS = 150;
 const DOT_CLASS = 'size-2 shrink-0 rounded-full';
 const SEARCH_INPUT_CLASS =
@@ -1126,48 +1119,14 @@ export function ConversationStatusBar({
               style={MODE_PANEL_STYLE}
               onKeyDown={handleModeMenuKeyDown}
             >
-              <div aria-hidden="true" className="text-body-ui leading-body-ui font-medium text-muted" style={MODE_TITLE_STYLE}>
-                {MODE_MENU_TITLE}
+              <div style={MODE_PANEL_INSET_STYLE}>
+                <ModeMenuPanel
+                  mode={activeMode}
+                  modes={modeOptions}
+                  onModeChange={handleSelectMode}
+                  onToolPermissionsClick={handleOpenToolPermissions}
+                />
               </div>
-              <div role="group" aria-label={MODE_MENU_TITLE} style={MODE_OPTIONS_STYLE}>
-                {modeOptions.map((modeOption) => {
-                  const checked = modeOption === activeMode;
-                  return (
-                    <button
-                      key={modeOption}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={checked}
-                      data-testid="conversation-status-mode-option"
-                      data-mode={modeOption}
-                      onClick={() => handleSelectMode(modeOption)}
-                      className={MENU_ROW_CLASS}
-                      style={MODE_ROW_STYLE}
-                    >
-                      <span aria-hidden="true" className="shrink-0 text-default" style={{ width: 16, textAlign: 'center' }}>
-                        {checked ? '✓' : ''}
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col" style={{ gap: 2 }}>
-                        <span className="truncate text-body-medium text-default">{MODE_LABELS[modeOption]}</span>
-                        <span className="truncate text-body-small text-muted">{MODE_DESCRIPTIONS[modeOption]}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                type="button"
-                data-testid="conversation-status-mode-permissions"
-                onClick={handleOpenToolPermissions}
-                className="flex w-full cursor-pointer items-center justify-between text-body-ui leading-body-ui text-default transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
-                style={MODE_FOOTER_STYLE}
-              >
-                <span>Tool permissions</span>
-                <span className="inline-flex items-center gap-1 text-muted">
-                  <span>Approve all</span>
-                  <span aria-hidden="true">›</span>
-                </span>
-              </button>
             </div>
           </div>
         ) : null}
