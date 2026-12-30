@@ -1,14 +1,20 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ChevronRightIcon, TerminalIcon } from './icons';
-import { capitalizeFirst, formatTimestamp } from './format';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { Dialog } from '../../components/ui/Dialog';
+import { TerminalIcon } from './icons';
+import { useClipboard } from './useClipboard';
 import type { ToolCardProps } from './types';
 
 const TRIGGER_CLASS =
-  'flex w-full cursor-pointer items-center gap-2 text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
+  'group flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
 
 const CD_PREFIX_RE = /^cd\s+(?:"(~?\/[^"]*)"|'(~?\/[^']*)'|(~?\/\S+))\s*&&\s*/s;
 const SHELL_COMPLETED_RE = /\n?<(?:shellId: \S+ completed with exit code (\d+)|exited with exit code (\d+))>\s*$/i;
 const DETACHED_RE = /\n?<command started in detached background with shellId: \S+>\s*$/i;
+const DETACHED_CAPTURE_RE = /\n?<command started in detached background with shellId: (\S+)>\s*$/i;
+const URL_RE = /https?:\/\/[^\s<>"'`]+/g;
+
+const COLLAPSE_DURATION_MS = 200;
+const OUTPUT_CLAMP = { maxChars: 1200, maxLines: 18 };
 
 interface BashArguments {
   command: string;
@@ -124,7 +130,6 @@ function extractResult(result: unknown, depth = 0): BashResult {
         error: error || nested.error,
       };
     }
-    if (error) return { output: '', exitCode, error };
     return { output: '', exitCode, error };
   }
   try {
@@ -138,112 +143,112 @@ function stripTrailingMarkers(text: string): string {
   return text.replace(SHELL_COMPLETED_RE, '').replace(DETACHED_RE, '').trim();
 }
 
+function detachedShellId(text: string): string | undefined {
+  return text.match(DETACHED_CAPTURE_RE)?.[1];
+}
+
 function previewCommand(command: string): string {
   const trimmed = command.trim();
   if (!trimmed) return '';
   return trimmed.replace(CD_PREFIX_RE, '').replace(/[\r\n]+/g, ' ').trim();
 }
 
-function elapsedLabel(seconds: number): string {
-  const total = Math.max(0, Math.round(seconds));
-  if (total < 60) return `${total}s`;
-  const minutes = Math.floor(total / 60);
-  const rest = total % 60;
-  if (minutes < 60) return rest ? `${minutes}m ${rest}s` : `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  const rem = minutes % 60;
-  return rem ? `${hours}h ${rem}m` : `${hours}h`;
+function hasOutputText(text: string): boolean {
+  return text.trim().length > 0;
 }
 
-function formatDurationMs(ms: number): string {
-  return elapsedLabel(ms / 1000);
+function clampOutput(text: string, limits: { maxChars: number; maxLines: number }): { text: string; isClamped: boolean } {
+  let next = text;
+  let isClamped = false;
+  const lines = next.split('\n');
+  if (lines.length > limits.maxLines) {
+    next = lines.slice(0, limits.maxLines).join('\n');
+    isClamped = true;
+  }
+  if (next.length > limits.maxChars) {
+    next = next.slice(0, limits.maxChars);
+    isClamped = true;
+  }
+  return { text: next, isClamped };
+}
+
+function parseTime(value: string | undefined): number | null {
+  if (!value) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function formatElapsed(startedAt: string | undefined, now: number): string {
+  const start = startedAt ? new Date(startedAt).getTime() : Number.NaN;
+  if (!Number.isFinite(start)) return '0s';
+  const elapsed = now - start;
+  if (elapsed < 0) return '0s';
+  const seconds = Math.floor(elapsed / 1000);
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+function formatRunDuration(ms: number): string {
+  const rounded = Math.round(ms);
+  if (rounded < 1000) return `${rounded}ms`;
+  if (rounded < 60000) {
+    const tenths = Math.round(rounded / 100);
+    return tenths >= 600 ? '1m 0s' : `${(tenths / 10).toFixed(1)}s`;
+  }
+  const seconds = Math.round(rounded / 1000);
+  if (seconds >= 3600) return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
+  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
+const STARTED_DATE_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const STARTED_TIME_FORMAT = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'UTC' });
+
+function formatStartedAt(value: string | undefined): string {
+  const date = value ? new Date(value) : new Date(Number.NaN);
+  if (Number.isNaN(date.getTime())) return 'Invalid Date';
+  const local = new Date(0);
+  local.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+  local.setUTCHours(date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds());
+  return `${STARTED_DATE_FORMAT.format(local)} · ${STARTED_TIME_FORMAT.format(local)}`;
 }
 
 function formatBytes(count: number): string {
   if (count < 1024) return `${count} B`;
-  return `${(count / 1024).toFixed(1)} KB`;
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let value = count / 1024;
+  let index = 0;
+  while (index < units.length - 1 && Number(value.toFixed(1)) >= 1024) {
+    value /= 1024;
+    index += 1;
+  }
+  return `${value.toFixed(1)} ${units[index]}`;
 }
 
-const ANSI_COLOR_CLASSES: Record<number, string> = {
-  30: 'text-disabled',
-  31: 'text-danger',
-  32: 'text-success',
-  33: 'text-attention',
-  34: 'text-accent',
-  35: 'text-accent',
-  36: 'text-accent',
-  37: 'text-default',
-  90: 'text-disabled',
-  91: 'text-danger',
-  92: 'text-success',
-  93: 'text-attention',
-  94: 'text-accent',
-  95: 'text-accent',
-  96: 'text-accent',
-  97: 'text-default',
-};
-
-function renderAnsi(text: string): ReactNode[] {
+function renderLinkedText(text: string): ReactNode {
   const nodes: ReactNode[] = [];
-  const pattern = /\u001b\[([0-9;?]*)([A-Za-z])/g;
-  let color: string | undefined;
-  let bold = false;
-  let dim = false;
-  let italic = false;
-  let underline = false;
   let lastIndex = 0;
   let key = 0;
-
-  const push = (value: string) => {
-    if (!value) return;
-    const classes: string[] = [];
-    if (color) classes.push(color);
-    if (bold) classes.push('font-bold');
-    if (dim) classes.push('opacity-70');
-    if (italic) classes.push('italic');
-    if (underline) classes.push('underline');
-    nodes.push(
-      classes.length > 0 ? (
-        <span key={key++} className={classes.join(' ')}>
-          {value}
-        </span>
-      ) : (
-        value
-      ),
-    );
-  };
-
+  URL_RE.lastIndex = 0;
   let match: RegExpExecArray | null;
-  while ((match = pattern.exec(text)) !== null) {
-    push(text.slice(lastIndex, match.index));
-    lastIndex = match.index + match[0].length;
-    if (match[2] !== 'm') continue;
-    const codes = match[1].split(';').map((part) => {
-      const parsed = Number.parseInt(part, 10);
-      return Number.isFinite(parsed) ? parsed : 0;
-    });
-    if (codes.length === 0) codes.push(0);
-    for (const code of codes) {
-      if (code === 0) {
-        color = undefined;
-        bold = false;
-        dim = false;
-        italic = false;
-        underline = false;
-      } else if (code === 1) bold = true;
-      else if (code === 2) dim = true;
-      else if (code === 3) italic = true;
-      else if (code === 4) underline = true;
-      else if (code === 22) {
-        bold = false;
-        dim = false;
-      } else if (code === 23) italic = false;
-      else if (code === 24) underline = false;
-      else if (code === 39) color = undefined;
-      else if (ANSI_COLOR_CLASSES[code]) color = ANSI_COLOR_CLASSES[code];
-    }
+  while ((match = URL_RE.exec(text)) !== null) {
+    if (match.index > lastIndex) nodes.push(text.slice(lastIndex, match.index));
+    const href = match[0];
+    nodes.push(
+      <a
+        key={`url-${key++}`}
+        href={href}
+        target="_blank"
+        rel="noreferrer noopener"
+        className="text-accent hover:underline cursor-pointer break-all"
+      >
+        {href}
+      </a>,
+    );
+    lastIndex = match.index + href.length;
   }
-  push(text.slice(lastIndex));
+  if (lastIndex < text.length) nodes.push(text.slice(lastIndex));
   return nodes;
 }
 
@@ -253,54 +258,71 @@ function statusOf(message: ToolCardProps['message'], exitCode: number | undefine
   const status = message.status;
   if (status === 'running' || status === 'streaming') return 'running';
   if (status === 'cancelled' || status === 'interrupted') return 'stopped';
-  if (status === 'failed' || status === 'error' || message.success === false) return 'failed';
+  if (status === 'failed' || status === 'error' || message.success === false || message.isError === true) return 'failed';
   if (exitCode !== undefined && exitCode !== 0 && message.success !== true) return 'failed';
   return 'completed';
 }
 
-function StatusBadge({ status, exitCode }: { status: BashStatus; exitCode: number | undefined }) {
-  if (status === 'running') {
-    return (
-      <span
-        data-testid="tool-call-status"
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-muted px-2 py-0.5 text-caption font-medium text-accent"
-      >
-        <svg className="size-3 shrink-0 animate-spin" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
-          <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
-        Running
-      </span>
-    );
-  }
-  if (status === 'failed') {
-    const label = exitCode !== undefined && exitCode !== 0 ? `Failed · exit ${exitCode}` : 'Failed';
-    return (
-      <span
-        data-testid="tool-call-status"
-        className="inline-flex shrink-0 items-center rounded-full bg-danger-muted px-2 py-0.5 text-caption font-medium text-danger"
-      >
-        {label}
-      </span>
-    );
-  }
-  if (status === 'stopped') {
-    return (
-      <span
-        data-testid="tool-call-status"
-        className="inline-flex shrink-0 items-center rounded-full bg-attention-muted px-2 py-0.5 text-caption font-medium text-attention"
-      >
-        Stopped
-      </span>
-    );
-  }
+function ShimmerLabel({ text, className }: { text: string; className?: string }) {
+  const spread = Math.max(24, Math.round(text.length * 2));
+  const style = {
+    '--text-shimmer-duration': '2s',
+    '--text-shimmer-time-scale': '0.65',
+    '--text-shimmer-spread': `${spread}px`,
+  } as CSSProperties;
   return (
-    <span
-      data-testid="tool-call-status"
-      className="inline-flex shrink-0 items-center rounded-full bg-success-muted px-2 py-0.5 text-caption font-medium text-success"
-    >
-      Completed
+    <span data-text-shimmer="" className={className} style={style}>
+      {text}
+      <span className="text-shimmer-overlay" aria-hidden="true">
+        <span className="text-shimmer-overlay-text" data-text={text} />
+      </span>
     </span>
+  );
+}
+
+function useElapsedLabel(startedAt: string | undefined, enabled: boolean): string | null {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!enabled) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [enabled]);
+  return enabled ? formatElapsed(startedAt, now) : null;
+}
+
+function CollapsiblePanel({ open, children }: { open: boolean; children: ReactNode }) {
+  const [mounted, setMounted] = useState(open);
+  const [expanded, setExpanded] = useState(open);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      const frame = window.requestAnimationFrame(() => setExpanded(true));
+      return () => window.cancelAnimationFrame(frame);
+    }
+    setExpanded(false);
+    const timer = window.setTimeout(() => setMounted(false), COLLAPSE_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  if (!open && !mounted) return null;
+
+  const padded = open && expanded ? '-mx-1 -mb-1 px-1 pb-1 pt-1' : '';
+  return (
+    <div
+      className="grid transition-[grid-template-rows] ease-[cubic-bezier(0.32,0.72,0,1)]"
+      style={{ gridTemplateRows: open && expanded ? '1fr' : '0fr', transitionDuration: `${COLLAPSE_DURATION_MS}ms` }}
+    >
+      <div
+        aria-hidden={open ? undefined : true}
+        data-collapsible-panel-clip-state={open ? 'open' : 'closed'}
+        className={`min-h-0 overflow-hidden ${padded}`.trim()}
+        {...(!open ? ({ inert: '' } as Record<string, string>) : {})}
+      >
+        {mounted ? children : null}
+      </div>
+    </div>
   );
 }
 
@@ -309,47 +331,35 @@ export function BashTool({ message, className }: ToolCardProps) {
   const parsedResult = useMemo(() => extractResult(message.result), [message.result]);
   const exitCode =
     parsedResult.exitCode ??
+    message.exitCode ??
     (() => {
       const raw = typeof message.result === 'string' ? message.result : '';
       const marker = raw.match(SHELL_COMPLETED_RE);
       const code = marker?.[1] ?? marker?.[2];
       return code !== undefined ? Number(code) : undefined;
     })();
-  const rawOutput = parsedResult.output || (statusOf(message, exitCode) === 'failed' ? parsedResult.error : '');
-  const output = stripTrailingMarkers(rawOutput);
-  const hasOutput = output.length > 0;
-  const detached = DETACHED_RE.test(rawOutput);
+
   const status = statusOf(message, exitCode);
   const running = status === 'running';
   const failed = status === 'failed';
 
-  const [open, setOpen] = useState(running || failed);
-  useEffect(() => {
-    if (failed) setOpen(true);
-  }, [failed]);
+  const resultText = failed ? parsedResult.error || parsedResult.output : parsedResult.output || parsedResult.error;
+  const rawMarkerText = typeof message.result === 'string' ? message.result : resultText;
+  const detached = DETACHED_RE.test(rawMarkerText) || detachedShellId(rawMarkerText) !== undefined;
+  const rawOutput = stripTrailingMarkers(resultText);
+  const hasOutput = hasOutputText(rawOutput);
+  const clampState = useMemo(() => clampOutput(rawOutput, OUTPUT_CLAMP), [rawOutput]);
+  const showRawButton = clampState.isClamped;
 
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!running || open) return;
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [running, open]);
+  const [expanded, setExpanded] = useState(false);
+  const [rawOpen, setRawOpen] = useState(false);
+  const { copy, copied } = useClipboard();
 
-  const outputRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!running || !open || !hasOutput) return;
-    const element = outputRef.current;
-    if (element) element.scrollTop = element.scrollHeight;
-  }, [running, open, hasOutput, output]);
-
-  const label = description ? capitalizeFirst(description) : 'Bash';
+  const label = description ? description.charAt(0).toUpperCase() + description.slice(1) : 'Bash';
   const preview = previewCommand(command);
   const startedAt = message.startedAt ?? message.createdAt;
-  const startMs = startedAt ? Date.parse(startedAt) : Number.NaN;
-  const endMs = message.completedAt ? Date.parse(message.completedAt) : Number.NaN;
-  const elapsedSeconds = running && Number.isFinite(startMs) ? Math.max(0, (now - startMs) / 1000) : null;
-  const elapsedText = elapsedSeconds !== null && elapsedSeconds >= 1 ? elapsedLabel(elapsedSeconds) : '';
+  const elapsed = useElapsedLabel(startedAt, running && !expanded);
+  const announce = preview ? `${label}: ${preview}` : label;
 
   const emptyMessage = running
     ? 'Running…'
@@ -360,18 +370,83 @@ export function BashTool({ message, className }: ToolCardProps) {
       : 'No output';
 
   const metaItems: { label: string; value: string }[] = [];
-  if (startedAt) metaItems.push({ label: 'Started', value: formatTimestamp(startedAt) });
+  const startedMs = parseTime(startedAt);
+  if (startedMs !== null) metaItems.push({ label: 'Started', value: formatStartedAt(startedAt) });
+  const completedMs = parseTime(message.completedAt);
+  const isFinished = !running;
+  if (isFinished && startedMs !== null && completedMs !== null && completedMs >= startedMs) {
+    metaItems.push({ label: 'Duration', value: formatRunDuration(completedMs - startedMs) });
+  } else if (
+    isFinished &&
+    typeof message.durationMs === 'number' &&
+    Number.isFinite(message.durationMs) &&
+    message.durationMs >= 0
+  ) {
+    metaItems.push({ label: 'Duration', value: formatRunDuration(message.durationMs) });
+  }
   if (cwd) metaItems.push({ label: 'Working directory', value: cwd });
-  const durationMs =
-    typeof message.durationMs === 'number' && Number.isFinite(message.durationMs) && message.durationMs >= 0
-      ? message.durationMs
-      : Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs
-        ? endMs - startMs
-        : null;
-  if (durationMs !== null) metaItems.push({ label: 'Duration', value: formatDurationMs(durationMs) });
-  if (hasOutput) metaItems.push({ label: 'Output', value: formatBytes(new TextEncoder().encode(output).length) });
+  if (hasOutput) metaItems.push({ label: 'Output', value: formatBytes(new TextEncoder().encode(rawOutput).length) });
+  if (exitCode !== undefined && (failed || exitCode !== 0)) metaItems.push({ label: 'Exit code', value: String(exitCode) });
 
-  const announce = preview ? `${label}: ${preview}` : label;
+  const body = (
+    <div className="w-full overflow-hidden rounded-medium border border-muted bg-default">
+      <div className="px-3 py-2" data-selectable="true">
+        <pre className="whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default">
+          <span className="select-none text-muted">$ </span>
+          {command || '(no command provided)'}
+        </pre>
+      </div>
+      <div className="border-t border-muted" data-testid="tool-call-output">
+        {hasOutput ? (
+          <div className="relative w-full">
+            {showRawButton ? (
+              <div className="absolute top-2 right-3 z-10 flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="Raw command output"
+                  title="Raw command output"
+                  onClick={() => setRawOpen(true)}
+                  className="inline-flex size-6 shrink-0 items-center justify-center rounded-small text-muted hover:bg-muted hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                >
+                  <TerminalIcon size={12} />
+                </button>
+              </div>
+            ) : null}
+            <div
+              data-selectable="true"
+              className={`h-auto max-h-44 overflow-auto py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default px-3 ${
+                showRawButton ? 'pr-24' : ''
+              }`}
+            >
+              <pre
+                className={`min-w-0 whitespace-pre-wrap break-all font-mono text-code-block leading-code-block ${
+                  failed ? 'text-danger' : 'text-muted'
+                }`}
+              >
+                {renderLinkedText(clampState.text)}
+              </pre>
+            </div>
+          </div>
+        ) : (
+          <div className="px-3 py-2 text-body-ui leading-body-ui text-muted">{emptyMessage}</div>
+        )}
+      </div>
+      {metaItems.length > 0 ? (
+        <dl
+          data-testid="tool-call-meta"
+          data-agent-transcript-ancillary=""
+          className="flex flex-wrap gap-x-4 gap-y-1 border-t border-muted px-3 py-2 text-body-small text-muted"
+        >
+          {metaItems.map((item) => (
+            <div key={item.label} className="flex min-w-0 items-baseline gap-1">
+              <dt className="shrink-0 text-muted">{item.label}</dt>
+              <dd className="min-w-0 break-words text-default">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </div>
+  );
 
   return (
     <div className={`flex justify-start ${className ?? ''}`} data-testid="tool-call-row">
@@ -380,79 +455,64 @@ export function BashTool({ message, className }: ToolCardProps) {
           <button
             type="button"
             data-disclosure-row-button=""
-            aria-expanded={open}
+            aria-expanded={expanded}
             aria-label={announce}
-            onClick={() => setOpen((value) => !value)}
+            onClick={() => setExpanded((value) => !value)}
             className={TRIGGER_CLASS}
+            {...(expanded ? ({ 'data-panel-open': '' } as Record<string, string>) : {})}
           >
-            <span className="shrink-0 text-muted">
-              <TerminalIcon size={14} className="shrink-0" />
+            <span className="inline-flex size-3.5 shrink-0 items-center justify-center text-muted">
+              <TerminalIcon size={12} />
             </span>
             <span className="flex h-[1lh] min-w-0 items-baseline gap-2">
-              <span className={`min-w-0 truncate ${running ? 'animate-pulse' : ''}`}>{label}</span>
-              {!open && preview ? (
+              {running ? (
+                <ShimmerLabel text={label} className="min-w-0 truncate" />
+              ) : (
+                <span className="min-w-0 truncate">{label}</span>
+              )}
+              {!expanded && preview ? (
                 <span className="min-w-0 max-w-[250px] truncate font-mono text-code-inline text-disabled">{preview}</span>
               ) : null}
-              {elapsedText ? (
+              {elapsed ? (
                 <>
                   <span className="shrink-0 text-disabled">·</span>
-                  <span className="shrink-0 text-disabled">{elapsedText}</span>
+                  <span className="shrink-0 text-disabled">{elapsed}</span>
                 </>
               ) : null}
             </span>
-            <span className="ml-auto flex shrink-0 items-center gap-2">
-              <StatusBadge status={status} exitCode={exitCode} />
-              <ChevronRightIcon size={12} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
-            </span>
           </button>
-          {open ? (
-            <div className="mt-1 w-full overflow-hidden rounded-medium border border-muted bg-default">
-              <div className="px-3 py-2" data-selectable="true">
-                <pre className="whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default">
-                  <span className="select-none text-muted">$ </span>
-                  {command || '(no command provided)'}
-                </pre>
-              </div>
-              <div className="border-t border-muted" data-testid="tool-call-output">
-                {hasOutput ? (
-                  <div className="relative w-full">
-                    <div
-                      ref={outputRef}
-                      data-selectable="true"
-                      className="h-auto max-h-44 overflow-auto px-3 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
-                    >
-                      <pre
-                        className={`min-w-0 whitespace-pre-wrap break-all font-mono text-code-block leading-code-block ${
-                          failed ? 'text-danger' : 'text-muted'
-                        }`}
-                      >
-                        {renderAnsi(output)}
-                      </pre>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="px-3 py-2 text-body-ui leading-body-ui text-muted" data-testid="tool-call-empty-output">
-                    {emptyMessage}
-                  </div>
-                )}
-              </div>
-              {metaItems.length > 0 ? (
-                <dl
-                  data-testid="tool-call-meta"
-                  className="flex flex-wrap gap-x-4 gap-y-1 border-t border-muted px-3 py-2 text-body-small text-muted"
-                >
-                  {metaItems.map((item) => (
-                    <div key={item.label} className="flex min-w-0 items-baseline gap-1">
-                      <dt className="shrink-0 text-muted">{item.label}</dt>
-                      <dd className="min-w-0 break-words text-default">{item.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : null}
-            </div>
-          ) : null}
+          <CollapsiblePanel open={expanded}>{body}</CollapsiblePanel>
         </div>
       </div>
+      <Dialog
+        open={rawOpen}
+        onOpenChange={setRawOpen}
+        title="Raw command output"
+        width="xlarge"
+        position="center"
+        aria-label="Raw command output"
+        footer={
+          <div className="flex w-full items-center justify-end gap-2">
+            <button
+              type="button"
+              aria-label="Copy raw output"
+              onClick={() => {
+                void copy(rawOutput);
+              }}
+              className="inline-flex h-7 items-center gap-1.5 rounded-medium border border-muted bg-default px-2.5 text-body-small text-default hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        }
+      >
+        <pre
+          data-selectable="true"
+          className="max-h-[50vh] overflow-auto whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default"
+        >
+          {rawOutput}
+        </pre>
+      </Dialog>
     </div>
   );
 }
