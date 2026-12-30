@@ -18,8 +18,9 @@
 
 | 变量 | 值 | 效果 |
 |---|---|---|
-| `BUILD_TARGET` | `desktop` | `base = './'`（相对路径） |
+| `BUILD_TARGET` | `desktop` | `base = './'`（相对路径，可用 `DESKTOP_BASE` 覆盖） |
 | `ELECTRON` | `true` / `1` | 同上，等价开关 |
+| `DESKTOP_BASE` | `./` 或 `/` | 仅桌面构建生效，覆盖桌面 `base`；默认 `./`。桌面壳用 http 静态服务器 + SPA fallback 时传 `/`（见集成约定） |
 | `DESKTOP_OUT_DIR` | 目录路径 | 仅桌面构建生效，覆盖 `build.outDir`（默认 `dist`，相对 `frontend/`） |
 | 未设置 | — | 与原行为一致：`base = '/'`，`outDir = 'dist'`，`assetsDir = 'assets'`，web/开发模式不受影响 |
 
@@ -30,12 +31,13 @@
 ## 构建脚本：`scripts/desktop-build.mjs`
 
 ```
-node scripts/desktop-build.mjs [--skip-build] [--out <dir>] [--rewrite-css] [--strict]
+node scripts/desktop-build.mjs [--skip-build] [--out <dir>] [--base "./"|"/"] [--rewrite-css] [--strict]
 ```
 
-1. 以 `BUILD_TARGET=desktop ELECTRON=true`（以及 `DESKTOP_OUT_DIR=<out>`）执行 `npm run build -w frontend`。
+1. 以 `BUILD_TARGET=desktop ELECTRON=true`（以及 `DESKTOP_OUT_DIR=<out>`、`DESKTOP_BASE=<base>`）执行 `npm run build -w frontend`。
 2. 校验 `dist/index.html`：
-   - `src` / `href` 不得以 `/` 开头（否则 `file://` 下指向盘符根）；`//`、`scheme:`、`#` 跳过；
+   - `base = './'`（默认）时 `src` / `href` 不得以 `/` 开头（否则 `file://` 下指向盘符根）；`//`、`scheme:`、`#` 跳过；
+   - `base = '/'` 时允许根绝对引用，但对应文件必须在 `dist` 中存在；
    - 每个本地相对引用必须在 `dist` 中实际存在。任一项失败 → 退出码 1（fatal）。
 3. 扫描 `dist/**/*.css` 中的 `url(/...)`：
    - 统计根绝对引用数量；目标文件不存在于 `dist` 时逐个告警（公共资源缺失）；
@@ -52,25 +54,29 @@ node scripts/desktop-build.mjs [--skip-build] [--out <dir>] [--rewrite-css] [--s
 |---|---|---|---|
 | 入口 HTML 引用、chunk、CSS | Vite `base: './'` 自动相对化 | 正常 | 无需额外处理 |
 | CSS `url(/assets/...)`、`url(/canvas-icons/...)` | 源文件忠实原版保留根绝对路径 | 解析到盘符根，失效 | `--rewrite-css` 改写 dist；或走 `app://` 协议 |
-| 运行时字符串（`publicAssets.ts`、`OfficeCanvasHost`、`HolographicMona`、`YearInReview*`、`OnboardingWaveCanvas` 的 `.glb` 等） | 代码里写死 `/...` | 解析到盘符根，失效 | Electron 注册自定义协议 `app://` 把 `/` 映射到 dist 根（推荐，`FRONTEND_URL=app://app/index.html`）；或在壳层注入 base 前缀 |
+| 运行时字符串（`publicAssets.ts`、`OfficeCanvasHost`、`HolographicMona`、`YearInReview*`、`OnboardingWaveCanvas` 的 `.glb` 等） | 代码里写死 `/...` | 解析到盘符根，失效 | R5-14 用主进程 http 静态服务器 + `--base=/` 即可（推荐）；或 Electron 注册自定义协议 `app://` 把 `/` 映射到 dist 根（`FRONTEND_URL=app://app/index.html`）；或在壳层注入 base 前缀 |
 | `BrowserRouter`（`frontend/src/main.tsx`） | 使用 History API | `file://` 下刷新/深链失败 | 桌面壳用自定义协议 + SPA fallback（所有路径回退 `index.html`）即可保留 BrowserRouter；若必须 `file://`，需在壳层使用 hash 路由或将 `window.location` 重写为 `#/...`，由 R5-14 的桌面壳决定，本轮不改路由源码 |
 | 原版 `first-paint-theme.js/.css` | public 静态文件，无外部依赖 | 正常（相对引用） | — |
 
-## 与桌面壳（`scripts/desktop.mjs`，R5-14 / w5-desktop-electron）的集成约定
+## 与桌面壳（`scripts/desktop.mjs` / `desktop/main.cjs`，R5-14）的集成约定
 
-- 环境变量 `FRONTEND_DIR`：桌面壳指向前端产物目录，默认 `frontend/dist`（即 `node scripts/desktop-build.mjs` 的默认输出）；若用 `--out` 指向 `desktop/dist` 等位置，须同步设置 `FRONTEND_DIR`。
-- 环境变量 `FRONTEND_URL`：
-  - 开发模式：`http://localhost:5173`（`npm run dev:frontend` 或 `scripts/dev.mjs`）；
-  - 生产模式推荐：`app://app/index.html`（桌面主进程 `protocol.handle('app', ...)` 将 `app://app/<path>` 映射到 `FRONTEND_DIR/<path>`，找不到文件且无扩展名时回退 `index.html`，根绝对 `/icons/...` 与 BrowserRouter 都能工作）；
-  - 纯 `file://` 模式：`pathToFileURL(path.join(FRONTEND_DIR, 'index.html')).href`，此时必须叠加 `--rewrite-css`，且运行时公共资源字符串与 History 路由仍会受限，仅建议作最小验证。
-- 构建前置：`node scripts/desktop-build.mjs`（或 `node scripts/desktop-build.mjs --out <dir>`）在打包 Electron 之前执行；校验失败（退出码非 0）时不应继续打包。
-- 端口约定：开发模式下前端 5173 经 Vite 代理 `/ws` 到后端 7801；生产模式下前端页面直接连接 `ws://127.0.0.1:<BACKEND_PORT>`，桌面壳负责启动后端进程。
+R5-14 的实际实现（`desktop/main.cjs`、分支 `feat/r5-14-desktop-electron`）在 `FRONTEND_URL` 未设置时，由主进程 `startStaticServer()` 在 `127.0.0.1:<随机端口>` 上托管 `frontend/dist`：静态文件直出，无扩展名路径回退 `index.html`（SPA fallback），`index.html` 响应 `no-cache`。前端不走 `file://`。据此约定：
+
+- 产物目录：`desktop/main.cjs` 读取 `COPILOT_DESKTOP_DIST_DIR`，默认 `frontend/dist`——与 `node scripts/desktop-build.mjs` 默认输出一致。`scripts/desktop.mjs` 在 `frontend/dist/index.html` 缺失时自动执行 `npm run build`（web 构建，base `/`），`--no-build` 可跳过。若用 `--out <dir>` 输出到其它目录，需要同步设置 `COPILOT_DESKTOP_DIST_DIR`。
+- `base` 选择：
+  - 推荐直接 `node scripts/desktop-build.mjs --base=/`（等价 `DESKTOP_BASE=/`）：静态服务器在 http 根路径提供 dist，深链刷新（`/chats/<id>` → 回退 `index.html`）时 `/assets/*` 仍可解析，根绝对公共资源 `/icons/...`、CSS `url(/...)` 与 BrowserRouter 全部正常；
+  - 默认 `./`（桌面构建开关未指定 `--base` 时）在静态服务器的根入口（`/`）下可用，但若在深链路径刷新，相对 `./assets/*` 会解析到 `/chats/assets/*` 而 404，仅适合作为 file:// / `app://` 加载的默认产物；
+  - 纯 `file://` 加载（`FRONTEND_URL=file://.../index.html`）：必须配合默认 `./` + `--rewrite-css`，运行时公共资源字符串与 History 路由仍受限，不推荐。
+- `FRONTEND_URL`：开发模式为 `http://localhost:5173`（`scripts/desktop.mjs --dev` 启动 `scripts/dev.mjs` 后传入）；生产模式可留空使用内置静态服务器，也可显式指定（如 `app://app/index.html` 自定义协议）。`COPILOT_DESKTOP_FRONTEND_URL` 为等价备用变量。
+- 端口约定：开发模式下前端 5173 经 Vite 代理 `/ws` 到后端 7801；生产模式下主进程 spawn 后端并等待端口就绪，静态服务器附加 `?ws_port=&ws_token=` 告知前端连接目标（`BACKEND_PORT`/`PORT` 默认 7801，`WS_TOKEN` 默认 `dev-token`）。
+- 构建前置：如需桌面产物校验，在打包前执行 `node scripts/desktop-build.mjs --base=/`（或默认 `./`）；校验失败（退出码非 0）时不应继续打包。`scripts/desktop.mjs` 默认的 `npm run build` 只做 web 构建，不运行本校验。
 
 ## 验证命令
 
 ```
 npm run build                               # web 构建保持默认（base '/'），通过
-node scripts/desktop-build.mjs              # 桌面构建 + 路径校验，退出 0，报告 2 条告警
+node scripts/desktop-build.mjs              # 桌面构建（base ./）+ 路径校验，退出 0，报告 2 条告警
+node scripts/desktop-build.mjs --base=/     # 桌面构建（base /，配合 R5-14 静态服务器深链刷新），退出 0
 node scripts/desktop-build.mjs --skip-build # 仅校验现有 dist
 node scripts/desktop-build.mjs --help       # 用法说明
 ```
