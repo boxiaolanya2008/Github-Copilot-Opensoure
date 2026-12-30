@@ -293,11 +293,19 @@ describe('session preference frontend and engine plumbing', () => {
     expect(page).toMatch(/session\?\.reasoningEffort/);
     expect(page).toMatch(/session\?\.contextWindow/);
     expect(page).toMatch(/reasoningEffort=\{reasoningEffort\}/);
-    expect(page).toMatch(/contextWindow=\{contextWindow \?\? undefined\}/);
+    expect(page).toMatch(/contextWindow=\{contextWindow\}/);
     expect(page).toMatch(/onSelectEffort=\{handleSelectEffort\}/);
     expect(page).toMatch(/onSelectContextWindow=\{handleSelectContextWindow\}/);
+    expect(page).toMatch(/\(effort: string \| null\)/);
+    expect(page).toMatch(/\(windowSize: number \| null\)/);
     expect(page).toMatch(/sessionActions\.setSessionPreferences\(sessionId, \{ reasoningEffort: effort \}\)/);
     expect(page).toMatch(/sessionActions\.setSessionPreferences\(sessionId, \{ contextWindow: windowSize \}\)/);
+  });
+
+  it('ChatDetailPage passes the active workspace to MessageComposer for mentions and Library', () => {
+    const page = readFile('frontend/src/pages/ChatDetailPage.tsx');
+    expect(page).toMatch(/state\.activeWorkspaceId/);
+    expect(page).toMatch(/workspaceId=\{session\?\.workspaceId \?\? activeWorkspaceId \?\? undefined\}/);
   });
 
   it('engine persists token usage totals onto the session record', () => {
