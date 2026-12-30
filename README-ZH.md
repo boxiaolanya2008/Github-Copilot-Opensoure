@@ -110,6 +110,27 @@ npm test           # vitest 套件
 - 附件与资源芯片、消息操作（复制/重试/分支等）、错误行、状态栏与 usage、文件预览、加载行、空态轮播。
 - 后端 `session_event` 流（delta / tool_call / tool_result / status / error）与上述部件对齐。
 
+## 第十八轮变更
+
+- **模型供应商自定义请求头**：Provider 记录新增 `headers`（`Custom headers` 区域：`Header name` / `Header value` /
+  `Add header` / `Remove header`），校验并持久化，模型目录刷新与对话请求（OpenAI 兼容 / Anthropic）合并自定义头。
+- **工作区右键菜单**：每项带 16px 图标，新增 `Delete workspace`（与 `Remove repository` 区分），由 `delete_workspace`
+  命令与 `workspaceStore.deleteWorkspace` 持久化，失败回滚。
+- **会话右键菜单图标**：每项（含 `Copy ▸` / `Open in… ▸` 子菜单）左侧 16px `aria-hidden` 图标，`Delete` 使用
+  danger 色，子菜单箭头保留在右侧。
+- **上下文弹层间距**：`Context` 行与明细（`System tools` / `MCP tools` / `Messages` / `Free space` / `Buffer`）不再截断，
+  弹层宽度与内边距对齐原版，保留 `Tokens` 区块。
+- **Pulse 旁 token 箭头**：仓库头部 `Pulse` 标签旁显示 `↑ 上传 token` 与 `↓ 下载 token`，由只读命令
+  `repo_token_usage` 聚合该仓库/工作区下所有会话的 token。
+- **用户消息细节**：用户消息气泡下方时间与复制图标右对齐于气泡，时间在前复制在后，间距 4–6px，12px muted，
+  hover/focus 显示。
+- **编辑消息并回退代码**：用户消息操作行增加 `Edit`，气泡内编辑并弹出 `Edit message` 弹窗（`Cancel` /
+  `Edit without reverting` / `Revert code changes & edit`）；`session_edit_message` 截断后续对话并重跑，选择回退
+  时按工具执行前文件快照恢复被 Write/Edit/Delete 改动的文件。
+- **删除状态栏 Retry**：移除会话底部状态栏的 `Retry` 按钮，错误消息行内的 Retry 保留。
+
+详见 `docs/research/101-round18.md` 与 `docs/INDEX.md`。
+
 ## 第十轮变更
 
 - **状态栏菜单（Model / Effort / Context）**：模型按钮一级菜单为 `Model` / `Effort` / `Context` 三行，各自向右展开子菜单；

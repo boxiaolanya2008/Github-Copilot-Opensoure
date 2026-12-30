@@ -110,6 +110,139 @@ export const MODEL_PROVIDER_EVENTS = {
   activeModelChanged: 'active_model_changed',
 } as const;
 
+export type ProviderHeaders = Record<string, string>;
+
+export interface CustomHeaderEntry {
+  name: string;
+  value: string;
+}
+
+// Transport/framing headers would let a stored provider rewrite the request destination or body framing.
+export const BLOCKED_CUSTOM_HEADER_NAMES: readonly string[] = [
+  'host',
+  'content-length',
+  'connection',
+  'transfer-encoding',
+  'upgrade',
+  'keep-alive',
+  'te',
+  'trailer',
+  'proxy-authorization',
+  'proxy-connection',
+  'expect',
+];
+
+// Headers the client sets itself per request; custom values are never allowed to replace them.
+export const RESERVED_CUSTOM_HEADER_NAMES: readonly string[] = [
+  'content-type',
+  'authorization',
+  'x-api-key',
+  'anthropic-version',
+  'accept',
+];
+
+const HEADER_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const HEADER_VALUE_INVALID_PATTERN = /[\r\n\0]/;
+
+function validateCustomHeader(nameRaw: string, valueRaw: string): CustomHeaderEntry {
+  const name = nameRaw.trim();
+  const value = valueRaw.trim();
+  if (!name) throw new Error('Header name cannot be empty.');
+  if (!HEADER_NAME_PATTERN.test(name)) throw new Error(`Invalid header name: ${name}`);
+  const lower = name.toLowerCase();
+  if (BLOCKED_CUSTOM_HEADER_NAMES.includes(lower)) throw new Error(`Header is not allowed: ${name}`);
+  if (RESERVED_CUSTOM_HEADER_NAMES.includes(lower)) throw new Error(`Header is managed automatically: ${name}`);
+  if (!value) throw new Error(`Header value cannot be empty: ${name}`);
+  if (HEADER_VALUE_INVALID_PATTERN.test(value)) throw new Error(`Header value contains invalid characters: ${name}`);
+  return { name, value };
+}
+
+function customHeaderEntries(value: unknown): Array<{ name: unknown; value: unknown }> {
+  if (value === undefined || value === null || value === '') return [];
+  let source: unknown = value;
+  if (typeof value === 'string') {
+    try {
+      source = JSON.parse(value);
+    } catch {
+      throw new Error('Headers must be valid JSON.');
+    }
+  }
+  if (Array.isArray(source)) {
+    return source.map((entry) => {
+      if (typeof entry !== 'object' || entry === null) return { name: undefined, value: undefined };
+      const record = entry as Record<string, unknown>;
+      return { name: record.name, value: record.value };
+    });
+  }
+  if (typeof source === 'object' && source !== null) {
+    return Object.entries(source as Record<string, unknown>).map(([name, item]) => ({ name, value: item }));
+  }
+  throw new Error('Headers must be an object or a list of name/value pairs.');
+}
+
+// Strict parser used on write paths; throws a user-facing message describing the first invalid entry.
+export function parseCustomHeadersInput(value: unknown): ProviderHeaders {
+  const headers: ProviderHeaders = {};
+  const seen = new Map<string, string>();
+  for (const entry of customHeaderEntries(value)) {
+    if (typeof entry.name !== 'string') throw new Error('Header name must be a string.');
+    if (typeof entry.value !== 'string') throw new Error('Every header value must be a string.');
+    const validated = validateCustomHeader(entry.name, entry.value);
+    const lower = validated.name.toLowerCase();
+    const previous = seen.get(lower);
+    if (previous !== undefined) delete headers[previous];
+    seen.set(lower, validated.name);
+    headers[validated.name] = validated.value;
+  }
+  return headers;
+}
+
+// Lenient read-path normalizer for records already stored: invalid, reserved or blocked entries are dropped.
+export function normalizeProviderHeaders(value: unknown): ProviderHeaders {
+  let entries: Array<{ name: unknown; value: unknown }>;
+  try {
+    entries = customHeaderEntries(value);
+  } catch {
+    return {};
+  }
+  const headers: ProviderHeaders = {};
+  const seen = new Map<string, string>();
+  for (const entry of entries) {
+    if (typeof entry.name !== 'string' || typeof entry.value !== 'string') continue;
+    let validated: CustomHeaderEntry;
+    try {
+      validated = validateCustomHeader(entry.name, entry.value);
+    } catch {
+      continue;
+    }
+    const lower = validated.name.toLowerCase();
+    const previous = seen.get(lower);
+    if (previous !== undefined) delete headers[previous];
+    seen.set(lower, validated.name);
+    headers[validated.name] = validated.value;
+  }
+  return headers;
+}
+
+// Built-in required headers win on a case-insensitive collision; custom headers only add new names.
+export function mergeRequestHeaders(builtIn: Record<string, string>, custom?: ProviderHeaders | null): Record<string, string> {
+  const merged: Record<string, string> = { ...builtIn };
+  if (!custom) return merged;
+  const taken = new Set(Object.keys(builtIn).map((name) => name.toLowerCase()));
+  for (const [name, value] of Object.entries(custom)) {
+    if (typeof value !== 'string') continue;
+    const lower = name.toLowerCase();
+    if (taken.has(lower) || BLOCKED_CUSTOM_HEADER_NAMES.includes(lower)) continue;
+    merged[name] = value;
+  }
+  return merged;
+}
+
+export function customHeaderEntriesOf(headers?: ProviderHeaders | null): CustomHeaderEntry[] {
+  if (!headers) return [];
+  return Object.entries(headers).map(([name, value]) => ({ name, value }));
+}
+
 export interface ModelProviderRecord {
   id: string;
   name: string;
@@ -119,6 +252,7 @@ export interface ModelProviderRecord {
   models: string[];
   enabled: boolean;
   contextWindow?: number;
+  headers?: ProviderHeaders;
   createdAt: string;
   updatedAt: string;
 }
@@ -131,6 +265,7 @@ export interface ModelProviderSummary {
   models: string[];
   enabled: boolean;
   contextWindow?: number;
+  headers?: ProviderHeaders;
   hasApiKey: boolean;
   apiKeyMasked: string;
   createdAt: string;
@@ -146,6 +281,7 @@ export interface UpsertModelProviderInput {
   models?: string[];
   enabled?: boolean;
   contextWindow?: number;
+  headers?: ProviderHeaders | CustomHeaderEntry[] | string;
 }
 
 export interface ModelProviderListResult {

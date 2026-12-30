@@ -1,9 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { buildSystemPrompt, promptModeForSessionType } from '../../../shared/src/domain/prompts';
 import { collectModelAttachments } from '../../../shared/src/domain/llm';
-import { NO_MODEL_PROVIDER_MESSAGE, isRecord } from '../../../shared/src/domain/sessions';
+import {
+  NO_MODEL_PROVIDER_MESSAGE,
+  classifyFileToolOperation,
+  isRecord,
+  type SessionFileSnapshot,
+} from '../../../shared/src/domain/sessions';
 import { getRecord, listRecords, upsertRecord } from '../db';
 import {
   defaultModelId,
@@ -70,6 +76,7 @@ export interface StartRunOptions {
   attachments?: unknown[];
   workspaceId?: string;
   workspacePath?: string;
+  userMessageId?: string;
   [key: string]: unknown;
 }
 
@@ -143,6 +150,7 @@ export interface StoredMessage {
   status?: 'streaming' | 'complete' | 'interrupted' | 'cancelled' | 'error' | 'running' | 'failed';
   modelId?: string;
   attachments?: unknown[];
+  fileSnapshots?: SessionFileSnapshot[];
   createdAt: string;
 }
 
@@ -172,6 +180,31 @@ const WORKSPACE_COLLECTION = 'workspaces';
 const MAX_TOOL_ROUNDS = 12;
 const ASSISTANT_SEGMENT_SEPARATOR = '\n\n';
 const HISTORY_MESSAGE_LIMIT = 40;
+export const MAX_FILE_SNAPSHOT_BYTES = 512 * 1024;
+
+function captureFileSnapshot(
+  workspacePath: string | undefined,
+  toolName: string,
+  args: Record<string, unknown>,
+  capturedAt: string,
+): SessionFileSnapshot | null {
+  const operation = classifyFileToolOperation(toolName, args);
+  if (!operation) return null;
+  const root = workspacePath ? resolve(workspacePath) : resolve('.');
+  const target = isAbsolute(operation.path) ? resolve(operation.path) : resolve(root, operation.path);
+  const relPath = relative(root, target).split('\\').join('/');
+  const base = { path: relPath || operation.path, root, capturedAt };
+  if (!existsSync(target)) return { ...base, existed: false };
+  try {
+    const stats = statSync(target);
+    if (!stats.isFile()) return { ...base, existed: false };
+    if (stats.size > MAX_FILE_SNAPSHOT_BYTES) return { ...base, existed: true, size: stats.size, truncated: true };
+    const content = readFileSync(target, 'utf8');
+    return { ...base, existed: true, size: stats.size, content };
+  } catch {
+    return null;
+  }
+}
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
@@ -773,6 +806,8 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
           const args = call.arguments && typeof call.arguments === 'object' ? call.arguments : {};
           const startedAt = nowIso();
           const startedAtMs = Date.parse(startedAt);
+          const snapshot = captureFileSnapshot(workspace.workspacePath, toolName, args, startedAt);
+          const fileSnapshots: SessionFileSnapshot[] = snapshot ? [snapshot] : [];
           const toolMessage: StoredMessage = {
             id: `msg_${randomUUID()}`,
             sessionId: run.sessionId,
@@ -782,6 +817,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
             toolName,
             toolCallId,
             arguments: args,
+            ...(fileSnapshots.length > 0 ? { fileSnapshots } : {}),
             status: 'running',
             createdAt: startedAt,
           };
@@ -910,7 +946,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
 
     const runId = `run_${randomUUID()}`;
     const turnId = `turn_${randomUUID()}`;
-    const userMessageId = `msg_${randomUUID()}`;
+    const userMessageId = isNonEmptyString(options.userMessageId) ? options.userMessageId : `msg_${randomUUID()}`;
     const assistantMessageId = `msg_${randomUUID()}`;
     const createdAt = nowIso();
     const attachments = Array.isArray(options.attachments) && options.attachments.length > 0 ? options.attachments : undefined;

@@ -4,6 +4,7 @@ import {
   imageBase64Data,
   imageMimeType,
   isLlmProviderKind,
+  mergeRequestHeaders,
   modelSupportsReasoningEffort,
   normalizeBaseUrl,
   normalizeContextWindow,
@@ -16,6 +17,7 @@ import {
   type LlmToolDefinition,
   type LlmUsage,
   type ModelProviderRecord,
+  type ProviderHeaders,
   type ProviderTestResult,
 } from '../../../shared/src/domain/llm';
 
@@ -126,7 +128,12 @@ function combineAbortWithTimeout(signal: AbortSignal | undefined, timeoutMs: num
   };
 }
 
-function buildHeaders(kind: LlmProviderKind, apiKey: string, streaming: boolean): Record<string, string> {
+function buildHeaders(
+  kind: LlmProviderKind,
+  apiKey: string,
+  streaming: boolean,
+  custom?: ProviderHeaders | null,
+): Record<string, string> {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
     accept: streaming ? 'text/event-stream' : 'application/json',
@@ -137,10 +144,14 @@ function buildHeaders(kind: LlmProviderKind, apiKey: string, streaming: boolean)
   } else if (apiKey) {
     headers.authorization = `Bearer ${apiKey}`;
   }
-  return headers;
+  return mergeRequestHeaders(headers, custom);
 }
 
-function buildModelListHeaders(kind: LlmProviderKind, apiKey: string): Record<string, string> {
+function buildModelListHeaders(
+  kind: LlmProviderKind,
+  apiKey: string,
+  custom?: ProviderHeaders | null,
+): Record<string, string> {
   const headers: Record<string, string> = { accept: 'application/json' };
   if (kind === 'anthropic') {
     headers['anthropic-version'] = ANTHROPIC_VERSION;
@@ -148,7 +159,7 @@ function buildModelListHeaders(kind: LlmProviderKind, apiKey: string): Record<st
   } else if (apiKey) {
     headers.authorization = `Bearer ${apiKey}`;
   }
-  return headers;
+  return mergeRequestHeaders(headers, custom);
 }
 
 function extractModelIds(json: unknown): string[] {
@@ -177,7 +188,7 @@ function extractModelIds(json: unknown): string[] {
 }
 
 export async function fetchProviderModels(
-  provider: Pick<ModelProviderRecord, 'kind' | 'baseUrl' | 'apiKey'>,
+  provider: Pick<ModelProviderRecord, 'kind' | 'baseUrl' | 'apiKey'> & { headers?: ProviderHeaders },
   options: { signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<string[]> {
   if (!isLlmProviderKind(provider.kind)) {
@@ -190,7 +201,7 @@ export async function fetchProviderModels(
     const label = `${providerLabel(provider)} model list failed`;
     const response = await requestWithErrors(
       url,
-      { method: 'GET', headers: buildModelListHeaders(provider.kind, provider.apiKey), signal: timeout.signal },
+      { method: 'GET', headers: buildModelListHeaders(provider.kind, provider.apiKey, provider.headers), signal: timeout.signal },
       label,
     );
     const json: unknown = await response.json().catch(() => null);
@@ -201,7 +212,7 @@ export async function fetchProviderModels(
 }
 
 export async function testProviderConnection(
-  provider: Pick<ModelProviderRecord, 'kind' | 'baseUrl' | 'apiKey'>,
+  provider: Pick<ModelProviderRecord, 'kind' | 'baseUrl' | 'apiKey'> & { headers?: ProviderHeaders },
 ): Promise<Omit<ProviderTestResult, 'provider_id'>> {
   const startedAt = Date.now();
   try {
@@ -495,7 +506,7 @@ async function streamOpenAiChat(options: StreamChatOptions): Promise<LlmStreamRe
 
   const response = await requestWithErrors(
     joinUrl(base, '/chat/completions'),
-    { method: 'POST', headers: buildHeaders('openai', provider.apiKey, true), body: JSON.stringify(body), signal },
+    { method: 'POST', headers: buildHeaders('openai', provider.apiKey, true, provider.headers), body: JSON.stringify(body), signal },
     label,
   );
 
@@ -669,7 +680,7 @@ async function streamAnthropicChat(options: StreamChatOptions): Promise<LlmStrea
 
   const response = await requestWithErrors(
     anthropicUrl(base, '/messages'),
-    { method: 'POST', headers: buildHeaders('anthropic', provider.apiKey, true), body: JSON.stringify(body), signal },
+    { method: 'POST', headers: buildHeaders('anthropic', provider.apiKey, true, provider.headers), body: JSON.stringify(body), signal },
     label,
   );
 
@@ -818,7 +829,7 @@ function handleAnthropicJsonCompletion(json: unknown, options: StreamChatOptions
 }
 
 export interface StreamChatOptions {
-  provider: Pick<ModelProviderRecord, 'id' | 'name' | 'kind' | 'baseUrl' | 'apiKey'>;
+  provider: Pick<ModelProviderRecord, 'id' | 'name' | 'kind' | 'baseUrl' | 'apiKey'> & { headers?: ProviderHeaders };
   model: string;
   messages: LlmChatMessage[];
   tools?: LlmToolDefinition[];

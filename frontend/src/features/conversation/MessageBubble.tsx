@@ -11,7 +11,7 @@ const MARKDOWN_ROOT_CLASS =
 const USER_ACTIONS_CLASS =
   'mt-1 flex items-center transition-opacity duration-150 pointer-events-none opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100 justify-end';
 
-const USER_ACTION_GUTTER_CLASS = 'absolute top-0 bottom-0 flex items-center whitespace-nowrap right-full mr-2';
+const USER_ACTION_INNER_CLASS = 'inline-flex items-center gap-1.5 whitespace-nowrap';
 
 const USER_BUBBLE_BASE_CLASS = 'w-fit max-w-full text-body-medium font-normal rounded-large px-3 py-2.5';
 
@@ -159,16 +159,14 @@ export function MessageBubble({
             <MarkdownLite text={content} className={MARKDOWN_ROOT_CLASS} />
           </div>
           <div data-testid="user-message-actions" className={USER_ACTIONS_CLASS}>
-            <span className="relative inline-flex items-center gap-1">
+            <span className={USER_ACTION_INNER_CLASS}>
               {pending ? (
-                <span className={`${USER_ACTION_GUTTER_CLASS} text-body-small text-muted`}>Pending</span>
+                <span className="text-body-small text-muted">Pending</span>
               ) : createdAt ? (
-                <span className={USER_ACTION_GUTTER_CLASS}>
-                  <MessageTimestamp
-                    createdAt={createdAt}
-                    className="rounded-tiny! text-body-small text-muted focus-visible:!outline-offset-2"
-                  />
-                </span>
+                <MessageTimestamp
+                  createdAt={createdAt}
+                  className="rounded-tiny! text-body-small text-muted focus-visible:!outline-offset-2"
+                />
               ) : null}
               <CopyButton label="Copy user message" description="Copy" copied={copied} onCopy={copy} />
             </span>

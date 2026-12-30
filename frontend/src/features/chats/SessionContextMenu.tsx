@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { SessionRecord } from '@shared/domain/sessions';
 import { cx } from '@/lib/utils';
@@ -10,6 +10,29 @@ import type { ChatMessage } from './chatEvents';
 import { ChevronRightIcon } from '@/features/conversation/icons';
 import { createGist } from '@/features/gists/gistsApi';
 import { gistWebUrl } from '@/features/gists/gistsModel';
+import {
+  AppWindowIcon,
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  ArrowRightIcon,
+  BellDotIcon,
+  BellIcon,
+  CopyIcon,
+  FolderIcon,
+  FolderOpenIcon,
+  GlobeIcon,
+  HashIcon,
+  LinkIcon,
+  OpenInIcon,
+  PencilIcon,
+  PinIcon,
+  PlusIcon,
+  PullRequestIcon,
+  TrashIcon,
+  TypeIcon,
+  UploadIcon,
+  type ChatMenuIconProps,
+} from './icons';
 
 interface DesktopPathBridge {
   revealItem?: (path: string) => Promise<boolean | void> | boolean | void;
@@ -44,6 +67,16 @@ const SUBMENU_TRIGGER_CLASS = cx(MENU_ITEM_CLASS, 'justify-between');
 const SUBMENU_PANEL_CLASS =
   'absolute top-0 z-context-menu w-fit min-w-[180px] max-w-[280px] rounded-large surface-floating bg-clip-padding px-1 py-1 shadow-[var(--shadow-floating-border-medium)] outline-none';
 const SUBMENU_WIDTH_ESTIMATE = 200;
+
+const MENU_ITEM_ICON_CLASS = 'flex size-4 shrink-0 items-center justify-center text-current';
+
+function MenuIcon({ icon: Icon }: { icon: ComponentType<ChatMenuIconProps> }) {
+  return (
+    <span aria-hidden="true" data-session-menu-icon="" className={MENU_ITEM_ICON_CLASS}>
+      <Icon size={16} />
+    </span>
+  );
+}
 
 function MenuSeparator() {
   return <div role="separator" className="mx-2 my-1 h-px bg-(--border-color-subtle)" />;
@@ -275,7 +308,7 @@ export function SessionContextMenu({
     if (submenu && submenu.key !== key) setSubmenu(null);
   };
 
-  const copyItem = (key: string, label: string, text: string) => (
+  const copyItem = (key: string, label: string, text: string, icon: ComponentType<ChatMenuIconProps>) => (
     <button
       key={key}
       type="button"
@@ -283,16 +316,17 @@ export function SessionContextMenu({
       className={MENU_ITEM_CLASS}
       onClick={() => run(() => void writeClipboardText(text).catch(() => {}))}
     >
-      {label}
+      <MenuIcon icon={icon} />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
     </button>
   );
 
   const copyItems: JSX.Element[] = [];
-  copyItems.push(copyItem('copy-id', 'Copy session ID', session.id));
-  if (title) copyItems.push(copyItem('copy-title', 'Copy title', title));
-  if (appUrl) copyItems.push(copyItem('copy-link', 'Copy link', appUrl));
-  if (pullRequestUrl) copyItems.push(copyItem('copy-pr', 'Copy pull request URL', pullRequestUrl));
-  if (workspacePath) copyItems.push(copyItem('copy-path', 'Copy working directory', workspacePath));
+  copyItems.push(copyItem('copy-id', 'Copy session ID', session.id, HashIcon));
+  if (title) copyItems.push(copyItem('copy-title', 'Copy title', title, TypeIcon));
+  if (appUrl) copyItems.push(copyItem('copy-link', 'Copy link', appUrl, LinkIcon));
+  if (pullRequestUrl) copyItems.push(copyItem('copy-pr', 'Copy pull request URL', pullRequestUrl, PullRequestIcon));
+  if (workspacePath) copyItems.push(copyItem('copy-path', 'Copy working directory', workspacePath, FolderIcon));
 
   const openInItems: JSX.Element[] = [];
   if (appUrl) {
@@ -304,7 +338,8 @@ export function SessionContextMenu({
         className={MENU_ITEM_CLASS}
         onClick={() => run(() => void openExternalUrl(appUrl).catch(() => {}))}
       >
-        Open in browser
+        <MenuIcon icon={GlobeIcon} />
+        <span className="min-w-0 flex-1 truncate">Open in browser</span>
       </button>,
     );
   }
@@ -320,7 +355,8 @@ export function SessionContextMenu({
         })
       }
     >
-      Open in new window
+      <MenuIcon icon={AppWindowIcon} />
+      <span className="min-w-0 flex-1 truncate">Open in new window</span>
     </button>,
   );
   if (workspacePath) {
@@ -332,7 +368,8 @@ export function SessionContextMenu({
         className={MENU_ITEM_CLASS}
         onClick={() => run(() => void openPathInFileManagerApp(workspacePath))}
       >
-        Open folder in default app
+        <MenuIcon icon={FolderOpenIcon} />
+        <span className="min-w-0 flex-1 truncate">Open folder in default app</span>
       </button>,
     );
   }
@@ -376,7 +413,7 @@ export function SessionContextMenu({
     }
   };
 
-  const renderSubmenu = (key: SubmenuKey, label: string, items: JSX.Element[]) => {
+  const renderSubmenu = (key: SubmenuKey, label: string, items: JSX.Element[], icon: ComponentType<ChatMenuIconProps>) => {
     if (items.length === 0) return null;
     const open = submenu?.key === key;
     const side = submenu?.side ?? 'right';
@@ -395,6 +432,7 @@ export function SessionContextMenu({
             focusSubmenuFirst(key);
           }}
         >
+          <MenuIcon icon={icon} />
           <span className="min-w-0 flex-1 truncate">{label}</span>
           <SubmenuChevron side={side} />
         </button>
@@ -425,7 +463,8 @@ export function SessionContextMenu({
         onClose();
       }}
     >
-      Open in new window
+      <MenuIcon icon={AppWindowIcon} />
+      <span className="min-w-0 flex-1 truncate">Open in new window</span>
     </button>,
   );
 
@@ -440,7 +479,8 @@ export function SessionContextMenu({
         onClose();
       }}
     >
-      Rename
+      <MenuIcon icon={PencilIcon} />
+      <span className="min-w-0 flex-1 truncate">Rename</span>
     </button>,
   );
 
@@ -456,7 +496,8 @@ export function SessionContextMenu({
         onClose();
       }}
     >
-      {pinned ? 'Unpin' : 'Pin'}
+      <MenuIcon icon={PinIcon} />
+      <span className="min-w-0 flex-1 truncate">{pinned ? 'Unpin' : 'Pin'}</span>
     </button>,
   );
 
@@ -472,7 +513,8 @@ export function SessionContextMenu({
         onClose();
       }}
     >
-      {hasUnread ? 'Mark as read' : 'Mark as unread'}
+      <MenuIcon icon={hasUnread ? BellIcon : BellDotIcon} />
+      <span className="min-w-0 flex-1 truncate">{hasUnread ? 'Mark as read' : 'Mark as unread'}</span>
     </button>,
   );
 
@@ -489,7 +531,8 @@ export function SessionContextMenu({
         run(() => void revealInFileManager(workspacePath).catch(() => {}));
       }}
     >
-      Show in {fileManagerLabel}
+      <MenuIcon icon={FolderOpenIcon} />
+      <span className="min-w-0 flex-1 truncate">Show in {fileManagerLabel}</span>
     </button>,
   );
 
@@ -501,13 +544,14 @@ export function SessionContextMenu({
       className={MENU_ITEM_CLASS}
       onClick={() => run(() => void shareAsGist().catch(() => {}))}
     >
-      Share as secret gist
+      <MenuIcon icon={UploadIcon} />
+      <span className="min-w-0 flex-1 truncate">Share as secret gist</span>
     </button>,
   );
 
-  const copySubmenu = renderSubmenu('copy', 'Copy', copyItems);
+  const copySubmenu = renderSubmenu('copy', 'Copy', copyItems, CopyIcon);
   if (copySubmenu) items.push(copySubmenu);
-  const openInSubmenu = renderSubmenu('open-in', 'Open in…', openInItems);
+  const openInSubmenu = renderSubmenu('open-in', 'Open in…', openInItems, OpenInIcon);
   if (openInSubmenu) items.push(openInSubmenu);
 
   items.push(
@@ -518,7 +562,8 @@ export function SessionContextMenu({
       className={MENU_ITEM_CLASS}
       onClick={() => run(() => void createNestedSession().catch(() => {}))}
     >
-      Create nested session
+      <MenuIcon icon={PlusIcon} />
+      <span className="min-w-0 flex-1 truncate">Create nested session</span>
     </button>,
   );
 
@@ -534,7 +579,8 @@ export function SessionContextMenu({
           onClose();
         }}
       >
-        Open
+        <MenuIcon icon={ArrowRightIcon} />
+        <span className="min-w-0 flex-1 truncate">Open</span>
       </button>,
     );
   }
@@ -554,7 +600,8 @@ export function SessionContextMenu({
         onClose();
       }}
     >
-      {archived ? 'Restore' : 'Archive'}
+      <MenuIcon icon={archived ? ArchiveRestoreIcon : ArchiveIcon} />
+      <span className="min-w-0 flex-1 truncate">{archived ? 'Restore' : 'Archive'}</span>
     </button>,
   );
 
@@ -570,7 +617,8 @@ export function SessionContextMenu({
           onClose();
         }}
       >
-        Archive all chats
+        <MenuIcon icon={ArchiveIcon} />
+        <span className="min-w-0 flex-1 truncate">Archive all chats</span>
       </button>,
     );
   }
@@ -587,7 +635,8 @@ export function SessionContextMenu({
         onClose();
       }}
     >
-      Delete
+      <MenuIcon icon={TrashIcon} />
+      <span className="min-w-0 flex-1 truncate">Delete</span>
     </button>,
   );
 

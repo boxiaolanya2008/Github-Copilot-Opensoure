@@ -20,3 +20,5 @@ export { OpenFolderDialog, OpenGithubRepoDialog } from './WorkspaceOpenDialogs';
 export type { WorkspaceDialogProps } from './WorkspaceOpenDialogs';
 export { WorkspaceIcon } from './WorkspaceIcon';
 export type { WorkspaceIconProps, WorkspaceIconName } from './WorkspaceIcon';
+export { WorkspaceContextMenu } from './WorkspaceContextMenu';
+export type { WorkspaceContextMenuProps, WorkspaceContextMenuTarget } from './WorkspaceContextMenu';
