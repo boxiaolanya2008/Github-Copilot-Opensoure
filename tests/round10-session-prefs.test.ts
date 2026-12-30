@@ -302,6 +302,12 @@ describe('session preference frontend and engine plumbing', () => {
     expect(page).toMatch(/sessionActions\.setSessionPreferences\(sessionId, \{ contextWindow: windowSize \}\)/);
   });
 
+  it('ChatDetailPage passes the active workspace to MessageComposer for mentions and Library', () => {
+    const page = readFile('frontend/src/pages/ChatDetailPage.tsx');
+    expect(page).toMatch(/state\.activeWorkspaceId/);
+    expect(page).toMatch(/workspaceId=\{session\?\.workspaceId \?\? activeWorkspaceId \?\? undefined\}/);
+  });
+
   it('engine persists token usage totals onto the session record', () => {
     const engine = readFile('backend/src/engine/index.ts');
     expect(engine).toMatch(/accumulateSessionTokenUsage\(db, run\.sessionId, usage\)/);
