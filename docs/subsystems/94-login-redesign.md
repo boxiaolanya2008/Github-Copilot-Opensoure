@@ -49,7 +49,7 @@ export function AuthWaveBackdrop(props: { className?: string }): JSX.Element;
 
 - 根：`data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、`pointer-events-none select-none absolute inset-0 z-0 overflow-hidden`，在卡片（`relative z-10`）之后。
 - 绘制层（R9-A-02 定稿）≥4：2 层径向柔光（cyan/violet）+ 3 条 SVG 波浪（远/中/近，cyan→violet、pink→green 等），浅色 opacity 0.18/0.16/0.12、深色 0.22/0.20/0.16，单像素叠加浅色 ≤0.30、深色 ≤0.36；所有颜色为 `var(--true-color-cyan|violet|pink|green)` 或 `var(--background-color-default)`。
-- 动效（最终口径，rAF 已撤回）：局部 `<style>` 定义 `@keyframes auth-wave-drift`/`auth-wave-float`（L1 22s、L2 16s `alternate-reverse`、L3 11s），元素带 `auth-wave-animated`；同 `<style>` 内 `@media (prefers-reduced-motion: reduce) { .auth-wave-animated { animation: none !important; } }`；根元素 `data-animated`；不改 `styles/original/**`、不新增全局 CSS 文件，不用 `fixed -z-10`。
+- 动效（最终定稿）：局部 `<style>` 定义 `@keyframes auth-wave-drift`/`auth-wave-float`（L1 22s、L2 16s `alternate-reverse`、L3 11s），以 `[data-auth-wave-layer="far|mid|near"]` 选择器（或 `.auth-wave-animated`）绑定；同 `<style>` 内 `@media (prefers-reduced-motion: reduce)` 关闭动画（`animation: none !important`）；根元素 `data-animated` 可选；不改 `styles/original/**`、不新增全局 CSS 文件，不用 `fixed -z-10`，不要求 rAF。死类（`blur-3xl`、`md:p-8`、未生成的 `animate-[...]`）禁用。
 - 禁止：新增 `--auth-*` 变量、颜色字面量、`<img>`/GLB 资产、拦截指针事件。
 
 ### 2.3 `OctocatMark`（`authBrandIcons.tsx`）
@@ -107,7 +107,7 @@ export function OctocatMark(props: { size?: number; className?: string }): JSX.E
 | 品牌/设备码契约 | `npx vitest run tests/r9a-auth-brand.test.ts`（R9-A-04） |
 | 登录流程契约 | `npx vitest run tests/r9a-auth-flow.test.ts tests/auth-pages.test.ts tests/login-gate-flow.test.ts`（R9-A-05） |
 | 文案登记 | `npx vitest run tests/r9a-i18n.test.ts`（R9-A-10） |
-| 视觉指标（R9-A-12） | 浅/深色 `/sign-in` 与设备码页截图；卡片宽 440px（视口 ≥440px 时中心 x 与视口中心差 ≤2px）；背景 ≥4 层（2 柔光 + 3 波浪）；设备码字号 20px、`letter-spacing: 0.12em`（`text-[20px] tracking-[0.12em]`）；375px 宽无横向滚动；`prefers-reduced-motion` 下波浪 `animation-name: none`（`auth-wave-animated` 规则命中） |
+| 视觉指标（R9-A-12） | 浅/深色 `/sign-in` 与设备码页截图；卡片宽 440px（视口 ≥440px 时中心 x 与视口中心差 ≤2px）；背景 ≥4 层（2 柔光 + 3 波浪）；设备码字号 20px、`letter-spacing: 0.12em`（`text-[20px] tracking-[0.12em]`）；375px 宽无横向滚动；`prefers-reduced-motion` 下波浪 `animation-name: none`（`[data-auth-wave-layer]`/`auth-wave-animated` 规则命中） |
 | 失败场景（须如实记录） | 浏览器 OAuth redirect_uri 由 GitHub OAuth App 侧配置决定，仓库内仅做错误映射与引导改用设备码，不在报告里声称已修复 |
 
 ## 5. 风险与开放项（交给 R9-A-02 / R9-A-03 定稿）
