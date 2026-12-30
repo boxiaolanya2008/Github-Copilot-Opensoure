@@ -250,13 +250,16 @@ describe('R9-B integration: requirement 6 (composer chips, send button, placehol
     expect(composer).toMatch(/ArrowUpIcon/);
   });
 
-  it('offers an @ button and a microphone control (R9-B-06)', () => {
+  it('has no preset @ button, keeps manual @ Library trigger and a microphone control (R9-B-06 / R13-03)', () => {
     const { 'frontend/src/features/composer/MessageComposer.tsx': composer, 'frontend/src/features/composer/composerStrings.ts': strings } =
       sources();
     const icons = fs.existsSync(path.join(ROOT, 'frontend/src/features/composer/composerIcons.tsx'))
       ? read('frontend/src/features/composer/composerIcons.tsx')
       : '';
-    expect(composer).toMatch(/(?:<button[\s\S]{0,500}@)|(?:@[\s\S]{0,120}<\/button>)/);
+    expect(composer).not.toMatch(/composer-mention-button/);
+    expect(composer).not.toMatch(/(?:<button[\s\S]{0,500}@)|(?:@[\s\S]{0,120}<\/button>)/);
+    expect(composer).toMatch(/findComposerTrigger\(element\.value, caret\)/);
+    expect(composer).toMatch(/trigger\.trigger === '@'/);
     expect(`${composer}\n${strings}\n${icons}`).toMatch(/Mic(rophone)?Icon|Microphone|aria-label="[^"]*(?:Microphone|Voice|Dictate)[^"]*"/i);
   });
 });
