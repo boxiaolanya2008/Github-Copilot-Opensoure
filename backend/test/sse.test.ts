@@ -157,6 +157,8 @@ describe('SSE event stream', () => {
       expect(client.status).toBe(200);
       expect(String(client.headers['content-type'])).toContain('text/event-stream');
       expect(String(client.headers['cache-control'])).toContain('no-cache');
+      expect(client.headers['access-control-allow-origin']).toBe('*');
+      expect(String(client.headers['access-control-allow-headers'])).toContain('Last-Event-ID');
       expect(client.raw).toContain('retry: 3000');
       expect(server.sseConnectionCount()).toBeGreaterThanOrEqual(1);
     }
@@ -188,6 +190,7 @@ describe('SSE event stream', () => {
     const missing = open(server, '/events');
     await missing.waitFor((c) => c.status !== 0 && c.ended);
     expect(missing.status).toBe(401);
+    expect(missing.headers['access-control-allow-origin']).toBe('*');
     expect(JSON.parse(missing.body)).toMatchObject({ error: 'Invalid or missing token', error_code: 'unauthorized' });
 
     const wrong = query(server, '/sse?token=wrong');
@@ -198,6 +201,32 @@ describe('SSE event stream', () => {
     await bearer.waitFor((c) => c.status === 200 && c.raw.includes(': connected'));
     expect(bearer.status).toBe(200);
     expect(server.sseConnectionCount()).toBe(1);
+  });
+
+  it('answers CORS preflight for cross-origin EventSource/fetch clients', async () => {
+    const server = await boot();
+    const preflight = await new Promise<{ status: number; headers: IncomingHttpHeaders }>((resolve, reject) => {
+      const req = request(
+        {
+          host: '127.0.0.1',
+          port: server.port,
+          path: `/events?token=${TOKEN}`,
+          method: 'OPTIONS',
+          headers: { Origin: 'http://localhost:5173', 'Access-Control-Request-Headers': 'last-event-id' },
+          agent: false,
+        },
+        (res) => {
+          res.resume();
+          res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers }));
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers['access-control-allow-origin']).toBe('*');
+    expect(String(preflight.headers['access-control-allow-headers'])).toContain('Last-Event-ID');
+    expect(String(preflight.headers['access-control-allow-methods'])).toContain('GET');
   });
 
   it('returns 405 for non-GET and 404 for unknown paths', async () => {

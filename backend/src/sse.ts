@@ -7,6 +7,12 @@ export const DEFAULT_SSE_REPLAY_LIMIT = 256;
 export const DEFAULT_SSE_HEARTBEAT_MS = 15_000;
 export const SSE_RETRY_MS = 3_000;
 
+const CORS_HEADERS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Last-Event-ID, Cache-Control, Accept, Authorization',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+};
+
 export interface SseEventRecord {
   id: number;
   event: string;
@@ -58,7 +64,7 @@ function reject(res: ServerResponse, status: number, error: string, errorCode: s
     res.end();
     return;
   }
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS_HEADERS });
   res.end(JSON.stringify({ error, error_code: errorCode }));
 }
 
@@ -93,6 +99,11 @@ export function createSseHub(options: SseHubOptions): SseHub {
   const handleRequest = (req: IncomingMessage, res: ServerResponse): boolean => {
     const url = new URL(req.url ?? '/', 'http://localhost');
     if (!(SSE_PATHS as readonly string[]).includes(url.pathname)) return false;
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, CORS_HEADERS);
+      res.end();
+      return true;
+    }
     if (req.method !== 'GET') {
       reject(res, 405, 'Method Not Allowed', WS_ERROR_CODES.badRequest);
       return true;
@@ -112,6 +123,7 @@ export function createSseHub(options: SseHubOptions): SseHub {
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
+      ...CORS_HEADERS,
     });
     res.flushHeaders?.();
 

@@ -39,6 +39,7 @@ export function createSseHub(options: { token: string; replayLimit?: number; hea
 - 端点：`GET /events`、`GET /sse`，与 WebSocket 共用 `startServer` 的 HTTP 端口。
 - 鉴权：查询参数 `token`/`access_token`/`ws_token` 或 `Authorization: Bearer <token>`；失败返回 `401` JSON。
 - 响应头：`Content-Type: text/event-stream; charset=utf-8`、`Cache-Control: no-cache, no-transform`、`Connection: keep-alive`、`X-Accel-Buffering: no`。
+- CORS：所有 SSE 响应（200 与 401/405/503 JSON）带 `Access-Control-Allow-Origin: *` 与 `Access-Control-Allow-Headers: Last-Event-ID, Cache-Control, Accept, Authorization`；`OPTIONS` 返回 `204` + `Access-Control-Allow-Methods: GET, OPTIONS`，供 Vite 5173 / Electron 静态页面跨源连接 `127.0.0.1:7801`。
 - 连接建立帧：`retry: 3000` + `: connected` 注释。
 - 事件帧：`id: <n>`（进程内递增）、`event: server_event`、`data: <JSON 广播载荷>`。
 - 广播：`startServer` 的 `broadcast` 同时推送给 WS 客户端与 SSE 订阅者；所有领域命令与 engine 发出的服务端事件自动覆盖。
@@ -59,5 +60,5 @@ npx vitest run backend/test/sse.test.ts backend/test/protocol.test.ts
 ```
 
 `sse.test.ts` 覆盖：`/events` 与 `/sse` 响应头与连接帧；广播事件的 id/event/data 帧；缺失/错误 token 401 与 Bearer 接受；
-POST 405 与未知路径 404；`Last-Event-ID` 与 `since` 重放；`sseReplayLimit` 淘汰；心跳注释；断开后连接数归零且广播不抛错；
+CORS 响应头与 OPTIONS 预检 204；POST 405 与未知路径 404；`Last-Event-ID` 与 `since` 重放；`sseReplayLimit` 淘汰；心跳注释；断开后连接数归零且广播不抛错；
 与 WS 同端口共享广播。

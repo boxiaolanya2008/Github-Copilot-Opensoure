@@ -70,6 +70,7 @@ Header: Last-Event-ID: <id>             （EventSource 自动重连时发送，�
 | 非 SSE 路径 | 交由 server.ts 返回 `404` |
 | 服务器正在关闭 | `503` |
 | 成功 | `200`，`Content-Type: text/event-stream; charset=utf-8`，`Cache-Control: no-cache, no-transform`，`Connection: keep-alive`，`X-Accel-Buffering: no` |
+| CORS 预检 | `OPTIONS` 返回 `204`，`Access-Control-Allow-Origin: *`，`Access-Control-Allow-Headers: Last-Event-ID, Cache-Control, Accept, Authorization`，`Access-Control-Allow-Methods: GET, OPTIONS`；所有 SSE 响应（含 401/405/503 JSON）都带 `Access-Control-Allow-Origin: *` |
 
 ### 3.2 帧格式
 
