@@ -3,6 +3,7 @@ import { CopyIcon } from './icons';
 import { MarkdownLite } from './MarkdownLite';
 import { formatFullTimestamp, formatTimestamp } from './format';
 import type { ConversationRole } from './types';
+import { useSmoothStream } from './useSmoothStream';
 
 const MARKDOWN_ROOT_CLASS =
   'min-w-0 wrap-anywhere !text-body-medium !leading-[1.5] [&>*]:my-0 [&_li]:my-0 [&_ol]:my-0 [&_p]:my-0 [&_pre]:my-0 [&_ul]:my-0';
@@ -118,6 +119,7 @@ export function MessageBubble({
   className,
 }: MessageBubbleProps) {
   const [copied, copy] = useCopyText(content);
+  const displayedContent = useSmoothStream(content, role === 'assistant' && streaming);
 
   if (role === 'system') {
     return (
@@ -207,7 +209,7 @@ export function MessageBubble({
                 Working
               </p>
             ) : (
-              <MarkdownLite text={content} className={MARKDOWN_ROOT_CLASS} streaming={streaming} />
+              <MarkdownLite text={displayedContent} className={MARKDOWN_ROOT_CLASS} streaming={streaming} />
             )}
             {!streaming && interrupted && content.length > 0 ? (
               <p
