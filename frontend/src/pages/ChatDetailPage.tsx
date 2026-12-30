@@ -100,6 +100,7 @@ export default function ChatDetailPage() {
   const [composerHeight, setComposerHeight] = useState(0);
   const [headerActionsWidth, setHeaderActionsWidth] = useState(0);
   const [pendingEdit, setPendingEdit] = useState<{ messageId: string; text: string } | null>(null);
+  const [editSubmitting, setEditSubmitting] = useState(false);
   const [revertWarnings, setRevertWarnings] = useState<string[]>([]);
 
   const transcriptRef = useRef<HTMLDivElement>(null);
@@ -239,17 +240,22 @@ export default function ChatDetailPage() {
 
   const commitEditMessage = useCallback(
     async (revertCode: boolean) => {
-      if (!sessionId || !pendingEdit) return;
+      if (!sessionId || !pendingEdit || editSubmitting) return;
       const { messageId, text } = pendingEdit;
-      setPendingEdit(null);
-      const result = await sessionActions.editMessage(sessionId, messageId, text, {
-        revertCode,
-        modelId: selectedModelId,
-      });
-      setRevertWarnings(result.warnings ?? []);
-      if (result.ok) requestAnimationFrame(() => scrollToBottom('auto'));
+      setEditSubmitting(true);
+      try {
+        const result = await sessionActions.editMessage(sessionId, messageId, text, {
+          revertCode,
+          modelId: selectedModelId,
+        });
+        setRevertWarnings(result.warnings ?? []);
+        setPendingEdit(null);
+        if (result.ok) requestAnimationFrame(() => scrollToBottom('auto'));
+      } finally {
+        setEditSubmitting(false);
+      }
     },
-    [sessionId, pendingEdit, selectedModelId, scrollToBottom],
+    [sessionId, pendingEdit, editSubmitting, selectedModelId, scrollToBottom],
   );
 
   const handleRetryLoad = useCallback(() => {
@@ -526,6 +532,7 @@ export default function ChatDetailPage() {
       <RightPanel sessionId={sessionId} />
       <EditMessageDialog
         open={pendingEdit !== null}
+        busy={editSubmitting}
         onOpenChange={(open) => {
           if (!open) setPendingEdit(null);
         }}
