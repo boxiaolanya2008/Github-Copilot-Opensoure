@@ -322,13 +322,46 @@ export function formatExternalUrlError(message: string, url: string): string {
   return replaced.replace(/[a-z][a-z\d+.-]*:\/\/[^\s"'<>`]+/gi, (match) => sanitizeUrlForDisplay(match));
 }
 
-export async function openPathInDefaultApp(path: string): Promise<void> {
-  await wsInvoke('open_path', { path }, { timeoutMs: CLIPBOARD_TIMEOUT_MS });
+interface DesktopPathBridge {
+  revealItem?: (path: string) => Promise<boolean | void> | boolean | void;
+  openPath?: (path: string) => Promise<{ ok?: boolean; error?: string } | boolean | void> | { ok?: boolean; error?: string } | boolean | void;
 }
 
-export async function revealItemInFileManager(path: string): Promise<void> {
-  if (!isDesktopRuntime()) return;
-  await invokeTauri('plugin:opener|reveal_item_in_dir', { paths: [path] });
+function desktopPathBridge(): DesktopPathBridge | null {
+  if (typeof window === 'undefined') return null;
+  return (window as Window & { copilotDesktop?: DesktopPathBridge }).copilotDesktop ?? null;
+}
+
+export async function openPathInDefaultApp(path: string): Promise<boolean> {
+  const bridge = desktopPathBridge();
+  if (bridge?.openPath) {
+    try {
+      const result = await bridge.openPath(path);
+      if (result === false) return false;
+      if (result && typeof result === 'object' && result.ok === false) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    await wsInvoke('open_path', { path }, { timeoutMs: CLIPBOARD_TIMEOUT_MS });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function revealItemInFileManager(path: string): Promise<boolean> {
+  const bridge = desktopPathBridge();
+  if (bridge?.revealItem) {
+    try {
+      return (await bridge.revealItem(path)) !== false;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 export type FileDialogResult = string | string[] | null;
