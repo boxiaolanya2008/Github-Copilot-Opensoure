@@ -65,15 +65,15 @@ describe('round-12 mode menu copy (用户图29)', () => {
   });
 
   it('defines the compact 图37 geometry constants', () => {
-    expect(MODE_MENU_WIDTH).toBe(320);
+    expect(MODE_MENU_WIDTH).toBe(272);
     expect(MODE_MENU_RADIUS).toBe(12);
-    expect(MODE_MENU_TITLE_HEIGHT).toBeGreaterThanOrEqual(26);
-    expect(MODE_MENU_TITLE_HEIGHT).toBeLessThanOrEqual(28);
-    expect(MODE_MENU_ITEM_MIN_HEIGHT).toBeGreaterThanOrEqual(56);
-    expect(MODE_MENU_ITEM_MIN_HEIGHT).toBeLessThanOrEqual(60);
-    expect(MODE_MENU_FOOTER_HEIGHT).toBeGreaterThanOrEqual(40);
-    expect(MODE_MENU_FOOTER_HEIGHT).toBeLessThanOrEqual(44);
-    expect(MODE_MENU_PANEL_PADDING_X).toBe(10);
+    expect(MODE_MENU_TITLE_HEIGHT).toBeGreaterThanOrEqual(22);
+    expect(MODE_MENU_TITLE_HEIGHT).toBeLessThanOrEqual(24);
+    expect(MODE_MENU_ITEM_MIN_HEIGHT).toBeGreaterThanOrEqual(46);
+    expect(MODE_MENU_ITEM_MIN_HEIGHT).toBeLessThanOrEqual(50);
+    expect(MODE_MENU_FOOTER_HEIGHT).toBeGreaterThanOrEqual(34);
+    expect(MODE_MENU_FOOTER_HEIGHT).toBeLessThanOrEqual(36);
+    expect(MODE_MENU_PANEL_PADDING_X).toBe(6);
     expect(MODE_MENU_EDGE_OFFSET).toBeGreaterThanOrEqual(8);
     expect(MODE_MENU_EDGE_OFFSET).toBeLessThanOrEqual(10);
   });
