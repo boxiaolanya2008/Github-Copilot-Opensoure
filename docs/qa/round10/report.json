@@ -1,11 +1,11 @@
 {
   "meta": {
-    "capturedAt": "2026-12-30T13:21:48.909Z",
+    "capturedAt": "2026-12-30T13:28:29.575Z",
     "baseUrl": "http://localhost:5468",
     "repo": "D:/31702/github-copilot-opensoure",
     "repoAtStart": {
       "branch": "master",
-      "commit": "eba6036"
+      "commit": "b49e1a7"
     },
     "viewport": {
       "width": 1600,
@@ -13,18 +13,18 @@
     },
     "sessionId": "sess_r10_status",
     "screenshotDir": "screens",
-    "tempDb": "C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-L3Wego\\qa.db",
-    "workspaceDir": "C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-L3Wego\\workspace",
-    "finishedAt": "2026-12-30T13:22:13.751Z",
+    "tempDb": "C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-XkCFrQ\\qa.db",
+    "workspaceDir": "C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-XkCFrQ\\workspace",
+    "finishedAt": "2026-12-30T13:29:25.593Z",
     "repoAtFinish": {
       "branch": "master",
-      "commit": "659a9ee"
+      "commit": "b49e1a7"
     },
     "r10Branches": {
       "feat/r10-01-status-menu": {
         "exists": true,
-        "head": "5ea55a5",
-        "mergedIntoHead": true
+        "head": "b4943e1",
+        "mergedIntoHead": false
       },
       "feat/r10-02-context-tokens": {
         "exists": true,
@@ -38,13 +38,13 @@
       },
       "feat/r10-04-model-catalog": {
         "exists": true,
-        "head": "eba6036",
+        "head": "ac32616",
         "mergedIntoHead": true
       },
       "feat/r10-05-composer-at": {
         "exists": true,
         "head": "de33e6f",
-        "mergedIntoHead": false
+        "mergedIntoHead": true
       },
       "feat/r10-06-oauth-section": {
         "exists": true,
@@ -152,11 +152,11 @@
               "ariaExpanded": "false",
               "ariaChecked": null,
               "rect": {
-                "left": 608.5,
+                "left": 604.5,
                 "top": 856,
-                "right": 822.5,
+                "right": 826.5,
                 "bottom": 888,
-                "width": 214,
+                "width": 222,
                 "height": 32
               }
             },
@@ -169,11 +169,11 @@
               "ariaExpanded": "false",
               "ariaChecked": null,
               "rect": {
-                "left": 608.5,
+                "left": 604.5,
                 "top": 888,
-                "right": 822.5,
+                "right": 826.5,
                 "bottom": 920,
-                "width": 214,
+                "width": 222,
                 "height": 32
               }
             },
@@ -186,11 +186,11 @@
               "ariaExpanded": "false",
               "ariaChecked": null,
               "rect": {
-                "left": 608.5,
+                "left": 604.5,
                 "top": 920,
-                "right": 822.5,
+                "right": 826.5,
                 "bottom": 952,
-                "width": 214,
+                "width": 222,
                 "height": 32
               }
             }
@@ -210,11 +210,11 @@
             "role": "menuitem",
             "ariaHaspopup": "menu",
             "rect": {
-              "left": 608.5,
+              "left": 604.5,
               "top": 856,
-              "right": 822.5,
+              "right": 826.5,
               "bottom": 888,
-              "width": 214,
+              "width": 222,
               "height": 32
             }
           },
@@ -259,11 +259,11 @@
                   "ariaExpanded": "true",
                   "ariaChecked": null,
                   "rect": {
-                    "left": 608.5,
+                    "left": 604.5,
                     "top": 751,
-                    "right": 822.5,
+                    "right": 826.5,
                     "bottom": 783,
-                    "width": 214,
+                    "width": 222,
                     "height": 32
                   }
                 },
@@ -276,11 +276,11 @@
                   "ariaExpanded": "false",
                   "ariaChecked": null,
                   "rect": {
-                    "left": 608.5,
+                    "left": 604.5,
                     "top": 783,
-                    "right": 822.5,
+                    "right": 826.5,
                     "bottom": 815,
-                    "width": 214,
+                    "width": 222,
                     "height": 32
                   }
                 },
@@ -293,11 +293,11 @@
                   "ariaExpanded": "false",
                   "ariaChecked": null,
                   "rect": {
-                    "left": 608.5,
+                    "left": 604.5,
                     "top": 815,
-                    "right": 822.5,
+                    "right": 826.5,
                     "bottom": 847,
-                    "width": 214,
+                    "width": 222,
                     "height": 32
                   }
                 }
@@ -359,11 +359,11 @@
                   "ariaExpanded": null,
                   "ariaChecked": "true",
                   "rect": {
-                    "left": 836.5,
+                    "left": 832.5,
                     "top": 792,
-                    "right": 1114.5,
+                    "right": 1118.5,
                     "bottom": 824,
-                    "width": 278,
+                    "width": 286,
                     "height": 32
                   }
                 },
@@ -376,11 +376,11 @@
                   "ariaExpanded": null,
                   "ariaChecked": "false",
                   "rect": {
-                    "left": 836.5,
+                    "left": 832.5,
                     "top": 824,
-                    "right": 1114.5,
+                    "right": 1118.5,
                     "bottom": 856,
-                    "width": 278,
+                    "width": 286,
                     "height": 32
                   }
                 },
@@ -393,11 +393,11 @@
                   "ariaExpanded": null,
                   "ariaChecked": "false",
                   "rect": {
-                    "left": 836.5,
+                    "left": 832.5,
                     "top": 856,
-                    "right": 1114.5,
+                    "right": 1118.5,
                     "bottom": 888,
-                    "width": 278,
+                    "width": 286,
                     "height": 32
                   }
                 },
@@ -410,11 +410,11 @@
                   "ariaExpanded": null,
                   "ariaChecked": "false",
                   "rect": {
-                    "left": 836.5,
+                    "left": 832.5,
                     "top": 888,
-                    "right": 1114.5,
+                    "right": 1118.5,
                     "bottom": 920,
-                    "width": 278,
+                    "width": 286,
                     "height": 32
                   }
                 },
@@ -427,11 +427,11 @@
                   "ariaExpanded": null,
                   "ariaChecked": "false",
                   "rect": {
-                    "left": 836.5,
+                    "left": 832.5,
                     "top": 920,
-                    "right": 1114.5,
+                    "right": 1118.5,
                     "bottom": 952,
-                    "width": 278,
+                    "width": 286,
                     "height": 32
                   }
                 }
@@ -483,11 +483,11 @@
             "role": "menuitem",
             "ariaHaspopup": "menu",
             "rect": {
-              "left": 608.5,
+              "left": 604.5,
               "top": 888,
-              "right": 822.5,
+              "right": 826.5,
               "bottom": 920,
-              "width": 214,
+              "width": 222,
               "height": 32
             }
           },
@@ -497,9 +497,9 @@
               "testid": "conversation-status-model-menu",
               "rect": {
                 "left": 603.5,
-                "top": 851,
+                "top": 819,
                 "right": 827.5,
-                "bottom": 957,
+                "bottom": 925,
                 "width": 224,
                 "height": 106
               },
@@ -514,8 +514,8 @@
               "rightEdgeDeltaFromTrigger": 92,
               "rightGapToViewport": 772.5,
               "leftGapToViewport": 603.5,
-              "topGapToViewport": 851,
-              "bottomGapToViewport": 43,
+              "topGapToViewport": 819,
+              "bottomGapToViewport": 75,
               "withinViewport": true,
               "overflowsRight": false,
               "overflowsLeft": false,
@@ -532,11 +532,11 @@
                   "ariaExpanded": "false",
                   "ariaChecked": null,
                   "rect": {
-                    "left": 608.5,
-                    "top": 856,
-                    "right": 822.5,
-                    "bottom": 888,
-                    "width": 214,
+                    "left": 604.5,
+                    "top": 824,
+                    "right": 826.5,
+                    "bottom": 856,
+                    "width": 222,
                     "height": 32
                   }
                 },
@@ -549,11 +549,11 @@
                   "ariaExpanded": "true",
                   "ariaChecked": null,
                   "rect": {
-                    "left": 608.5,
-                    "top": 888,
-                    "right": 822.5,
-                    "bottom": 920,
-                    "width": 214,
+                    "left": 604.5,
+                    "top": 856,
+                    "right": 826.5,
+                    "bottom": 888,
+                    "width": 222,
                     "height": 32
                   }
                 },
@@ -566,11 +566,11 @@
                   "ariaExpanded": "false",
                   "ariaChecked": null,
                   "rect": {
-                    "left": 608.5,
-                    "top": 920,
-                    "right": 822.5,
-                    "bottom": 952,
-                    "width": 214,
+                    "left": 604.5,
+                    "top": 888,
+                    "right": 826.5,
+                    "bottom": 920,
+                    "width": 222,
                     "height": 32
                   }
                 }
@@ -582,11 +582,11 @@
               "testid": "conversation-status-effort-submenu",
               "rect": {
                 "left": 831.5,
-                "top": 851,
+                "top": 819,
                 "right": 1023.5,
                 "bottom": 957,
                 "width": 192,
-                "height": 106
+                "height": 138
               },
               "triggerRect": {
                 "left": 603.5,
@@ -599,15 +599,32 @@
               "rightEdgeDeltaFromTrigger": 288,
               "rightGapToViewport": 576.5,
               "leftGapToViewport": 831.5,
-              "topGapToViewport": 851,
+              "topGapToViewport": 819,
               "bottomGapToViewport": 43,
               "withinViewport": true,
               "overflowsRight": false,
               "overflowsLeft": false,
               "overflowsBottom": false,
               "overlapsComposer": true,
-              "text": "Low High Max",
+              "text": "✓ Default Low High Max",
               "items": [
+                {
+                  "tag": "button",
+                  "role": "menuitemradio",
+                  "testid": "conversation-status-effort-default",
+                  "text": "✓ Default",
+                  "ariaHaspopup": null,
+                  "ariaExpanded": null,
+                  "ariaChecked": "true",
+                  "rect": {
+                    "left": 832.5,
+                    "top": 824,
+                    "right": 1022.5,
+                    "bottom": 856,
+                    "width": 190,
+                    "height": 32
+                  }
+                },
                 {
                   "tag": "button",
                   "role": "menuitemradio",
@@ -617,11 +634,11 @@
                   "ariaExpanded": null,
                   "ariaChecked": "false",
                   "rect": {
-                    "left": 836.5,
+                    "left": 832.5,
                     "top": 856,
-                    "right": 1018.5,
+                    "right": 1022.5,
                     "bottom": 888,
-                    "width": 182,
+                    "width": 190,
                     "height": 32
                   }
                 },
@@ -634,11 +651,11 @@
                   "ariaExpanded": null,
                   "ariaChecked": "false",
                   "rect": {
-                    "left": 836.5,
+                    "left": 832.5,
                     "top": 888,
-                    "right": 1018.5,
+                    "right": 1022.5,
                     "bottom": 920,
-                    "width": 182,
+                    "width": 190,
                     "height": 32
                   }
                 },
@@ -651,11 +668,11 @@
                   "ariaExpanded": null,
                   "ariaChecked": "false",
                   "rect": {
-                    "left": 836.5,
+                    "left": 832.5,
                     "top": 920,
-                    "right": 1018.5,
+                    "right": 1022.5,
                     "bottom": 952,
-                    "width": 182,
+                    "width": 190,
                     "height": 32
                   }
                 }
@@ -677,11 +694,11 @@
             "role": "menuitem",
             "ariaHaspopup": "menu",
             "rect": {
-              "left": 608.5,
+              "left": 604.5,
               "top": 920,
-              "right": 822.5,
+              "right": 826.5,
               "bottom": 952,
-              "width": 214,
+              "width": 222,
               "height": 32
             }
           },
@@ -691,9 +708,9 @@
               "testid": "conversation-status-model-menu",
               "rect": {
                 "left": 603.5,
-                "top": 851,
+                "top": 819,
                 "right": 827.5,
-                "bottom": 957,
+                "bottom": 925,
                 "width": 224,
                 "height": 106
               },
@@ -708,8 +725,8 @@
               "rightEdgeDeltaFromTrigger": 92,
               "rightGapToViewport": 772.5,
               "leftGapToViewport": 603.5,
-              "topGapToViewport": 851,
-              "bottomGapToViewport": 43,
+              "topGapToViewport": 819,
+              "bottomGapToViewport": 75,
               "withinViewport": true,
               "overflowsRight": false,
               "overflowsLeft": false,
@@ -726,11 +743,11 @@
                   "ariaExpanded": "false",
                   "ariaChecked": null,
                   "rect": {
-                    "left": 608.5,
-                    "top": 856,
-                    "right": 822.5,
-                    "bottom": 888,
-                    "width": 214,
+                    "left": 604.5,
+                    "top": 824,
+                    "right": 826.5,
+                    "bottom": 856,
+                    "width": 222,
                     "height": 32
                   }
                 },
@@ -743,11 +760,11 @@
                   "ariaExpanded": "false",
                   "ariaChecked": null,
                   "rect": {
-                    "left": 608.5,
-                    "top": 888,
-                    "right": 822.5,
-                    "bottom": 920,
-                    "width": 214,
+                    "left": 604.5,
+                    "top": 856,
+                    "right": 826.5,
+                    "bottom": 888,
+                    "width": 222,
                     "height": 32
                   }
                 },
@@ -760,11 +777,11 @@
                   "ariaExpanded": "true",
                   "ariaChecked": null,
                   "rect": {
-                    "left": 608.5,
-                    "top": 920,
-                    "right": 822.5,
-                    "bottom": 952,
-                    "width": 214,
+                    "left": 604.5,
+                    "top": 888,
+                    "right": 826.5,
+                    "bottom": 920,
+                    "width": 222,
                     "height": 32
                   }
                 }
@@ -776,11 +793,11 @@
               "testid": "conversation-status-context-submenu",
               "rect": {
                 "left": 831.5,
-                "top": 851,
+                "top": 819,
                 "right": 1023.5,
                 "bottom": 957,
                 "width": 192,
-                "height": 106
+                "height": 138
               },
               "triggerRect": {
                 "left": 603.5,
@@ -793,15 +810,32 @@
               "rightEdgeDeltaFromTrigger": 288,
               "rightGapToViewport": 576.5,
               "leftGapToViewport": 831.5,
-              "topGapToViewport": 851,
+              "topGapToViewport": 819,
               "bottomGapToViewport": 43,
               "withinViewport": true,
               "overflowsRight": false,
               "overflowsLeft": false,
               "overflowsBottom": false,
               "overlapsComposer": true,
-              "text": "128K ✓ 200K 1M",
+              "text": "✓ Default 128K 200K 1M",
               "items": [
+                {
+                  "tag": "button",
+                  "role": "menuitemradio",
+                  "testid": "conversation-status-context-default",
+                  "text": "✓ Default",
+                  "ariaHaspopup": null,
+                  "ariaExpanded": null,
+                  "ariaChecked": "true",
+                  "rect": {
+                    "left": 832.5,
+                    "top": 824,
+                    "right": 1022.5,
+                    "bottom": 856,
+                    "width": 190,
+                    "height": 32
+                  }
+                },
                 {
                   "tag": "button",
                   "role": "menuitemradio",
@@ -811,11 +845,11 @@
                   "ariaExpanded": null,
                   "ariaChecked": "false",
                   "rect": {
-                    "left": 836.5,
+                    "left": 832.5,
                     "top": 856,
-                    "right": 1018.5,
+                    "right": 1022.5,
                     "bottom": 888,
-                    "width": 182,
+                    "width": 190,
                     "height": 32
                   }
                 },
@@ -823,16 +857,16 @@
                   "tag": "button",
                   "role": "menuitemradio",
                   "testid": "conversation-status-context-option",
-                  "text": "✓ 200K",
+                  "text": "200K",
                   "ariaHaspopup": null,
                   "ariaExpanded": null,
-                  "ariaChecked": "true",
+                  "ariaChecked": "false",
                   "rect": {
-                    "left": 836.5,
+                    "left": 832.5,
                     "top": 888,
-                    "right": 1018.5,
+                    "right": 1022.5,
                     "bottom": 920,
-                    "width": 182,
+                    "width": 190,
                     "height": 32
                   }
                 },
@@ -845,11 +879,11 @@
                   "ariaExpanded": null,
                   "ariaChecked": "false",
                   "rect": {
-                    "left": 836.5,
+                    "left": 832.5,
                     "top": 920,
-                    "right": 1018.5,
+                    "right": 1022.5,
                     "bottom": 952,
-                    "width": 182,
+                    "width": 190,
                     "height": 32
                   }
                 }
@@ -887,11 +921,11 @@
         "text": "Tokens Sent to model ↑ 48.2K (16.4K cached) Received from model ↓ 9.1K (2.6K reasoning) Cache hit 34.0% Context 26% 200K",
         "tokensSection": {
           "rect": {
-            "left": 523.7,
+            "left": 519.7,
             "top": 812.1,
-            "right": 825.7,
+            "right": 829.7,
             "bottom": 892,
-            "width": 302,
+            "width": 310,
             "height": 80
           },
           "text": "Tokens Sent to model ↑ 48.2K (16.4K cached) Received from model ↓ 9.1K (2.6K reasoning) Cache hit 34.0%"
@@ -902,11 +936,11 @@
         "cacheHitRate": "cached) Received from model ↓ 9.1K (2.6K reasoning) Cache hit 34.0%",
         "contextRow": {
           "rect": {
-            "left": 523.7,
+            "left": 519.7,
             "top": 893,
-            "right": 825.7,
+            "right": 829.7,
             "bottom": 955,
-            "width": 302,
+            "width": 310,
             "height": 62
           },
           "text": "Context 26% 200K"
@@ -914,16 +948,16 @@
         "contextLabel": {
           "text": "Context",
           "rect": {
-            "left": 527.7,
+            "left": 523.7,
             "top": 901,
-            "right": 568.9,
+            "right": 564.9,
             "bottom": 925,
             "width": 41.2,
             "height": 24
           },
-          "leftInsetFromPopover": 13
+          "leftInsetFromPopover": 9
         },
-        "contextLabelLeftBlankWidth": 13,
+        "contextLabelLeftBlankWidth": 9,
         "breakdownRowCount": 0,
         "breakdownRows": [],
         "svgCount": 0,
@@ -961,16 +995,21 @@
         "libraryOpen": true,
         "libraryRect": {
           "left": 561,
-          "top": 844,
+          "top": 746,
           "right": 1315,
           "bottom": 914,
           "width": 754,
-          "height": 70
+          "height": 168
         },
         "libraryLabel": "Library",
-        "libraryText": "Library No results found.",
-        "optionCount": 0,
-        "optionTexts": [],
+        "libraryText": "Library src app.ts src package.json README.md",
+        "optionCount": 4,
+        "optionTexts": [
+          "src",
+          "app.ts src",
+          "package.json",
+          "README.md"
+        ],
         "composerRect": {
           "left": 280,
           "top": 917,
@@ -1072,14 +1111,11 @@
   },
   "serverLogs": {
     "backend": [
-      "[backend] ws://127.0.0.1:7936?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-L3Wego\\qa.db modules=30 methods=511"
+      "[backend] ws://127.0.0.1:7936?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-XkCFrQ\\qa.db modules=30 methods=511"
     ],
     "vite": [
-      "\u001b[32m\u001b[1mVITE\u001b[22m v6.4.6\u001b[39m  \u001b[2mready in \u001b[0m\u001b[1m364\u001b[22m\u001b[2m\u001b[0m ms\u001b[22m",
-      "\u001b[32m➜\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://127.0.0.1:\u001b[1m5468\u001b[22m/\u001b[39m",
-      "\u001b[2m21:22:08\u001b[22m \u001b[36m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[90m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[32mhmr update \u001b[39m\u001b[2m/src/features/conversation/ConversationStatusBar.tsx\u001b[22m",
-      "\u001b[2m21:22:08\u001b[22m \u001b[36m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[90m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[33mhmr invalidate \u001b[39m\u001b[2m/src/features/conversation/ConversationStatusBar.tsx\u001b[22m Could not Fast Refresh (new export)",
-      "\u001b[2m21:22:08\u001b[22m \u001b[36m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[90m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[32mhmr update \u001b[39m\u001b[2m/src/pages/ChatDetailPage.tsx\u001b[22m"
+      "\u001b[32m\u001b[1mVITE\u001b[22m v6.4.6\u001b[39m  \u001b[2mready in \u001b[0m\u001b[1m439\u001b[22m\u001b[2m\u001b[0m ms\u001b[22m",
+      "\u001b[32m➜\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://127.0.0.1:\u001b[1m5468\u001b[22m/\u001b[39m"
     ]
   }
 }
