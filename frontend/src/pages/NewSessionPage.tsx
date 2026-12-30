@@ -9,8 +9,10 @@ import {
   WorkspacePicker,
   listPickerWorkspaces,
   prepareSettingsTab,
+  resolveNewSessionWorkspaceId,
   type PickerWorkspace,
 } from '@/features/workspacePicker';
+import { refreshWorkspace, useWorkspaceStore } from '@/stores/workspaceStore';
 
 interface CatalogModel {
   id?: string;
@@ -107,6 +109,12 @@ export default function NewSessionPage() {
   const [workspaceId, setWorkspaceId] = useState<string | null>(requestedWorkspaceId);
   const [workspace, setWorkspace] = useState<PickerWorkspace | null>(null);
   const [presetWorkspacePath, setPresetWorkspacePath] = useState(requestedWorkspacePath ?? '');
+  const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
+  const composerWorkspaceId = resolveNewSessionWorkspaceId({
+    selectedWorkspaceId: workspaceId,
+    requestedWorkspaceId,
+    activeWorkspaceId,
+  });
 
   useEffect(() => {
     if (!requestedWorkspaceId) return;
@@ -184,6 +192,7 @@ export default function NewSessionPage() {
     setWorkspaceId(nextId);
     setWorkspace(nextId ? nextWorkspace ?? null : null);
     setPresetWorkspacePath(nextId ? nextWorkspace?.path ?? '' : '');
+    if (nextId) void refreshWorkspace(nextId);
   }, []);
 
   const handleModelChange = useCallback((nextModelId: string) => {
@@ -284,6 +293,7 @@ export default function NewSessionPage() {
                 <MessageComposer
                   key={draftRestore?.seq ?? 0}
                   surface="home"
+                  workspaceId={composerWorkspaceId}
                   mode={mode}
                   onModeChange={setMode}
                   models={models.length > 0 ? models : undefined}

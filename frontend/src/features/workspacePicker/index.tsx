@@ -18,6 +18,8 @@ export {
 } from './api';
 export type { WorkspacePickLocalFolderParams, WorkspacePickLocalFolderResult } from './api';
 export { pickLocalFolder } from './api';
+export { resolveNewSessionWorkspaceId } from './sessionWorkspace';
+export type { NewSessionWorkspaceSources } from './sessionWorkspace';
 export { useFolderPicker } from './useFolderPicker';
 export type { FolderPickerController, UseFolderPickerOptions } from './useFolderPicker';
 export {
