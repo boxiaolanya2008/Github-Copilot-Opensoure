@@ -117,20 +117,22 @@ export function SettingsSidebar({ activeTab, onSelectTab, onSkipToContent, user 
           const active = tab.tab === activeTab;
           const Icon = SettingsTabIcon[tab.tab as keyof typeof SettingsTabIcon];
           return (
-            <li key={tab.tab} role="presentation" className={startsGroup ? 'mt-2' : undefined}>
+            <li key={tab.tab} role="presentation" className={`first:mt-0${startsGroup ? ' mt-2' : ''}`}>
               <button
                 type="button"
                 role="option"
                 aria-selected={active}
                 aria-current={active ? 'true' : undefined}
                 onClick={() => onSelectTab(tab.tab)}
-                className={`flex w-full items-center gap-2 rounded-medium px-2 py-1.5 text-left text-body-ui transition-colors ${
+                className={`flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors ${
                   active
                     ? 'bg-control-transparent-selected text-default'
                     : 'text-default hover:bg-control-transparent-hover'
                 } focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default`}
               >
-                <span className={`flex shrink-0 items-center ${active ? 'text-default' : 'text-muted'}`}>
+                <span
+                  className={`flex size-4 shrink-0 items-center justify-center ${active ? 'text-default' : 'text-muted'}`}
+                >
                   {Icon ? <Icon size={16} /> : null}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{tab.label}</span>
