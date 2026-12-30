@@ -33,6 +33,16 @@ const ROUND10_STRING_CHECKS: Array<{ label: string; expected: string }> = [
   { label: 'Cache hit', expected: 'Cache hit {rate}' },
   { label: 'Sent to model', expected: 'Sent to model' },
   { label: 'Received from model', expected: 'Received from model' },
+  { label: 'System tools', expected: 'System tools' },
+  { label: 'MCP tools', expected: 'MCP tools' },
+  { label: 'Free space', expected: 'Free space' },
+  { label: 'Buffer', expected: 'Buffer' },
+  { label: 'Context usage breakdown', expected: 'Context usage breakdown' },
+  { label: 'Used {percent}% of {limit}', expected: 'Used {percent}% of {limit}' },
+  {
+    label: '{percent}% of {limit} context used. Toggle breakdown',
+    expected: '{percent}% of {limit} context used. Toggle breakdown',
+  },
   { label: 'Context window', expected: 'Context window' },
   { label: 'Loading models…', expected: 'Loading models…' },
   { label: 'No models configured', expected: 'No models configured' },
@@ -59,6 +69,13 @@ describe('R10 i18n: catalog entries', () => {
     expect(catalog.context.cacheHit).toBe('Cache hit {rate}');
     expect(catalog.context.sentToModel).toBe('Sent to model');
     expect(catalog.context.receivedFromModel).toBe('Received from model');
+    expect(catalog.context.systemTools).toBe('System tools');
+    expect(catalog.context.mcpTools).toBe('MCP tools');
+    expect(catalog.context.freeSpace).toBe('Free space');
+    expect(catalog.context.buffer).toBe('Buffer');
+    expect(catalog.context.contextUsageBreakdown).toBe('Context usage breakdown');
+    expect(catalog.context.contextUsedOfLimit).toBe('Used {percent}% of {limit}');
+    expect(catalog.context.contextToggleBreakdown).toBe('{percent}% of {limit} context used. Toggle breakdown');
     expect(catalog.context.contextWindow).toBe('Context window');
 
     expect(catalog.composerControls.model).toBe('Model');
@@ -85,6 +102,13 @@ describe('R10 i18n: catalog entries', () => {
       ['context', 'cacheHit'],
       ['context', 'sentToModel'],
       ['context', 'receivedFromModel'],
+      ['context', 'systemTools'],
+      ['context', 'mcpTools'],
+      ['context', 'freeSpace'],
+      ['context', 'buffer'],
+      ['context', 'contextUsageBreakdown'],
+      ['context', 'contextUsedOfLimit'],
+      ['context', 'contextToggleBreakdown'],
     ];
     for (const [domain, key] of added) {
       const value = (catalog[domain] as Record<string, string>)[key];
@@ -138,6 +162,32 @@ describe('R10 i18n: catalog values match UI source verbatim', () => {
     if (summary.includes('Cache hit')) {
       const [prefix] = catalog.context.cacheHit.split('{rate}');
       expect(summary, 'UsageSummary should build the Cache hit label from the catalog prefix').toContain(prefix.trim());
+    }
+  });
+
+  it('keeps the context breakdown labels and aria copy aligned with the catalog', () => {
+    const sources = [
+      'frontend/src/features/conversation/UsageSummary.tsx',
+      'frontend/src/features/conversation/ConversationStatusBar.tsx',
+    ].filter(exists);
+    const combined = sources.map(read).join('\n');
+    const labels: Array<[token: string, value: string]> = [
+      ["'System tools'", catalog.context.systemTools],
+      ["'MCP tools'", catalog.context.mcpTools],
+      ["'Free space'", catalog.context.freeSpace],
+      ["'Buffer'", catalog.context.buffer],
+      ['aria-label="Context usage breakdown"', catalog.context.contextUsageBreakdown],
+    ];
+    for (const [token, value] of labels) {
+      if (!combined.includes(token)) continue;
+      expect(catalogValues, `catalog should contain ${value}`).toContain(value);
+    }
+    if (combined.includes('context used. Toggle breakdown')) {
+      expect(catalog.context.contextToggleBreakdown).toContain('context used. Toggle breakdown');
+    }
+    if (combined.includes('Used {percentLabel} of {limitLabel}')) {
+      expect(catalog.context.contextUsedOfLimit).toMatch(/^Used \{percent\}(%?) of \{limit\}$/);
+      expect(combined).toContain(catalog.context.contextUsage);
     }
   });
 
