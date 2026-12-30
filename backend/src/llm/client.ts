@@ -1,12 +1,15 @@
 import {
   LLM_ERROR_CODES,
   LlmRequestError,
+  imageBase64Data,
+  imageMimeType,
   isLlmProviderKind,
   modelSupportsReasoningEffort,
   normalizeBaseUrl,
   normalizeContextWindow,
   normalizeReasoningEffort,
   type LlmChatMessage,
+  type LlmImageAttachment,
   type LlmProviderKind,
   type LlmStreamResult,
   type LlmToolCall,
@@ -331,8 +334,25 @@ export async function* readSseStream(stream: ReadableStream<Uint8Array>): AsyncG
   }
 }
 
+export function openAiUserContent(content: string, images: LlmImageAttachment[]): Array<Record<string, unknown>> {
+  return [
+    { type: 'text', text: content },
+    ...images.map((image) => ({ type: 'image_url', image_url: { url: image.dataUrl } })),
+  ];
+}
+
+export function anthropicImageBlocks(images: LlmImageAttachment[]): AnthropicContentBlock[] {
+  return images.map((image) => ({
+    type: 'image',
+    source: { type: 'base64', media_type: imageMimeType(image), data: imageBase64Data(image) },
+  }));
+}
+
 function toOpenAiMessages(messages: LlmChatMessage[]): Record<string, unknown>[] {
   return messages.map((message) => {
+    if (message.role === 'user' && message.images && message.images.length > 0) {
+      return { role: 'user', content: openAiUserContent(message.content ?? '', message.images) };
+    }
     if (message.role === 'tool') {
       return { role: 'tool', tool_call_id: message.toolCallId ?? '', content: message.content ?? '' };
     }
@@ -603,7 +623,13 @@ function toAnthropicRequest(messages: LlmChatMessage[]): {
       continue;
     }
     if (message.role === 'user') {
-      push('user', [{ type: 'text', text: message.content ?? '' }]);
+      const images = message.images ?? [];
+      if (images.length > 0) {
+        const content = message.content ?? '';
+        push('user', [...(content.length > 0 ? [{ type: 'text', text: content }] : []), ...anthropicImageBlocks(images)]);
+      } else {
+        push('user', [{ type: 'text', text: message.content ?? '' }]);
+      }
       continue;
     }
     if (message.role === 'assistant') {
