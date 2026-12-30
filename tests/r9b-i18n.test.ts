@@ -174,6 +174,12 @@ describe('R9-B i18n: catalog entries match B-domain UI source verbatim', () => {
     expect(catalog.composer.libraryLoadError).toBe("Couldn't load Library files. Retry.");
     expect(catalog.composer.workspaceFilesLoadError).toBe('Could not load workspace files.');
     expect(catalog.composer.startVoiceRecording).toBe('Start voice recording');
+    expect(catalog.composer.repositoryFileOrFolder).toBe('Repository file or folder…');
+    expect(catalog.composer.emptyNoFilesFound).toBe('No files found');
+    expect(catalog.toolCard.showBackgroundTasks).toBe('Show background tasks');
+    expect(catalog.toolCard.hideBackgroundTasks).toBe('Hide background tasks');
+    expect(catalog.toolCard.showArtifactFiles).toBe('Show artifact files');
+    expect(catalog.workspace.noFilesFound).toBe('No files found');
   });
 
   it('keeps merged B-domain source files aligned with the catalog when present', () => {
@@ -194,13 +200,28 @@ describe('R9-B i18n: catalog entries match B-domain UI source verbatim', () => {
     const composerStrings = fs.readFileSync(composerStringsPath, 'utf8');
     if (composerStrings.includes('LIBRARY_LOADING')) {
       for (const token of [
+        'Library',
         'Loading Library…',
+        'No files found',
         "Couldn't load Library files. Retry.",
-        'Could not load workspace files.',
+        'Background',
+        'Artifacts',
+        'Repository file or folder…',
+        'Show background tasks',
+        'Hide background tasks',
+        'Show artifact files',
         'Start voice recording',
       ]) {
         expect(composerStrings, `composerStrings.ts should contain ${token}`).toContain(token);
         expect(catalogValues).toContain(token);
+      }
+    }
+
+    const mentionItemsPath = path.join(ROOT, 'frontend/src/features/composer/useMentionItems.ts');
+    if (fs.existsSync(mentionItemsPath)) {
+      const mentionItems = fs.readFileSync(mentionItemsPath, 'utf8');
+      if (mentionItems.includes('Could not load workspace files.')) {
+        expect(catalogValues).toContain('Could not load workspace files.');
       }
     }
   });
