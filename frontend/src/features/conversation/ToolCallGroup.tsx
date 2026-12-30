@@ -28,6 +28,10 @@ export interface ToolCallGroupProps {
   children: ReactNode;
 }
 
+function isRunningTool(message: ConversationMessage): boolean {
+  return message.status === 'running' || message.status === 'streaming' || message.toolPhase === 'running';
+}
+
 function toolKeyOf(message: ConversationMessage): string {
   return (message.toolName ?? '').trim().toLowerCase();
 }
@@ -196,16 +200,17 @@ export function ToolCallGroup({
   children,
 }: ToolCallGroupProps) {
   const stateKey = `${sessionId ?? 'session'}:${groupId}`;
-  const [open, setOpen] = useState<boolean>(() => disclosureState.get(stateKey) ?? false);
-  const prevRunning = useRef(running);
+  const groupRunning = running || messages.some(isRunningTool);
+  const [open, setOpen] = useState<boolean>(() => disclosureState.get(stateKey) ?? groupRunning);
+  const prevRunning = useRef(groupRunning);
 
   useEffect(() => {
     const wasRunning = prevRunning.current;
-    prevRunning.current = running;
-    if (running && !wasRunning && disclosureState.get(stateKey) === undefined) {
+    prevRunning.current = groupRunning;
+    if (groupRunning && !wasRunning && disclosureState.get(stateKey) === undefined) {
       setOpen(true);
     }
-  }, [running, stateKey]);
+  }, [groupRunning, stateKey]);
 
   const toggle = () => {
     const next = !open;

@@ -215,6 +215,9 @@ function ToolCallMessage({ message }: { message: ConversationMessage }) {
       success={message.success}
       status={message.status}
       createdAt={message.createdAt}
+      durationMs={message.durationMs}
+      startedAt={message.startedAt ?? message.createdAt}
+      completedAt={message.completedAt}
     />
   );
 }
