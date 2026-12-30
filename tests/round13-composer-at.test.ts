@@ -85,7 +85,7 @@ describe('R13-03 manual @ typing still opens Library with filtering and @path in
     expect(composer).toContain('onClose={closeLibrary}');
     expect(composer).toContain('document.addEventListener(\'pointerdown\', handlePointerDown, true)');
     expect(composer).toContain('const libraryActive = Boolean(libraryTrigger);');
-    expect(composer).toContain('() => ({ workspaceId: workspaceId ?? undefined, enabled: mentionMenuActive })');
+    expect(composer).toContain('workspaceId: activeWorkspaceId ?? undefined, enabled: mentionMenuActive');
     expect(composer).toContain('libraryItems.length === 0 ? (');
     expect(composer).toContain('<MenuNote>{LIBRARY_EMPTY}</MenuNote>');
     expect(composer).toContain('data-testid="library-menu"');

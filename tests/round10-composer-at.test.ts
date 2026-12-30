@@ -66,7 +66,7 @@ describe('R10-05 composer @ Library via manual typing (preset @ button removed i
 
   it('shows the empty Library state without a workspace and keeps the mention hook gated on the Library', () => {
     expect(composer).toContain('const libraryActive = Boolean(libraryTrigger);');
-    expect(composer).toContain('() => ({ workspaceId: workspaceId ?? undefined, enabled: mentionMenuActive })');
+    expect(composer).toContain('workspaceId: activeWorkspaceId ?? undefined, enabled: mentionMenuActive');
     expect(composer).toContain('libraryItems.length === 0 ? (');
     expect(composer).toContain('<MenuNote>{LIBRARY_EMPTY}</MenuNote>');
   });
