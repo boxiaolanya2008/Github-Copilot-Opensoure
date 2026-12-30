@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { MODEL_PROVIDER_COMMANDS, NO_MODEL_PROVIDER_MESSAGE } from '@shared/domain/llm';
 import type { CreateSessionResponse } from '@shared/domain/sessions';
 import { wsInvoke } from '@/protocol/client';
 import { MessageComposer, extractActiveModelId } from '@/features/composer';
 import type { ComposerAttachment, ComposerMode, ComposerModelOption } from '@/features/composer';
-import { WorkspacePicker, prepareSettingsTab, type PickerWorkspace } from '@/features/workspacePicker';
+import {
+  WorkspacePicker,
+  listPickerWorkspaces,
+  prepareSettingsTab,
+  type PickerWorkspace,
+} from '@/features/workspacePicker';
 
 interface CatalogModel {
   id?: string;
@@ -84,6 +89,14 @@ function hasConfiguredProvider(providers: ProviderLike[]): boolean {
 
 export default function NewSessionPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const locationState = location.state as { workspaceId?: string; workspacePath?: string } | null;
+  const queryWorkspaceId = searchParams.get('workspace');
+  const requestedWorkspaceId = queryWorkspaceId || locationState?.workspaceId || null;
+  const stateMatchesRequested =
+    !locationState?.workspaceId || locationState.workspaceId === requestedWorkspaceId;
+  const requestedWorkspacePath = stateMatchesRequested ? locationState?.workspacePath ?? null : null;
   const [models, setModels] = useState<ComposerModelOption[]>([]);
   const [selectedModelId, setSelectedModelId] = useState('');
   const [noModelProvider, setNoModelProvider] = useState(false);
@@ -91,8 +104,31 @@ export default function NewSessionPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draftRestore, setDraftRestore] = useState<{ text: string; seq: number } | null>(null);
-  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [workspaceId, setWorkspaceId] = useState<string | null>(requestedWorkspaceId);
   const [workspace, setWorkspace] = useState<PickerWorkspace | null>(null);
+  const [presetWorkspacePath, setPresetWorkspacePath] = useState(requestedWorkspacePath ?? '');
+
+  useEffect(() => {
+    if (!requestedWorkspaceId) return;
+    let alive = true;
+    setWorkspaceId(requestedWorkspaceId);
+    setPresetWorkspacePath(requestedWorkspacePath ?? '');
+    void listPickerWorkspaces()
+      .then((workspaces) => {
+        if (!alive) return;
+        const found = workspaces.find((entry) => entry.id === requestedWorkspaceId);
+        if (found) {
+          setWorkspace(found);
+          setPresetWorkspacePath(found.path);
+        }
+      })
+      .catch(() => {
+        // Keep any path supplied through navigation state when the workspace list cannot be loaded.
+      });
+    return () => {
+      alive = false;
+    };
+  }, [requestedWorkspaceId, requestedWorkspacePath]);
 
   useEffect(() => {
     let alive = true;
@@ -147,6 +183,7 @@ export default function NewSessionPage() {
   const handleWorkspaceChange = useCallback((nextId: string | null, nextWorkspace?: PickerWorkspace | null) => {
     setWorkspaceId(nextId);
     setWorkspace(nextId ? nextWorkspace ?? null : null);
+    setPresetWorkspacePath(nextId ? nextWorkspace?.path ?? '' : '');
   }, []);
 
   const handleModelChange = useCallback((nextModelId: string) => {
@@ -164,11 +201,12 @@ export default function NewSessionPage() {
       setSubmitting(true);
       setError(null);
       const requestId = makeRequestId();
+      const workspacePath = workspace?.path ?? presetWorkspacePath;
       try {
         const response = await wsInvoke<CreateSessionResponse>(
           'create_session',
           {
-            cwd: workspace?.path ?? '',
+            cwd: workspacePath,
             session_type: 'general_chat',
             mode,
             prompt: text,
@@ -204,7 +242,7 @@ export default function NewSessionPage() {
               initialPrompt: text,
               attachments,
               workspaceId: workspaceId ?? undefined,
-              workspacePath: workspace?.path ?? undefined,
+              workspacePath: workspacePath || undefined,
             },
           });
         } else {
@@ -218,7 +256,7 @@ export default function NewSessionPage() {
         setSubmitting(false);
       }
     },
-    [mode, navigate, selectedModelId, submitting, workspace, workspaceId],
+    [mode, navigate, presetWorkspacePath, selectedModelId, submitting, workspace, workspaceId],
   );
 
   return (

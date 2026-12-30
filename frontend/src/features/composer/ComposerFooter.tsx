@@ -26,6 +26,8 @@ export interface ComposerFooterProps {
   children?: ReactNode;
   /** Replaces the default model label trigger, e.g. to reuse MessageComposer's model menu button. */
   modelSlot?: ReactNode;
+  /** Replaces the default ComposerModeMenu, e.g. to pass a caller-specific aria-label. */
+  modeSlot?: ReactNode;
   sessionId?: string;
   modeDisabled?: boolean;
   onModelClick?: () => void;
@@ -62,6 +64,7 @@ export function ComposerFooter({
   className,
   children,
   modelSlot,
+  modeSlot,
   sessionId,
   modeDisabled = false,
   onModelClick,
@@ -91,15 +94,17 @@ export function ComposerFooter({
               <span className="truncate">{fullModelLabel}</span>
             </button>
           ) : null)}
-        <ComposerModeMenu
-          mode={mode}
-          onModeChange={onModeChange}
-          sessionId={sessionId}
-          disabled={modeDisabled}
-          align="end"
-          side="top"
-          className="shrink-0"
-        />
+        {modeSlot ?? (
+          <ComposerModeMenu
+            mode={mode}
+            onModeChange={onModeChange}
+            sessionId={sessionId}
+            disabled={modeDisabled}
+            align="end"
+            side="top"
+            className="shrink-0"
+          />
+        )}
         <ComposerContextMenu
           usage={usage}
           loading={contextLoading}

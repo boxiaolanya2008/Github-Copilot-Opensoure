@@ -27,9 +27,7 @@ import {
   ADD_MENU_FOLDER,
   DEFAULT_ENVIRONMENT_OPTIONS,
   HINT_TEXT,
-  MODE_DESCRIPTIONS,
   MODE_LABELS,
-  MODE_ORDER,
   SEND_LABEL,
   STOP_LABEL,
   composerBoxToneClass,
@@ -41,6 +39,8 @@ import { filterSlashCommands } from './slashCommands';
 import { applyTriggerSelection, filterMentionItems, findComposerTrigger } from './mentions';
 import { attachmentsFromFileList, extractTransferFiles, hasFileTransfer } from './attachments';
 import { ComposerMenu, ComposerMenuItem } from './ComposerMenu';
+import { ComposerFooter } from './ComposerFooter';
+import { ComposerModeMenu } from './ComposerModeMenu';
 import { SlashCommandMenu, type SlashCommandOption } from './SlashCommandMenu';
 import { useAutoGrow } from './useAutoGrow';
 import { useComposerModels } from './useComposerModels';
@@ -184,7 +184,7 @@ export function MessageComposer({
   const [internalWorkspaceId, setInternalWorkspaceId] = useState<string | null>(workspaceId ?? null);
   const [trigger, setTrigger] = useState<ComposerTriggerState | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [openMenu, setOpenMenu] = useState<'add' | 'model' | 'mode' | 'environment' | 'workspace' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'add' | 'model' | 'environment' | 'workspace' | null>(null);
   const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
   const [workspaceActionError, setWorkspaceActionError] = useState<string | null>(null);
   const [isFocusWithin, setIsFocusWithin] = useState(false);
@@ -732,8 +732,74 @@ export function MessageComposer({
             style={{ gridTemplateRows: '1fr', opacity: 1 }}
           >
             <div className="min-h-0 min-w-0">
-          <div className="flex items-center justify-between gap-2 pt-1 pb-[5px] pr-2 pl-2">
-            <div className="flex min-w-0 items-center gap-1">
+            <ComposerFooter
+              modelLabel={selectedModelLabel}
+              mode={activeMode}
+              onModeChange={handleModeSelect}
+              status={busy ? 'working' : error ? 'error' : 'idle'}
+              sessionId={sessionId ?? ''}
+              modeDisabled={disabled}
+              modelSlot={
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-testid="composer-model-button"
+                    aria-label={`Model: ${selectedModelLabel}`}
+                    aria-haspopup="menu"
+                    aria-expanded={openMenu === 'model'}
+                    onClick={() => setOpenMenu(openMenu === 'model' ? null : 'model')}
+                    className="flex h-7 max-w-64 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                  >
+                    <ModelChipIcon size={16} />
+                    <span className="truncate">{selectedModelLabel}</span>
+                  </button>
+                  <ComposerMenu open={openMenu === 'model'} onClose={() => setOpenMenu(null)} side="top" align="end" ariaLabel="Model" className="w-64">
+                    {modelCatalog.loading ? <MenuNote>Loading models…</MenuNote> : null}
+                    {!modelCatalog.loading && modelCatalog.error ? <MenuNote tone="danger">{modelCatalog.error}</MenuNote> : null}
+                    {!modelCatalog.loading && !modelCatalog.error && modelOptions.length === 0 ? (
+                      <>
+                        <MenuNote>No models configured. Add an API key in Settings → Model providers.</MenuNote>
+                        {onOpenSettings ? (
+                          <ComposerMenuItem leadingVisual={<ModelChipIcon size={16} />} onSelect={() => { setOpenMenu(null); onOpenSettings(); }}>
+                            Open Settings
+                          </ComposerMenuItem>
+                        ) : null}
+                      </>
+                    ) : null}
+                    {!modelCatalog.loading && modelCatalog.error ? (
+                      <ComposerMenuItem leadingVisual={<ModelChipIcon size={16} />} onSelect={() => modelCatalog.reload()}>
+                        Retry
+                      </ComposerMenuItem>
+                    ) : null}
+                    {modelOptions.map((option) => (
+                      <ComposerMenuItem
+                        key={option.id}
+                        role="menuitemradio"
+                        ariaChecked={option.id === modelId}
+                        active={option.id === modelId}
+                        description={option.description ?? option.providerName}
+                        leadingVisual={option.id === modelId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
+                        onSelect={() => handleModelSelect(option.id)}
+                      >
+                        {option.label}
+                      </ComposerMenuItem>
+                    ))}
+                  </ComposerMenu>
+                </div>
+              }
+              modeSlot={
+                <ComposerModeMenu
+                  mode={activeMode}
+                  onModeChange={handleModeSelect}
+                  sessionId={sessionId}
+                  disabled={disabled}
+                  align="end"
+                  side="top"
+                  aria-label={`Mode: ${MODE_LABELS[activeMode]}`}
+                  className="shrink-0"
+                />
+              }
+            >
               {footerStart ?? (
                 <>
                   {workspacePicker ?? (
@@ -842,83 +908,7 @@ export function MessageComposer({
                   </div>
                 </>
               )}
-            </div>
-            <div className="ml-auto flex max-w-full items-center justify-end gap-1">
-              <div className="relative">
-                <button
-                  type="button"
-                  data-testid="composer-model-button"
-                  aria-label={`Model: ${selectedModelLabel}`}
-                  aria-haspopup="menu"
-                  aria-expanded={openMenu === 'model'}
-                  onClick={() => setOpenMenu(openMenu === 'model' ? null : 'model')}
-                  className="flex h-7 max-w-64 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
-                >
-                  <ModelChipIcon size={16} />
-                  <span className="truncate">{selectedModelLabel}</span>
-                </button>
-                <ComposerMenu open={openMenu === 'model'} onClose={() => setOpenMenu(null)} side="top" align="end" ariaLabel="Model" className="w-64">
-                  {modelCatalog.loading ? <MenuNote>Loading models…</MenuNote> : null}
-                  {!modelCatalog.loading && modelCatalog.error ? <MenuNote tone="danger">{modelCatalog.error}</MenuNote> : null}
-                  {!modelCatalog.loading && !modelCatalog.error && modelOptions.length === 0 ? (
-                    <>
-                      <MenuNote>No models configured. Add an API key in Settings → Model providers.</MenuNote>
-                      {onOpenSettings ? (
-                        <ComposerMenuItem leadingVisual={<ModelChipIcon size={16} />} onSelect={() => { setOpenMenu(null); onOpenSettings(); }}>
-                          Open Settings
-                        </ComposerMenuItem>
-                      ) : null}
-                    </>
-                  ) : null}
-                  {!modelCatalog.loading && modelCatalog.error ? (
-                    <ComposerMenuItem leadingVisual={<ModelChipIcon size={16} />} onSelect={() => modelCatalog.reload()}>
-                      Retry
-                    </ComposerMenuItem>
-                  ) : null}
-                  {modelOptions.map((option) => (
-                    <ComposerMenuItem
-                      key={option.id}
-                      role="menuitemradio"
-                      ariaChecked={option.id === modelId}
-                      active={option.id === modelId}
-                      description={option.description ?? option.providerName}
-                      leadingVisual={option.id === modelId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
-                      onSelect={() => handleModelSelect(option.id)}
-                    >
-                      {option.label}
-                    </ComposerMenuItem>
-                  ))}
-                </ComposerMenu>
-              </div>
-              <div className="relative">
-                <button
-                  type="button"
-                  aria-label={`Mode: ${MODE_LABELS[activeMode]}`}
-                  aria-haspopup="menu"
-                  aria-expanded={openMenu === 'mode'}
-                  onClick={() => setOpenMenu(openMenu === 'mode' ? null : 'mode')}
-                  className="flex h-7 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
-                >
-                  <span className="truncate">{MODE_LABELS[activeMode]}</span>
-                </button>
-                <ComposerMenu open={openMenu === 'mode'} onClose={() => setOpenMenu(null)} side="top" align="end" ariaLabel="Mode" className="w-64">
-                  {MODE_ORDER.map((modeOption) => (
-                    <ComposerMenuItem
-                      key={modeOption}
-                      role="menuitemradio"
-                      ariaChecked={modeOption === activeMode}
-                      active={modeOption === activeMode}
-                      description={MODE_DESCRIPTIONS[modeOption]}
-                      leadingVisual={modeOption === activeMode ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
-                      onSelect={() => handleModeSelect(modeOption)}
-                    >
-                      {MODE_LABELS[modeOption]}
-                    </ComposerMenuItem>
-                  ))}
-                </ComposerMenu>
-              </div>
-            </div>
-          </div>
+            </ComposerFooter>
             </div>
           </div>
         ) : null}
