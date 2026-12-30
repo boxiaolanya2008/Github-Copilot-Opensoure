@@ -110,6 +110,15 @@ npm test           # vitest 套件
 - 附件与资源芯片、消息操作（复制/重试/分支等）、错误行、状态栏与 usage、文件预览、加载行、空态轮播。
 - 后端 `session_event` 流（delta / tool_call / tool_result / status / error）与上述部件对齐。
 
+## 第六轮变更
+
+- **工具卡片去冗余**：写/创建/编辑/删除文件卡片只显示 diff；通用工具卡片只显示原版输出，不再输出原始 JSON 与参数。
+- **SSE 事件流**：后端新增 `/events` SSE 端点，前端 `sseClient` 与 WebSocket 传输合并，会话事件可经任一通道流式接收。
+- **侧栏按工作区分组**：侧栏 Sessions 按工作区分组展示，支持工作区切换。
+- **指定工作区新建会话与模式切换**：New session 可选择目标工作区/文件夹；会话内可切换模式（Autopilot / Interactive 等）。
+- **上下文用量移到输入栏**：上下文用量从侧栏移到输入栏底栏并带弹层，配套新增上下文命令与 UI。
+- **审计与 QA**：第六轮全量审计与视觉 QA 文档登记为 S63 / S64（见 `docs/INDEX.md`）。
+
 ## 流程
 
 1. 只读 `[planner]` 编排查看 `github-app-no-soure/` 的全部文件，输出 `docs/research/NN-<领域>.md` 与计划任务。

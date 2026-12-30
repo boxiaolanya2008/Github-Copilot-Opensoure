@@ -84,6 +84,13 @@ const DOMAINS = [
   [56, 'conversation-tools', '对话工具卡片与斜杠菜单还原（第五轮）'],
   [57, 'desktop-shell', 'Electron 桌面壳与桌面构建/启动（第五轮）'],
   [58, 'visual-qa-round5', '第五轮视觉 QA'],
+  [59, 'sse', 'SSE 事件流（后端 /events + 前端 sseClient，与 WS 合并）'],
+  [60, 'sidebar-workspaces', '侧栏 Sessions 按工作区分组与工作区切换'],
+  [61, 'mode', '会话中切换模式（Autopilot / Interactive 等）'],
+  [62, 'context', '上下文用量底栏与弹层'],
+  [63, 'full-audit', '第六轮全量审计报告'],
+  [64, 'visual-qa-round6', '第六轮视觉 QA'],
+  [65, 'composer-controls', '第六轮 Composer 控件与指定工作区新建会话（多文件按编号归入）'],
 ].map(([id, slug, title]) => ({
   id,
   code: String(id).padStart(2, '0'),
@@ -570,7 +577,7 @@ function renderIndex(result) {
   lines.push(`| S90 | ${docCell('docs/COVERAGE.md', 'COVERAGE.md')} | ${docState('docs/COVERAGE.md')} | 资产到领域覆盖矩阵、类别统计、哈希 chunk 解析、未归类清单（\`tools/audit-coverage.mjs\`） |`);
   lines.push(`| S91 | ${docCell('docs/ISSUES.md', 'ISSUES.md')} | ${docState('docs/ISSUES.md')} | Issue 记录 |`);
   lines.push(`| S92 | ${docCell('docs/PR.md', 'PR.md')} | ${docState('docs/PR.md')} | Pull Request 记录 |`);
-  lines.push(`| S93 | ${docCell('docs/PLAN.md', 'PLAN.md')} | ${docState('docs/PLAN.md')} | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛） |`);
+  lines.push(`| S93 | ${docCell('docs/PLAN.md', 'PLAN.md')} | ${docState('docs/PLAN.md')} | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛 / S59–S65 第六轮收敛） |`);
   lines.push(`| S94 | ${docCell('docs/SPEC.md', 'SPEC.md')} | ${docState('docs/SPEC.md')} | v2 保真契约与线协议规格 |`);
   lines.push('');
   lines.push(`## 领域登记表（S01–S${lastCode}）`);
