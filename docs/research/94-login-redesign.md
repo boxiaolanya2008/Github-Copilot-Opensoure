@@ -28,6 +28,7 @@ M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-
 
 - 该路径原样不含结尾 `z`，实现必须逐字复制 bundle 字符串（不要在中间改写坐标或补 `Z`）。
 - 渲染属性与 bundle 一致：`viewBox="0 0 16 16"`、`fill="currentColor"`、`aria-hidden="true"`、`width/height = size`，不设 `stroke`。
+- 证据补充：该组件在 `icons-BkU4bVZY.js` 内导出为 `Vr`（`export{... Ah as Vr ...}`），被 `App-CadoFbyw.js`、`HomeView-ChwOEFyF.js`、`OnboardingWaveCanvas-D-3YZRg8.js` 等引入；`docs/research/94-login-review-1.md` 中「icons chunk 无 GitHub mark path」的判断有误，应以本节为准（标准 octicon 路径与 bundle `nd` 坐标不同，禁止替换）。
 - `OctocatMark` 放在 `frontend/src/features/auth/authBrandIcons.tsx`，props `{ size?: number; className?: string }`，默认 `size = 16`；
   `AuthBrandShell` 头部使用 `size={32}`，颜色继承 `text-default`。
 - 该标记是 GitHub 品牌元素（不是用户头像）；`aria-hidden`，不承担可访问名称。
@@ -45,9 +46,9 @@ M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-
 - 结构（DOM 契约）：
 
 ```tsx
-<div className="relative isolate flex min-h-full w-full items-start justify-center overflow-y-auto bg-default px-4 py-10 text-default md:items-center md:px-6 md:py-12" data-testid={testId ?? 'auth-shell'}>
+<div className="relative isolate flex min-h-full w-full items-center justify-center overflow-y-auto overflow-x-hidden bg-default px-4 py-8 text-default" data-testid={testId ?? 'auth-shell'}>
   <AuthWaveBackdrop />
-  <main className="relative z-10 w-full max-w-[440px] rounded-large border border-muted surface-overlay p-6 shadow-floating-medium md:p-8">
+  <main className="relative z-10 w-full max-w-[440px] rounded-large border border-muted surface-overlay p-6 shadow-floating-medium sm:p-8">
     <header className="flex flex-col gap-3">
       <div className="flex items-center gap-2 text-default">
         <OctocatMark size={32} className="shrink-0" />
@@ -61,25 +62,25 @@ M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-
 </div>
 ```
 
-- 根节点必须保持 `min-h-full w-full`（嵌入路由壳层后仍撑满视口）；卡片宽度 440px、`rounded-large`、`surface-overlay`、`shadow-floating-medium`、`border-muted`、`p-6 md:p-8`。
+- 根节点必须保持 `min-h-full w-full`（嵌入路由壳层后仍撑满视口）；卡片宽度 440px、`rounded-large`、`surface-overlay`、`shadow-floating-medium`、`border-muted`、`p-6 sm:p-8`。
+- 类名可用性（已对照 `frontend/src/styles/original/*.css` 预编译结果）：`max-w-[440px]`、`p-6`、`sm:p-8`、`px-4`、`py-8`、`items-center`、`overflow-x-hidden`、`rounded-large`、`surface-overlay`、`shadow-floating-medium`、`border-muted`、`text-title-medium`、`leading-[32px]`、`text-body-ui`、`text-body-small`、`text-[20px]`、`text-[24px]`、`tracking-[0.12em]`、`max-md:flex-col`、`motion-safe:animate-fade-in` 均存在；`max-w-[520px]`、`md:items-center`、`md:p-8`、`md:py-12`、`md:px-6` 等不存在，禁止使用（写了也不生效）。
 - `h1` 必须是可见标题（不再用 `sr-only`），每个 SignInPage 状态恰好一个 `h1`；`OctocatMark` 与其同一行，左侧 8px 间距。
 - 外层 `data-testid` 默认 `auth-shell`；`SignInPage` 调用时保留外层页面 `data-testid="sign-in-page"`（可传 `testId="auth-shell"` 或在 `sign-in-page` 内嵌 `auth-shell`，二者都不能删）。
 - 不使用任何新主题变量或新颜色字面量；颜色只走既有语义类（`bg-default`、`surface-overlay`、`text-default`、`text-muted`、`border-muted`、`border-danger`、`bg-muted`、`text-danger`）。
 
 ### 2.2 `AuthWaveBackdrop`（`frontend/src/features/auth/AuthWaveBackdrop.tsx`，R9-A-04 新建）
 
-- 固定背景层：`aria-hidden="true"`，`data-testid="auth-wave-backdrop"`，`className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"`；不拦截点击。
-- 至少 3 层视觉波浪/光晕（SVG `<path>`/`<ellipse>` + 径向 `radialGradient`），**只用**以下 CSS 变量作为颜色或渐变停靠点：
+- 背景层：`aria-hidden="true"`，`data-testid="auth-wave-backdrop"`，`className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden"`，位于卡片（`relative z-10`）之后；不拦截点击。
+- 至少 4 层视觉波浪/光晕（2 层径向柔光 + 3 条 SVG 波浪，R9-A-02 定稿；SVG `<path>`/`<ellipse>` + 径向 `radialGradient`），**只用**以下 CSS 变量作为颜色或渐变停靠点：
   `var(--true-color-cyan)`、`var(--true-color-violet)`、`var(--true-color-pink)`、`var(--true-color-green)`、`var(--background-color-default)`。
   可以配合 `opacity`（0.12–0.35）与 `stopOpacity` 控制存在感；禁止新增 `--auth-*` 之类的主题 token，禁止写死 `#hex`/`rgb()` 颜色。
 - 层次建议（浅/深色主题共用同一个组件，颜色随主题变量自动切换）：
   1. 底层光晕：左上 `radialGradient`（cyan 0.28 → transparent），右下 `radialGradient`（violet 0.22 → transparent），中心底色 `var(--background-color-default)`。
   2. 中层波浪：两条贯穿视口的宽幅 cubic 贝塞尔波带（cyan→violet 与 pink→green 线性渐变，opacity 0.18/0.14），置于底部 35%–45%。
   3. 前景细波：一条 2px 描边波浪（`stroke="var(--true-color-cyan)"` opacity 0.35）叠在最上，或顶部右侧小型 pink 光斑。
-- 动效：在组件内用局部 `<style>` 定义 `@keyframes auth-wave-drift`（水平位移 ±4%）与 `@keyframes auth-wave-float`（垂直位移 ±8px），应用到各层 SVG `<g>`，周期 18–26s、`ease-in-out`、`infinite`、`alternate`；局部 `<style>` 同时写
-  `@media (prefers-reduced-motion: reduce) { .auth-wave-animated { animation: none !important; } }`，使系统开启减少动态效果时完全静止（仍保留静态渐变波浪）。可选的入场淡入只用既有 `motion-safe:animate-fade-in`。
+- 动效（按 R9-A-02 定稿）：rAF 驱动各层 `<g>` 做水平漂移（±20/16/12px，周期 22/16/11s，相位差），根节点带 `data-animated="true|false"`；`window.matchMedia('(prefers-reduced-motion: reduce)')` 命中时不启动 rAF，只渲染静态帧（仍保留静态渐变波浪），并在监听变化时启停。不新增 CSS 文件、CSS 类或 `@keyframes`；组件卸载时 `cancelAnimationFrame`。可选的入场淡入只用既有 `motion-safe:animate-fade-in`。
 - 性能：SVG 内不内联位图，不加载 `/assets/invertocat-wave-DMKmGklN.glb`；`preserveAspectRatio="none"` 让波浪铺满任意宽高。
-- 测试契约（`tests/r9a-auth-brand.test.ts` 可静态断言源码）：文件包含 `data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、至少 3 个 `<path` 或渐变层、包含全部四个 `--true-color-*` 变量与 `--background-color-default`、包含 `prefers-reduced-motion`，且不出现 `#[0-9a-fA-F]{3,8}` 颜色字面量与 `--auth-` 自定义变量。
+- 测试契约（`tests/r9a-auth-brand.test.ts` 可静态断言源码）：文件包含 `data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、至少 4 个绘制层（`<path`/`radialGradient` 计数）、包含全部四个 `--true-color-*` 变量与 `--background-color-default`、包含 `prefers-reduced-motion` 与 `data-animated`，且不出现 `#[0-9a-fA-F]{3,8}` 颜色字面量与 `--auth-` 自定义变量。
 
 ### 2.3 色彩与主题
 
@@ -100,8 +101,8 @@ M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-
 
 | 断点 | 页面容器 | 卡片 | 波浪 | 设备码字号 |
 |---|---|---|---|---|
-| `< md`（<768px） | `px-4 py-10`，顶部对齐（`items-start`） | 宽 100%，`max-w-[440px]`，`p-6` | 固定背景溢出隐藏，两层可见（关闭一条以减少绘制） | 代码 24px（`text-[24px] leading-none tracking-[0.12em]`），按钮纵向堆叠 |
-| `md+`（≥768px） | `md:px-6 md:py-12`，垂直居中（`md:items-center`） | `max-w-[440px]`，`md:p-8` | 全部 3+ 层 | 代码 28–30px，`md:text-[30px] md:tracking-[0.16em]`，操作按钮横向排列 |
+| `< md`（<768px） | `px-4 py-8`，垂直居中（`items-center`，内容超高时 `overflow-y-auto` 滚动） | 宽 100%，`max-w-[440px]`，`p-6` | `absolute inset-0 z-0` 溢出隐藏，3+ 层 | 代码 20px（`text-[20px] leading-none tracking-[0.12em]`），按钮纵向堆叠（`max-md:flex-col`，该工具类存在） |
+| `sm+`（≥640px） | `px-4 py-8` | `max-w-[440px]`，`sm:p-8` | 全部 3+ 层 | 同上，代码卡片与 `Copy link` 操作按钮横向排列 |
 | 矮屏（高度 <640px） | 容器 `overflow-y-auto`，卡片可滚动不裁切 | 同左 | 同左 | 同左 |
 
 - 所有交互按钮触控目标高度 ≥32px（`size="small"` 为 32px，主 CTA 为 `size="large"` 40px）；窄屏 `max-md:flex-col` 纵向堆叠。
@@ -142,7 +143,7 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
     {defaultAccount && (/* Continue as @login，data-testid="sign-in-continue-as" */)}
     <Button variant="primary" size="large" data-testid="sign-in-primary-device" onClick={() => startLogin()}>
       {/* 文案见下 */}
-      Sign in with GitHub
+      Sign in with device code
     </Button>
     <p className="text-body-ui text-muted">Sign-in opens your default browser. Authorize the app there, then return here to continue.</p>
   </div>
@@ -164,7 +165,7 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
 </AuthBrandShell>
 ```
 
-- 主 CTA：`data-testid="sign-in-primary-device"`，默认点击直接 `startLogin()`（设备码，`requestAccountLogin('github', host)`，**不传/不依赖 redirect_uri**）。文案二选一并登记到 i18n catalog：`Sign in with GitHub`（bundle 原文，推荐）或 `Sign in with device code`；同一页面只出现一种。
+- 主 CTA：`data-testid="sign-in-primary-device"`，默认点击直接 `startLogin()`（设备码，`requestAccountLogin('github', host)`，**不传/不依赖 redirect_uri**）。文案定稿为 `Sign in with device code`（见 board seq 113 与 `94-login-review-2.md`，i18n catalog `signIn.primaryDevice`）；页面可见 `h1` 仍为 bundle 原文 `Sign in to GitHub`。主 CTA 不带外链图标（`trailingVisual`/`leadingVisual` 均不设箭头），与浏览器跳转语义区分。
 - 已有默认账户时，主 CTA 为 `Continue as @<login>`（`data-testid="sign-in-continue-as"`，`variant="primary" size="large"`，带头像 32px），设备码按钮作为次要按钮（`variant="default"`，文案 `Sign in with device code`）或在 `Other sign-in options` 中；`Sign in with GitHub in browser` 始终保留在 `Other sign-in options` 内。
 - `GitHubBrowserLogin` 必须保持 import 与 JSX 挂载（`tests/login-gate-flow.test.ts` 断言），`data-testid="github-browser-login"` 不变。
 - 原 `Use a different account` 仅在已有账户时作为次要入口语义保留（可放在 `Other sign-in options` 的浏览器登录按钮 label），不再作为唯一主入口。
@@ -246,10 +247,10 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
       <span className="...circle...">{/* 1 / CheckIcon / SpinnerIcon */}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <h2 className="text-body-ui leading-body-ui font-semibold text-default">Copy code</h2>
-        <div data-testid="device-code-card" className="flex flex-wrap items-center gap-2 self-start rounded-medium border border-muted bg-muted px-3 py-2">
+        <div data-testid="device-code-card" className="flex flex-wrap items-center gap-2 self-start rounded-medium border border-muted bg-muted p-4">
           <button type="button" onClick={() => void handleCopy()} disabled={!deviceCode} aria-describedby={descriptionId}
             aria-label={codeLabel} title={copied ? 'Copied!' : 'Copy to clipboard'} className="...">
-            <span aria-hidden="true" className={`font-mono text-[24px] md:text-[30px] leading-none font-medium tracking-[0.12em] md:tracking-[0.16em] transition-colors duration-300 ${settled ? 'text-default' : 'text-muted'}`}>{display}</span>
+            <span aria-hidden="true" className={`font-mono text-[20px] leading-none font-medium tracking-[0.12em] transition-colors duration-300 ${settled ? 'text-default' : 'text-muted'}`}>{display}</span>
             {/* CopyIcon / CheckIcon 叠加 */}
           </button>
         </div>
@@ -324,8 +325,8 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
 ### 6.1 静态契约测试（`tests/r9a-auth-brand.test.ts`，R9-A-04）
 
 1. `authBrandIcons.tsx` 导出 `OctocatMark`；源码包含 `viewBox="0 0 16 16"`、`fill="currentColor"`、`aria-hidden="true"`；路径逐字等于 §1.1 字符串（或至少包含开头 `M6.766 11.328c-2.063-.25` 与结尾 `c.266-.265.47-.5.657-.656`，长度 721）。
-2. `AuthWaveBackdrop.tsx`：含 `data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、`prefers-reduced-motion`；出现 `var(--true-color-cyan)`、`var(--true-color-violet)`、`var(--true-color-pink)`、`var(--true-color-green)`、`var(--background-color-default)`；不少于 3 个 SVG 绘制层（`<path`/`<ellipse`/`<circle`/`radialGradient` 计数）；无 `--auth-` 新变量、无 `#rrggbb`/`rgb(` 颜色字面量、不引用 `.glb`。
-3. `AuthBrandShell.tsx`：props 含 `children`、`footer`、`className`、`testId`；默认 `data-testid="auth-shell"`；class 含 `max-w-[440px]`、`rounded-large`、`surface-overlay`、`shadow-floating-medium`、`border-muted`、`p-6`、`md:p-8`；含 `OctocatMark` 且 `size={32}`；含可见 `<h1`；包含 `<AuthWaveBackdrop`。
+2. `AuthWaveBackdrop.tsx`：含 `data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、`prefers-reduced-motion`、`data-animated`、`requestAnimationFrame`/`cancelAnimationFrame`；出现 `var(--true-color-cyan)`、`var(--true-color-violet)`、`var(--true-color-pink)`、`var(--true-color-green)`、`var(--background-color-default)`；不少于 4 层（2 径向柔光 + 3 条 SVG 波浪）；无 `--auth-` 新变量、无 `#rrggbb`/`rgb(` 颜色字面量、不引用 `.glb`、不新增 CSS 文件或 `@keyframes`。
+3. `AuthBrandShell.tsx`：props 含 `children`、`footer`、`className`、`testId`；默认 `data-testid="auth-shell"`；class 含 `max-w-[440px]`、`rounded-large`、`surface-overlay`、`shadow-floating-medium`、`border-muted`、`p-6`、`sm:p-8`；含 `OctocatMark` 且 `size={32}`；含可见 `<h1`；包含 `<AuthWaveBackdrop`。
 4. `AccountDeviceCodeView.tsx`：六个既有导出仍存在（`AUTO_COPY_SYNC_EVENT`、`CODE_COPIED_MESSAGE`、`useAutoCopyStatus`、`claimBrowserOpenedOnce`、`useCopyFeedback`、`AccountDeviceCodeView`）；三个步骤标题字符串；`data-testid="device-code-step-1"`/`-2`/`-3`、`device-code-card`、`device-code-status`、`device-code-open`、`device-code-copy-link`、`account-device-code-view`、`account-device-code-live-region`；全部 §4.3 文案逐字存在；步骤映射纯函数对 `copying→1`、`copied→2`、`opening→2`、`opened→3`、`waiting→3` 返回预期值。
 5. `AccountDeviceCodeView` 保留时序常量（`800`、`1600`、`2500`、`250`、`400`、`120000` 语义）与 `useDeviceLoginPolling`。
 
@@ -339,14 +340,14 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
 
 ### 6.3 主观/视觉验收（R9-A-12 截图）
 
-- 浅色与深色 `/sign-in` 截图：卡片居中（≥768px）、440px 宽、可见 Octocat + `h1`、背景至少 3 层渐变波浪（cyan/violet/pink/green）且不遮挡卡片文字；主 CTA 为设备码。
-- 设备码页截图：三个步骤标题可见，当前步骤高亮；设备码卡片等宽字体 24–30px；`waiting` 时显示 `Open browser` / `Copy link`；窄屏（375px）无横向滚动。
-- `prefers-reduced-motion: reduce` 下波浪无位移（可用 computed animationName 或在报告中说明未自动测量）。
+- 浅色与深色 `/sign-in` 截图：卡片居中、440px 宽、可见 Octocat + `h1`、背景至少 4 层（2 柔光 + 3 波浪，cyan/violet/pink/green）且不遮挡卡片文字；主 CTA 为 `Sign in with device code`。
+- 设备码页截图：三个步骤标题可见，当前步骤高亮；设备码卡片等宽字体 20px、`letter-spacing: 0.12em`；`waiting` 时显示 `Open browser` / `Copy link`；窄屏（375px）无横向滚动。
+- `prefers-reduced-motion: reduce` 下波浪无位移（根节点 `data-animated="false"`；未自动测量则如实写明）。
 - 仍存在的未覆盖项（如浏览器 OAuth redirect_uri 需 GitHub OAuth App 侧登记）必须如实写入报告，不得声称已在仓库内修复。
 
 ## 7. 明确不做 / 边界
 
-- 不新增主题 token、不改 `frontend/src/styles/original/**`（CSS 基线受 `tools/css-verify.mjs` 约束；波浪动画只在 `AuthWaveBackdrop.tsx` 局部 `<style>` 中声明）。
+- 不新增主题 token、不改 `frontend/src/styles/original/**`（CSS 基线受 `tools/css-verify.mjs` 约束）；波浪动画只用 `AuthWaveBackdrop.tsx` 内的 rAF，不新增全局 CSS 或 `@keyframes`。
 - 不修改 `AccountDeviceCodeView` 的既有导出签名、状态机时序、文案；不把设备码登录改为依赖 `redirect_uri` 或 `client_secret`。
-- 不新增与 bundle 冲突的文案；新增的 UI 标签仅限 `Copy code`、`Open GitHub`、`Authorize`、`Sign in with GitHub in browser`、`Use device code instead`、`Sign in with GitHub` / `Sign in with device code` 等已在任务 SPEC 与 i18n catalog 登记的键。
+- 不新增与 bundle 冲突的文案；新增的 UI 标签仅限 `Copy code`、`Open GitHub`、`Authorize`、`Sign in with GitHub in browser`、`Use device code instead`、`Sign in with device code`（主 CTA，定稿）等已在任务 SPEC 与 i18n catalog 登记的键；`Sign in to GitHub` 等 bundle 原文保持逐字不变。
 - 本任务（R9-A-01）只落盘文档 `docs/research/94-login-redesign.md` 与 `docs/subsystems/94-login-redesign.md`，不改代码。
