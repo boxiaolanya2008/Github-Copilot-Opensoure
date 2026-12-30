@@ -12,6 +12,7 @@ import { SettingsSidebar } from '@/features/settings/SettingsSidebar';
 import { CloseIcon } from '@/features/settings/SettingsIcons';
 import { InlineBanner } from '@/features/settings/SettingsControls';
 import { GeneralSettingsView } from '@/features/settings/views/GeneralSettingsView';
+import { ProductUpdatesView } from '@/features/settings/views/ProductUpdatesView';
 import { NotificationsSettingsView } from '@/features/settings/views/NotificationsSettingsView';
 import { ThemesSettingsView } from '@/features/settings/views/ThemesSettingsView';
 import { AccessibilitySettingsView } from '@/features/settings/views/AccessibilitySettingsView';
@@ -145,6 +146,8 @@ function renderTabView(tab: string) {
   switch (tab) {
     case 'general':
       return <GeneralSettingsView />;
+    case 'updates':
+      return <ProductUpdatesView />;
     case 'notifications':
       return <NotificationsSettingsView />;
     case 'sessions':

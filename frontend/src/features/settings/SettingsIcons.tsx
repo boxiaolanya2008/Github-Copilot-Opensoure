@@ -127,6 +127,12 @@ export const PluginsIcon = createIcon(['M5.74 1.5 v2.48 H3.71 A 1.35 1.35 0 0 0 
 
 export const SkillsIcon = createIcon(['M8 1.84 L10.02 5.87 l4.48 0.67 l-3.25 3.14 l0.78 4.48 L8 12.15 l-4.03 2.02 l0.78 -4.48 l-3.25 -3.14 l4.48 -0.67 L8 1.84 Z']);
 
+export const UpdatesIcon = createIcon([
+  'M8 1.8 v7.4',
+  'M5 6.4 L8 9.4 L11 6.4',
+  'M2.4 10.8 V13 a 1.2 1.2 0 0 0 1.2 1.2 h8.8 a 1.2 1.2 0 0 0 1.2 -1.2 v-2.2',
+]);
+
 export const SearchIcon = createIcon([
   'M6.75 11.25 a 4.5 4.5 0 1 0 0 -9 a 4.5 4.5 0 0 0 0 9 Z',
   'M10.05 10.05 L13.75 13.75',
@@ -142,6 +148,7 @@ export const ChevronDownIcon = createIcon(['M4 6 l4 4 l4 -4']);
 
 export const SettingsTabIcon = {
   general: GeneralIcon,
+  updates: UpdatesIcon,
   notifications: NotificationsIcon,
   sessions: SessionsIcon,
   'computer-use': ComputerUseIcon,

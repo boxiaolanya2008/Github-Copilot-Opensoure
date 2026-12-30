@@ -6,6 +6,7 @@ const { createServer } = require('node:http');
 const { createReadStream, existsSync, statSync } = require('node:fs');
 const net = require('node:net');
 const { extname, join, resolve, sep } = require('node:path');
+const { createUpdater, registerUpdateIpc } = require('./updater.cjs');
 
 const repoRoot = resolve(__dirname, '..');
 
@@ -391,6 +392,21 @@ function registerIpcHandlers() {
     pending: pendingDeepLinks.slice(),
     platform: process.platform,
   }));
+  ipcMain.handle('copilot:app-version', () => app.getVersion());
+  registerUpdateIpc(ipcMain, createUpdateController());
+}
+
+let updateController = null;
+
+function createUpdateController() {
+  if (updateController) return updateController;
+  updateController = createUpdater({
+    getCurrentVersion: () => app.getVersion(),
+    getDownloadDir: () => join(app.getPath('userData'), 'updates'),
+    quit: () => app.quit(),
+    log: (message) => log(`updater: ${message}`),
+  });
+  return updateController;
 }
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();

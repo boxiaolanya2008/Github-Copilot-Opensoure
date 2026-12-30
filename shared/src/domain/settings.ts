@@ -420,6 +420,7 @@ export interface SettingsTabMeta {
 
 export const SETTINGS_TABS: SettingsTabMeta[] = [
   { tab: 'general', label: 'General', keywords: 'general preferences', group: 'main', sectionIds: ['general-about', 'general-auto-update', 'general-workspace-location', 'general-theme', 'general-launch-at-login', 'general-tray-menu', 'general-delete-chat-confirmation', 'general-delete-view-confirmation', 'general-delete-markdown-comment-confirmation', 'general-find-in-workspace-position', 'general-notification-sound', 'recent-model-history', 'general-streamer-mode', 'general-onboarding-checklist', 'general-home-background'] },
+  { tab: 'updates', label: 'Updates', keywords: 'updates update check download install release notes version channel auto update github releases', group: 'main', sectionIds: ['general-about', 'general-auto-update', 'updates-release-notes'] },
   { tab: 'notifications', label: 'Notifications', keywords: 'notifications github desktop alerts automatic cleanup mark done grace period', group: 'main', sectionIds: ['notifications-desktop'] },
   { tab: 'account', label: 'Accounts', keywords: 'account login', group: 'main', sectionIds: ['account-github-com', 'account-github-enterprise', 'account-github-enterprise-server'] },
   { tab: 'github', label: 'GitHub', keywords: 'github oauth client id personal access token pat sign in device flow', group: 'main', sectionIds: ['github-oauth-client', 'github-pat-signin'] },
@@ -446,6 +447,7 @@ export const SETTINGS_TABS: SettingsTabMeta[] = [
 export const SETTINGS_SECTION_META: Record<string, { title: string; description?: string }> = {
   'general-about': { title: 'About' },
   'general-auto-update': { title: 'Automatically check for updates', description: 'Check for new versions in the background. When off, you can still check manually at any time.' },
+  'updates-release-notes': { title: 'Release notes', description: 'Notes published with the latest GitHub release.' },
   'general-workspace-location': { title: 'Storage location', description: 'Where repositories are stored.' },
   'general-theme': { title: 'Current theme', description: "Customize the app's color palette." },
   'general-launch-at-login': { title: 'Start on system start' },
