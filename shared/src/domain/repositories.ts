@@ -305,6 +305,71 @@ export const REPOSITORY_CAPABILITIES = {
   pullRequests: true,
 } as const;
 
+export interface RepositoryTokenUsage {
+  repository: string;
+  uploadedTokens: number;
+  downloadedTokens: number;
+  sessionCount: number;
+}
+
+export interface RepositoryTokenUsageSession {
+  id?: string;
+  repositoryId?: string;
+  workspaceId?: string;
+  tokenUsage?: unknown;
+}
+
+export interface RepositoryTokenUsageWorkspace {
+  id?: string;
+  repositoryFullName?: string | null;
+  repositoryId?: string | null;
+}
+
+function readTokenTotal(value: unknown, keys: readonly string[]): number {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return 0;
+  const record = value as Record<string, unknown>;
+  for (const key of keys) {
+    const raw = record[key];
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) return Math.floor(raw);
+    if (typeof raw === 'string' && raw.trim().length > 0) {
+      const parsed = Number(raw);
+      if (Number.isFinite(parsed) && parsed > 0) return Math.floor(parsed);
+    }
+  }
+  return 0;
+}
+
+export function aggregateRepositoryTokenUsage(
+  sessions: readonly RepositoryTokenUsageSession[],
+  workspaces: readonly RepositoryTokenUsageWorkspace[],
+  repositoryFullName: string,
+): RepositoryTokenUsage {
+  const target = repositoryFullName.trim().toLowerCase();
+  const workspaceIds = new Set<string>();
+  if (target.length > 0) {
+    for (const workspace of workspaces) {
+      if (typeof workspace.id !== 'string' || workspace.id.length === 0) continue;
+      const fullName = typeof workspace.repositoryFullName === 'string' ? workspace.repositoryFullName.trim().toLowerCase() : '';
+      const repositoryId = typeof workspace.repositoryId === 'string' ? workspace.repositoryId.trim().toLowerCase() : '';
+      if (fullName === target || repositoryId === target) workspaceIds.add(workspace.id);
+    }
+  }
+  let uploadedTokens = 0;
+  let downloadedTokens = 0;
+  let sessionCount = 0;
+  if (target.length > 0) {
+    for (const session of sessions) {
+      const sessionRepository = typeof session.repositoryId === 'string' ? session.repositoryId.trim().toLowerCase() : '';
+      const matchesWorkspace = typeof session.workspaceId === 'string' && workspaceIds.has(session.workspaceId);
+      if (sessionRepository !== target && !matchesWorkspace) continue;
+      sessionCount += 1;
+      uploadedTokens += readTokenTotal(session.tokenUsage, ['totalInputTokens', 'total_input_tokens', 'inputTokens', 'input_tokens']);
+      downloadedTokens += readTokenTotal(session.tokenUsage, ['totalOutputTokens', 'total_output_tokens', 'outputTokens', 'output_tokens']);
+    }
+  }
+  return { repository: repositoryFullName.trim(), uploadedTokens, downloadedTokens, sessionCount };
+}
+
 export const REPOSITORY_COMMANDS = {
   list: 'list_repositories',
   get: 'get_repository',
@@ -329,6 +394,7 @@ export const REPOSITORY_COMMANDS = {
   create: 'create_repository_from_path',
   delete: 'delete_repository',
   access: 'check_repository_access',
+  tokenUsage: 'get_repository_token_usage',
 } as const;
 
 export const REPOSITORY_COLORS = ['neutral', 'green', 'blue', 'violet', 'pink', 'red', 'orange', 'yellow'] as const;

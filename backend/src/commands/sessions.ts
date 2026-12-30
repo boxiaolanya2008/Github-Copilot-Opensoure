@@ -37,6 +37,13 @@ import {
   type UpdateSessionResponse,
 } from '../../../shared/src/domain/sessions';
 import {
+  REPOSITORY_COMMANDS,
+  aggregateRepositoryTokenUsage,
+  type RepositoryTokenUsage,
+  type RepositoryTokenUsageWorkspace,
+} from '../../../shared/src/domain/repositories';
+import { WORKSPACE_COLLECTION } from '../../../shared/src/domain/workspaces';
+import {
   getRecord,
   listRecords,
   readKv,
@@ -479,6 +486,29 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
 
   register(SESSION_COMMANDS.listGeneralChatSessions, (params) => listHandler(params));
   register(SESSION_COMMANDS.listSessions, (params) => listHandler(params));
+
+  register(REPOSITORY_COMMANDS.tokenUsage, (params): RepositoryTokenUsage => {
+    const owner = typeof params.owner === 'string' ? params.owner.trim() : typeof params.github_owner === 'string' ? params.github_owner.trim() : '';
+    const repo = typeof params.repo === 'string' ? params.repo.trim() : typeof params.github_repo === 'string' ? params.github_repo.trim() : '';
+    const explicit =
+      typeof params.repository_id === 'string'
+        ? params.repository_id.trim()
+        : typeof params.full_name === 'string'
+          ? params.full_name.trim()
+          : typeof params.fullName === 'string'
+            ? params.fullName.trim()
+            : '';
+    const repositoryFullName = explicit || (owner && repo ? `${owner}/${repo}` : '');
+    const workspaces = listRecords<Record<string, unknown>>(db, WORKSPACE_COLLECTION)
+      .map((record): RepositoryTokenUsageWorkspace | null => {
+        if (!isRecord(record) || typeof record.id !== 'string') return null;
+        const fullName = typeof record.repositoryFullName === 'string' ? record.repositoryFullName : null;
+        const repositoryId = typeof record.repositoryId === 'string' ? record.repositoryId : null;
+        return { id: record.id, repositoryFullName: fullName, repositoryId };
+      })
+      .filter((workspace): workspace is RepositoryTokenUsageWorkspace => workspace !== null);
+    return aggregateRepositoryTokenUsage(loadSessions(db), workspaces, repositoryFullName);
+  });
 
   register(SESSION_COMMANDS.getSession, (params): GetSessionResponse => {
     const sessionId = readSessionId(params);
