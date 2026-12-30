@@ -73,15 +73,21 @@ describe('R9-B integration: requirement 2 (single copy control, clean line break
 
   it('keeps single newlines as <br> without &nbsp; padding (R9-B-02)', () => {
     const markdown = read('frontend/src/features/conversation/MarkdownLite.tsx');
-    expect(markdown).toMatch(/<br\s*\/?>/);
+    expect(markdown).toMatch(/<br/);
     expect(markdown).not.toMatch(/&nbsp;/);
   });
 
   it('uses Thought for wording and icon defaults of at least 14px (R9-B-02)', () => {
     const thought = read('frontend/src/features/conversation/ThoughtRow.tsx');
-    expect(thought).toMatch(/Thought for/);
+    const format = read('frontend/src/features/conversation/format.ts');
+    const combined = `${thought}\n${format}`;
+    expect(combined).toMatch(/Thought for/);
+    expect(combined).toMatch(/Thought for \$\{/);
     const icons = read('frontend/src/features/conversation/icons.tsx');
-    const defaults = Array.from(icons.matchAll(/size\s*=\s*(\d+)/g), (match) => Number(match[1]));
+    const defaults = [
+      ...Array.from(icons.matchAll(/\b(?:thought|tool|action)\s*:\s*(\d+)/g), (match) => Number(match[1])),
+      ...Array.from(icons.matchAll(/size\s*=\s*(\d+)/g), (match) => Number(match[1])),
+    ];
     expect(defaults.length).toBeGreaterThan(0);
     for (const value of defaults) expect(value).toBeGreaterThanOrEqual(14);
   });

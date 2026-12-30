@@ -24,18 +24,16 @@ B 域与 A 域的边界：`ConversationStatusBar.tsx`、`UsageSummary.tsx`、`Co
 说明：R9-B-05/06 的细粒度行为测试分别在各自分支的 `tests/r9b-composer-mentions.test.ts`、`tests/r9b-composer-ui.test.ts`；
 本集成套件只验证跨模块的源码契约与最小纯函数行为，避免重复覆盖。
 
-### 编写时的实际状态（如实记录）
+### 合并后状态（如实记录）
 
-`docs/qa/round9/README.md` 与 `tests/r9b-integration.test.ts` 编写于分支 `feat/r9b-12-qa`，rebase 到当时最新
-`origin/master` `b902db9`（已合并 R9-B-04 折叠动画、R9-B-11 文档、R9-B-10 i18n 校验、R9-D-02 回归清单等；R9-B-01 PR #395、
-R9-B-03 PR 已推送待合并；R9-B-02、R9-B-05、R9-B-06 当时仍在并行开发/尚未合并）。在该基线运行
-`npx vitest run tests/r9b-integration.test.ts` 的结果为 **6 通过 / 10 失败**：
+`tests/r9b-integration.test.ts` 原先按各 R9-B 任务契约编写，在实现分支未合并时会对缺失文件给出
+`'<任务> (worker) not merged yet: missing <文件>'` 的清晰报错。R9-B-01..06 合并进 `master` 后随回归修正了 3 处断言
+（`MarkdownLite` 的 JSX `<br .../>` 改为匹配 `/<br/`；`Thought for` 文案在 `format.ts` 的 `formatThoughtDuration` /
+`formatDurationMs` 中返回，改为合并检查 `ThoughtRow.tsx` 与 `format.ts`；图标默认尺寸由 `CONVERSATION_ICON_SIZE`
+常量给出，改为同时检查 `thought/tool/action` 常量与字面默认值均 `>= 14`）。
 
-- 通过（3+3）：需求 4 的 `@` 触发/替换纯函数行为（`mentions.ts` 基线已支持）；需求 5 折叠动画（R9-B-04 已合并，共享常量在 `toolDisclosureStore.ts` 的 `DISCLOSURE_PANEL_CLASS`/`disclosurePanelStyle`）；需求 6 的 placeholder 仅在空值渲染与黑色圆形发送按钮基线；需求 7 全部 3 项（R8 衔接）。
-- 失败且失败消息明确标注归属：需求 1（缺 `useConversationScroll.ts`，R9-B-01 PR #395 未合并）；需求 3（缺 `DirectoryTree.tsx`，R9-B-03 分支未合并；已核对分支导出 `buildDirectoryTree`/`DirectoryTree` 与 `ViewTool`/`ToolCallRow` 接入，合并后应通过）；需求 4（缺 `fileTypeIcons.tsx`/`useMentionItems.ts`/`LibraryMenu.tsx`，R9-B-05 未合并）；需求 2 断言失败（`Copy assistant message` 仍出现 2 处、`MarkdownLite` 无 `<br>`、`ThoughtRow` 无 `Thought for`，待 R9-B-02）；需求 6（无 `Background`/`Artifacts`/`@` 按钮/麦克风，待 R9-B-06）。
-
-`tests/r9b-integration.test.ts` 缺失实现文件时使用 `expect(missing, '<任务> (worker) not merged yet: missing <文件>')` 清晰报错；
-各实现分支合并后该套件应全部通过，若某实现命名与契约不一致需在该分支或本套件按实际契约同步修正。
+在 `origin/master` `56667b5`（R9-B 各实现已合并）上运行 `npx vitest run tests/r9b-integration.test.ts` 结果为 **16/16 通过**。
+若后续实现命名再变化，需按实际契约同步本套件。
 
 ## 逐项人工验收步骤
 
