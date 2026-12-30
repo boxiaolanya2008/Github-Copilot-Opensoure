@@ -2,6 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DiffStat } from '../diff/DiffStat';
 import { ChevronRightIcon } from './icons';
 import { capitalizeFirst, truncateCommand } from './format';
+import {
+  DISCLOSURE_CHEVRON_CLASS,
+  DISCLOSURE_PANEL_CLASS,
+  DISCLOSURE_PANEL_INNER_CLASS,
+  disclosurePanelStyle,
+  useDisclosurePanel,
+} from './toolDisclosureStore';
 import type { ConversationMessage } from './types';
 
 const BASH_TOOL_KEYS = new Set(['bash', 'shell', 'terminal', 'command', 'run_command', 'execute', 'powershell', 'cmd']);
@@ -14,8 +21,7 @@ const LIST_DIR_TOOL_KEYS = new Set(['ls', 'list_dir', 'list_directory', 'list_fi
 const GROUP_TRIGGER_CLASS =
   'group flex w-full cursor-pointer items-center gap-2 text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
 const GROUP_PANEL_CLASS = 'ml-[6.5px] border-l border-muted pt-2 pl-4';
-const GROUP_CHEVRON_CLASS =
-  'flex items-center transition-[rotate] duration-150 ease-out motion-reduce:transition-none text-muted';
+const GROUP_CHEVRON_CLASS = `flex items-center ${DISCLOSURE_CHEVRON_CLASS} text-muted`;
 
 const disclosureState = new Map<string, boolean>();
 
@@ -202,6 +208,7 @@ export function ToolCallGroup({
   const stateKey = `${sessionId ?? 'session'}:${groupId}`;
   const groupRunning = running || messages.some(isRunningTool);
   const [open, setOpen] = useState<boolean>(() => disclosureState.get(stateKey) ?? groupRunning);
+  const panel = useDisclosurePanel(open);
   const prevRunning = useRef(groupRunning);
 
   useEffect(() => {
@@ -245,13 +252,22 @@ export function ToolCallGroup({
         <span className="min-w-0 truncate">{summary}</span>
         <DiffStat insertions={insertions} deletions={deletions} size="ui" />
       </button>
-      {open ? (
+      {panel.mounted ? (
         <div
-          className={GROUP_PANEL_CLASS}
-          data-testid="tool-call-group-panel"
-          data-tool-call-list-panel=""
+          aria-hidden={open ? undefined : true}
+          data-collapsible-panel-clip-state={open ? 'open' : 'closed'}
+          className={DISCLOSURE_PANEL_CLASS}
+          style={disclosurePanelStyle(panel.expanded)}
         >
-          <div className="flex flex-col gap-2">{children}</div>
+          <div className={DISCLOSURE_PANEL_INNER_CLASS}>
+            <div
+              className={GROUP_PANEL_CLASS}
+              data-testid="tool-call-group-panel"
+              data-tool-call-list-panel=""
+            >
+              <div className="flex flex-col gap-2">{children}</div>
+            </div>
+          </div>
         </div>
       ) : null}
     </div>

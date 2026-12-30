@@ -2,6 +2,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { CheckIcon, ChevronRightIcon, CopyIcon } from './icons';
 import { formatStartedTimestamp, formatTimestamp } from './format';
 import { useClipboard } from './useClipboard';
+import {
+  DISCLOSURE_CHEVRON_CLASS,
+  DISCLOSURE_PANEL_CLASS,
+  DISCLOSURE_PANEL_INNER_CLASS,
+  disclosurePanelStyle,
+  useDisclosurePanel,
+} from './toolDisclosureStore';
 
 export type ToolStatusKind = 'running' | 'success' | 'error' | 'cancelled';
 
@@ -10,7 +17,6 @@ export const TOOL_DISCLOSURE_TRIGGER_CLASS =
 
 export const TOOL_CARD_BODY_CLASS = 'w-full overflow-hidden rounded-medium border border-muted bg-default';
 
-const COLLAPSE_DURATION_MS = 200;
 const COPY_BUTTON_CLASS =
   'inline-flex size-5 shrink-0 items-center justify-center rounded-small text-muted transition-colors hover:bg-control-transparent-hover hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default disabled:pointer-events-none disabled:opacity-50';
 
@@ -165,7 +171,6 @@ export function ToolCardShell({
   children,
 }: ToolCardShellProps) {
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultExpanded);
-  const [mounted, setMounted] = useState(defaultExpanded);
   const { copy, copied } = useClipboard();
   const open = controlledExpanded ?? uncontrolledOpen;
 
@@ -178,10 +183,7 @@ export function ToolCardShell({
 
   const hasChildren = children !== undefined && children !== null;
   const clipOpen = expandable && open && hasChildren;
-
-  useEffect(() => {
-    if (clipOpen) setMounted(true);
-  }, [clipOpen]);
+  const panel = useDisclosurePanel(clipOpen);
 
   const toggle = () => {
     if (!expandable) return;
@@ -209,7 +211,7 @@ export function ToolCardShell({
   const canCopy = showCopyButton && copyValue.length > 0;
   const hasAdded = typeof added === 'number' && Number.isFinite(added) && added > 0;
   const hasRemoved = typeof removed === 'number' && Number.isFinite(removed) && removed > 0;
-  const visibleCard = expandable && hasChildren && mounted;
+  const visibleCard = expandable && hasChildren && panel.mounted;
 
   return (
     <div className={`flex justify-start ${className ?? ''}`.trim()} data-testid={rowTestId}>
@@ -281,7 +283,7 @@ export function ToolCardShell({
               ) : null}
               <ChevronRightIcon
                 size={12}
-                className={`shrink-0 text-muted transition-transform ${open ? 'rotate-90' : ''}`}
+                className={`${DISCLOSURE_CHEVRON_CLASS} shrink-0 text-muted ${open ? 'rotate-90' : ''}`.trim()}
               />
             </span>
           </button>
@@ -294,14 +296,10 @@ export function ToolCardShell({
             <div
               aria-hidden={clipOpen ? undefined : true}
               data-collapsible-panel-clip-state={clipOpen ? 'open' : 'closed'}
-              className="grid transition-[grid-template-rows]"
-              style={{
-                gridTemplateRows: clipOpen ? '1fr' : '0fr',
-                transitionDuration: `${COLLAPSE_DURATION_MS}ms`,
-                transitionTimingFunction: 'cubic-bezier(0.32, 0.72, 0, 1)',
-              }}
+              className={DISCLOSURE_PANEL_CLASS}
+              style={disclosurePanelStyle(panel.expanded)}
             >
-              <div className="min-h-0 overflow-hidden">
+              <div className={DISCLOSURE_PANEL_INNER_CLASS}>
                 <div
                   data-testid="tool-call-card"
                   className={`${TOOL_CARD_BODY_CLASS} ${cardClassName ?? ''}`.trim()}
