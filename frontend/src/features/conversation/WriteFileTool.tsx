@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { detectFileLanguage, type FileLanguageId } from '@shared/domain/files';
 import { tokenizeLines, type SyntaxToken } from '../viewers/highlight';
-import { formatFullTimestamp } from './format';
-import { ChevronRightIcon, CodeIcon, FileIcon, ToolIcon } from './icons';
+import { formatStartedTimestamp } from './format';
+import { CheckIcon, ChevronRightIcon, CodeIcon, CopyIcon, FileIcon, ToolIcon } from './icons';
+import { useClipboard } from './useClipboard';
 import type { ToolCardProps } from './types';
 
 export const WRITE_FILE_TOOLS = new Set([
@@ -534,7 +535,8 @@ export function ToolMetaFooter({
   outputText?: string;
 }) {
   const meta: string[] = [];
-  if (message.startedAt ?? message.createdAt) meta.push(`Started ${formatFullTimestamp(message.startedAt ?? message.createdAt)}`);
+  const started = formatStartedTimestamp(message.startedAt ?? message.createdAt);
+  if (started) meta.push(`Started ${started}`);
   if (message.durationMs !== undefined && Number.isFinite(message.durationMs) && message.durationMs > 0) {
     meta.push(`Duration ${Math.max(1, Math.round(message.durationMs / 1000))}s`);
   }
@@ -578,6 +580,7 @@ export function WriteFileTool({ message, className }: ToolCardProps) {
   const [showAll, setShowAll] = useState(false);
   const userToggled = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const { copy, copied } = useClipboard();
 
   useEffect(() => {
     if (failed) setOpen(true);
@@ -668,11 +671,23 @@ export function WriteFileTool({ message, className }: ToolCardProps) {
                         </span>
                       </span>
                     </div>
-                    {!running && rows.length > 0 ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-body-ui leading-body-ui">
-                        <span className="text-success">+{rows.length}</span>
-                      </span>
-                    ) : null}
+                    <div className="flex shrink-0 items-center gap-2">
+                      {!running && rows.length > 0 ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-body-ui leading-body-ui">
+                          <span className="text-success">+{rows.length}</span>
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        data-testid="write-copy-button"
+                        aria-label={copied ? 'Copied' : 'Copy file contents'}
+                        title={copied ? 'Copied' : 'Copy file contents'}
+                        onClick={() => void copy(content)}
+                        className="inline-flex size-5 shrink-0 items-center justify-center rounded-small text-muted transition-colors hover:bg-control-transparent-hover hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default disabled:pointer-events-none disabled:opacity-50"
+                      >
+                        {copied ? <CheckIcon size={12} /> : <CopyIcon size={12} className="shrink-0" />}
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <div className="relative w-full" data-testid="tool-call-output">

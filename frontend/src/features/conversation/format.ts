@@ -2,14 +2,10 @@ import type { ConversationTokenUsage } from './types';
 
 const timeFormatter = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
-const fullFormatter = new Intl.DateTimeFormat(undefined, {
-  year: 'numeric',
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-  second: '2-digit',
-});
+const STARTED_DATE_OPTIONS: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric', year: 'numeric' };
+const STARTED_TIME_OPTIONS: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', hour12: true };
+const startedDateFormatter = new Intl.DateTimeFormat('en-US', { ...STARTED_DATE_OPTIONS, timeZone: 'UTC' });
+const startedTimeFormatter = new Intl.DateTimeFormat('en-US', { ...STARTED_TIME_OPTIONS, timeZone: 'UTC' });
 
 const shortDateFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 const shortDateYearFormatter = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -27,10 +23,24 @@ export function formatTimestamp(createdAt: string | undefined): string {
   return timeFormatter.format(new Date(ms));
 }
 
-export function formatFullTimestamp(createdAt: string | undefined): string {
-  const ms = toMillis(createdAt);
+// Port of the original bundle's time-ago-format `t` (Ng): `Dec 31, 2026 · 3:11 AM` in local time.
+export function formatStartedTimestamp(value: string | number | null | undefined): string {
+  const ms = toMillis(value);
   if (ms === null) return '';
-  return fullFormatter.format(new Date(ms));
+  const date = new Date(ms);
+  const utc = new Date(0);
+  utc.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+  utc.setUTCHours(date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds());
+  if (Number.isNaN(utc.getTime())) {
+    const fallbackDate = date.toLocaleDateString('en-US', STARTED_DATE_OPTIONS);
+    const fallbackTime = date.toLocaleTimeString('en-US', STARTED_TIME_OPTIONS);
+    return `${fallbackDate} · ${fallbackTime}`;
+  }
+  return `${startedDateFormatter.format(utc)} · ${startedTimeFormatter.format(utc)}`;
+}
+
+export function formatFullTimestamp(createdAt: string | undefined): string {
+  return formatStartedTimestamp(createdAt);
 }
 
 export function formatThoughtDuration(

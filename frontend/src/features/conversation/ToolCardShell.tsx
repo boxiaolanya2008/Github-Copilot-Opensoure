@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { CheckIcon, ChevronRightIcon, CopyIcon } from './icons';
-import { formatTimestamp } from './format';
+import { formatStartedTimestamp, formatTimestamp } from './format';
 import { useClipboard } from './useClipboard';
 
 export type ToolStatusKind = 'running' | 'success' | 'error' | 'cancelled';
@@ -14,16 +14,10 @@ const COLLAPSE_DURATION_MS = 200;
 const COPY_BUTTON_CLASS =
   'inline-flex size-5 shrink-0 items-center justify-center rounded-small text-muted transition-colors hover:bg-control-transparent-hover hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default disabled:pointer-events-none disabled:opacity-50';
 
-const startedDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-const startedTimeFormatter = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 const OUTPUT_UNITS = ['KB', 'MB', 'GB', 'TB'] as const;
 
 export function formatStartedValue(value: string | undefined): string | null {
-  if (!value) return null;
-  const ms = Date.parse(value);
-  if (!Number.isFinite(ms)) return null;
-  const date = new Date(ms);
-  return `${startedDateFormatter.format(date)} · ${startedTimeFormatter.format(date)}`;
+  return formatStartedTimestamp(value) || null;
 }
 
 export function formatDurationValue(ms: number | null | undefined): string | null {
