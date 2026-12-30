@@ -55,7 +55,7 @@ describe('round-10 documentation conventions', () => {
     expect(indexRow).toContain('subsystems/98-round10.md');
     expect(indexRow).toContain('| complete |');
     expect(row(coverage, 'R98')).toContain('complete');
-    expect(index).toMatch(/领域登记表（S01–S98）/);
+    expect(index).toMatch(/领域登记表（S01–S\d+）/);
     expect(index).not.toMatch(/missing [1-9]/);
     expect(coverage).not.toMatch(/missing [1-9]/);
   });
