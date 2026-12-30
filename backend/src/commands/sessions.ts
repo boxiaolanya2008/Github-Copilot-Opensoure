@@ -170,6 +170,24 @@ function readStatesList(db: DatabaseSync, sessions: SessionRecord[]): SessionRea
 
 const MESSAGE_COLLECTIONS = ['messages', 'session_messages'] as const;
 
+interface NormalizedSessionMessage extends SessionMessageRecord {
+  startedAt?: string;
+  completedAt?: string;
+  durationMs?: number;
+  thoughtMs?: number;
+  partialArguments?: string;
+  streaming?: boolean;
+  outputDelta?: string;
+  output?: string;
+  toolPhase?: string;
+  progress?: string;
+  exitCode?: number;
+  error?: string;
+  isError?: boolean;
+  isThought?: boolean;
+  isReasoning?: boolean;
+}
+
 function normalizeMessageContent(value: unknown): string {
   if (typeof value === 'string') return value;
   if (value === null || value === undefined) return '';
@@ -178,6 +196,23 @@ function normalizeMessageContent(value: unknown): string {
   } catch {
     return String(value);
   }
+}
+
+function readNonEmptyString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
+function readFiniteNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function readNonNegativeNumber(value: unknown): number | undefined {
+  const number = readFiniteNumber(value);
+  return number !== undefined && number >= 0 ? number : undefined;
+}
+
+function readBoolean(value: unknown): boolean | undefined {
+  return typeof value === 'boolean' ? value : undefined;
 }
 
 function normalizeSessionMessage(raw: unknown, sessionId: string, index: number): SessionMessageRecord | null {
@@ -189,13 +224,15 @@ function normalizeSessionMessage(raw: unknown, sessionId: string, index: number)
   const role = rawRole ?? (kind === 'tool_call' || kind === 'tool_result' ? 'tool' : 'assistant');
   const idRaw = raw.id ?? raw.messageId ?? raw.message_id ?? raw.toolCallId ?? raw.tool_call_id;
   const id = typeof idRaw === 'string' && idRaw.length > 0 ? idRaw : `${sessionId}:${index}`;
-  const createdAtRaw = raw.createdAt ?? raw.created_at ?? raw.timestamp;
-  const createdAt = typeof createdAtRaw === 'string' && createdAtRaw.length > 0 ? createdAtRaw : '';
+  const startedAt = readNonEmptyString(raw.startedAt) ?? readNonEmptyString(raw.started_at);
+  const completedAt = readNonEmptyString(raw.completedAt) ?? readNonEmptyString(raw.completed_at);
+  const createdAt =
+    readNonEmptyString(raw.createdAt) ?? readNonEmptyString(raw.created_at) ?? readNonEmptyString(raw.timestamp) ?? startedAt ?? '';
   const toolNameRaw = raw.toolName ?? raw.tool_name ?? raw.name;
   const toolCallIdRaw = raw.toolCallId ?? raw.tool_call_id;
   const statusRaw = raw.status ?? raw.state;
   const modelIdRaw = raw.modelId ?? raw.model_id;
-  const message: SessionMessageRecord = {
+  const message: NormalizedSessionMessage = {
     id,
     sessionId,
     role,
@@ -211,7 +248,51 @@ function normalizeSessionMessage(raw: unknown, sessionId: string, index: number)
   if (typeof statusRaw === 'string' && statusRaw.length > 0) message.status = statusRaw;
   if (typeof modelIdRaw === 'string' && modelIdRaw.length > 0) message.modelId = modelIdRaw;
   if (Array.isArray(raw.attachments)) message.attachments = raw.attachments;
+
+  if (startedAt !== undefined) message.startedAt = startedAt;
+  if (completedAt !== undefined) message.completedAt = completedAt;
+  const durationMs =
+    readNonNegativeNumber(raw.durationMs) ??
+    readNonNegativeNumber(raw.duration_ms) ??
+    readNonNegativeNumber(raw.duration) ??
+    durationBetweenTimestamps(startedAt, completedAt);
+  if (durationMs !== undefined) message.durationMs = durationMs;
+  const thoughtMs = readNonNegativeNumber(raw.thoughtMs) ?? readNonNegativeNumber(raw.thought_ms);
+  if (thoughtMs !== undefined) message.thoughtMs = thoughtMs;
+  const partialArguments = readNonEmptyString(raw.partialArguments) ?? readNonEmptyString(raw.partial_arguments);
+  if (partialArguments !== undefined) message.partialArguments = partialArguments;
+  const streaming = readBoolean(raw.streaming);
+  if (streaming !== undefined) message.streaming = streaming;
+  const outputDelta = readNonEmptyString(raw.outputDelta) ?? readNonEmptyString(raw.output_delta);
+  if (outputDelta !== undefined) message.outputDelta = outputDelta;
+  const outputRaw = raw.output ?? raw.stdout;
+  if (typeof outputRaw === 'string') message.output = outputRaw;
+  else if (outputRaw !== undefined && outputRaw !== null) message.output = normalizeMessageContent(outputRaw);
+  const toolPhase = readNonEmptyString(raw.toolPhase) ?? readNonEmptyString(raw.tool_phase) ?? readNonEmptyString(raw.phase);
+  if (toolPhase !== undefined) message.toolPhase = toolPhase;
+  const progress = readNonEmptyString(raw.progress) ?? readNonEmptyString(raw.progressMessage) ?? readNonEmptyString(raw.progress_message);
+  if (progress !== undefined) message.progress = progress;
+  const exitCode = readFiniteNumber(raw.exitCode) ?? readFiniteNumber(raw.exit_code);
+  if (exitCode !== undefined) message.exitCode = exitCode;
+  const errorText = readNonEmptyString(raw.error) ?? readNonEmptyString(raw.errorMessage) ?? readNonEmptyString(raw.error_message);
+  if (errorText !== undefined) message.error = errorText;
+  const isError = readBoolean(raw.isError) ?? readBoolean(raw.is_error);
+  if (isError !== undefined) message.isError = isError;
+  const isThought =
+    readBoolean(raw.isThought) ?? readBoolean(raw.is_thought) ?? readBoolean(raw.isReasoning) ?? readBoolean(raw.is_reasoning);
+  if (isThought !== undefined) {
+    message.isThought = isThought;
+    if (isThought) message.isReasoning = true;
+  }
   return message;
+}
+
+function durationBetweenTimestamps(startedAt: string | undefined, completedAt: string | undefined): number | undefined {
+  if (!startedAt || !completedAt) return undefined;
+  const start = Date.parse(startedAt);
+  const end = Date.parse(completedAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return undefined;
+  return end - start;
 }
 
 function loadSessionMessages(db: DatabaseSync, sessionId: string): SessionMessageRecord[] {
