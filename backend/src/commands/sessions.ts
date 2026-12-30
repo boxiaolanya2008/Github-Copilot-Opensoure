@@ -8,6 +8,8 @@ import {
   SESSION_READ_STATES_KV_KEY,
   SESSION_READ_VISIBILITY_KV_KEY,
   isRecord,
+  normalizeContextWindowSelection,
+  normalizeReasoningEffort,
   normalizeSessionRecord,
   sortSessionsByUpdatedAt,
   type AbortSessionResponse,
@@ -19,7 +21,9 @@ import {
   type RenameSessionResponse,
   type ResumeSessionResponse,
   type SendMessageResponse,
+  type SessionReasoningEffort,
   type SetSessionModeResponse,
+  type SetSessionPreferencesResponse,
   type SessionReadState,
   type SessionReadStatesResponse,
   type SessionMessageRecord,
@@ -383,6 +387,34 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
   const readModelParam = (params: Record<string, unknown>): string | undefined => {
     const candidate = params.model_id ?? params.modelId ?? params.model;
     return typeof candidate === 'string' && candidate.trim().length > 0 ? candidate.trim() : undefined;
+  };
+
+  const readReasoningEffortUpdate = (
+    params: Record<string, unknown>,
+  ): { present: boolean; value: SessionReasoningEffort | undefined } => {
+    if (!('reasoningEffort' in params || 'reasoning_effort' in params)) return { present: false, value: undefined };
+    const raw = params.reasoningEffort !== undefined ? params.reasoningEffort : params.reasoning_effort;
+    return { present: true, value: normalizeReasoningEffort(raw) };
+  };
+
+  const readContextWindowUpdate = (params: Record<string, unknown>): { present: boolean; value: number | null | undefined } => {
+    if (!('contextWindow' in params || 'context_window' in params)) return { present: false, value: undefined };
+    const raw = params.contextWindow !== undefined ? params.contextWindow : params.context_window;
+    return { present: true, value: normalizeContextWindowSelection(raw) };
+  };
+
+  const applyPreferencePatch = (
+    session: SessionRecord,
+    patch: Partial<SessionRecord>,
+    effort: { present: boolean; value: SessionReasoningEffort | undefined },
+    context: { present: boolean; value: number | null | undefined },
+  ): SessionRecord => {
+    const nextPatch: Partial<SessionRecord> = { ...patch };
+    if (effort.present) nextPatch.reasoningEffort = effort.value;
+    if (context.present) nextPatch.contextWindow = context.value === undefined ? null : context.value;
+    const updated = patchSession(db, session, nextPatch);
+    if (effort.present && effort.value === undefined) delete updated.reasoningEffort;
+    return updated;
   };
 
   const deriveTitleFromText = (text: string): string => {
@@ -776,7 +808,12 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     if (typeof params.cwd === 'string') patch.cwd = params.cwd;
     if (typeof params.pinned === 'boolean') patch.pinned = params.pinned;
     if (typeof params.archived === 'boolean') patch.archivedAt = params.archived ? new Date().toISOString() : null;
-    const updated = patchSession(db, session, patch);
+    const updated = applyPreferencePatch(
+      session,
+      patch,
+      readReasoningEffortUpdate(params),
+      readContextWindowUpdate(params),
+    );
     broadcast({ type: SESSION_EVENTS.updated, session_id: sessionId, session: updated });
     if (patch.title) {
       broadcast({ type: SESSION_EVENTS.titleUpdated, session_id: sessionId, title: patch.title });
@@ -798,6 +835,26 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
 
   register(SESSION_COMMANDS.updateSession, updateSessionHandler);
   register(SESSION_COMMANDS.sessionsUpdate, updateSessionHandler);
+
+  register(SESSION_COMMANDS.setSessionPreferences, (params): SetSessionPreferencesResponse => {
+    const sessionId = readSessionId(params);
+    const session = loadSession(db, sessionId);
+    if (!session) throw sessionError(`Session not found: ${sessionId}`, 'session_not_found');
+    const patch: Partial<SessionRecord> = {};
+    const model = readModelParam(params);
+    if (model) {
+      patch.model = model;
+      patch.modelId = model;
+    }
+    const updated = applyPreferencePatch(
+      session,
+      patch,
+      readReasoningEffortUpdate(params),
+      readContextWindowUpdate(params),
+    );
+    broadcast({ type: SESSION_EVENTS.updated, session_id: sessionId, session: updated });
+    return { session_id: sessionId, session: updated };
+  });
 
   const sendMessageHandler = (params: Record<string, unknown>): SendMessageResponse => {
     const sessionId = readSessionId(params);
@@ -823,23 +880,41 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     const attachments = Array.isArray(params.attachments) && params.attachments.length > 0 ? params.attachments : undefined;
     const title =
       session.title && session.title.trim().length > 0 ? session.title : deriveTitleFromText(text);
+    const effortUpdate = readReasoningEffortUpdate(params);
+    const contextUpdate = readContextWindowUpdate(params);
+    const reasoningEffort = effortUpdate.present ? effortUpdate.value : session.reasoningEffort;
+    const contextWindow = contextUpdate.present
+      ? contextUpdate.value === undefined
+        ? null
+        : contextUpdate.value
+      : session.contextWindow ?? null;
 
     clearTrailingErrorMessages(sessionId);
     const result = engine.startRun(sessionId, text, {
       modelId: resolved.modelId,
+      ...(reasoningEffort ? { reasoningEffort } : {}),
+      ...(typeof contextWindow === 'number' ? { contextWindow } : {}),
       ...(attachments ? { attachments } : {}),
       ...(workspaceId ? { workspaceId } : {}),
     });
     const latest = loadSession(db, sessionId);
     if (latest) {
       const needsTitle = !(latest.title && latest.title.trim().length > 0);
-      patchSession(db, latest, {
+      const patch: Partial<SessionRecord> = {
         ...(needsTitle ? { title } : {}),
         model: resolved.modelId,
         modelId: resolved.modelId,
         lastMessagePreview: text.slice(0, 140),
-      });
+      };
+      if (effortUpdate.present) patch.reasoningEffort = effortUpdate.value;
+      if (contextUpdate.present) patch.contextWindow = contextWindow;
+      const persisted = patchSession(db, latest, patch);
+      if (effortUpdate.present && effortUpdate.value === undefined) {
+        delete persisted.reasoningEffort;
+        saveSession(db, persisted);
+      }
       if (needsTitle) broadcastSessionEvent(sessionId, 'session.title_changed', { title });
+      broadcast({ type: SESSION_EVENTS.updated, session_id: sessionId, session: persisted });
     }
     return {
       session_id: sessionId,

@@ -2,6 +2,8 @@ import {
   SESSION_COMMANDS,
   SESSION_EVENTS,
   isRecord,
+  normalizeContextWindowSelection,
+  normalizeReasoningEffort,
   normalizeSessionRecord,
   type AbortSessionResponse,
   type ArchiveSessionResponse,
@@ -15,8 +17,10 @@ import {
   type SessionModelInfo,
   type SessionReadState,
   type SessionReadStatesResponse,
+  type SessionReasoningEffort,
   type SessionRecord,
   type SessionsModelsResponse,
+  type SetSessionPreferencesResponse,
   type SetSessionReadStateResponse,
 } from '@shared/domain/sessions';
 import { createStore, useStore } from '@/lib/store';
@@ -661,11 +665,18 @@ async function loadSessionMessages(sessionId: string, force = false): Promise<vo
   }
 }
 
+export interface SessionPreferencesUpdate {
+  reasoningEffort?: SessionReasoningEffort | string | null;
+  contextWindow?: number | string | null;
+}
+
 export interface SendChatMessageOptions {
   modelId?: string;
   mode?: string;
   workspaceId?: string;
   attachments?: unknown[];
+  reasoningEffort?: SessionReasoningEffort;
+  contextWindow?: number | null;
 }
 
 async function sendMessage(
@@ -694,6 +705,12 @@ async function sendMessage(
         content: trimmed,
         mode: options.mode ?? 'interactive',
         ...(options.modelId ? { model_id: options.modelId, model: options.modelId } : {}),
+        ...(options.reasoningEffort
+          ? { reasoningEffort: options.reasoningEffort, reasoning_effort: options.reasoningEffort }
+          : {}),
+        ...(options.contextWindow !== undefined
+          ? { contextWindow: options.contextWindow, context_window: options.contextWindow }
+          : {}),
         ...(options.workspaceId ? { workspaceId: options.workspaceId } : {}),
         ...(options.attachments && options.attachments.length > 0 ? { attachments: options.attachments } : {}),
       },
@@ -785,6 +802,37 @@ function applyChatEventToSession(sessionId: string, event: SessionChatEvent): vo
     const session = sessionStore.getState().sessions.get(sessionId);
     if (session && session.hasUnread) readStates.set(sessionId, { session_id: sessionId, is_read: true, host_id: 'local', updated_at: new Date().toISOString() });
     if (readStates.size !== sessionStore.getState().readStates.size) sessionStore.setState({ readStates });
+  }
+}
+
+async function setSessionPreferences(sessionId: string, update: SessionPreferencesUpdate): Promise<void> {
+  const existing = sessionStore.getState().sessions.get(sessionId);
+  if (!existing) return;
+  const previousEffort = existing.reasoningEffort;
+  const previousContext = existing.contextWindow;
+  const effortProvided = 'reasoningEffort' in update;
+  const contextProvided = 'contextWindow' in update;
+  const effortValue = effortProvided ? normalizeReasoningEffort(update.reasoningEffort) : undefined;
+  const contextValue = contextProvided
+    ? normalizeContextWindowSelection(update.contextWindow) ?? null
+    : undefined;
+  const optimistic: Partial<SessionRecordState> = {};
+  if (effortProvided) optimistic.reasoningEffort = effortValue;
+  if (contextProvided) optimistic.contextWindow = contextValue;
+  updateSessionLocal(sessionId, optimistic);
+  try {
+    const response = await wsInvoke<SetSessionPreferencesResponse>(SESSION_COMMANDS.setSessionPreferences, {
+      session_id: sessionId,
+      ...(effortProvided ? { reasoningEffort: effortValue ?? null } : {}),
+      ...(contextProvided ? { contextWindow: contextValue } : {}),
+    });
+    if (response?.session) upsertSession(response.session);
+  } catch (error) {
+    const rollback: Partial<SessionRecordState> = {};
+    if (effortProvided) rollback.reasoningEffort = previousEffort;
+    if (contextProvided) rollback.contextWindow = previousContext;
+    updateSessionLocal(sessionId, rollback);
+    throw error;
   }
 }
 
@@ -1040,6 +1088,7 @@ export const sessionActions = {
   retryLastMessage,
   loadModels,
   applyChatEventToSession,
+  setSessionPreferences,
   setSessionPinned,
   setSessionReadState,
   setSessionReadStateLocal,
