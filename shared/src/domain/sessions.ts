@@ -14,6 +14,7 @@ export const SESSION_COMMANDS = {
   listSessionMessages: 'list_session_messages',
   getSessionMessages: 'get_session_messages',
   createSession: 'create_session',
+  startSession: 'start_session',
   updateSession: 'update_session',
   deleteSession: 'delete_session',
   renameSession: 'rename_session',
@@ -346,6 +347,8 @@ export interface SessionRecord {
   sessionType: SessionType;
   executionLocation?: SessionExecutionLocation;
   workspaceId?: string;
+  workspaceName?: string;
+  workspacePath?: string | null;
   repositoryId?: string;
   projectId?: string;
   accountId?: string;
@@ -618,6 +621,32 @@ export function normalizeSessionRecord(raw: unknown, now = new Date().toISOStrin
     status,
     archivedAt,
   };
+  const workspaceId =
+    typeof raw.workspaceId === 'string' && raw.workspaceId.length > 0
+      ? raw.workspaceId
+      : typeof raw.workspace_id === 'string' && raw.workspace_id.length > 0
+        ? raw.workspace_id
+        : undefined;
+  if (workspaceId) record.workspaceId = workspaceId;
+  else delete record.workspaceId;
+  const workspaceName =
+    typeof raw.workspaceName === 'string' && raw.workspaceName.length > 0
+      ? raw.workspaceName
+      : typeof raw.workspace_name === 'string' && raw.workspace_name.length > 0
+        ? raw.workspace_name
+        : undefined;
+  if (workspaceName) record.workspaceName = workspaceName;
+  else delete record.workspaceName;
+  const workspacePath =
+    typeof raw.workspacePath === 'string' && raw.workspacePath.length > 0
+      ? raw.workspacePath
+      : typeof raw.workspace_path === 'string' && raw.workspace_path.length > 0
+        ? raw.workspace_path
+        : raw.workspacePath === null || raw.workspace_path === null
+          ? null
+          : undefined;
+  if (workspacePath !== undefined) record.workspacePath = workspacePath;
+  else delete record.workspacePath;
   if (raw.title === undefined || raw.title === null) delete record.title;
   else record.title = String(raw.title);
   if (raw.pinnedOrder === undefined && raw.pinnedOrderId !== undefined) record.pinnedOrder = Number(raw.pinnedOrderId);

@@ -26,6 +26,27 @@ export interface SidebarProjectRow {
   workspaceId: string;
 }
 
+export interface SidebarSessionRow {
+  id: string;
+  title: string;
+  workspaceId: string;
+  workspaceName: string;
+  workspacePath: string | null;
+  updatedAt: string;
+  status: string;
+  isRunning: boolean;
+  unread: boolean;
+}
+
+export interface SidebarWorkspaceSessionGroup {
+  workspaceId: string;
+  workspaceName: string;
+  workspacePath: string | null;
+  sessions: SidebarSessionRow[];
+}
+
+export const NO_WORKSPACE_GROUP_ID = '__no_workspace__';
+
 export interface SidebarUser {
   login: string;
   name: string;
@@ -48,6 +69,14 @@ const REFRESH_EVENTS = new Set([
   'github_account_auth_refreshed',
   'github_logout_success',
   'account_profile_updated',
+  'general_chat_sessions_list',
+  'general_chat_sessions_changed',
+  'session_created',
+  'session_updated',
+  'session_deleted',
+  'session_renamed',
+  'session_archived',
+  'session_restored',
 ]);
 
 const EMPTY_USER: SidebarUser = { login: '', name: '', avatarUrl: '', signedIn: false };
@@ -191,18 +220,119 @@ function buildWorkspaceTitles(workspaces: WorkspaceSummary[]): Record<string, st
   return titles;
 }
 
+function pickSessionList(payload: unknown): Record<string, unknown>[] {
+  if (Array.isArray(payload)) return payload.filter(isRecord);
+  if (!isRecord(payload)) return [];
+  for (const key of ['sessions', 'chats'] as const) {
+    const list = payload[key];
+    if (Array.isArray(list)) return list.filter(isRecord);
+  }
+  return [];
+}
+
+function toSidebarSessionRow(
+  raw: Record<string, unknown>,
+  workspacesById: Map<string, WorkspaceSummary>,
+): SidebarSessionRow | null {
+  const id = typeof raw.id === 'string' ? raw.id : typeof raw.session_id === 'string' ? raw.session_id : '';
+  if (!id) return null;
+  const workspaceId =
+    typeof raw.workspaceId === 'string' ? raw.workspaceId : typeof raw.workspace_id === 'string' ? raw.workspace_id : '';
+  const workspace = workspaceId ? workspacesById.get(workspaceId) : undefined;
+  const workspacePath =
+    typeof raw.workspacePath === 'string'
+      ? raw.workspacePath
+      : typeof raw.workspace_path === 'string'
+        ? raw.workspace_path
+        : workspace?.path ?? workspace?.displayPath ?? null;
+  const workspaceName =
+    typeof raw.workspaceName === 'string' && raw.workspaceName.length > 0
+      ? raw.workspaceName
+      : typeof raw.workspace_name === 'string' && raw.workspace_name.length > 0
+        ? raw.workspace_name
+        : workspace?.name ?? workspaceId;
+  const title =
+    typeof raw.title === 'string' && raw.title.trim().length > 0
+      ? raw.title.trim()
+      : typeof raw.lastMessagePreview === 'string' && raw.lastMessagePreview.trim().length > 0
+        ? raw.lastMessagePreview.trim()
+        : 'New session';
+  const status = typeof raw.status === 'string' && raw.status.length > 0 ? raw.status : raw.isRunning === true ? 'working' : 'idle';
+  return {
+    id,
+    title,
+    workspaceId,
+    workspaceName: workspaceName || 'No workspace',
+    workspacePath: workspacePath ?? null,
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : typeof raw.createdAt === 'string' ? raw.createdAt : '',
+    status,
+    isRunning: raw.isRunning === true || status === 'working' || status === 'loading',
+    unread: raw.hasUnread === true || raw.unread === true,
+  };
+}
+
+function buildWorkspaceSessionGroups(
+  workspaces: WorkspaceSummary[],
+  sessions: Record<string, unknown>[],
+): SidebarWorkspaceSessionGroup[] {
+  const workspacesById = new Map<string, WorkspaceSummary>();
+  const groups = new Map<string, SidebarWorkspaceSessionGroup>();
+  for (const workspace of workspaces) {
+    workspacesById.set(workspace.id, workspace);
+    if (isArchived(workspace)) continue;
+    groups.set(workspace.id, {
+      workspaceId: workspace.id,
+      workspaceName: workspace.name || basename(workspace.path || workspace.displayPath) || 'Untitled workspace',
+      workspacePath: workspace.path || workspace.displayPath || null,
+      sessions: [],
+    });
+  }
+  for (const raw of sessions) {
+    const row = toSidebarSessionRow(raw, workspacesById);
+    if (!row) continue;
+    const key = row.workspaceId || NO_WORKSPACE_GROUP_ID;
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        workspaceId: key,
+        workspaceName: row.workspaceId ? row.workspaceName : 'No workspace',
+        workspacePath: row.workspaceId ? row.workspacePath : null,
+        sessions: [],
+      };
+      groups.set(key, group);
+    }
+    group.sessions.push(row);
+  }
+  const result = Array.from(groups.values());
+  for (const group of result) {
+    group.sessions.sort((left, right) => {
+      if (left.unread !== right.unread) return left.unread ? -1 : 1;
+      return right.updatedAt.localeCompare(left.updatedAt);
+    });
+  }
+  return result.sort((left, right) => {
+    const leftLatest = left.sessions[0]?.updatedAt ?? '';
+    const rightLatest = right.sessions[0]?.updatedAt ?? '';
+    if (leftLatest !== rightLatest) return rightLatest.localeCompare(leftLatest);
+    return left.workspaceName.localeCompare(right.workspaceName);
+  });
+}
+
 export interface SidebarData {
   groups: SidebarRepositoryGroup[];
   projects: SidebarProjectRow[];
   user: SidebarUser;
   repositoryNames: Record<string, string>;
   workspaceTitles: Record<string, string>;
+  workspaceGroups: SidebarWorkspaceSessionGroup[];
+  sessionsByWorkspace: Record<string, SidebarSessionRow[]>;
   loaded: boolean;
   refresh: () => void;
 }
 
 export function useSidebarData(): SidebarData {
   const [workspaces, setWorkspaces] = useState<WorkspaceSummary[]>([]);
+  const [sessions, setSessions] = useState<Record<string, unknown>[]>([]);
   const [user, setUser] = useState<SidebarUser>(EMPTY_USER);
   const [repositoryNames, setRepositoryNames] = useState<Record<string, string>>({});
   const [loaded, setLoaded] = useState(false);
@@ -210,10 +340,11 @@ export function useSidebarData(): SidebarData {
   const alive = useRef(true);
 
   const load = useCallback(async () => {
-    const [workspaceResult, accountResult, repositoryResult] = await Promise.allSettled([
+    const [workspaceResult, accountResult, repositoryResult, sessionResult] = await Promise.allSettled([
       wsInvoke<unknown>('list_workspaces', { include_archived: true }, { timeoutMs: 8000 }),
       wsInvoke<unknown>('list_accounts', {}, { timeoutMs: 8000 }),
       wsInvoke<unknown>('list_repositories', {}, { timeoutMs: 8000 }),
+      wsInvoke<unknown>('list_general_chat_sessions', {}, { timeoutMs: 8000 }),
     ]);
     if (!alive.current) return;
     const nextWorkspaces = workspaceResult.status === 'fulfilled' ? pickWorkspaces(workspaceResult.value) : [];
@@ -221,6 +352,25 @@ export function useSidebarData(): SidebarData {
     if (accountResult.status === 'fulfilled') setUser(pickUser(accountResult.value));
     if (repositoryResult.status === 'fulfilled' || workspaceResult.status === 'fulfilled') {
       setRepositoryNames(pickRepositoryNames(repositoryResult.status === 'fulfilled' ? repositoryResult.value : null, nextWorkspaces));
+    }
+    const workspaceSessions = workspaceResult.status === 'fulfilled' ? pickSessionList(workspaceResult.value) : [];
+    const listedSessions = sessionResult.status === 'fulfilled' ? pickSessionList(sessionResult.value) : [];
+    if (listedSessions.length > 0) {
+      const workspaceById = new Map(workspaceSessions.map((session) => [String(session.id ?? ''), session]));
+      setSessions(
+        listedSessions.map((session) => {
+          const relation = workspaceById.get(String(session.id ?? ''));
+          if (!relation) return session;
+          return {
+            ...session,
+            workspaceId: session.workspaceId ?? session.workspace_id ?? relation.workspaceId ?? relation.workspace_id,
+            workspaceName: session.workspaceName ?? session.workspace_name ?? relation.workspaceName ?? relation.workspace_name,
+            workspacePath: session.workspacePath ?? session.workspace_path ?? relation.workspacePath ?? relation.workspace_path,
+          };
+        }),
+      );
+    } else if (listedSessions.length === 0 && sessionResult.status !== 'fulfilled') {
+      setSessions(workspaceSessions);
     }
     setLoaded(true);
   }, []);
@@ -246,12 +396,20 @@ export function useSidebarData(): SidebarData {
     };
   }, [load, refresh]);
 
+  const workspaceGroups = buildWorkspaceSessionGroups(workspaces, sessions);
+  const sessionsByWorkspace: Record<string, SidebarSessionRow[]> = {};
+  for (const group of workspaceGroups) {
+    if (group.sessions.length > 0) sessionsByWorkspace[group.workspaceId] = group.sessions;
+  }
+
   return {
     groups: buildGroups(workspaces),
     projects: buildProjects(workspaces),
     user,
     repositoryNames,
     workspaceTitles: buildWorkspaceTitles(workspaces),
+    workspaceGroups,
+    sessionsByWorkspace,
     loaded,
     refresh,
   };
