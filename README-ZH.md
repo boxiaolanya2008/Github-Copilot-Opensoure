@@ -110,6 +110,24 @@ npm test           # vitest 套件
 - 附件与资源芯片、消息操作（复制/重试/分支等）、错误行、状态栏与 usage、文件预览、加载行、空态轮播。
 - 后端 `session_event` 流（delta / tool_call / tool_result / status / error）与上述部件对齐。
 
+## 第七轮变更
+
+- **登录持久化**：登录态通过 cookie、Electron 持久分区与本地 SQLite 保存，重启桌面端后无需重新登录即可恢复会话。
+- **账户菜单向上展开**：侧栏底部账户菜单向上弹出，不再被窗口底部裁剪。
+- **移除 Projects 分区**：侧栏删除 Projects 分区与 Project 入口，保留 Sessions 与工作区选择。
+- **思考过程与工具结果修复**：思考过程折叠行（Expand / Collapse thinking）显示恢复正常；工具卡片下方不再重复显示同一结果行。
+- **Composer 底栏控件**：底栏的工作区、模型、模式与上下文用量均为可点击控件并向上弹出菜单，接入 `MessageComposer` 与 `NewSessionPage`（`?workspace=` 指定工作区新建会话）。
+- **系统提示词**：从原版 bundle 提取系统提示词并随 LLM 会话请求发送；设置页提供 Show / Copy system prompt。
+- **默认桌面端启动**：`npm start` 与 `npm run dev` 默认启动 Electron 桌面端；网页版仅在显式传入 `--web` 时启用。
+- **worktree 清理脚本**：`node scripts/cleanup-worktrees.mjs` 默认 dry-run 列出 linked worktree；加 `--apply`（以及 `--merged-only`、`--branches-only`、`--yes`）执行清理。脚本仅以 `git worktree list --porcelain` 为输入，永不触碰主工作树。
+
+```bash
+node scripts/cleanup-worktrees.mjs            # dry-run：只打印将删除的 worktree
+node scripts/cleanup-worktrees.mjs --apply --merged-only --yes
+```
+
+详见 `docs/research/73-worktree-cleanup.md`。
+
 ## 第六轮变更
 
 - **工具卡片去冗余**：写/创建/编辑/删除文件卡片只显示 diff；通用工具卡片只显示原版输出，不再输出原始 JSON 与参数。

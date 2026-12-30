@@ -8,7 +8,7 @@
 | 指标 | 数值 |
 |---|---|
 | 提取资产条目 | 1854（ok 1854 / fail 0） |
-| 已归类到 R01–R65 | 1852 |
+| 已归类到 R01–R73 | 1852 |
 | 非代码元数据 | 2 |
 | 未归类 | 0 |
 | 原始大小（raw / comp） | 81580824 / 23489296 字节 |
@@ -32,7 +32,7 @@
 | `metadata` | 非代码元数据 | 2 |
 | `html` | HTML 入口 | 2 |
 
-## 领域矩阵（R01–R65）
+## 领域矩阵（R01–R73）
 
 | ID | 成员 | 领域 | research | subsystem | 文档状态 | 资产数 | 类别分布 |
 |---|---|---|---|---|---|---|---|
@@ -90,16 +90,24 @@
 | R52 | redo-52 | 第三轮视觉 QA | `docs/research/52-visual-qa-round3.md` | `docs/subsystems/52-visual-qa-round3.md` | complete | 0 | — |
 | R54 | redo-54 | 对话区组件完整还原 | `docs/research/53-conversation-ui.md`<br>`docs/research/54-conv-approvals.md`<br>`docs/research/54-conv-attachments.md`<br>`docs/research/54-conv-chat-page.md`<br>`docs/research/54-conv-data.md`<br>`docs/research/54-conv-errors.md`<br>`docs/research/54-conv-events.md`<br>`docs/research/54-conv-file-preview.md`<br>`docs/research/54-conv-icons.md`<br>`docs/research/54-conv-markdown.md`<br>`docs/research/54-conv-message-actions.md`<br>`docs/research/54-conv-message-bubble.md`<br>`docs/research/54-conv-model-change.md`<br>`docs/research/54-conv-questions.md`<br>`docs/research/54-conv-registry.md`<br>`docs/research/54-conv-status.md`<br>`docs/research/54-conv-thinking.md`<br>`docs/research/54-conv-timeline.md`<br>`docs/research/54-conv-todo-plan.md`<br>`docs/research/54-conv-tool-bash.md`<br>`docs/research/54-conv-tool-diff.md`<br>`docs/research/54-conv-tool-files.md`<br>`docs/research/54-conv-tool-mcp.md`<br>`docs/research/54-conv-tool-search.md`<br>`docs/research/54-conv-toolcall.md` | `docs/subsystems/53-conversation-ui.md`<br>`docs/subsystems/54-conv-approvals.md`<br>`docs/subsystems/54-conv-attachments.md`<br>`docs/subsystems/54-conv-chat-page.md`<br>`docs/subsystems/54-conv-data.md`<br>`docs/subsystems/54-conv-errors.md`<br>`docs/subsystems/54-conv-events.md`<br>`docs/subsystems/54-conv-file-preview.md`<br>`docs/subsystems/54-conv-icons.md`<br>`docs/subsystems/54-conv-markdown.md`<br>`docs/subsystems/54-conv-message-actions.md`<br>`docs/subsystems/54-conv-message-bubble.md`<br>`docs/subsystems/54-conv-model-change.md`<br>`docs/subsystems/54-conv-questions.md`<br>`docs/subsystems/54-conv-registry.md`<br>`docs/subsystems/54-conv-status.md`<br>`docs/subsystems/54-conv-thinking.md`<br>`docs/subsystems/54-conv-timeline.md`<br>`docs/subsystems/54-conv-todo-plan.md`<br>`docs/subsystems/54-conv-tool-bash.md`<br>`docs/subsystems/54-conv-tool-diff.md`<br>`docs/subsystems/54-conv-tool-files.md`<br>`docs/subsystems/54-conv-tool-mcp.md`<br>`docs/subsystems/54-conv-tool-search.md`<br>`docs/subsystems/54-conv-toolcall.md` | complete | 0 | — |
 | R55 | redo-55 | 第四轮视觉 QA | `docs/research/55-visual-qa-round4.md` | `docs/subsystems/55-visual-qa-round4.md` | complete | 0 | — |
-| R56 | redo-56 | 对话工具卡片与斜杠菜单还原（第五轮） | `docs/research/56-bash-card.md`<br>`docs/research/56-chat-layout.md`<br>`docs/research/56-conversation-css.md`<br>`docs/research/56-diff-cards.md`<br>`docs/research/56-markdown-polish.md`<br>`docs/research/56-mcp-plan-cards.md`<br>`docs/research/56-message-polish.md`<br>`docs/research/56-search-web.md`<br>`docs/research/56-slash-commands.md`<br>`docs/research/56-slash-menu.md`<br>`docs/research/56-tool-card-shell.md`<br>`docs/research/56-view-tool.md`<br>`docs/research/56-write-tools.md` | `docs/subsystems/56-bash-card.md`<br>`docs/subsystems/56-chat-layout.md`<br>`docs/subsystems/56-conversation-css.md`<br>`docs/subsystems/56-diff-cards.md`<br>`docs/subsystems/56-markdown-polish.md`<br>`docs/subsystems/56-mcp-plan-cards.md`<br>`docs/subsystems/56-message-polish.md`<br>`docs/subsystems/56-search-web.md`<br>`docs/subsystems/56-slash-commands.md`<br>`docs/subsystems/56-slash-menu.md`<br>`docs/subsystems/56-tool-card-shell.md`<br>`docs/subsystems/56-view-tool.md`<br>`docs/subsystems/56-write-tools.md` | complete | 0 | — |
+| R56 | redo-56 | 对话工具卡片与斜杠菜单还原（第五轮） | `docs/research/56-bash-card.md`<br>`docs/research/56-chat-layout.md`<br>`docs/research/56-composer-workspace.md`<br>`docs/research/56-conv-approvals.md`<br>`docs/research/56-conv-questions.md`<br>`docs/research/56-conversation-css.md`<br>`docs/research/56-diff-cards.md`<br>`docs/research/56-markdown-polish.md`<br>`docs/research/56-mcp-plan-cards.md`<br>`docs/research/56-message-polish.md`<br>`docs/research/56-search-web.md`<br>`docs/research/56-slash-commands.md`<br>`docs/research/56-slash-menu.md`<br>`docs/research/56-todo-plan.md`<br>`docs/research/56-tool-card-shell.md`<br>`docs/research/56-view-tool.md`<br>`docs/research/56-write-tools.md` | `docs/subsystems/56-bash-card.md`<br>`docs/subsystems/56-chat-layout.md`<br>`docs/subsystems/56-composer-workspace.md`<br>`docs/subsystems/56-conv-approvals.md`<br>`docs/subsystems/56-conv-questions.md`<br>`docs/subsystems/56-conversation-css.md`<br>`docs/subsystems/56-diff-cards.md`<br>`docs/subsystems/56-markdown-polish.md`<br>`docs/subsystems/56-mcp-plan-cards.md`<br>`docs/subsystems/56-message-polish.md`<br>`docs/subsystems/56-search-web.md`<br>`docs/subsystems/56-slash-commands.md`<br>`docs/subsystems/56-slash-menu.md`<br>`docs/subsystems/56-todo-plan.md`<br>`docs/subsystems/56-tool-card-shell.md`<br>`docs/subsystems/56-view-tool.md`<br>`docs/subsystems/56-write-tools.md` | complete | 0 | — |
 | R57 | redo-57 | Electron 桌面壳与桌面构建/启动（第五轮） | `docs/research/57-desktop-runtime.md`<br>`docs/research/57-desktop-shell.md` | `docs/subsystems/57-desktop-shell.md` | complete | 0 | — |
 | R58 | redo-58 | 第五轮视觉 QA | `docs/research/58-visual-qa-round5.md` | `docs/subsystems/58-visual-qa-round5.md` | complete | 0 | — |
-| R59 | redo-59 | SSE 事件流（后端 /events + 前端 sseClient，与 WS 合并） | — | — | missing | 0 | — |
-| R60 | redo-60 | 侧栏 Sessions 按工作区分组与工作区切换 | — | — | missing | 0 | — |
-| R61 | redo-61 | 会话中切换模式（Autopilot / Interactive 等） | — | — | missing | 0 | — |
-| R62 | redo-62 | 上下文用量底栏与弹层 | — | — | missing | 0 | — |
-| R63 | redo-63 | 第六轮全量审计报告 | — | — | missing | 0 | — |
+| R59 | redo-59 | SSE 事件流（后端 /events + 前端 sseClient，与 WS 合并） | `docs/research/59-sse-client.md`<br>`docs/research/59-sse.md` | `docs/subsystems/59-sse-client.md`<br>`docs/subsystems/59-sse.md` | complete | 0 | — |
+| R60 | redo-60 | 侧栏 Sessions 按工作区分组与工作区切换 | `docs/research/60-sidebar-data.md`<br>`docs/research/60-sidebar.md` | `docs/subsystems/60-sidebar-data.md`<br>`docs/subsystems/60-sidebar.md` | complete | 0 | — |
+| R61 | redo-61 | 会话中切换模式（Autopilot / Interactive 等） | `docs/research/61-mode.md` | `docs/subsystems/61-mode.md` | complete | 0 | — |
+| R62 | redo-62 | 上下文用量底栏与弹层 | `docs/research/62-context-ui.md`<br>`docs/research/62-context.md` | `docs/subsystems/62-context-ui.md`<br>`docs/subsystems/62-context.md` | complete | 0 | — |
+| R63 | redo-63 | 第六轮全量审计报告 | `docs/research/63-full-audit.md` | `docs/subsystems/63-full-audit.md` | complete | 0 | — |
 | R64 | redo-64 | 第六轮视觉 QA | — | — | missing | 0 | — |
-| R65 | redo-65 | 第六轮 Composer 控件与指定工作区新建会话（多文件按编号归入） | — | — | missing | 0 | — |
+| R65 | redo-65 | 第六轮 Composer 控件与指定工作区新建会话（多文件按编号归入） | `docs/research/65-composer-footer.md`<br>`docs/research/65-workspace-picker.md` | `docs/subsystems/65-composer-footer.md`<br>`docs/subsystems/65-workspace-picker.md` | complete | 0 | — |
+| R66 | redo-66 | 登录持久化（cookie / Electron partition / SQLite 恢复） | — | — | missing | 0 | — |
+| R67 | redo-67 | 账户菜单向上展开 | — | — | missing | 0 | — |
+| R68 | redo-68 | 移除 Projects 分区与思考过程显示修复 | — | — | missing | 0 | — |
+| R69 | redo-69 | 移除工具下方重复结果行 | — | — | missing | 0 | — |
+| R70 | redo-70 | Composer 底栏可点击控件（工作区 / 模型 / 模式 / 上下文）与指定工作区新建会话 | — | — | missing | 0 | — |
+| R71 | redo-71 | 原版系统提示词提取与接入 | — | — | missing | 0 | — |
+| R72 | redo-72 | 默认桌面端启动（网页版仅 --web） | — | — | missing | 0 | — |
+| R73 | redo-73 | worktree 清理脚本 | — | — | missing | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -175,8 +183,8 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 56 / partial 1 / missing 7（共 64）
-- docs/research 编号文件数：56；docs/subsystems 编号文件数：57
+- 领域文档：complete 62 / partial 1 / missing 9（共 72）
+- docs/research 编号文件数：62；docs/subsystems 编号文件数：63
 
 ## 归类规则摘要
 

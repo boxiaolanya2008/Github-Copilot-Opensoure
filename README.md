@@ -115,6 +115,34 @@ The conversation timeline (`frontend/src/features/conversation/`) reproduces the
   usage, file previews, loading rows, and the empty-state carousel.
 - Backend `session_event` stream (delta / tool_call / tool_result / status / error) aligned with these parts.
 
+## Round 7 changes
+
+- **Persistent sign-in**: the signed-in account is persisted through cookies, the Electron persistent
+  partition and local SQLite, so restarting the desktop app restores the session without signing in again.
+- **Account menu opens upward**: the account menu at the bottom of the sidebar expands upward instead of
+  being clipped by the window edge.
+- **Projects section removed**: the sidebar's Projects section and Project entry are gone; Sessions and the
+  workspace picker remain.
+- **Thinking and tool output fixes**: the thinking row (Expand / Collapse thinking) renders correctly again,
+  and tool cards no longer repeat the same result in a second row underneath.
+- **Clickable composer footer**: workspace, model, mode and context usage in the composer footer are
+  clickable controls with upward menus, wired into `MessageComposer` and `NewSessionPage` (`?workspace=`
+  starts a session in a chosen workspace).
+- **System prompt**: the original bundle's system prompt is extracted and sent with LLM session requests;
+  Settings exposes Show / Copy system prompt.
+- **Desktop is the default**: `npm start` and `npm run dev` launch the Electron desktop app; web mode is
+  only used when `--web` is passed explicitly.
+- **Worktree cleanup**: `node scripts/cleanup-worktrees.mjs` lists linked worktrees (dry run by default);
+  add `--apply` (plus `--merged-only`, `--branches-only`, `--yes`) to remove them. It reads
+  `git worktree list --porcelain` as its only input and never touches the main worktree.
+
+```bash
+node scripts/cleanup-worktrees.mjs            # dry run: print what would be removed
+node scripts/cleanup-worktrees.mjs --apply --merged-only --yes
+```
+
+See `docs/research/73-worktree-cleanup.md`.
+
 ## Round 6 changes
 
 - **Tool cards without raw payloads**: write / create / edit / delete file cards show only the diff; generic tool

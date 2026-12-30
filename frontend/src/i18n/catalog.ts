@@ -31,6 +31,11 @@ export const catalogSources = {
   mode: ["features/composer/**", "features/conversation/**"],
   context: ["features/conversation/**", "features/composer/**", "features/rightPanel/**"],
   sse: ["lib/**", "features/conversation/**", "shell/**"],
+  loginPersist: ["features/auth/**", "pages/SignInPage.tsx", "shell/**"],
+  accountMenu: ["features/accountMenu/**", "shell/**"],
+  composerControls: ["features/composer/**", "pages/NewSessionPage.tsx"],
+  systemPrompt: ["features/settings/**", "features/modelProviders/**"],
+  worktree: ["scripts/cleanup-worktrees.mjs", "docs/research/73-worktree-cleanup.md"],
 } as const;
 
 export const catalog = {
@@ -1095,6 +1100,9 @@ export const catalog = {
     modelWillChangeCompacts: "Model will change to {model}. The next message compacts the conversation first.",
     collapseNestedSessions: "Collapse nested sessions",
     expandNestedSessions: "Expand nested sessions",
+    expandThinking: "Expand thinking",
+    collapseThinking: "Collapse thinking",
+    toolResult: "Result",
   },
   slashMenu: {
     title: "Slash command",
@@ -1311,6 +1319,41 @@ export const catalog = {
     usageHiddenWhileSharing: "Usage and plan details are hidden while you share your screen.",
     usageRequiresCopilotAccess: "Usage and plan data require GitHub Copilot access. Subscribe to Copilot or connect a model provider to continue with your own models.",
   },
+  loginPersist: {
+    restoringSession: "Restoring session",
+    restoredSession: "Restored session",
+    persistHint: "You'll stay signed in on this device.",
+    sessionPersisted: "Session saved on this device.",
+  },
+  accountMenu: {
+    account: "Account",
+    manageAccounts: "Manage accounts",
+    addAccount: "Add account",
+    signOut: "Sign out",
+  },
+  composerControls: {
+    workspace: "Workspace",
+    model: "Model",
+    mode: "Mode",
+    context: "Context",
+    selectModel: "Select model",
+    selectWorkspace: "Select workspace",
+    selectMode: "Select mode",
+  },
+  systemPrompt: {
+    systemPrompt: "System prompt",
+    showSystemPrompt: "Show system prompt",
+    copySystemPrompt: "Copy system prompt",
+  },
+  worktree: {
+    worktree: "Worktree",
+    newWorktree: "New worktree",
+    recreateWorktree: "Recreate worktree",
+    clearReusableWorktree: "Clear reusable worktree",
+    cleanupTitle: "Clean up worktrees",
+    dryRunHint: "Shows what would be removed without changing anything.",
+    applyHint: "Removes merged linked worktrees. The main worktree is never touched.",
+  },
   sse: {
     connectionLost: "Connection Lost",
     connectionClosed: "Connection closed",
@@ -1402,3 +1445,8 @@ export const desktopStrings = catalog.desktop;
 export const modeStrings = catalog.mode;
 export const contextStrings = catalog.context;
 export const sseStrings = catalog.sse;
+export const loginPersistStrings = catalog.loginPersist;
+export const accountMenuStrings = catalog.accountMenu;
+export const composerControlsStrings = catalog.composerControls;
+export const systemPromptStrings = catalog.systemPrompt;
+export const worktreeStrings = catalog.worktree;
