@@ -57,12 +57,17 @@ Each contract is checked by `tests/r9d-regression.test.ts` (file existence + req
 | C14-catalog-selection | `frontend/src/features/modelProviders/catalogSelection.ts` | `filterCatalogModels`, `selectAllModels`, `applyCatalogSelection`, `toggleModelSelection` | pending merge (R9-A-07) |
 | C15-status-bar-context | `frontend/src/features/conversation/ConversationStatusBar.tsx` | `status-context-ring`, `status-context-popover`, `conversation-status-model-button`, `conversation-status-model-menu` | pending merge (R9-A-09) |
 | C16-status-bar-models | `frontend/src/features/composer/useComposerModels.ts` | `resolveModelOption`, `describeModelLabel` | pending merge (R9-A-09) |
-| C17-titlebar-dblclick-preload | `desktop/preload.cjs` | `dblclick`, `copilot:window-toggle-maximize` | covered |
+| C17-titlebar-dblclick | `frontend/src/features/window/index.tsx` | `useCustomTitlebarDoubleClick`, `addEventListener('dblclick'`, `toggleCustomTitlebarMaximize` | covered (R9-C-02 final wiring) |
+| C18-titlebar-dblclick-preload | `desktop/preload.cjs` | `toggleMaximize`, `copilot:window-toggle-maximize` | covered (R9-C-02 final wiring) |
 | C18-titlebar-dblclick-main | `desktop/main.cjs` | `ipcMain.on('copilot:window-toggle-maximize'` | covered |
 | C19-pr-tabs-structure | `frontend/src/features/pullRequests/PullRequestListView.tsx` | `role="tablist"`, `Search pull requests` | covered (layout overlap fix pending merge, R9-C-01) |
 | C20-i18n-round9-copy | `frontend/src/i18n/catalog.ts` | `Library`, `Copy assistant message`, `Steer this session` | pending merge (R9-A-10) |
 
-Summary on baseline master: 4 covered, 16 pending merge. The titlebar `dblclick` → `copilot:window-toggle-maximize` wiring already exists in `desktop/preload.cjs` and `desktop/main.cjs` on master (added in R5-14); R9-C-02 still needs to cover shell drag regions and any regressions.
+Summary on baseline master (70296d9): 4 covered, 16 pending merge. The titlebar `dblclick` → `copilot:window-toggle-maximize` wiring existed in `desktop/preload.cjs` on the baseline (R5-14); R9-C-02 later moved the `dblclick` listener to `frontend/src/features/window/index.tsx` (`useCustomTitlebarDoubleClick`) and kept only `toggleMaximize` in the preload bridge.
+
+## Post-merge update (master 56667b5)
+
+After the round-9 branches were merged into master, `tests/r9d-regression.test.ts` failed on the old C17 assertion (`desktop/preload.cjs` no longer binds `dblclick`). Updated the contract and the hard assertion to the R9-C-02 final wiring: `window.addEventListener('dblclick', ..., true)` + `useCustomTitlebarDoubleClick` in `frontend/src/features/window/index.tsx`, `window.toggleMaximize` → IPC `copilot:window-toggle-maximize` in `desktop/preload.cjs`, and `ipcMain.on('copilot:window-toggle-maximize')` in `desktop/main.cjs`. `npx vitest run tests/r9d-regression.test.ts` passes after the fix. The baseline results above are kept as-is; other round-9 test failures reported on master (r9b-i18n, r9b-integration) belong to their owners.
 
 ## Gaps / follow-ups
 

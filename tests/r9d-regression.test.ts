@@ -35,7 +35,8 @@ const ROUND9_CONTRACTS: Round9Contract[] = [
   { id: 'C14-catalog-selection', file: 'frontend/src/features/modelProviders/catalogSelection.ts', markers: ['filterCatalogModels', 'selectAllModels', 'applyCatalogSelection', 'toggleModelSelection'] },
   { id: 'C15-status-bar-context', file: 'frontend/src/features/conversation/ConversationStatusBar.tsx', markers: ['status-context-ring', 'status-context-popover', 'conversation-status-model-button', 'conversation-status-model-menu'] },
   { id: 'C16-status-bar-models', file: 'frontend/src/features/composer/useComposerModels.ts', markers: ['resolveModelOption', 'describeModelLabel'] },
-  { id: 'C17-titlebar-dblclick-preload', file: 'desktop/preload.cjs', markers: ['dblclick', 'copilot:window-toggle-maximize'] },
+  { id: 'C17-titlebar-dblclick', file: 'frontend/src/features/window/index.tsx', markers: ['useCustomTitlebarDoubleClick', "addEventListener('dblclick'", 'toggleCustomTitlebarMaximize'] },
+  { id: 'C18-titlebar-dblclick-preload', file: 'desktop/preload.cjs', markers: ['toggleMaximize', "copilot:window-toggle-maximize"] },
   { id: 'C18-titlebar-dblclick-main', file: 'desktop/main.cjs', markers: ["ipcMain.on('copilot:window-toggle-maximize'"] },
   { id: 'C19-pr-tabs-structure', file: 'frontend/src/features/pullRequests/PullRequestListView.tsx', markers: ['role="tablist"', 'Search pull requests'] },
   { id: 'C20-i18n-round9-copy', file: 'frontend/src/i18n/catalog.ts', markers: ['Library', 'Copy assistant message', 'Steer this session'] },
@@ -112,8 +113,14 @@ describe('round-9 regression guard', () => {
   });
 
   it('keeps desktop titlebar double-click wired to window maximize toggle', () => {
+    const windowSource = read('frontend/src/features/window/index.tsx');
+    expect(windowSource).toContain('useCustomTitlebarDoubleClick');
+    expect(windowSource).toContain("addEventListener('dblclick'");
+    expect(windowSource).toContain("removeEventListener('dblclick'");
+    expect(windowSource).toContain('toggleCustomTitlebarMaximize');
+    expect(windowSource).toContain('bridge.toggleMaximize()');
     const preload = read('desktop/preload.cjs');
-    expect(preload).toContain("'dblclick'");
+    expect(preload).toContain('function toggleMaximize()');
     expect(preload).toContain("ipcRenderer.send('copilot:window-toggle-maximize')");
     const main = read('desktop/main.cjs');
     expect(main).toContain("ipcMain.on('copilot:window-toggle-maximize'");
