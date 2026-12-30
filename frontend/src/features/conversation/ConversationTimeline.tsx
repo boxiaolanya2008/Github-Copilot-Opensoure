@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { ChevronRightIcon, CopilotMarkIcon } from './icons';
+import { ConversationLoadingRow } from './ConversationLoadingRow';
 import { MessageBubble } from './MessageBubble';
 import { ModelChangeRow } from './ModelChangeRow';
 import { ThoughtRow } from './ThoughtRow';
@@ -7,9 +8,11 @@ import { ToolCallRow } from './ToolCallRow';
 import type { ConversationMessage } from './types';
 
 const DEFAULT_MAX_VISIBLE_TOOL_CALLS = 50;
-const HINT_ROTATION_MS = 6000;
 
 const HINT_CODE_CLASS = 'rounded-small bg-muted px-1 py-0.5';
+
+const HINT_TEXT_CLASS =
+  'prose text-body-ui text-muted text-center opacity-0 animate-onboarding-word-reveal [&_code]:rounded-small [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5';
 
 export const DEFAULT_EMPTY_HINTS: readonly ReactNode[] = [
   'This session is your scratch pad. Try things here.',
@@ -41,9 +44,8 @@ export interface ConversationTimelineProps {
   className?: string;
 }
 
-function isHiddenToolCandidate(message: ConversationMessage): boolean {
-  if (message.role === 'tool') return true;
-  return message.kind === 'tool_call' || message.kind === 'tool_result';
+function isToolMessage(message: ConversationMessage): boolean {
+  return message.role === 'tool' || message.kind === 'tool_call' || message.kind === 'tool_result';
 }
 
 function isThoughtMessage(message: ConversationMessage): boolean {
@@ -54,13 +56,49 @@ function isErrorMessage(message: ConversationMessage): boolean {
   return message.kind === 'error' || message.status === 'error' || message.status === 'failed';
 }
 
-function TimelineSpinner() {
-  return (
-    <svg className="size-3.5 shrink-0 animate-spin text-muted" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
-      <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
+function hintIndexForSession(sessionId?: string): number {
+  if (!sessionId) return 0;
+  let total = 0;
+  for (let index = 0; index < sessionId.length; index += 1) total += sessionId.charCodeAt(index);
+  return total;
+}
+
+function finalizeReveal(event: SyntheticEvent<HTMLElement>): void {
+  const target = event.currentTarget;
+  target.classList.remove('animate-onboarding-word-reveal');
+  target.style.opacity = '1';
+  target.style.animation = 'none';
+  target.style.animationDelay = '';
+}
+
+interface TimelineGroup {
+  kind: 'tool-list' | 'row';
+  key: string;
+  items: ConversationMessage[];
+}
+
+function groupTimelineMessages(messages: ConversationMessage[]): TimelineGroup[] {
+  const groups: TimelineGroup[] = [];
+  let pendingTools: ConversationMessage[] = [];
+  const flushTools = () => {
+    if (pendingTools.length === 0) return;
+    groups.push({
+      kind: 'tool-list',
+      key: `tool-list:${pendingTools[0].id}`,
+      items: pendingTools,
+    });
+    pendingTools = [];
+  };
+  for (const message of messages) {
+    if (isToolMessage(message)) {
+      pendingTools.push(message);
+      continue;
+    }
+    flushTools();
+    groups.push({ kind: 'row', key: message.id, items: [message] });
+  }
+  flushTools();
+  return groups;
 }
 
 function RetryButton({ onRetry, label = 'Retry' }: { onRetry: () => void; label?: string }) {
@@ -76,19 +114,17 @@ function RetryButton({ onRetry, label = 'Retry' }: { onRetry: () => void; label?
   );
 }
 
-function EmptyState({ message, hints }: { message?: string; hints: readonly ReactNode[] }) {
-  const [hintIndex, setHintIndex] = useState(0);
+function EmptyState({
+  message,
+  hints,
+  hintIndex,
+}: {
+  message?: string;
+  hints: readonly ReactNode[];
+  hintIndex: number;
+}) {
   const hintCount = hints.length;
-
-  useEffect(() => {
-    if (message || hintCount <= 1) return;
-    const timer = window.setInterval(() => {
-      setHintIndex((index) => (index + 1) % hintCount);
-    }, HINT_ROTATION_MS);
-    return () => window.clearInterval(timer);
-  }, [message, hintCount]);
-
-  const activeHint = hintCount > 0 ? hints[hintIndex % hintCount] : null;
+  const activeHint = message ?? (hintCount > 0 ? hints[hintIndex % hintCount] : null);
 
   return (
     <div
@@ -97,20 +133,36 @@ function EmptyState({ message, hints }: { message?: string; hints: readonly Reac
       data-testid="conversation-empty-state"
     >
       <div className="flex flex-col items-center">
-        <div className="opacity-0 animate-onboarding-word-reveal">
+        <div className="opacity-0 animate-onboarding-word-reveal" onAnimationEnd={finalizeReveal}>
           <CopilotMarkIcon size={48} className="text-muted opacity-15" />
         </div>
         <div className="absolute mt-16 max-w-xl px-4">
           <p
             data-testid="session-hint-text"
-            className="prose text-body-ui text-muted text-center opacity-0 animate-onboarding-word-reveal [&_code]:rounded-small [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5"
+            className={HINT_TEXT_CLASS}
             style={{ animationDelay: '80ms' }}
+            onAnimationEnd={finalizeReveal}
           >
-            {message ?? activeHint}
+            {activeHint}
           </p>
         </div>
       </div>
     </div>
+  );
+}
+
+function ToolCallMessage({ message }: { message: ConversationMessage }) {
+  return (
+    <ToolCallRow
+      id={message.toolCallId ?? message.id}
+      toolName={message.toolName}
+      content={message.content}
+      arguments={message.arguments}
+      result={message.result}
+      success={message.success}
+      status={message.status}
+      createdAt={message.createdAt}
+    />
   );
 }
 
@@ -126,37 +178,36 @@ export function ConversationTimeline({
   maxVisibleToolCalls = DEFAULT_MAX_VISIBLE_TOOL_CALLS,
   className,
 }: ConversationTimelineProps) {
-  const [showAllToolCalls, setShowAllToolCalls] = useState(false);
+  const [expandedToolLists, setExpandedToolLists] = useState<Record<string, boolean>>({});
+  const [pendingFocus, setPendingFocus] = useState<{ key: string; hiddenCount: number } | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const toolListRefs = useRef(new Map<string, HTMLDivElement>());
 
-  const toolCallCount = useMemo(() => messages.filter(isHiddenToolCandidate).length, [messages]);
-  const hiddenToolCallCount = showAllToolCalls ? 0 : Math.max(0, toolCallCount - Math.max(0, maxVisibleToolCalls));
+  const visibleLimit = Math.max(0, maxVisibleToolCalls);
+  const groupedMessages = useMemo(() => groupTimelineMessages(messages), [messages]);
 
-  const visibleMessages = useMemo(() => {
-    if (hiddenToolCallCount === 0) return messages;
-    let seenTools = 0;
-    return messages.filter((message) => {
-      if (!isHiddenToolCandidate(message)) return true;
-      const visible = seenTools >= hiddenToolCallCount;
-      seenTools += 1;
-      return visible;
-    });
-  }, [messages, hiddenToolCallCount]);
-
-  const lastIndex = visibleMessages.length - 1;
+  useEffect(() => {
+    if (!pendingFocus) return;
+    const container = toolListRefs.current.get(pendingFocus.key);
+    const target = container?.querySelector<HTMLElement>(
+      'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    );
+    if (target) {
+      target.focus();
+    } else {
+      setAnnouncement(`Showing ${pendingFocus.hiddenCount} earlier tool calls`);
+    }
+    setPendingFocus(null);
+  }, [pendingFocus, expandedToolLists]);
 
   if (loading && messages.length === 0) {
     return (
       <div
         className={`flex min-h-full flex-1 items-center justify-center py-6 pr-6 pl-5 ${className ?? ''}`.trim()}
         data-conversation-loading-surface=""
+        data-loading-active=""
       >
-        <div className="flex items-center gap-2 text-body-ui leading-body-ui text-muted">
-          <TimelineSpinner />
-          <span data-testid="conversation-loading-row" className="max-w-[480px] truncate text-muted text-body-ui leading-body-ui">
-            Resuming session
-          </span>
-        </div>
+        <ConversationLoadingRow progressLabel="Resuming session" showTimer={false} showSpinner />
       </div>
     );
   }
@@ -177,7 +228,11 @@ export function ConversationTimeline({
   if (!loading && messages.length === 0) {
     return (
       <div className={`w-full pt-[10px] pb-6 ${className ?? ''}`.trim()}>
-        <EmptyState message={emptyMessage} hints={hints} />
+        <EmptyState
+          message={emptyMessage}
+          hints={hints}
+          hintIndex={hintIndexForSession(sessionId)}
+        />
         {error ? (
           <div role="alert" className="flex flex-col items-center gap-2 pb-4">
             <p className="max-w-[480px] text-center text-body-ui leading-body-ui text-danger">{error}</p>
@@ -188,12 +243,9 @@ export function ConversationTimeline({
     );
   }
 
-  const showEarlierToolCalls = () => {
-    setAnnouncement(`Showing ${hiddenToolCallCount} earlier tool calls`);
-    setShowAllToolCalls(true);
-  };
-
-  const lastMessageIsError = lastIndex >= 0 && isErrorMessage(visibleMessages[lastIndex]);
+  const lastMessage = messages[messages.length - 1];
+  const lastMessageIsError = isErrorMessage(lastMessage);
+  const showStreamingRow = streaming && lastMessage !== undefined && lastMessage.role !== 'assistant';
 
   return (
     <div
@@ -208,41 +260,54 @@ export function ConversationTimeline({
           data-testid="conversation-recent-activity"
           data-streaming-recent={streaming ? '' : undefined}
         >
-          {hiddenToolCallCount > 0 ? (
-            <button
-              type="button"
-              data-testid="tool-call-list-show-earlier"
-              onClick={showEarlierToolCalls}
-              className="group mb-2 flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted transition-colors hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-            >
-              <ChevronRightIcon size={12} className="shrink-0" />
-              <span>Show {hiddenToolCallCount} earlier tool calls</span>
-            </button>
-          ) : null}
           <div className="sr-only" aria-live="polite">
             {announcement}
           </div>
-          {visibleMessages.map((message, index) => {
-            const isLast = index === lastIndex;
-            if (message.role === 'tool' || message.kind === 'tool_call' || message.kind === 'tool_result') {
+          {groupedMessages.map((group, groupIndex) => {
+            if (group.kind === 'tool-list') {
+              const items = group.items;
+              const expanded = expandedToolLists[group.key] === true;
+              const hiddenCount = expanded ? 0 : Math.max(0, items.length - visibleLimit);
+              const visibleItems = hiddenCount > 0 ? items.slice(hiddenCount) : items;
+              const showEarlier = () => {
+                setExpandedToolLists((previous) => ({ ...previous, [group.key]: true }));
+                setPendingFocus({ key: group.key, hiddenCount });
+              };
               return (
-                <ToolCallRow
-                  key={message.id}
-                  id={message.toolCallId ?? message.id}
-                  toolName={message.toolName}
-                  content={message.content}
-                  arguments={message.arguments}
-                  result={message.result}
-                  success={message.success}
-                  status={message.status}
-                  createdAt={message.createdAt}
-                />
+                <div
+                  key={group.key}
+                  ref={(node) => {
+                    if (node) toolListRefs.current.set(group.key, node);
+                    else toolListRefs.current.delete(group.key);
+                  }}
+                  className="flex flex-col"
+                  data-testid="tool-call-list"
+                >
+                  {hiddenCount > 0 ? (
+                    <button
+                      type="button"
+                      data-testid="tool-call-list-show-earlier"
+                      onClick={showEarlier}
+                      className="group mb-2 flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted transition-colors hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                    >
+                      <ChevronRightIcon size={12} className="shrink-0" />
+                      <span>Show {hiddenCount} earlier tool calls</span>
+                    </button>
+                  ) : null}
+                  {visibleItems.map((message) => (
+                    <ToolCallMessage key={message.id} message={message} />
+                  ))}
+                </div>
               );
             }
+
+            const message = group.items[0];
+            const isLast = groupIndex === groupedMessages.length - 1;
+
             if (isThoughtMessage(message)) {
               return (
                 <ThoughtRow
-                  key={message.id}
+                  key={group.key}
                   content={message.content}
                   isActive={message.status === 'streaming' || (streaming && isLast)}
                   startedAt={message.startedAt ?? message.createdAt}
@@ -257,16 +322,22 @@ export function ConversationTimeline({
             if (message.role === 'system' || message.kind === 'model_change' || message.kind === 'error') {
               return (
                 <ModelChangeRow
-                  key={message.id}
+                  key={group.key}
                   text={message.content}
-                  kind={message.kind === 'model_change' ? 'model_change' : message.kind === 'error' ? 'error' : 'system'}
+                  kind={
+                    message.kind === 'model_change'
+                      ? 'model_change'
+                      : message.kind === 'error'
+                        ? 'error'
+                        : 'system'
+                  }
                   createdAt={message.createdAt}
                 />
               );
             }
             return (
               <MessageBubble
-                key={message.id}
+                key={group.key}
                 role={message.role}
                 content={message.content}
                 messageId={message.id}
@@ -276,6 +347,18 @@ export function ConversationTimeline({
               />
             );
           })}
+          {showStreamingRow ? (
+            <div
+              className="relative"
+              data-conversation-loading-surface=""
+              data-loading-active=""
+              data-conversation-row-layout=""
+            >
+              <div className="min-h-0 overflow-hidden" data-conversation-row-layout="">
+                <ConversationLoadingRow startedAt={lastMessage.createdAt} showTimer showSpinner />
+              </div>
+            </div>
+          ) : null}
           {error && messages.length > 0 ? (
             <div
               role="alert"
