@@ -8,6 +8,7 @@ import {
   MODE_MENU_EDGE_OFFSET,
   MODE_MENU_FOOTER_HEIGHT,
   MODE_MENU_ITEM_MIN_HEIGHT,
+  MODE_MENU_PANEL_PADDING_X,
   MODE_MENU_RADIUS,
   MODE_MENU_TITLE,
   MODE_MENU_TITLE_HEIGHT,
@@ -63,13 +64,16 @@ describe('round-12 mode menu copy (用户图29)', () => {
     expect(APPROVE_ALL_LABEL).toBe('Approve all');
   });
 
-  it('defines the 图30 geometry constants', () => {
-    expect(MODE_MENU_WIDTH).toBe(430);
-    expect(MODE_MENU_RADIUS).toBe(16);
-    expect(MODE_MENU_TITLE_HEIGHT).toBe(36);
-    expect(MODE_MENU_ITEM_MIN_HEIGHT).toBeGreaterThanOrEqual(72);
-    expect(MODE_MENU_ITEM_MIN_HEIGHT).toBeLessThanOrEqual(76);
-    expect(MODE_MENU_FOOTER_HEIGHT).toBe(52);
+  it('defines the compact 图37 geometry constants', () => {
+    expect(MODE_MENU_WIDTH).toBe(320);
+    expect(MODE_MENU_RADIUS).toBe(12);
+    expect(MODE_MENU_TITLE_HEIGHT).toBeGreaterThanOrEqual(26);
+    expect(MODE_MENU_TITLE_HEIGHT).toBeLessThanOrEqual(28);
+    expect(MODE_MENU_ITEM_MIN_HEIGHT).toBeGreaterThanOrEqual(56);
+    expect(MODE_MENU_ITEM_MIN_HEIGHT).toBeLessThanOrEqual(60);
+    expect(MODE_MENU_FOOTER_HEIGHT).toBeGreaterThanOrEqual(40);
+    expect(MODE_MENU_FOOTER_HEIGHT).toBeLessThanOrEqual(44);
+    expect(MODE_MENU_PANEL_PADDING_X).toBe(10);
     expect(MODE_MENU_EDGE_OFFSET).toBeGreaterThanOrEqual(8);
     expect(MODE_MENU_EDGE_OFFSET).toBeLessThanOrEqual(10);
   });
@@ -86,7 +90,7 @@ describe('round-12 ModeMenuPanel source contract', () => {
     expect(source).toContain('MODE_DESCRIPTIONS[modeOption]');
     expect(source).toContain('MODE_LABELS[modeOption]');
     expect(source).toContain('role="menuitemradio"');
-    expect(source).toContain('ariaChecked={checked}');
+    expect(source).toContain('aria-checked={checked}');
     expect(source).toContain('<CheckIcon size={16} />');
   });
 
