@@ -409,8 +409,20 @@ export async function loadFileDiff(workspaceId: string, path: string, status?: s
   return result?.diff ?? '';
 }
 
-export async function listWorkspaceDirectory(workspaceId: string, path = ''): Promise<WorkspaceListFilesResult> {
-  return wsInvoke<WorkspaceListFilesResult>(WORKSPACE_COMMANDS.listFiles, { id: workspaceId, path });
+export interface WorkspaceDirectoryListingResult extends WorkspaceListFilesResult {
+  truncated?: boolean;
+}
+
+export async function listWorkspaceDirectory(
+  workspaceId: string,
+  path = '',
+  options: { recursive?: boolean } = {},
+): Promise<WorkspaceDirectoryListingResult> {
+  return wsInvoke<WorkspaceDirectoryListingResult>(WORKSPACE_COMMANDS.listFiles, {
+    id: workspaceId,
+    path,
+    ...(options.recursive ? { recursive: true } : {}),
+  });
 }
 
 export async function readWorkspaceFile(workspaceId: string, path: string): Promise<WorkspaceReadFileResult> {
@@ -629,6 +641,35 @@ export function selectWorkspaceList(state: WorkspaceState): WorkspaceSummary[] {
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query));
     });
+}
+
+export function selectRecentWorkspaceId(state: Pick<WorkspaceState, 'workspaceOrder' | 'workspacesById'>): string | null {
+  let recent: WorkspaceSummary | null = null;
+  for (const id of state.workspaceOrder) {
+    const workspace = state.workspacesById[id];
+    if (!workspace || isArchivedWorkspace(workspace)) continue;
+    if (!recent || (workspace.lastOpenedAt ?? '') > (recent.lastOpenedAt ?? '')) recent = workspace;
+  }
+  return recent?.id ?? null;
+}
+
+export interface MentionWorkspaceSources {
+  explicitWorkspaceId?: string | null;
+  sessionWorkspaceId?: string | null;
+  activeWorkspaceId?: string | null;
+  recentWorkspaceId?: string | null;
+}
+
+export function resolveMentionWorkspaceId(sources: MentionWorkspaceSources): string | null {
+  for (const candidate of [
+    sources.explicitWorkspaceId,
+    sources.sessionWorkspaceId,
+    sources.activeWorkspaceId,
+    sources.recentWorkspaceId,
+  ]) {
+    if (typeof candidate === 'string' && candidate.trim().length > 0) return candidate.trim();
+  }
+  return null;
 }
 
 export function useWorkspaceStore<U>(selector: (state: WorkspaceState) => U): U {

@@ -27,6 +27,7 @@ export interface LibraryMenuProps {
 }
 
 export const LIBRARY_MENU_MAX_HEIGHT = 280;
+export const LIBRARY_RENDER_BATCH = 150;
 const EDGE = 8;
 const GAP = 4;
 
@@ -58,6 +59,22 @@ export function LibraryMenu({
   const listRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<MenuPosition | null>(null);
   const [thumb, setThumb] = useState({ height: 0, top: 0, opacity: 0 });
+  const [renderLimit, setRenderLimit] = useState(LIBRARY_RENDER_BATCH);
+
+  useEffect(() => {
+    if (!open) return;
+    setRenderLimit((current) => (current === LIBRARY_RENDER_BATCH ? current : LIBRARY_RENDER_BATCH));
+  }, [open, items]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (activeIndex < renderLimit) return;
+    setRenderLimit((current) => {
+      const needed = Math.min(items.length, activeIndex + 1);
+      if (current >= needed) return current;
+      return Math.ceil(needed / LIBRARY_RENDER_BATCH) * LIBRARY_RENDER_BATCH;
+    });
+  }, [activeIndex, renderLimit, items.length, open]);
 
   const updatePosition = useCallback(() => {
     const anchor = anchorRef.current;
@@ -114,12 +131,17 @@ export function LibraryMenu({
     if (!open) return;
     const list = listRef.current;
     if (!list) return;
+    const handleScroll = () => {
+      updateScrollbar();
+      if (list.scrollTop + list.clientHeight < list.scrollHeight - 120) return;
+      setRenderLimit((current) => (current < items.length ? Math.min(items.length, current + LIBRARY_RENDER_BATCH) : current));
+    };
     updateScrollbar();
-    list.addEventListener('scroll', updateScrollbar, { passive: true });
+    list.addEventListener('scroll', handleScroll, { passive: true });
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollbar) : null;
     observer?.observe(list);
     return () => {
-      list.removeEventListener('scroll', updateScrollbar);
+      list.removeEventListener('scroll', handleScroll);
       observer?.disconnect();
     };
   }, [open, items.length, loading, error, position, updateScrollbar]);
@@ -135,7 +157,7 @@ export function LibraryMenu({
     if (top < list.scrollTop) list.scrollTop = top;
     else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
     updateScrollbar();
-  }, [activeIndex, items.length, open, loading, error, position, updateScrollbar]);
+  }, [activeIndex, items.length, open, loading, error, position, renderLimit, updateScrollbar]);
 
   useEffect(() => {
     if (!open) return;
@@ -232,7 +254,7 @@ export function LibraryMenu({
               ) : items.length === 0 ? (
                 <div className="px-2.5 py-1.5 text-body-small text-muted">{LIBRARY_MENU_TEXT.empty}</div>
               ) : (
-                items.map((item, index) => {
+                items.slice(0, renderLimit).map((item, index) => {
                   const selected = index === activeIndex;
                   const secondary = secondaryPath(item);
                   return (

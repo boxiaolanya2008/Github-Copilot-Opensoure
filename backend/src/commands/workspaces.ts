@@ -17,6 +17,7 @@ import {
   type WorkspaceChangedFileStatus,
   type WorkspaceChangesSnapshot,
   type WorkspaceDiskUsage,
+  type WorkspaceFileEntry,
   type WorkspaceLayout,
   type WorkspaceSessionSummary,
   type WorkspaceSummary,
@@ -379,9 +380,62 @@ async function openRepository(
   });
 }
 
-function filesPayload(record: WorkspaceRecord, relPath: unknown) {
+export const RECURSIVE_LIST_MAX_DEPTH = 20;
+export const RECURSIVE_LIST_MAX_ENTRIES = 20000;
+
+export interface RecursiveDirectoryListing {
+  path: string;
+  entries: WorkspaceFileEntry[];
+  truncated: boolean;
+}
+
+export function listDirectoryRecursive(
+  root: string,
+  relPath = '',
+  options: { maxDepth?: number; maxEntries?: number } = {},
+): RecursiveDirectoryListing {
+  const maxDepth = Math.max(1, Math.trunc(options.maxDepth ?? RECURSIVE_LIST_MAX_DEPTH));
+  const maxEntries = Math.max(1, Math.trunc(options.maxEntries ?? RECURSIVE_LIST_MAX_ENTRIES));
+  const first = listDirectory(root, relPath);
+  const entries: WorkspaceFileEntry[] = [];
+  const queue: Array<{ path: string; depth: number }> = [];
+  const visited = new Set<string>();
+  let truncated = false;
+
+  const collect = (listing: { entries: WorkspaceFileEntry[] }, depth: number): void => {
+    for (const entry of listing.entries) {
+      if (entries.length >= maxEntries) {
+        truncated = true;
+        return;
+      }
+      entries.push(entry);
+      if (entry.kind === 'directory' && depth + 1 < maxDepth) {
+        queue.push({ path: entry.path, depth: depth + 1 });
+      }
+    }
+  };
+
+  collect(first, 0);
+  while (queue.length > 0 && !truncated) {
+    const directory = queue.shift()!;
+    if (visited.has(directory.path)) continue;
+    visited.add(directory.path);
+    let listing: { entries: WorkspaceFileEntry[] };
+    try {
+      listing = listDirectory(root, directory.path);
+    } catch {
+      continue;
+    }
+    collect(listing, directory.depth);
+  }
+
+  return { path: first.path, entries, truncated };
+}
+
+function filesPayload(record: WorkspaceRecord, relPath: unknown, options: { recursive?: boolean } = {}) {
   const root = requireDirectory(record);
   const path = typeof relPath === 'string' ? relPath : '';
+  if (options.recursive === true) return listDirectoryRecursive(root, path);
   return listDirectory(root, path);
 }
 
@@ -602,7 +656,8 @@ export function registerCommands(
   register(WORKSPACE_COMMANDS.pickDirectory, handlePickDirectory);
   register('pick_workspace_directory', handlePickDirectory);
 
-  const listFiles = (params: Record<string, unknown>) => filesPayload(requireRecord(db, requireId(params)), params.path);
+  const listFiles = (params: Record<string, unknown>) =>
+    filesPayload(requireRecord(db, requireId(params)), params.path, { recursive: params.recursive === true });
   register(WORKSPACE_COMMANDS.listFiles, listFiles);
   register(WORKSPACE_COMMANDS.listWorkspaceDirectory, listFiles);
   register('list_workspace_files', listFiles);
