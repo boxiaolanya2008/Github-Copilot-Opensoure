@@ -4,7 +4,16 @@ export interface ConversationIconProps extends Omit<SVGProps<SVGSVGElement>, 'wi
   size?: number;
 }
 
-function baseProps({ size = 14, className, ...rest }: ConversationIconProps) {
+// Rebuilt conversation rows floor every glyph at 14px (source bundle renders some at 12px, figure 10).
+export const CONVERSATION_ICON_SIZE = {
+  thought: 14,
+  tool: 14,
+  action: 14,
+} as const;
+
+export const DEFAULT_CONVERSATION_ICON_SIZE = CONVERSATION_ICON_SIZE.action;
+
+function baseProps({ size = DEFAULT_CONVERSATION_ICON_SIZE, className, ...rest }: ConversationIconProps) {
   return {
     width: size,
     height: size,

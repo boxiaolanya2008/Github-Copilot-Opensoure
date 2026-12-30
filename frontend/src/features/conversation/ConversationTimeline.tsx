@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
-import { ChevronRightIcon, CopilotMarkIcon } from './icons';
+import { CONVERSATION_ICON_SIZE, ChevronRightIcon, CopilotMarkIcon } from './icons';
 import { ConversationLoadingRow } from './ConversationLoadingRow';
 import { MessageBubble } from './MessageBubble';
 import { ModelChangeRow } from './ModelChangeRow';
@@ -338,7 +338,7 @@ export function ConversationTimeline({
                     onClick={showEarlier}
                     className="group mb-2 flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted transition-colors hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
                   >
-                    <ChevronRightIcon size={12} className="shrink-0" />
+                    <ChevronRightIcon size={CONVERSATION_ICON_SIZE.action} className="shrink-0" />
                     <span>Show {hiddenCount} earlier tool calls</span>
                   </button>
                 ) : null}

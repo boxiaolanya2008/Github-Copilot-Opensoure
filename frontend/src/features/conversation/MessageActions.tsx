@@ -1,8 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/feedback/Button';
-import { CopyIcon } from './icons';
-import { useClipboard } from './useClipboard';
+import { CONVERSATION_ICON_SIZE } from './icons';
 import type { ConversationRole } from './types';
 
 export type MessageFeedbackValue = 'positive' | 'negative';
@@ -53,7 +52,7 @@ interface SvgIconProps {
   className?: string;
 }
 
-function baseIconProps({ size = 12, className }: SvgIconProps) {
+function baseIconProps({ size = CONVERSATION_ICON_SIZE.action, className }: SvgIconProps) {
   return {
     width: size,
     height: size,
@@ -63,14 +62,6 @@ function baseIconProps({ size = 12, className }: SvgIconProps) {
     focusable: 'false',
     className,
   } as const;
-}
-
-function CheckIcon(props: SvgIconProps) {
-  return (
-    <svg {...baseIconProps(props)}>
-      <path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.75.75 0 0 1 1.06-1.06L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z" />
-    </svg>
-  );
 }
 
 function RetryIcon(props: SvgIconProps) {
@@ -143,7 +134,6 @@ export function MessageActions({
   onFork,
   forkLabel,
 }: MessageActionsProps) {
-  const { copy, copied, error } = useClipboard();
   const menuId = useId();
   const feedbackId = useId();
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -166,7 +156,7 @@ export function MessageActions({
     menuActions.push({
       key: 'share-gist',
       label: 'Share as secret gist',
-      icon: <GistIcon size={12} />,
+      icon: <GistIcon size={CONVERSATION_ICON_SIZE.action} />,
       onSelect: onShareAsGist,
     });
   }
@@ -174,7 +164,7 @@ export function MessageActions({
     menuActions.push({
       key: 'fork',
       label: forkLabel ?? 'Fork session from response',
-      icon: <ForkIcon size={12} />,
+      icon: <ForkIcon size={CONVERSATION_ICON_SIZE.action} />,
       onSelect: onFork,
     });
   }
@@ -256,20 +246,13 @@ export function MessageActions({
     onFeedback?.(value, reason);
   };
 
-  const handleCopy = () => {
-    void copy(content);
-  };
-
   if (streaming) return null;
   if (role !== 'user' && role !== 'assistant') return null;
 
   const isAssistant = role === 'assistant';
-  const copyLabel = isAssistant ? 'Copy assistant message' : 'Copy user message';
-  const copyDescription = isAssistant ? 'Copy response' : 'Copy';
-  const showCopy = isAssistant ? content.trim().length > 0 : true;
   const showRetry = isAssistant && typeof onRetry === 'function';
   const showFeedback = isAssistant;
-  const hasAnyAction = showCopy || showRetry || showFeedback || Boolean(onEdit) || menuActionCount > 0;
+  const hasAnyAction = showRetry || showFeedback || Boolean(onEdit) || menuActionCount > 0;
   if (!hasAnyAction) return null;
 
   const rowClass = `${ACTION_ROW_CLASS}${role === 'user' ? ' justify-end' : ''}${className ? ` ${className}` : ''}`;
@@ -283,19 +266,6 @@ export function MessageActions({
       data-role={role}
       className={rowClass}
     >
-      {showCopy ? (
-        <button
-          type="button"
-          data-testid="message-copy-button"
-          aria-label={copied ? 'Copied' : copyLabel}
-          title={copied ? 'Copied' : copyDescription}
-          disabled={!isAssistant && content.length === 0}
-          onClick={handleCopy}
-          className={ICON_BUTTON_CLASS}
-        >
-          {copied ? <CheckIcon size={12} /> : <CopyIcon size={12} className="shrink-0" />}
-        </button>
-      ) : null}
       {showRetry ? (
         <button
           type="button"
@@ -305,7 +275,7 @@ export function MessageActions({
           onClick={onRetry}
           className={ICON_BUTTON_CLASS}
         >
-          <RetryIcon size={12} />
+          <RetryIcon size={CONVERSATION_ICON_SIZE.action} />
         </button>
       ) : null}
       {showFeedback ? (
@@ -320,7 +290,7 @@ export function MessageActions({
             onClick={() => submitFeedback('positive')}
             className={`${ICON_BUTTON_CLASS} ${FEEDBACK_ACTIVE_CLASS}`}
           >
-            <ThumbsUpIcon size={12} />
+            <ThumbsUpIcon size={CONVERSATION_ICON_SIZE.action} />
           </button>
           <button
             ref={thumbsDownRef}
@@ -338,7 +308,7 @@ export function MessageActions({
             }}
             className={`${ICON_BUTTON_CLASS} ${FEEDBACK_ACTIVE_CLASS}`}
           >
-            <ThumbsDownIcon size={12} />
+            <ThumbsDownIcon size={CONVERSATION_ICON_SIZE.action} />
           </button>
         </>
       ) : null}
@@ -352,7 +322,7 @@ export function MessageActions({
           onClick={onEdit}
           className={ICON_BUTTON_CLASS}
         >
-          <EditIcon size={12} />
+          <EditIcon size={CONVERSATION_ICON_SIZE.action} />
         </button>
       ) : null}
       {menuActionCount > 0 ? (
@@ -368,13 +338,8 @@ export function MessageActions({
           onClick={() => setMenuOpen((value) => !value)}
           className={ICON_BUTTON_CLASS}
         >
-          <MoreIcon size={12} />
+          <MoreIcon size={CONVERSATION_ICON_SIZE.action} />
         </button>
-      ) : null}
-      {error ? (
-        <span role="alert" className="sr-only">
-          {error}
-        </span>
       ) : null}
       <span role="status" aria-live="polite" className="sr-only">
         {announcement}
