@@ -123,7 +123,7 @@ const DEVICE_CODE_DESCRIPTION =
 
 type FlowStage = 'copying' | 'copied' | 'opening' | 'opened' | 'waiting';
 
-export type DeviceCodeStepState = 'active' | 'complete' | 'pending';
+export type DeviceCodeStepState = 'active' | 'done' | 'pending';
 
 export const DEVICE_CODE_STEPS = [
   { id: 1, label: 'Copy code' },
@@ -134,19 +134,24 @@ export const DEVICE_CODE_STEPS = [
 export function resolveStepStates(stage: FlowStage): DeviceCodeStepState[] {
   switch (stage) {
     case 'copying':
-    case 'copied':
       return ['active', 'pending', 'pending'];
+    case 'copied':
     case 'opening':
-      return ['complete', 'active', 'pending'];
+      return ['done', 'active', 'pending'];
     case 'opened':
     case 'waiting':
-      return ['complete', 'complete', 'active'];
+      return ['done', 'done', 'active'];
   }
 }
 
 function randomDeviceCode(): string {
   const char = () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
   return `${char()}${char()}${char()}${char()}-${char()}${char()}${char()}${char()}`;
+}
+
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function useSettledFlag(active: boolean, delayMs: number): boolean {
@@ -167,6 +172,11 @@ function useDeviceCodeJitter(finalCode: string | undefined, loadingCode: string 
     if (!finalCode) {
       setDisplay(loadingCode ?? randomDeviceCode());
       setSettled(false);
+      return;
+    }
+    if (prefersReducedMotion()) {
+      setDisplay(finalCode);
+      setSettled(true);
       return;
     }
     let steps = 0;
@@ -204,7 +214,7 @@ export interface AccountDeviceCodeViewProps {
 export function AccountDeviceCodeView({ deviceCode, verificationUri, hostLabel, loadingCode, onRetry }: AccountDeviceCodeViewProps) {
   const descriptionId = useId();
   const { display, settled } = useDeviceCodeJitter(deviceCode, loadingCode);
-  const { copied, handleCopy } = useCopyFeedback(deviceCode);
+  const { copied, copyCount, handleCopy } = useCopyFeedback(deviceCode);
   const { copyCount: linkCopyCount, handleCopy: handleCopyLink } = useCopyFeedback(verificationUri);
   const { autoCopyStatus } = useAutoCopyStatus(deviceCode);
 
@@ -267,11 +277,30 @@ export function AccountDeviceCodeView({ deviceCode, verificationUri, hostLabel, 
         : CODE_COPIED_MESSAGE;
 
   const stepStates = resolveStepStates(stage);
+  const liveMessage =
+    autoCopyStatus === 'failed'
+      ? "Couldn't copy the code automatically"
+      : copied
+        ? `${CODE_COPIED_MESSAGE}${'\u00A0'.repeat(copyCount % 2)}`
+        : '';
 
   return (
-    <div className="flex flex-col gap-5 animate-fade-in" data-testid="account-device-code-view">
-      <div aria-live="polite" className="sr-only" data-testid="account-device-code-live-region" />
-      <ol className="grid grid-cols-3 gap-2" aria-label="Device code sign-in steps">
+    <div
+      className="flex flex-col gap-5 animate-fade-in motion-reduce:animate-none"
+      data-testid="account-device-code-view"
+    >
+      <div
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
+        data-testid="account-device-code-live-region"
+      >
+        {liveMessage}
+      </div>
+      <p id={descriptionId} className="text-body-small text-muted">
+        {DEVICE_CODE_DESCRIPTION}
+      </p>
+      <ol aria-hidden="true" className="flex flex-col gap-4">
         {DEVICE_CODE_STEPS.map((step, index) => {
           const stepState = stepStates[index];
           return (
@@ -279,62 +308,70 @@ export function AccountDeviceCodeView({ deviceCode, verificationUri, hostLabel, 
               key={step.id}
               data-testid={`device-code-step-${step.id}`}
               data-state={stepState}
-              aria-current={stepState === 'active' ? 'step' : undefined}
-              className={`flex min-w-0 flex-col gap-1 rounded-medium border p-2 text-body-small transition-colors ${
-                stepState === 'active'
-                  ? 'border-accent bg-accent-muted text-default'
-                  : stepState === 'complete'
-                    ? 'border-muted bg-muted text-default'
-                    : 'border-muted text-muted'
-              }`}
+              data-active={stepState === 'active' ? 'true' : 'false'}
+              className={`flex items-start gap-3 ${stepState === 'pending' ? 'text-muted' : 'text-default'}`}
             >
-              <span className="flex items-center gap-1.5 font-semibold">
-                <span
-                  aria-hidden="true"
-                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-muted text-body-small"
-                >
-                  {stepState === 'complete' ? <CheckIcon size={12} /> : step.id}
-                </span>
-                <span className="min-w-0 truncate">{step.label}</span>
+              <span
+                className={`flex size-6 shrink-0 items-center justify-center rounded-full border text-body-small ${
+                  stepState === 'active'
+                    ? 'border-accent bg-accent-muted text-default'
+                    : stepState === 'done'
+                      ? 'border-muted bg-muted text-default'
+                      : 'border-muted text-muted'
+                }`}
+              >
+                {stepState === 'done' ? (
+                  <CheckIcon size={14} />
+                ) : stepState === 'active' ? (
+                  <SpinnerIcon size={14} aria-hidden="true" />
+                ) : (
+                  step.id
+                )}
               </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <h2
+                  className={`text-body-ui leading-body-ui font-semibold ${
+                    stepState === 'pending' ? 'text-muted' : 'text-default'
+                  }`}
+                >
+                  {step.label}
+                </h2>
+                {step.id === 1 && (
+                  <div
+                    data-testid="device-code-card"
+                    className="flex flex-wrap items-center gap-2 self-start rounded-medium border border-muted bg-muted p-4"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void handleCopy()}
+                      disabled={!deviceCode}
+                      aria-describedby={descriptionId}
+                      aria-label={codeLabel}
+                      title={copied ? 'Copied!' : 'Copy to clipboard'}
+                      className="group inline-flex items-center gap-2 cursor-pointer rounded-medium px-3 py-2 -mx-3 -my-2 transition-colors hover:bg-button-invisible-hover active:bg-button-invisible-active disabled:cursor-default disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`font-mono text-[20px] leading-none font-medium tracking-[0.12em] transition-colors duration-300 ${
+                          settled ? 'text-default' : 'text-muted'
+                        }`}
+                      >
+                        {display}
+                      </span>
+                      <span className="relative w-4 h-4">
+                        <CheckIcon size={16} className={`absolute inset-0 text-default transition-opacity duration-200 ${copied ? 'opacity-100' : 'opacity-0'}`} />
+                        <CopyIcon size={16} className={`absolute inset-0 text-muted transition-opacity duration-200 ${copied ? 'opacity-0' : 'opacity-100'}`} />
+                      </span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </li>
           );
         })}
       </ol>
-      <div
-        data-testid="device-code-card"
-        className="flex flex-col gap-3 rounded-medium border border-muted bg-default p-4"
-      >
-        <p id={descriptionId} className="text-body-small text-muted">
-          {DEVICE_CODE_DESCRIPTION}
-        </p>
-        <div className="self-start">
-          <button
-            type="button"
-            onClick={() => void handleCopy()}
-            disabled={!deviceCode}
-            aria-describedby={descriptionId}
-            aria-label={codeLabel}
-            title={copied ? 'Copied!' : 'Copy to clipboard'}
-            className="group inline-flex items-center gap-2 cursor-pointer rounded-medium px-3 py-2 -mx-3 -my-2 transition-colors hover:bg-button-invisible-hover active:bg-button-invisible-active disabled:cursor-default disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-          >
-            <span
-              aria-hidden="true"
-              className={`font-mono text-[20px] leading-none font-medium tracking-[0.12em] transition-colors duration-300 ${
-                settled ? 'text-default' : 'text-muted'
-              }`}
-            >
-              {display}
-            </span>
-            <span className="relative w-4 h-4">
-              <CheckIcon size={16} className={`absolute inset-0 text-default transition-opacity duration-200 ${copied ? 'opacity-100' : 'opacity-0'}`} />
-              <CopyIcon size={16} className={`absolute inset-0 text-muted transition-opacity duration-200 ${copied ? 'opacity-0' : 'opacity-100'}`} />
-            </span>
-          </button>
-        </div>
-      </div>
       <div className="flex flex-col gap-2 text-body-small" aria-live="polite" data-testid="device-code-status">
-        <div className="flex items-center gap-2 text-muted">
+        <div className="flex items-center gap-2 text-muted" data-testid="device-code-copy-status">
           {copyIcon}
           <span>{copyTextMessage}</span>
         </div>

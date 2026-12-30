@@ -15,6 +15,7 @@ export function OctocatMark({ size = 32, className, ...rest }: BrandIconProps) {
       fill="currentColor"
       aria-hidden="true"
       focusable="false"
+      data-testid="auth-octocat-mark"
       className={className}
       {...rest}
     >
