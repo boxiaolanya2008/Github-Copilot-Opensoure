@@ -43,9 +43,11 @@ describe('R9-A-04 auth brand shell', () => {
     expect(shellSource).toMatch(/testId\?:\s*string/);
     expect(shellSource).toMatch(/pageTestId\?:\s*string/);
     expect(shellSource).toMatch(/title\?:\s*ReactNode/);
+    expect(shellSource).toMatch(/subtitle\?:\s*ReactNode/);
     expect(shellSource).toContain("testId = 'auth-shell'");
     expect(shellSource).toContain('data-testid={pageTestId}');
     expect(shellSource).toContain("title = 'Sign in to GitHub'");
+    expect(shellSource).toMatch(/<h1[\s\S]*?<\/h1>[\s\S]*?\{subtitle \?/);
   });
 
   it('renders the branded card layout with OctocatMark and a single visible h1', () => {
