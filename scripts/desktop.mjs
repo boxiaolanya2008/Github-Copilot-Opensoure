@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,11 +14,13 @@ const flags = new Set(optionArgs.filter((arg) => arg.startsWith('-')));
 
 const HELP = `Usage: node scripts/desktop.mjs [options] [-- <electron args>]
 
-Start the Copilot rebuild as an Electron desktop app.
+Start the Copilot rebuild as an Electron desktop app (default runtime).
 
 Options:
   --dev            Delegate to scripts/dev.mjs (desktop dev mode: dev.mjs -> dev-desktop.mjs -> desktop.mjs)
-  --no-build       Skip the automatic "npm run build" when frontend/dist is missing
+  --web            Explicit web mode instead of Electron (delegates to scripts/dev.mjs --web;
+                   with --dev it runs the Vite dev server, otherwise it builds + previews frontend/dist)
+  --no-build       Skip the automatic desktop build check for frontend/dist
   --help, -h       Show this help
 
 Environment:
@@ -35,6 +37,7 @@ if (flags.has('--help') || flags.has('-h')) {
 }
 
 const dev = flags.has('--dev');
+const web = flags.has('--web');
 const skipBuild = flags.has('--no-build');
 const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
@@ -62,15 +65,6 @@ function runCommand(command, args, options = {}) {
   });
 }
 
-const electronPath = loadElectronPath();
-if (!electronPath) {
-  console.error('[desktop] Electron is not installed (package "electron" was not found in node_modules).');
-  console.error('[desktop] Install it once with:');
-  console.error('  npm install --save-dev electron');
-  console.error('[desktop] Then run: npm run desktop');
-  process.exit(1);
-}
-
 let devChild = null;
 let electronChild = null;
 let shuttingDown = false;
@@ -96,12 +90,76 @@ function shutdown(code) {
 process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
 
+function frontendBuildStaleReason() {
+  const distIndex = resolve(root, 'frontend', 'dist', 'index.html');
+  if (!existsSync(distIndex)) return 'frontend/dist/index.html is missing';
+  const distMtime = statSync(distIndex).mtimeMs;
+  const sourceDirs = [
+    resolve(root, 'frontend', 'src'),
+    resolve(root, 'frontend', 'public'),
+    resolve(root, 'shared', 'src'),
+  ];
+  const sourceFiles = [
+    resolve(root, 'frontend', 'index.html'),
+    resolve(root, 'frontend', 'vite.config.ts'),
+    resolve(root, 'frontend', 'package.json'),
+    resolve(root, 'shared', 'package.json'),
+    resolve(root, 'package.json'),
+  ];
+  let newest = { mtime: 0, file: null };
+  const consider = (file) => {
+    try {
+      const mtime = statSync(file).mtimeMs;
+      if (mtime > newest.mtime) newest = { mtime, file };
+    } catch {
+      // Optional files may be absent.
+    }
+  };
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = resolve(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile()) consider(full);
+    }
+  };
+  for (const dir of sourceDirs) walk(dir);
+  for (const file of sourceFiles) consider(file);
+  if (newest.file && newest.mtime > distMtime) {
+    return `${newest.file.slice(root.length + 1).replace(/\\/g, '/')} is newer than frontend/dist/index.html`;
+  }
+  return null;
+}
+
 async function main() {
   const env = { ...process.env };
 
-  if (dev) {
-    console.log('[desktop] delegating to scripts/dev.mjs (desktop dev mode)');
-    devChild = spawn(process.execPath, [resolve(root, 'scripts', 'dev.mjs')], {
+  if (dev || web) {
+    if (!web) {
+      const electronPath = loadElectronPath();
+      if (!electronPath) {
+        console.error('[desktop] Electron is not installed (package "electron" was not found in node_modules).');
+        console.error('[desktop] Install it once with:');
+        console.error('  npm install --save-dev electron');
+        console.error('[desktop] Then run: npm run desktop');
+        process.exit(1);
+      }
+    }
+    const devArgs = [resolve(root, 'scripts', 'dev.mjs')];
+    if (web) devArgs.push('--web');
+    if (!dev) devArgs.push('--preview');
+    const label = web
+      ? dev
+        ? 'scripts/dev.mjs --web (web dev server mode)'
+        : 'scripts/dev.mjs --web --preview (web preview mode)'
+      : 'scripts/dev.mjs (desktop dev mode)';
+    console.log(`[desktop] delegating to ${label}`);
+    devChild = spawn(process.execPath, devArgs, {
       cwd: root,
       stdio: 'inherit',
       env,
@@ -122,10 +180,20 @@ async function main() {
     return;
   }
 
+  const electronPath = loadElectronPath();
+  if (!electronPath) {
+    console.error('[desktop] Electron is not installed (package "electron" was not found in node_modules).');
+    console.error('[desktop] Install it once with:');
+    console.error('  npm install --save-dev electron');
+    console.error('[desktop] Then run: npm run desktop');
+    process.exit(1);
+  }
+
   if (!env.FRONTEND_URL && !env.COPILOT_DESKTOP_FRONTEND_URL) {
     const indexHtml = resolve(root, 'frontend', 'dist', 'index.html');
-    if (!existsSync(indexHtml) && !skipBuild) {
-      console.log('[desktop] frontend/dist is missing, building the frontend (npm run build)...');
+    const staleReason = frontendBuildStaleReason();
+    if (!skipBuild && staleReason) {
+      console.log(`[desktop] ${staleReason}; building the frontend (npm run build)...`);
       const result = await runCommand(npmCommand, ['run', 'build']);
       if (result.code !== 0) {
         console.error('[desktop] frontend build failed; run "npm run build" to see the full output.');
