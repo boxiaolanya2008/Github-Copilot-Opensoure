@@ -506,8 +506,18 @@ export const catalog = {
     deviceCodeSignIn: "Device code sign-in",
     deviceCodeSignInSteps: "Device code sign-in steps",
     openGitHub: "Open GitHub",
+    cloudSignIn: "Cloud sign-in",
     redirectUriRejected:
-      "GitHub rejected the redirect URI for this app. Register the callback URL in your GitHub OAuth App settings, or use device code instead.",
+      "GitHub rejected the redirect URI for this app. Use device code instead, or register this callback URL in the GitHub OAuth App settings.",
+    signInCodeExpiredUnreachable:
+      "Your sign-in code expired while {host} couldn't be reached. Check your connection or VPN, then get a new code.",
+    signInCodeExpired: "Your sign-in code expired. Get a new code to keep going.",
+    signInStartUnreachable:
+      "Couldn't reach {host} to start sign-in. Check your connection or VPN, then try again.",
+    signInStartUnavailable: "{host} couldn't start sign-in right now. Try again in a moment.",
+    signInRefused: "{host} refused sign-in: {description}",
+    signInRefusedStatus: "{host} refused sign-in ({status}). Check the address and try again.",
+    signInDidntFinish: "{host} didn't finish sign-in. Get a new code and try again.",
   },
   signIn: {
     pageTitle: "Sign in to GitHub",

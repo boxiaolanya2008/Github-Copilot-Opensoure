@@ -33,8 +33,26 @@ const A_STRING_CHECKS: Array<{ label: string; expected: string }> = [
   {
     label: 'redirect_uri rejected message',
     expected:
-      'GitHub rejected the redirect URI for this app. Register the callback URL in your GitHub OAuth App settings, or use device code instead.',
+      'GitHub rejected the redirect URI for this app. Use device code instead, or register this callback URL in the GitHub OAuth App settings.',
   },
+  { label: 'Cloud sign-in', expected: 'Cloud sign-in' },
+  {
+    label: 'sign-in code expired while unreachable',
+    expected:
+      "Your sign-in code expired while {host} couldn't be reached. Check your connection or VPN, then get a new code.",
+  },
+  { label: 'sign-in code expired', expected: 'Your sign-in code expired. Get a new code to keep going.' },
+  {
+    label: 'sign-in start unreachable',
+    expected: "Couldn't reach {host} to start sign-in. Check your connection or VPN, then try again.",
+  },
+  { label: 'sign-in start unavailable', expected: "{host} couldn't start sign-in right now. Try again in a moment." },
+  { label: 'sign-in refused', expected: '{host} refused sign-in: {description}' },
+  {
+    label: 'sign-in refused status',
+    expected: '{host} refused sign-in ({status}). Check the address and try again.',
+  },
+  { label: 'sign-in did not finish', expected: "{host} didn't finish sign-in. Get a new code and try again." },
   { label: 'Search models…', expected: 'Search models…' },
   { label: 'Search models', expected: 'Search models' },
   { label: 'Browse catalog', expected: 'Browse catalog' },
@@ -70,6 +88,9 @@ describe('R9-A i18n: catalog entries', () => {
     expect(catalog.auth.otherSignInOptions).toBe('Other sign-in options');
     expect(catalog.auth.openGitHub).toBe('Open GitHub');
     expect(catalog.auth.deviceCodeSignInSteps).toBe('Device code sign-in steps');
+    expect(catalog.auth.cloudSignIn).toBe('Cloud sign-in');
+    expect(catalog.auth.signInCodeExpired).toBe('Your sign-in code expired. Get a new code to keep going.');
+    expect(catalog.auth.signInRefused).toBe('{host} refused sign-in: {description}');
     expect(catalog.auth.redirectUriRejected).toContain('GitHub rejected the redirect URI');
     expect(catalog.auth.copyCode).toBe('Copy code');
     expect(catalog.auth.authorize).toBe('Authorize');
@@ -163,6 +184,24 @@ describe('R9-A i18n: catalog values match UI source verbatim', () => {
       }
     }
 
+    const pollingPath = 'frontend/src/features/auth/useDeviceLoginPolling.ts';
+    if (exists(pollingPath)) {
+      const polling = read(pollingPath);
+      if (polling.includes('describeDeviceLoginError')) {
+        for (const fragment of [
+          "couldn't be reached. Check your connection or VPN, then get a new code.",
+          'Your sign-in code expired. Get a new code to keep going.',
+          "to start sign-in. Check your connection or VPN, then try again.",
+          "couldn't start sign-in right now. Try again in a moment.",
+          'refused sign-in: ',
+          'refused sign-in (${status}). Check the address and try again.',
+          "didn't finish sign-in. Get a new code and try again.",
+        ]) {
+          expect(polling, `useDeviceLoginPolling should contain ${fragment}`).toContain(fragment);
+        }
+      }
+    }
+
     if (exists('frontend/src/features/auth/AccountDeviceCodeView.tsx')) {
       const deviceView = read('frontend/src/features/auth/AccountDeviceCodeView.tsx');
       if (deviceView.includes('Device code sign-in steps')) {
@@ -252,7 +291,15 @@ describe('R9-A i18n: catalog integrity', () => {
       ['auth', 'deviceCodeSignIn'],
       ['auth', 'deviceCodeSignInSteps'],
       ['auth', 'openGitHub'],
+      ['auth', 'cloudSignIn'],
       ['auth', 'redirectUriRejected'],
+      ['auth', 'signInCodeExpiredUnreachable'],
+      ['auth', 'signInCodeExpired'],
+      ['auth', 'signInStartUnreachable'],
+      ['auth', 'signInStartUnavailable'],
+      ['auth', 'signInRefused'],
+      ['auth', 'signInRefusedStatus'],
+      ['auth', 'signInDidntFinish'],
       ['modelProviders', 'browseCatalog'],
       ['modelProviders', 'searchModels'],
       ['modelProviders', 'searchModelsPlaceholder'],
