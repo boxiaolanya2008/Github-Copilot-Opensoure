@@ -42,7 +42,9 @@
    - 前端：HTTP GET `http://localhost:<FRONTEND_PORT>`，状态码存在且 < 500 视为就绪。
    超时后打印警告并保持两个服务运行（不启动 Electron），方便排查。
 4. **启动 Electron**：
-   - 优先 `node scripts/desktop.mjs --dev`（约定接口），环境变量 `FRONTEND_URL=http://localhost:5173`；
+   - 优先 `node scripts/desktop.mjs`（不带 `--dev`；服务由本启动器托管，`--dev` 会再调 `scripts/dev.mjs` 造成递归），
+     环境变量 `FRONTEND_URL=http://localhost:5173`；壳主进程 `desktop/main.cjs` 已实现：设置了 `FRONTEND_URL` 时跳过
+     构建与静态服务器直接加载该地址，并复用已在 7801 监听的后端；
    - 若 `scripts/desktop.mjs` 不存在但已安装 `electron` 依赖（`node_modules/electron/path.txt` 或
      `node_modules/electron/dist/electron(.exe)`）且根 `package.json` 有 `main` 入口，则直接启动
      `<electron 二进制> <package.main>`；
@@ -75,6 +77,11 @@
 
 - 壳任务负责 `scripts/desktop.mjs` 与 Electron 依赖/打包配置；本任务只约定接口 `node scripts/desktop.mjs [--dev]`
   并注入 `FRONTEND_URL`，不修改 `package.json`。
+- 合并 R5-16 后 `scripts/dev.mjs` 默认即桌面模式：`scripts/desktop.mjs --dev` 如仍自行 `spawn scripts/dev.mjs`
+  并在就绪后再开一次 Electron，会出现“递归启动 + 双窗口”。正确语义：
+  - `dev-desktop.mjs` 托管后端/Vite，调用 `node scripts/desktop.mjs`（不带 `--dev`）+ `FRONTEND_URL`，壳只负责开窗口；
+  - 独立执行 `node scripts/desktop.mjs --dev` 时，只应把 `scripts/dev.mjs` 当作入口并透传其退出码（窗口由
+    `dev.mjs → dev-desktop.mjs → desktop.mjs(FRONTEND_URL)` 打开），不得再另行拉起 Electron。
 - 壳任务若在 `package.json` 增加 `dev:desktop` 脚本，其目标应为 `node scripts/dev-desktop.mjs`（或 `node scripts/dev.mjs --desktop`）；
   `dev` 保持 `node scripts/dev.mjs` 即默认桌面模式。
 - WebSocket 通道：Electron 加载 `http://localhost:5173` 时，`/ws` 由 Vite 代理至 7801；若壳直接加载 `dist` 或 `file:`，
