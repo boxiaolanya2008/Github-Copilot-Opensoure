@@ -8,7 +8,6 @@ export interface AuthBrandShellProps {
   className?: string;
   testId?: string;
   title?: ReactNode;
-  subtitle?: ReactNode;
 }
 
 export function AuthBrandShell({
@@ -17,24 +16,26 @@ export function AuthBrandShell({
   className,
   testId = 'auth-shell',
   title = 'Sign in to GitHub',
-  subtitle,
 }: AuthBrandShellProps) {
   return (
     <div
-      data-testid={testId}
-      className={`relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-default px-4 py-10 text-default ${className ?? ''}`}
+      className={`relative isolate flex min-h-full w-full items-center justify-center overflow-y-auto overflow-x-hidden bg-default px-4 py-8 text-default ${className ?? ''}`}
     >
       <AuthWaveBackdrop />
-      <main className="relative z-10 flex w-full max-w-[440px] flex-col gap-6 rounded-large border border-muted surface-overlay p-6 shadow-floating-medium md:p-8">
-        <header className="flex flex-col items-center gap-3 text-center">
-          <OctocatMark size={32} className="text-default" />
-          <div className="flex flex-col gap-1">
-            <h1 className="text-title-medium leading-[32px] font-semibold tracking-[-0.5px] text-default">{title}</h1>
-            {subtitle ? <p className="text-body-small text-muted">{subtitle}</p> : null}
+      <main
+        data-testid={testId}
+        className="relative z-10 w-full max-w-[440px] rounded-large border border-muted surface-overlay p-6 shadow-floating-medium sm:p-8"
+      >
+        <header className="flex flex-col gap-3">
+          <div className="flex items-center gap-2 text-default">
+            <OctocatMark size={32} className="shrink-0" />
+            <h1 className="font-[family-name:var(--font-sans-display)] text-title-medium leading-[32px] font-medium tracking-[-0.5px] text-default">
+              {title}
+            </h1>
           </div>
         </header>
-        <div className="flex flex-col gap-5">{children}</div>
-        {footer ? <footer className="border-t border-muted pt-4 text-body-small text-muted">{footer}</footer> : null}
+        <div className="mt-6 flex flex-col gap-5">{children}</div>
+        {footer ? <footer className="mt-6 border-t border-muted pt-4 text-body-small text-muted">{footer}</footer> : null}
       </main>
     </div>
   );
