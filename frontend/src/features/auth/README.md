@@ -15,17 +15,21 @@ GitHub 登录与账户管理 UI，逐字对照 bundle 的 `AccountAuthFlow-B_TBG
 - `ManageAccountsButton` / `Button` / `icons` / `enterpriseUrl` / `openExternalUrl` / `useDeviceLoginPolling` /
   `useAzureCliAccountSetup`：原契约辅助模块。
 
-- `GitHubBrowserLogin`：应用内 GitHub OAuth 浏览器登录主入口。调用 `github_oauth_start` 打开授权页并轮询
+- `GitHubBrowserLogin`：次要的 GitHub OAuth 浏览器登录入口（`Other sign-in options` 内）。调用 `github_oauth_start` 打开授权页并轮询
   `github_oauth_status`；等待态显示 `Waiting for you to authorize…`、`Open GitHub again` 与 `Cancel`；
   成功后先 `requestAccountsList()` 刷新账户再回调 `onSignedIn`。若后端返回 `github_oauth_not_configured`
   （或消息含 OAuth not configured），显示管理员配置提示（`GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET`），
-  不包含任何硬编码 Client ID。支持 `label` 覆盖按钮文案（已有账户时为 `Use a different account`）。
+  不包含任何硬编码 Client ID。`redirect_uri` 被拒（`github_oauth_redirect_uri_invalid` 或消息含 redirect_uri）时提示
+  `GitHub rejected the redirect URI for this app. Use device code instead, or register this callback URL in the GitHub OAuth App settings.`，
+  传入 `onUseDeviceCode` 时显示 `Use device code instead` 回退按钮（`sign-in-use-device-code`）。默认 label 为 `Sign in with GitHub in browser`。
 
 独立登录页 `frontend/src/pages/SignInPage.tsx`（`/sign-in`，R3-05）是唯一登录入口：挂载时 `bindAccountEvents()` +
-`requestAccountsList()`；已登录直接显示 `Continue as @<login>` 并跳转 `location.state.from`（校验为站内路径）或 `/`；
-未登录主 CTA 为 `GitHubBrowserLogin`，成功后按 `onboardingStore.hasCompletedOnboarding` 跳转 `/onboarding` 或返回目标页。
-设备码登录（`Use device code instead`）、企业主机表单（`EnterpriseAccountForm` / `*.ghe.com`）与
-`@/features/cloudAuth/CloudBrowserLogin` 收在 `Other sign-in options` 折叠区作为次要入口。页面文案与状态映射见
-`docs/research/45-auth-pages.md`。
+`requestAccountsList()`。未登录默认主 CTA 为设备码登录 `Sign in with device code`（`sign-in-primary-device` → `startLogin()`），
+成功后按 `onboardingStore.hasCompletedOnboarding` 跳转 `/onboarding` 或返回目标页；已有默认账户时显示 `Continue as @<login>` 与
+`Use a different account`（设备码）。浏览器 OAuth（`GitHubBrowserLogin`）、企业主机表单（`EnterpriseAccountForm` / `*.ghe.com`，
+`Sign in to GitHub Enterprise Cloud (*.ghe.com)`）与 `@/features/cloudAuth/CloudBrowserLogin` 收在
+`Other sign-in options`（`details[data-testid="sign-in-more-options"]`）作为次要入口；卡片有可见 `h1` `Sign in to GitHub` 与 GitHub mark。
+`useDeviceLoginPolling.ts` 额外导出纯函数 `describeDeviceLoginError(message, hostLabel)`，把设备码过期/请求失败等错误映射为 bundle 文案。
+页面文案与状态映射见 `docs/research/94-auth-flow.md`（早期记录见 `docs/research/07-auth.md`）。
 
 命令契约见 `shared/src/domain/accounts.ts`，后端实现见 `backend/src/github/auth.ts` 与 `backend/src/commands/accounts.ts`。

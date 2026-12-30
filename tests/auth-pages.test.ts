@@ -109,6 +109,16 @@ describe('auth pages: page component contracts', () => {
     expect(signInSource).toContain('CloudBrowserLogin');
   });
 
+  it.skipIf(!sourceExists(signInPage))('SignInPage defaults to device code and keeps browser sign-in under Other sign-in options', () => {
+    const signInSource = readSource(signInPage);
+    expect(signInSource).toContain('data-testid="sign-in-primary-device"');
+    expect(signInSource).toContain('data-testid="sign-in-more-options"');
+    expect(signInSource).toContain('Other sign-in options');
+    expect(signInSource).toMatch(/<GitHubBrowserLogin\b/);
+    expect(signInSource).toContain('onUseDeviceCode={() => startLogin()}');
+    expect(signInSource).toMatch(/<h1[^>]*>\s*Sign in to GitHub\s*<\/h1>/);
+  });
+
   it.skipIf(!cloudBrowserLoginExists)('CloudBrowserLogin is a named export', () => {
     const cloudLoginSource = readSource(cloudBrowserLogin);
     expect(cloudLoginSource).toMatch(/export\s+(?:function|const)\s+CloudBrowserLogin\b/);

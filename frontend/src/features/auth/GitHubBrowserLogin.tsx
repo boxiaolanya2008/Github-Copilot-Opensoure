@@ -21,6 +21,7 @@ interface GitHubOAuthStatusResult {
 
 export interface GitHubBrowserLoginProps {
   onSignedIn?: (login?: string) => void;
+  onUseDeviceCode?: () => void;
   host?: string;
   label?: string;
   className?: string;
@@ -28,6 +29,9 @@ export interface GitHubBrowserLoginProps {
 
 const POLL_INTERVAL_MS = 1200;
 const DEFAULT_LABEL = 'Sign in with GitHub in browser';
+const REDIRECT_URI_ERROR_MESSAGE =
+  'GitHub rejected the redirect URI for this app. Use device code instead, or register this callback URL in the GitHub OAuth App settings.';
+const REDIRECT_URI_ERROR_PATTERN = /redirect_uri_mismatch|redirect[_ ]uri|redirect URI/i;
 
 function errorCode(caught: unknown): string | undefined {
   if (typeof caught === 'object' && caught !== null && 'code' in caught) {
@@ -38,13 +42,16 @@ function errorCode(caught: unknown): string | undefined {
 }
 
 function describeOAuthError(message: string | undefined, code?: string): string {
+  if (code === 'github_oauth_redirect_uri_invalid' || REDIRECT_URI_ERROR_PATTERN.test(message ?? '')) {
+    return REDIRECT_URI_ERROR_MESSAGE;
+  }
   if (code === 'github_oauth_not_configured' || /oauth.*not configured/i.test(message ?? '')) {
     return 'GitHub OAuth is not configured on this server. Ask an administrator to configure OAuth (GITHUB_OAUTH_CLIENT_ID / GITHUB_OAUTH_CLIENT_SECRET), then try again.';
   }
   return message && message.trim().length > 0 ? message : 'GitHub authorization failed. Try again.';
 }
 
-export function GitHubBrowserLogin({ onSignedIn, host, label = DEFAULT_LABEL, className }: GitHubBrowserLoginProps) {
+export function GitHubBrowserLogin({ onSignedIn, onUseDeviceCode, host, label = DEFAULT_LABEL, className }: GitHubBrowserLoginProps) {
   const [phase, setPhase] = useState<'idle' | 'pending' | 'error'>('idle');
   const [authorizeUrl, setAuthorizeUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -159,9 +166,18 @@ export function GitHubBrowserLogin({ onSignedIn, host, label = DEFAULT_LABEL, cl
             </Button>
           </div>
           {phase === 'error' && error && (
-            <p className="rounded-medium border border-danger px-3 py-2 text-body-small text-danger" role="alert">
-              <span data-selectable="true">{error}</span>
-            </p>
+            <div className="flex flex-col gap-2">
+              <p className="rounded-medium border border-danger px-3 py-2 text-body-small text-danger" role="alert">
+                <span data-selectable="true">{error}</span>
+              </p>
+              {onUseDeviceCode && (
+                <div className="self-start">
+                  <Button variant="default" size="small" onClick={onUseDeviceCode} data-testid="sign-in-use-device-code">
+                    Use device code instead
+                  </Button>
+                </div>
+              )}
+            </div>
           )}
         </div>
       )}
