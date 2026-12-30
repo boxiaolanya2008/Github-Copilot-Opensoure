@@ -27,14 +27,16 @@ const idleBeforeMoreOptions = moreOptionsStart >= 0 ? signInSource.slice(0, more
 describe('r9a auth flow: SignInPage defaults to device code', () => {
   it('wraps the content in AuthBrandShell with a visible h1 title and GitHub brand mark', () => {
     expect(signInSource).toMatch(/import\s+\{\s*AuthBrandShell\s*\}\s+from\s+['"]@\/features\/auth\/AuthBrandShell['"]/);
-    expect(signInSource).toMatch(/<AuthBrandShell\s+title=\{shellTitle\}>/);
+    expect(signInSource).toMatch(/<AuthBrandShell\s+pageTestId="sign-in-page"\s+title=\{shellTitle\}>/);
     expect(signInSource).not.toMatch(/<h1\b/);
     expect(signInSource).toContain("'Sign in to GitHub'");
     expect(signInSource).toContain("'Authorization failed'");
     expect(signInSource).toContain("'Sign in to GitHub Enterprise Cloud (*.ghe.com)'");
     expect(signInSource).toContain("'Authorization complete'");
     expect(signInSource).toContain('the fastest way from idea to done.');
-    expect(signInSource).toContain('data-testid="sign-in-page"');
+    expect(signInSource).toContain('pageTestId="sign-in-page"');
+    expect(signInSource).not.toMatch(/<div[^>]*data-testid="sign-in-page"/);
+    expect(authBrandShellSource).toMatch(/data-testid=\{pageTestId\}/);
     expect(authBrandShellSource).toMatch(/<h1[\s\S]*?\{title\}[\s\S]*?<\/h1>/);
     expect(authBrandShellSource).toContain('OctocatMark');
     expect(authBrandShellSource).toContain('AuthWaveBackdrop');
@@ -90,7 +92,7 @@ describe('r9a auth flow: SignInPage defaults to device code', () => {
   });
 
   it('keeps the required data-testids and the GitHubBrowserLogin import and mount', () => {
-    expect(signInSource).toContain('data-testid="sign-in-page"');
+    expect(signInSource).toContain('pageTestId="sign-in-page"');
     expect(signInSource).toContain('data-testid="sign-in-more-options"');
     expect(signInSource).toMatch(/import\s+\{\s*GitHubBrowserLogin\s*\}\s+from\s+['"]@\/features\/auth\/GitHubBrowserLogin['"]/);
     expect(signInSource).toMatch(/<GitHubBrowserLogin\b/);
