@@ -65,9 +65,15 @@ export function PullRequestListView() {
   };
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col" data-my-work-detail-pane data-content-leading-inset="">
+    <div
+      className="flex h-full min-h-0 min-w-0 flex-1 flex-col"
+      data-testid="pr-list-page"
+      data-my-work-detail-pane
+      data-content-leading-inset=""
+    >
       <header
         className="flex min-h-12 shrink-0 items-center gap-2 border-b border-muted bg-default py-2 pr-4 pl-[max(var(--content-leading-inset),16px)]"
+        data-testid="pr-list-header"
         data-work-item-header
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
@@ -77,7 +83,7 @@ export function PullRequestListView() {
             <span className="ml-2 truncate font-mono text-body-small text-muted">{activeName}</span>
           ) : null}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5" data-testid="pr-list-header-actions">
           <Button
             variant="primary"
             size="small"
@@ -86,28 +92,40 @@ export function PullRequestListView() {
           >
             Create pull request
           </Button>
+          <div aria-hidden="true" className="hidden shrink-0" data-window-caption-spacer="" />
         </div>
       </header>
 
-      <div className="shrink-0 border-b border-muted bg-default px-4 py-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <form onSubmit={submitSearch} className="relative flex min-w-[12rem] flex-1 items-center">
+      <div className="flex shrink-0 flex-col gap-2 border-b border-muted bg-default px-4 py-2" data-testid="pr-list-toolbar">
+        <div className="flex flex-wrap items-center gap-2" data-testid="pr-list-toolbar-row">
+          <form
+            onSubmit={submitSearch}
+            className="relative flex min-w-48 flex-1 basis-48 items-center"
+            data-testid="pr-list-search-form"
+          >
             <SearchIcon size={14} className="pointer-events-none absolute left-2 text-muted" />
             <input
               value={searchDraft}
               onChange={(event) => setSearchDraft(event.target.value)}
               placeholder="Search pull requests…"
               aria-label="Search pull requests"
+              data-testid="pr-list-search-input"
               className="h-7 w-full rounded-medium border border-muted bg-muted pl-7 pr-2 text-body-ui text-default outline-none placeholder:text-muted focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
             />
           </form>
-          <div className="flex items-center gap-0.5 rounded-medium border border-muted p-0.5" role="tablist" aria-label="Pull request state">
+          <div
+            className="flex max-w-full shrink-0 flex-wrap items-center gap-0.5 rounded-medium border border-muted p-0.5"
+            role="tablist"
+            aria-label="Pull request state"
+            data-testid="pr-list-state-tabs"
+          >
             {STATE_TABS.map((tab) => (
               <button
                 key={tab.value}
                 type="button"
                 role="tab"
                 aria-selected={state.filterState === tab.value && !state.query}
+                data-testid={`pr-state-tab-${tab.value}`}
                 onClick={() => applyState(tab.value)}
                 className={`h-6 rounded-small px-2 text-caption font-medium ${
                   state.filterState === tab.value && !state.query ? 'bg-muted text-default' : 'text-muted hover:text-default'
@@ -118,11 +136,12 @@ export function PullRequestListView() {
             ))}
           </div>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5" data-testid="pr-list-presets">
           {PULL_REQUEST_FILTER_PRESETS.map((preset) => (
             <button
               key={preset.name}
               type="button"
+              data-testid={`pr-list-preset-${preset.name.toLowerCase().replace(/\s+/g, '-')}`}
               onClick={() => applyPreset(preset.query)}
               className={`inline-flex h-6 items-center rounded-full border border-muted px-2 text-caption ${
                 state.query === preset.query ? 'bg-muted text-default' : 'text-muted hover:text-default'
@@ -134,7 +153,7 @@ export function PullRequestListView() {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto" data-testid="pr-list-content">
         {state.listLoading && state.items.length === 0 ? (
           <div className="flex h-full items-center justify-center px-6 py-8 text-caption text-muted">Loading…</div>
         ) : state.listError ? (
