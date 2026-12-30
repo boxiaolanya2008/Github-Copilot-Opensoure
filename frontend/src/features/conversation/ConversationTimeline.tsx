@@ -4,6 +4,7 @@ import { ConversationLoadingRow } from './ConversationLoadingRow';
 import { MessageBubble } from './MessageBubble';
 import { ModelChangeRow } from './ModelChangeRow';
 import { ThoughtRow } from './ThoughtRow';
+import { ToolCallGroup } from './ToolCallGroup';
 import { ToolCallRow } from './ToolCallRow';
 import type { ConversationMessage } from './types';
 
@@ -325,30 +326,57 @@ export function ConversationTimeline({
               setExpandedToolLists((previous) => ({ ...previous, [group.key]: true }));
               setPendingFocus({ key: group.key, hiddenCount });
             };
+            const listBody = (
+              <>
+                {hiddenCount > 0 ? (
+                  <button
+                    type="button"
+                    data-testid="tool-call-list-show-earlier"
+                    onClick={showEarlier}
+                    className="group mb-2 flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted transition-colors hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                  >
+                    <ChevronRightIcon size={12} className="shrink-0" />
+                    <span>Show {hiddenCount} earlier tool calls</span>
+                  </button>
+                ) : null}
+                {visibleItems.map((message) => (
+                  <ToolCallMessage key={message.id} message={message} />
+                ))}
+              </>
+            );
+            const attachListRef = (node: HTMLDivElement | null) => {
+              if (node) toolListRefs.current.set(group.key, node);
+              else toolListRefs.current.delete(group.key);
+            };
+            if (items.length === 1) {
+              return (
+                <div key={group.key} className="pr-6 pl-5" data-conversation-row-layout="">
+                  <div ref={attachListRef} className="flex flex-col" data-testid="tool-call-list">
+                    {listBody}
+                  </div>
+                </div>
+              );
+            }
+            const groupIsLast = groupIndex === groupedMessages.length - 1;
+            const groupRunning =
+              items.some(
+                (message) =>
+                  message.status === 'running' ||
+                  message.status === 'streaming' ||
+                  message.toolPhase === 'running',
+              ) ||
+              (streaming && groupIsLast);
             return (
               <div key={group.key} className="pr-6 pl-5" data-conversation-row-layout="">
-                <div
-                  ref={(node) => {
-                    if (node) toolListRefs.current.set(group.key, node);
-                    else toolListRefs.current.delete(group.key);
-                  }}
-                  className={`flex flex-col ${visibleItems.length > 0 ? '-mb-2' : ''}`.trim()}
-                  data-testid="tool-call-list"
-                >
-                  {hiddenCount > 0 ? (
-                    <button
-                      type="button"
-                      data-testid="tool-call-list-show-earlier"
-                      onClick={showEarlier}
-                      className="group mb-2 flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted transition-colors hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-                    >
-                      <ChevronRightIcon size={12} className="shrink-0" />
-                      <span>Show {hiddenCount} earlier tool calls</span>
-                    </button>
-                  ) : null}
-                  {visibleItems.map((message) => (
-                    <ToolCallMessage key={message.id} message={message} />
-                  ))}
+                <div ref={attachListRef} className="flex flex-col" data-testid="tool-call-list">
+                  <ToolCallGroup
+                    groupId={group.key}
+                    messages={items}
+                    running={groupRunning}
+                    sessionId={sessionId}
+                  >
+                    {listBody}
+                  </ToolCallGroup>
                 </div>
               </div>
             );
