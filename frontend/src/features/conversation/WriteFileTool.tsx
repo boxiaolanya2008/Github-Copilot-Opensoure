@@ -657,7 +657,7 @@ export function WriteFileTool({ message, className }: ToolCardProps) {
               </div>
             ) : null}
             {hasContent && !failed ? (
-              <div className="mb-2 w-full overflow-hidden rounded-medium border border-muted bg-default">
+              <div className="w-full overflow-hidden rounded-medium border border-muted bg-default">
                 <div className="px-3 py-1.5 border-b border-muted">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0 flex-1 flex items-center">

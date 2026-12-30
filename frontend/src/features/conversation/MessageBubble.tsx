@@ -115,7 +115,9 @@ export function MessageBubble({
   className,
 }: MessageBubbleProps) {
   const [copied, copy] = useCopyText(content);
-  const displayedContent = useSmoothStream(content, role === 'assistant' && streaming);
+  const effectiveStatus = status ?? (streaming ? 'streaming' : 'complete');
+  const isStreaming = streaming || effectiveStatus === 'streaming';
+  const displayedContent = useSmoothStream(content, role === 'assistant' && isStreaming);
 
   if (role === 'system') {
     return (
@@ -177,7 +179,6 @@ export function MessageBubble({
   }
 
   if (role === 'assistant') {
-    const effectiveStatus = status ?? (streaming ? 'streaming' : 'complete');
     const failed = effectiveStatus === 'error' || effectiveStatus === 'failed';
     const interrupted = effectiveStatus === 'interrupted' || effectiveStatus === 'cancelled';
     const hasContent = content.trim().length > 0;
@@ -197,17 +198,17 @@ export function MessageBubble({
             data-markdown-breakout=""
             data-selectable="true"
             data-a11y-chat-announcement="conversation"
-            data-a11y-announcement-id={messageId && !streaming ? messageId : undefined}
-            className={`py-2 ${failed ? 'text-danger' : ''}`.trim()}
+            data-a11y-announcement-id={messageId && !isStreaming ? messageId : undefined}
+            className={failed ? 'text-danger' : undefined}
           >
-            {streaming && content.length === 0 ? (
+            {isStreaming && content.length === 0 ? (
               <p className="text-body-ui leading-body-ui text-muted" data-testid="assistant-message-pending">
                 Working
               </p>
             ) : (
-              <MarkdownLite text={displayedContent} className={MARKDOWN_ROOT_CLASS} streaming={streaming} />
+              <MarkdownLite text={displayedContent} className={MARKDOWN_ROOT_CLASS} streaming={isStreaming} />
             )}
-            {!streaming && interrupted && content.length > 0 ? (
+            {!isStreaming && interrupted && content.length > 0 ? (
               <p
                 className="text-body-small text-muted"
                 data-a11y-chat-announcement="conversation"
@@ -217,7 +218,7 @@ export function MessageBubble({
               </p>
             ) : null}
           </div>
-          {hasContent || createdAt ? (
+          {!isStreaming && hasContent ? (
             <div className={ASSISTANT_ACTION_ROW_CLASS}>
               <div className="flex min-w-0 items-center gap-1">
                 <div data-testid="assistant-message-actions" className={ASSISTANT_ACTIONS_CLASS}>

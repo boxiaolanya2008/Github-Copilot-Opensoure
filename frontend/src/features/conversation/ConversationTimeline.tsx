@@ -336,7 +336,7 @@ export function ConversationTimeline({
                     type="button"
                     data-testid="tool-call-list-show-earlier"
                     onClick={showEarlier}
-                    className="group mb-2 flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted transition-colors hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                    className="group flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted transition-colors hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
                   >
                     <ChevronRightIcon size={CONVERSATION_ICON_SIZE.action} className="shrink-0" />
                     <span>Show {hiddenCount} earlier tool calls</span>

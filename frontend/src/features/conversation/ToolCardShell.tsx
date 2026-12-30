@@ -217,7 +217,6 @@ export function ToolCardShell({
     <div className={`flex justify-start ${className ?? ''}`.trim()} data-testid={rowTestId}>
       <div
         className="w-full min-w-0"
-        style={{ marginBottom: 8 }}
         data-testid={listItemTestId}
         data-tool-call-list-item-key={listItemKey ?? ''}
         data-tool-name={toolName ?? ''}
