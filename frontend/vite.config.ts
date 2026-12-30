@@ -4,13 +4,29 @@ import { resolve } from 'node:path';
 
 const backendPort = process.env.BACKEND_PORT || 7801;
 
+// Desktop shell (Electron) sets BUILD_TARGET=desktop or ELECTRON=true.
+// With base './' Vite rewrites index.html and chunk references to relative URLs
+// so dist/ can be loaded from file:// or any custom app:// protocol root.
+// Runtime absolute public paths (e.g. '/icons/...') and BrowserRouter still
+// need an app:// protocol or hash routing in the shell; see docs/research/57-desktop-shell.md.
+const isDesktopTarget =
+  process.env.BUILD_TARGET === 'desktop' ||
+  process.env.ELECTRON === 'true' ||
+  process.env.ELECTRON === '1';
+
 export default defineConfig({
+  base: isDesktopTarget ? './' : '/',
   plugins: [react()],
   resolve: {
     alias: {
       '@': resolve(__dirname, 'src'),
       '@shared': resolve(__dirname, '../shared/src'),
     },
+  },
+  build: {
+    outDir: isDesktopTarget && process.env.DESKTOP_OUT_DIR ? process.env.DESKTOP_OUT_DIR : 'dist',
+    assetsDir: 'assets',
+    emptyOutDir: true,
   },
   server: {
     port: 5173,
