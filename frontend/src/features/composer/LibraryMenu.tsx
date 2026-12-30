@@ -238,11 +238,18 @@ export function LibraryMenu({
               {loading ? (
                 <div className="px-2.5 py-1.5 text-body-small text-muted">{LIBRARY_MENU_TEXT.loading}</div>
               ) : error ? (
-                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-body-small text-muted">
-                  <span className="min-w-0 flex-1 truncate">{error}</span>
+                <div
+                  role="alert"
+                  data-library-error=""
+                  className="flex items-center justify-between gap-2 px-2.5 py-1.5 text-body-small text-muted"
+                >
+                  <span title={error} className="min-w-0 flex-1 break-words">
+                    {error}
+                  </span>
                   {onReload ? (
                     <button
                       type="button"
+                      data-library-retry=""
                       className="shrink-0 cursor-pointer rounded-small border-0 bg-transparent p-0 text-accent hover:underline"
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={onReload}

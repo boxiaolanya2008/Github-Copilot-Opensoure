@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { WorkspaceFileEntry, WorkspaceListFilesResult } from '@shared/domain/workspaces';
+import type { WorkspaceFileEntry, WorkspaceListFilesResult, WorkspaceSummary } from '@shared/domain/workspaces';
 import { listWorkspaceDirectory, useWorkspaceStore } from '@/stores/workspaceStore';
-import { resolveMentionWorkspaceId, selectRecentWorkspaceId } from '@/stores/workspaceStore';
+import { loadWorkspaces, resolveMentionWorkspaceId, selectRecentWorkspaceId } from '@/stores/workspaceStore';
 import { useSessionStore } from '@/stores/sessionStore';
 import type { ComposerMentionItem } from './types';
+
+export const MENTION_WORKSPACE_NOT_FOUND = 'Workspace not found.';
 
 export const MENTION_MAX_DEPTH = 20;
 export const MENTION_MAX_ITEMS = 20000;
@@ -127,21 +129,56 @@ export async function collectWorkspaceMentionItems(
 export function useMentionItems(options: UseMentionItemsOptions = {}): UseMentionItemsResult {
   const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
   const recentWorkspaceId = useWorkspaceStore((state) => selectRecentWorkspaceId(state));
+  const workspacesById = useWorkspaceStore((state) => state.workspacesById);
+  const workspaceOrder = useWorkspaceStore((state) => state.workspaceOrder);
+  const workspacesLoaded = useWorkspaceStore((state) => state.hasLoaded);
+  const workspacesLoading = useWorkspaceStore((state) => state.isLoading);
   const sessionWorkspaceId = useSessionStore((state) => state.activeWorkspaceId);
-  const workspaceId = resolveMentionWorkspaceId({
-    explicitWorkspaceId: options.workspaceId,
+  const sessionWorkspacePath = useSessionStore((state) => {
+    const session = state.activeSessionId ? state.sessions.get(state.activeSessionId) : undefined;
+    return session?.workspacePath ?? null;
+  });
+  const knownWorkspaces = useMemo<WorkspaceSummary[]>(() => {
+    const listed = workspaceOrder
+      .map((id) => workspacesById[id])
+      .filter((workspace): workspace is WorkspaceSummary => Boolean(workspace));
+    if (listed.length > 0) return listed;
+    return Object.values(workspacesById);
+  }, [workspaceOrder, workspacesById]);
+  const hasKnownWorkspaces = workspacesLoaded || knownWorkspaces.length > 0;
+  const workspaceId = resolveMentionWorkspaceId(
+    {
+      explicitWorkspaceId: options.workspaceId,
+      sessionWorkspaceId,
+      sessionWorkspacePath,
+      activeWorkspaceId,
+      recentWorkspaceId,
+    },
+    hasKnownWorkspaces ? knownWorkspaces : null,
+  );
+  const hasCandidate = [
+    options.workspaceId,
     sessionWorkspaceId,
+    sessionWorkspacePath,
     activeWorkspaceId,
     recentWorkspaceId,
-  });
+  ].some((candidate) => typeof candidate === 'string' && candidate.trim().length > 0);
+  const waitingForWorkspaces = options.enabled !== false && !hasKnownWorkspaces;
+  const unresolvedWorkspace =
+    options.enabled !== false && !waitingForWorkspaces && hasCandidate && !workspaceId && knownWorkspaces.length > 0;
   const kind = options.kind ?? 'all';
   const maxDepth = options.maxDepth ?? MENTION_MAX_DEPTH;
-  const enabled = options.enabled !== false && Boolean(workspaceId);
+  const enabled = options.enabled !== false && !waitingForWorkspaces && Boolean(workspaceId);
   const [state, setState] = useState<MentionLoadState>({ key: null, items: [], error: null });
   const [reloadToken, setReloadToken] = useState(0);
   const requestKey = enabled && workspaceId ? `${workspaceId}\u0000${maxDepth}\u0000${reloadToken}` : '';
   const loaded = enabled && state.key === requestKey;
-  const loading = enabled && !loaded;
+  const loading = options.enabled !== false && (waitingForWorkspaces || (enabled && !loaded));
+
+  useEffect(() => {
+    if (options.enabled === false || workspacesLoaded || workspacesLoading) return;
+    void loadWorkspaces();
+  }, [options.enabled, workspacesLoaded, workspacesLoading]);
 
   useEffect(() => {
     if (!enabled || !workspaceId) {
@@ -167,12 +204,16 @@ export function useMentionItems(options: UseMentionItemsOptions = {}): UseMentio
     };
   }, [enabled, workspaceId, maxDepth, reloadToken, requestKey]);
 
-  const reload = useCallback(() => setReloadToken((token) => token + 1), []);
+  const reload = useCallback(() => {
+    void loadWorkspaces();
+    setReloadToken((token) => token + 1);
+  }, []);
   const visibleItems = loaded ? state.items : [];
   const filteredItems = useMemo(
     () => (kind === 'all' ? visibleItems : visibleItems.filter((item) => item.kind === kind)),
     [visibleItems, kind],
   );
+  const error = unresolvedWorkspace ? MENTION_WORKSPACE_NOT_FOUND : loaded ? state.error : null;
 
-  return { items: filteredItems, loading, error: loaded ? state.error : null, reload };
+  return { items: filteredItems, loading, error, reload };
 }
