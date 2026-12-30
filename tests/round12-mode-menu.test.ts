@@ -65,7 +65,7 @@ describe('round-12 mode menu copy (用户图29)', () => {
   });
 
   it('defines the compact 图37 geometry constants', () => {
-    expect(MODE_MENU_WIDTH).toBe(272);
+    expect(MODE_MENU_WIDTH).toBe(280);
     expect(MODE_MENU_RADIUS).toBe(12);
     expect(MODE_MENU_TITLE_HEIGHT).toBeGreaterThanOrEqual(22);
     expect(MODE_MENU_TITLE_HEIGHT).toBeLessThanOrEqual(24);
