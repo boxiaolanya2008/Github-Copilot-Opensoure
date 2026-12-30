@@ -115,6 +115,41 @@ The conversation timeline (`frontend/src/features/conversation/`) reproduces the
   usage, file previews, loading rows, and the empty-state carousel.
 - Backend `session_event` stream (delta / tool_call / tool_result / status / error) aligned with these parts.
 
+## Round 9 changes
+
+- **Sign-in defaults to the GitHub device code flow**: `/sign-in` uses the `AuthBrandShell` GitHub brand card
+  (`AuthWaveBackdrop` with `--true-color-*` variables, `OctocatMark`), and the primary CTA starts the device
+  code flow; the three-step `Copy code / Open GitHub / Authorize` view replaces the plain code row. Browser
+  OAuth, GitHub Enterprise Cloud and cloud sign-in are collapsed under `Other sign-in options`, and the browser
+  OAuth flow shows a `redirect_uri` hint with a `Use device code instead` fallback.
+- **Backend device flow and OAuth redirect configuration**: device code start/poll no longer send
+  `redirect_uri` or rely on the client secret; `GITHUB_OAUTH_REDIRECT_URI` and `GITHUB_OAUTH_CALLBACK_PORT`
+  configure the browser callback, and `redirect_uri` failures map to `github_oauth_redirect_uri_invalid`.
+- **Model providers**: the Add model provider form aligns the Display name and provider fields on one row
+  (same height, 12px+ gap, description outside the grid); Refresh catalog opens a `ModelCatalogDialog` with
+  search, Select all / Clear all, default-all selection, and Add selected models in original order.
+- **Settings sidebar**: one row rhythm across all tabs (`h-8`, `gap-2`, fixed `size-4` icon slot, `mt-2 first:mt-0`).
+- **Conversation status bar**: the context ring opens the usage popover, the model button opens a model menu
+  (with Open Settings → Model providers), the raw session UUID and `/No model` text are gone, and the composer
+  models hook refreshes on model/provider events.
+- **Conversation rows**: one copy button and timestamp per assistant message, Markdown empty-line
+  normalization, completed `Thought for Ns`, and 14px+ icons.
+- **Directory tree and tool cards**: List dir / file results render as a collapsible `DirectoryTree` with line
+  clamp; Create cards show `Create <name>` with a `+N` DiffStat; tool cards and groups animate expand/collapse
+  with a `grid-template-rows` transition.
+- **Composer and Library**: `@` mentions open a Library file picker populated from the workspace directory with
+  per-language file type icons; the composer restores Background / Artifacts chips, `+` and `@` buttons,
+  microphone, black circular send button, empty-only placeholder and `Steer this session…` state.
+- **Conversation scrolling**: the message list auto-follows only when at the bottom (48px threshold), never
+  jumps back to the top on wheel, and adds a scroll-to-bottom button; the chat detail footer uses the new
+  status bar.
+- **Pull requests list**: the Open / Closed / Merged / All tabs and the search box / top actions no longer
+  overlap (separate layout regions, working tab filtering).
+- **Desktop title bar**: double-clicking the custom title bar drag region toggles maximize/restore through IPC;
+  button clicks are not swallowed and macOS keeps the system default. Electron remains the default runtime.
+
+See `docs/research/97-round9-summary.md` and `docs/INDEX.md` for the round-9 registry.
+
 ## Round 8 changes
 
 - **Live diff for file writes/edits**: write and edit tool cards render a line-by-line diff while the tool

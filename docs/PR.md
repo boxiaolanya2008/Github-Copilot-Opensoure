@@ -194,3 +194,35 @@
 | #354 | feat: R8-14 add round-8 streaming and tool card strings | feat/r8-14-i18n | merged | 2026-12-31 | — | 第八轮合并。 |
 | #351 | feat: R8-19 add line diff and streaming diff helpers | feat/r8-19-line-diff | merged | 2026-12-31 | — | 第八轮合并。 |
 | #348 | test: R8-05 streaming diff and smooth SSE contract tests | feat/r8-05-stream-tests | merged | 2026-12-31 | — | 第八轮合并。 |
+| #371 | chore: R9-A-11 register round-9 domains S94-S96 and conventions test | feat/r9a-11-conventions | merged | 2026-12-30 | — | Closes #370；audit DOMAINS S94–S96，重生成 INDEX/COVERAGE，r9a-conventions 5 passed。 |
+| #373 | R9-A-07: Align model provider form and add Refresh catalog model selection dialog | feat/r9a-07-model-providers | merged | 2026-12-30 | — | Closes #372；ModelCatalogDialog + catalogSelection + 表单对齐，r9a-model-providers tests。 |
+| #375 | feat: R9-B-04 animate tool card and group disclosure panels | feat/r9b-04-animation | merged | 2026-12-30 | — | Closes #374；grid-template-rows 折叠动画。 |
+| #377 | test: R9-B-10 verify B-domain i18n catalog coverage and source copy | feat/r9b-10-i18n | merged | 2026-12-30 | — | Closes #376；r9b-i18n tests 与文档 95-r9b-i18n-check。 |
+| #380 | R9-C-02: 修复桌面端标题栏双击最大化/还原 (#378) | feat/r9c-02-titlebar | merged | 2026-12-30 | — | Closes #378；标题栏拖拽区 dblclick 切换最大化/还原，r9c-titlebar tests。 |
+| #381 | R9-B-11 docs: 第九轮 B 域 S95 文档、模块 README 与 CHANGELOG 3.9.0 | feat/r9b-11-docs | merged | 2026-12-30 | — | Closes #379；docs 95、模块 README、CHANGELOG 3.9.0、r9b-conventions。 |
+| #383 | test: R9-D-02 round9 global regression baseline and contract inventory | feat/r9d-02-regression | merged | 2026-12-30 | — | Closes #382；docs/qa/round9/regression.md 与 r9d-regression tests。 |
+| #385 | R9-A-06: 后端设备码默认流程与浏览器 OAuth redirect_uri 配置/错误映射 | feat/r9a-06-oauth-backend | merged | 2026-12-30 | — | Closes #384；设备码无 redirect_uri、redirect_uri 配置与错误映射。 |
+| #388 | feat: R9-A-09 conversation status bar (context ring popover, model menu, clean copy) | feat/r9a-09-status-bar | merged | 2026-12-30 | — | Closes #386；状态栏圆环/模型菜单与 useComposerModels 刷新。 |
+| #389 | feat: R9-B-03 directory tree for list tools and Create card +N | feat/r9b-03-dirtree | merged | 2026-12-30 | — | Closes #387；DirectoryTree 与 Create +N。 |
+| #392 | docs: R9-A-01 登录/设备码重做设计规范 | feat/r9a-01-design | merged | 2026-12-30 | — | Closes #390；docs 94-login-redesign。 |
+| #393 | fix(R9-A-08): 设置侧栏图标间距与行节奏统一 | feat/r9a-08-settings-sidebar | merged | 2026-12-30 | — | Closes #391；设置侧栏行节奏与图标归一化。 |
+| #395 | R9-B-01: guard conversation scroll and restore bottom status row | feat/r9b-01-scroll | merged | 2026-12-30 | — | Closes #394；useConversationScroll 与 ChatDetailPage 底栏。 |
+| #397 | docs: R9-A-02 login redesign visual review (layout/asset/class audit) | feat/r9a-02-review | merged | 2026-12-30 | — | Closes #396；docs 94-login-review-1。 |
+| #399 | feat: R9-B-05 composer mention trigger, Library menu and file type icons | feat/r9b-05-mentions | merged | 2026-12-30 | — | Closes #398；@ 触发、LibraryMenu 与 fileTypeIcons。 |
+| #401 | R9-A-10: i18n catalog 同步（A/B 域第九轮文案） | feat/r9a-10-i18n | merged | 2026-12-30 | — | Closes #400；catalog 与 en/zh-CN 登记本轮文案。 |
+| #404 | test: R9-B-12 B-domain integration contracts and round-9 QA checklist | feat/r9b-12-qa | merged | 2026-12-30 | — | Closes #402；r9b-integration 与 docs/qa/round9/README.md。 |
+| #406 | fix: R9-B-09 preserve files pane scroll and fix session list detail labels | feat/r9b-09-chats-workspaces | merged | 2026-12-30 | — | Closes #403；会话列表/工作区文件面板滚动与展示。 |
+| #408 | test: R9-D-01 verify model catalog dialog and status bar contracts | feat/r9d-01-provider | merged | 2026-12-30 | — | Closes #405；r9d-provider-checks 与 docs 97-r9d-verification。 |
+| #410 | docs: R9-A-03 login interaction/a11y review and final decisions | feat/r9a-03-review | merged | 2026-12-30 | — | Closes #407；docs 94-login-review-2。 |
+| #412 | fix: R9-B-02 conversation row fidelity, copy, blank lines and icon sizes | feat/r9b-02-rows | merged | 2026-12-30 | — | Closes #409；唯一复制按钮/时间、空行归一、Thought for Ns、图标 ≥14。 |
+| #413 | R9-A-05: 登录页默认 device code 流程与次要路径 | feat/r9a-05-login-flow | merged | 2026-12-30 | — | Closes #411；SignInPage 默认设备码主 CTA 与 Other sign-in options。 |
+| #415 | feat: R9-B-08 restore diff card headers and DiffStat stats | feat/r9b-08-diff-tools | merged | 2026-12-30 | — | Closes #414；diff 卡片头 DiffStat 与单一复制/展开控件。 |
+| #417 | feat: R9-A-04 登录与设备码视觉实现 A（品牌壳/波浪/Octocat/设备码三步） | feat/r9a-04-login-ui | merged | 2026-12-30 | — | Closes #416；AuthBrandShell/AuthWaveBackdrop/OctocatMark/设备码三步。 |
+| #418 | R9-B-01 integration: mount ConversationStatusBar in ChatDetailPage | feat/r9b-01-status-integrate | merged | 2026-12-30 | — | 集成 ConversationStatusBar 到 ChatDetailPage 底栏。 |
+| #420 | feat: R9-B-06 restore composer UI with @ Library, chips and voice controls | feat/r9b-06-composer-ui | merged | 2026-12-30 | — | Closes #419；输入栏 @ Library、chips、麦克风与发送按钮。 |
+| #422 | fix: R9-C-01 separate PR list search, state tabs and top action zones | feat/r9c-01-pr-tabs | merged | 2026-12-30 | — | Closes #421；PR 列表搜索/页签/顶部按钮分区不重叠。 |
+| #424 | R9-A-05 follow-up: SignInPage 接入 AuthBrandShell 按态 title 与焦点目标 | feat/r9a-05-auth-shell | merged | 2026-12-30 | — | Closes #423；SignInPage 接入 AuthBrandShell。 |
+| #425 | fix: R9-A-04 登录品牌壳对齐 review-2 裁决（pageTestId/subtitle/波浪去死类） | feat/r9a-04-login-ui | merged | 2026-12-30 | — | R9-A-04 follow-up；AuthBrandShell pageTestId 与 subtitle。 |
+| #427 | test: R9-B-12 align integration assertions with merged B-domain implementations | feat/r9b-12-qa | merged | 2026-12-30 | — | R9-B-12 follow-up；集成断言对齐已合并实现。 |
+| #428 | R9-A-05 integration fix: AuthBrandShell pageTestId root + no subtitle | feat/r9a-05-shell-fix | open | 2026-12-30 | — | Closes #426；SignInPage 根 testid 走 pageTestId 并去掉 subtitle 依赖。 |
+| #430 | docs: R9-D-03 record round-9 changes, issues, PRs and summary | feat/r9d-03-docs | open | 2026-12-30 | — | Closes #429；README/README-ZH、ISSUES/PR、docs 97-round9-summary（research+subsystems）。 |
