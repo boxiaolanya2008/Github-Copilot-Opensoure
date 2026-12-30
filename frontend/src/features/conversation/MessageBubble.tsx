@@ -12,11 +12,19 @@ const USER_ACTIONS_CLASS =
 
 const USER_ACTION_GUTTER_CLASS = 'absolute top-0 bottom-0 flex items-center whitespace-nowrap right-full mr-2';
 
-const USER_BUBBLE_CLASS =
-  'w-fit max-w-full text-body-medium font-normal rounded-large ml-auto bg-muted text-default [--inline-code-background:var(--background-color-neutral-muted)] px-3 py-2.5';
+const USER_BUBBLE_BASE_CLASS = 'w-fit max-w-full text-body-medium font-normal rounded-large px-3 py-2.5';
+
+const USER_BUBBLE_DEFAULT_CLASS =
+  'ml-auto bg-muted text-default [--inline-code-background:var(--background-color-neutral-muted)]';
+
+const USER_BUBBLE_PENDING_CLASS = 'ml-auto border-overlay border-overlay-dashed bg-default text-default opacity-75';
+
+const ASSISTANT_ACTION_ROW_CLASS = '-mt-1 flex items-center gap-2';
 
 const ASSISTANT_ACTIONS_CLASS =
-  'mt-1 flex items-center gap-1 transition-opacity duration-150 pointer-events-none opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100';
+  'flex items-center gap-1 transition-opacity duration-150 pointer-events-none opacity-0 group-hover/message:pointer-events-auto group-hover/message:opacity-100 group-focus-within/message:pointer-events-auto group-focus-within/message:opacity-100 has-[[aria-expanded=true]]:pointer-events-auto has-[[aria-expanded=true]]:opacity-100 has-[[aria-pressed=true]]:pointer-events-auto has-[[aria-pressed=true]]:opacity-100';
+
+const ASSISTANT_TIMESTAMP_WRAPPER_CLASS = 'ml-1 flex min-w-0 items-center pl-1';
 
 const ACTION_BUTTON_CLASS =
   'flex items-center gap-1 rounded-small px-1 py-0.5 text-muted transition-colors hover:bg-control-transparent-hover hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
@@ -68,6 +76,14 @@ function MessageTimestamp({ createdAt, className }: { createdAt?: string; classN
   );
 }
 
+function CheckIcon({ size = 12, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-6.5 6.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 1 1 1.06-1.06L7.25 10.69l5.97-5.97a.75.75 0 0 1 1.06 0Z" />
+    </svg>
+  );
+}
+
 function CopyButton({
   label,
   description,
@@ -87,7 +103,7 @@ function CopyButton({
       onClick={onCopy}
       className={ACTION_BUTTON_CLASS}
     >
-      <CopyIcon size={12} className="shrink-0" />
+      {copied ? <CheckIcon size={12} className="shrink-0" /> : <CopyIcon size={12} className="shrink-0" />}
     </button>
   );
 }
@@ -122,7 +138,7 @@ export function MessageBubble({
   }
 
   if (role === 'user') {
-    const pending = status === 'pending';
+    const pending = status === 'pending' || status === 'optimistic';
     return (
       <div
         className={className ?? 'group/message my-2 flex w-full justify-end'}
@@ -133,10 +149,11 @@ export function MessageBubble({
       >
         <div className="w-fit min-w-0 max-w-full">
           <div
+            data-testid="user-message-bubble"
             data-user-message-bubble=""
             data-markdown-compact=""
             data-selectable="true"
-            className={USER_BUBBLE_CLASS}
+            className={`${USER_BUBBLE_BASE_CLASS} ${pending ? USER_BUBBLE_PENDING_CLASS : USER_BUBBLE_DEFAULT_CLASS}`}
           >
             <MarkdownLite text={content} className={MARKDOWN_ROOT_CLASS} />
           </div>
@@ -164,6 +181,7 @@ export function MessageBubble({
     const effectiveStatus = status ?? (streaming ? 'streaming' : 'complete');
     const failed = effectiveStatus === 'error' || effectiveStatus === 'failed';
     const interrupted = effectiveStatus === 'interrupted' || effectiveStatus === 'cancelled';
+    const hasContent = content.trim().length > 0;
     return (
       <div
         className={className ?? 'group/message flex w-full justify-start'}
@@ -180,6 +198,7 @@ export function MessageBubble({
             data-markdown-breakout=""
             data-selectable="true"
             data-a11y-chat-announcement="conversation"
+            data-a11y-announcement-id={messageId && !streaming ? messageId : undefined}
             className={`py-2 ${failed ? 'text-danger' : ''}`.trim()}
           >
             {streaming && content.length === 0 ? (
@@ -189,23 +208,36 @@ export function MessageBubble({
             ) : (
               <MarkdownLite text={content} className={MARKDOWN_ROOT_CLASS} streaming={streaming} />
             )}
-            {interrupted && content.length > 0 ? (
+            {!streaming && interrupted && content.length > 0 ? (
               <p
                 className="text-body-small text-muted"
-                data-testid="assistant-message-interrupted"
                 data-a11y-chat-announcement="conversation"
+                data-a11y-announcement-id={messageId ? `${messageId}::incomplete` : undefined}
               >
                 Incomplete response
               </p>
             ) : null}
           </div>
-          {createdAt ? (
-            <div data-testid="assistant-message-actions" className={ASSISTANT_ACTIONS_CLASS}>
-              <MessageTimestamp
-                createdAt={createdAt}
-                className="max-w-72 shrink truncate rounded-tiny! text-body-small text-muted"
-              />
-              <CopyButton label="Copy assistant message" description="Copy response" copied={copied} onCopy={copy} />
+          {hasContent || createdAt ? (
+            <div className={ASSISTANT_ACTION_ROW_CLASS}>
+              <div className="flex min-w-0 items-center gap-1">
+                <div data-testid="assistant-message-actions" className={ASSISTANT_ACTIONS_CLASS}>
+                  <CopyButton
+                    label="Copy assistant message"
+                    description="Copy response"
+                    copied={copied}
+                    onCopy={copy}
+                  />
+                  {createdAt ? (
+                    <span className={ASSISTANT_TIMESTAMP_WRAPPER_CLASS}>
+                      <MessageTimestamp
+                        createdAt={createdAt}
+                        className="max-w-72 shrink truncate rounded-tiny! text-body-small text-muted"
+                      />
+                    </span>
+                  ) : null}
+                </div>
+              </div>
             </div>
           ) : null}
         </div>
