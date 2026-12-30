@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronRightIcon, ErrorIcon, FileIcon, ToolIcon } from './icons';
+import { detectFileLanguage } from '@shared/domain/files';
+import { CheckIcon, ChevronRightIcon, ErrorIcon, FileIcon, ToolIcon } from './icons';
 import { formatFullTimestamp } from './format';
+import { useClipboard } from './useClipboard';
+import { tokenizeLines } from '../viewers/highlight';
+import '../viewers/viewers.css';
 import type { ToolCardProps } from './types';
 
 export const VIEW_TOOLS = new Set([
@@ -411,25 +415,27 @@ export function ViewTool({ message, className }: ToolCardProps) {
         ? '(empty directory)'
         : 'No content';
 
-  const directoryCount = entries.length;
   const outputText = isDirectory ? entries.map((entry) => `${entry.name}${entry.isDir ? '/' : ''}`).join('\n') : normalized;
   const clamped = clampText(isDirectory ? entries.map((entry) => entry.name).join('\n') : normalized);
   const visibleEntries = isDirectory && clamped.isClamped && !expanded ? entries.slice(0, MAX_LINES) : entries;
-  const fileLines = useMemo(() => {
-    const text = clamped.isClamped && !expanded ? clamped.text : normalized;
-    return text.split('\n');
-  }, [clamped.isClamped, clamped.text, expanded, normalized]);
+  const displayedText = clamped.isClamped && !expanded ? clamped.text : normalized;
+  const fileLines = useMemo(() => displayedText.split('\n'), [displayedText]);
 
   const meta: string[] = [];
   if (message.startedAt ?? message.createdAt) meta.push(`Started ${formatFullTimestamp(message.startedAt ?? message.createdAt)}`);
   if (message.durationMs !== undefined && Number.isFinite(message.durationMs) && message.durationMs > 0) {
     meta.push(`Duration ${Math.max(1, Math.round(message.durationMs / 1000))}s`);
   }
-  if (hasBody) {
-    if (isDirectory) meta.push(`Files ${directoryCount}`);
-    else meta.push(`Lines ${lines}`);
-  }
-  if (outputText) meta.push(`Output ${formatBytes(new TextEncoder().encode(outputText).length)}`);
+  if (hasBody && outputText) meta.push(`Output ${formatBytes(new TextEncoder().encode(outputText).length)}`);
+
+  const { copy, copied } = useClipboard();
+  const copyText = isDirectory ? entries.map((entry) => `${entry.name}${entry.isDir ? '/' : ''}`).join('\n') : normalized;
+  const language = useMemo(() => (path && !isDirectory ? detectFileLanguage(path) : 'plaintext'), [path, isDirectory]);
+  const highlighted = useMemo(() => {
+    if (isDirectory || !displayedText.trim() || !path) return null;
+    return tokenizeLines(displayedText, language);
+  }, [isDirectory, displayedText, language, path]);
+  const gutterWidth = `${Math.max(2, String(startLine + Math.max(0, fileLines.length - 1)).length)}ch`;
 
   return (
     <div
@@ -446,8 +452,8 @@ export function ViewTool({ message, className }: ToolCardProps) {
         onClick={() => setOpen((value) => !value)}
         className={TRIGGER_CLASS}
       >
-        <span className={`shrink-0 ${failed ? 'text-danger' : 'text-muted'}`}>
-          {failed ? <ErrorIcon size={12} /> : isDirectory ? <FolderIcon size={12} /> : path ? <FileIcon size={12} /> : <ToolIcon size={12} />}
+        <span className={`shrink-0 ${failed ? 'text-danger' : isDirectory || !path ? 'text-muted' : 'text-attention'}`}>
+          {failed ? <ErrorIcon size={12} /> : isDirectory ? <FolderIcon size={12} /> : path ? <CodeFileIcon size={12} /> : <ToolIcon size={12} />}
         </span>
         <span className="min-w-0 truncate" title={displayPath}>
           View {name}
@@ -463,17 +469,29 @@ export function ViewTool({ message, className }: ToolCardProps) {
                 type="button"
                 onClick={() => openFile(path, message.id)}
                 title={displayPath}
-                className="flex min-w-0 max-w-full items-center gap-1.5 text-left text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-focus-default"
+                className="flex min-w-0 max-w-full items-center gap-1.5 text-left font-mono text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-focus-default"
               >
                 <HeaderIcon isDir={isDirectory} />
-                <HeaderLabel filename={name} range={range} />
+                <HeaderLabel filename={displayPath} range={range} />
               </button>
             ) : (
-              <span className="flex min-w-0 max-w-full items-center gap-1.5 text-muted">
+              <span className="flex min-w-0 max-w-full items-center gap-1.5 font-mono text-muted">
                 <HeaderIcon isDir={isDirectory} />
                 <HeaderLabel filename={name} range={range} />
               </span>
             )}
+            {hasBody ? (
+              <button
+                type="button"
+                data-testid="view-copy-button"
+                aria-label={copied ? 'Copied' : 'Copy file contents'}
+                title={copied ? 'Copied' : 'Copy file contents'}
+                onClick={() => void copy(copyText)}
+                className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-small px-1 py-0.5 text-caption text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-focus-default"
+              >
+                {copied ? <CheckIcon size={12} /> : <CopyIcon size={12} />}
+              </button>
+            ) : null}
           </div>
           {notice ? (
             <p
@@ -516,7 +534,7 @@ export function ViewTool({ message, className }: ToolCardProps) {
             {!isDirectory && normalized.trim().length > 0 ? (
               <div
                 data-selectable="true"
-                className={clamped.isClamped && !expanded ? 'h-auto max-h-44 overflow-auto px-3 py-2' : 'h-auto overflow-auto px-3 py-2'}
+                className="h-auto max-h-80 overflow-auto px-3 py-2"
               >
                 <pre className="min-w-0 whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default">
                   {fileLines.map((line, index) => (
@@ -524,11 +542,14 @@ export function ViewTool({ message, className }: ToolCardProps) {
                       <span
                         aria-hidden="true"
                         data-line-number=""
-                        className="w-8 shrink-0 select-none pr-3 text-right text-muted"
+                        style={{ width: gutterWidth }}
+                        className="shrink-0 select-none pr-3 text-right text-muted tabular-nums"
                       >
                         {startLine + index}
                       </span>
-                      <span className="min-w-0 flex-1 whitespace-pre-wrap break-all">{line || '\u00a0'}</span>
+                      <span className="min-w-0 flex-1 whitespace-pre-wrap break-all">
+                        {line.length === 0 ? '\u00a0' : <CodeLine tokens={highlighted?.[index]} fallback={line} />}
+                      </span>
                     </div>
                   ))}
                 </pre>
@@ -551,15 +572,15 @@ export function ViewTool({ message, className }: ToolCardProps) {
           </div>
           {meta.length > 0 ? (
             <dl
-              className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-muted px-3 py-1.5 text-caption text-muted"
+              className="flex flex-wrap gap-x-4 gap-y-1 border-t border-muted px-3 py-2 text-body-small text-muted"
               data-testid="tool-call-meta"
             >
               {meta.map((item) => {
                 const split = item.indexOf(' ');
                 return (
-                  <div key={item} className="contents">
-                    <dt>{item.slice(0, split)}</dt>
-                    <dd className="min-w-0 truncate tabular-nums">{item.slice(split + 1)}</dd>
+                  <div key={item} className="flex min-w-0 items-baseline gap-1">
+                    <dt className="shrink-0 text-muted">{item.slice(0, split)}</dt>
+                    <dd className="min-w-0 break-words text-default tabular-nums">{item.slice(split + 1)}</dd>
                   </div>
                 );
               })}
@@ -573,8 +594,8 @@ export function ViewTool({ message, className }: ToolCardProps) {
 
 function HeaderIcon({ isDir }: { isDir: boolean }) {
   return (
-    <span aria-hidden="true" className="inline-flex shrink-0">
-      {isDir ? <FolderIcon size={12} className="text-muted" /> : <FileIcon size={12} />}
+    <span aria-hidden="true" className="inline-flex shrink-0 items-center">
+      {isDir ? <FolderIcon size={12} className="text-muted" /> : <CodeFileIcon size={12} className="text-attention" />}
     </span>
   );
 }
@@ -585,6 +606,48 @@ function HeaderLabel({ filename, range }: { filename: string; range: string }) {
       <span className="text-inherit">{filename}</span>
       {range ? <span className="text-default">:{range}</span> : null}
     </span>
+  );
+}
+
+function CodeLine({ tokens, fallback }: { tokens?: Array<{ type: string; value: string }>; fallback: string }) {
+  if (!tokens || tokens.length === 0) return <>{fallback}</>;
+  return (
+    <>
+      {tokens.map((token, index) => (
+        <span key={index} className={`tok-${token.type}`}>
+          {token.value}
+        </span>
+      ))}
+    </>
+  );
+}
+
+export function CodeFileIcon({ size = 12, className }: { size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M8 7l-5 5 5 5" />
+      <path d="M16 7l5 5-5 5" />
+    </svg>
+  );
+}
+
+function CopyIcon({ size = 12, className }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <rect x="9" y="9" width="12" height="12" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </svg>
   );
 }
 
