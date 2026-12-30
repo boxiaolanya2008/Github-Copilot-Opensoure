@@ -22,20 +22,22 @@ const usageSource = readSource(USAGE_SUMMARY_PATH);
 const menuSource = readSource(CONTEXT_MENU_PATH);
 
 describe('round-10 context tokens formatting', () => {
-  it('formats cache hit rate as a one-decimal percentage', () => {
-    expect(formatCacheHitRate(18_300_000, 19_000_000)).toBe('96.3%');
-    expect(formatCacheHitRate(0, 1000)).toBe('0.0%');
+  it('formats cache hit rate from input and cached tokens as a one-decimal percentage', () => {
+    expect(formatCacheHitRate(19_000_000, 18_300_000)).toBe('96.3%');
+    expect(formatCacheHitRate(1000, 500)).toBe('50.0%');
     expect(formatCacheHitRate(500, 500)).toBe('100.0%');
-    expect(formatCacheHitLabel(18_300_000, 19_000_000)).toBe('Cache hit 96.3%');
+    expect(formatCacheHitRate(1000, 1500)).toBe('100.0%');
+    expect(formatCacheHitLabel(19_000_000, 18_300_000)).toBe('Cache hit 96.3%');
   });
 
-  it('falls back to an em dash when input tokens are missing or zero', () => {
-    expect(formatCacheHitRate(0, 0)).toBe('—');
-    expect(formatCacheHitRate(100, 0)).toBe('—');
-    expect(formatCacheHitRate(100, undefined)).toBe('—');
-    expect(formatCacheHitRate(undefined, undefined)).toBe('—');
-    expect(formatCacheHitRate(Number.NaN, 100)).toBe('—');
-    expect(formatCacheHitLabel(undefined, undefined)).toBe('Cache hit —');
+  it('returns null when input or cached tokens are missing, zero or invalid', () => {
+    expect(formatCacheHitRate(0, 0)).toBeNull();
+    expect(formatCacheHitRate(0, 100)).toBeNull();
+    expect(formatCacheHitRate(100, 0)).toBeNull();
+    expect(formatCacheHitRate(100, undefined)).toBeNull();
+    expect(formatCacheHitRate(undefined, undefined)).toBeNull();
+    expect(formatCacheHitRate(Number.NaN, 100)).toBeNull();
+    expect(formatCacheHitLabel(100, 0)).toBeNull();
   });
 
   it('keeps the existing token count formatter behavior', () => {
@@ -58,15 +60,15 @@ describe('round-10 UsageSummary Tokens block contract', () => {
     expect(usageSource).toContain("const subsetLabel = isInput ? 'cached' : 'reasoning';");
   });
 
-  it('renders the cache hit rate line in the Tokens block', () => {
-    expect(usageSource).toContain('data-testid="usage-cache-hit"');
-    expect(usageSource).toContain('formatCacheHitLabel(usage.cachedTokens, usage.inputTokens)');
+  it('renders the cache hit rate line in the Tokens block only when a rate exists', () => {
+    expect(usageSource).toContain('formatCacheHitLabel(usage.inputTokens, usage.cachedTokens)');
+    expect(usageSource).toMatch(/\{cacheHitLabel \? \([\s\S]*?data-testid="usage-cache-hit"[\s\S]*?\{cacheHitLabel\}[\s\S]*?\) : null\}/);
     expect(usageSource).toMatch(/export function formatCacheHitRate\b/);
     expect(usageSource).toMatch(/export function formatCacheHitLabel\b/);
   });
 
   it('keeps Tokens and Context on the same aligned label/value grid', () => {
-    expect(usageSource).toMatch(/const ROW_CLASS = 'grid grid-cols-\[4\.25rem_minmax\(0,1fr\)\] items-start gap-x-2'/);
+    expect(usageSource).toMatch(/const ROW_CLASS = 'grid grid-cols-\[6\.5rem_1fr\] items-start gap-x-3'/);
     expect(usageSource).toContain('<div className={ROW_CLASS} data-testid="usage-tokens">');
     expect(usageSource).toContain('<div ref={rowContainerRef} className={ROW_CLASS} data-testid="usage-context-row">');
     expect(usageSource).toMatch(/<dt className=\{ROW_LABEL_CLASS\}>Context<\/dt>/);
