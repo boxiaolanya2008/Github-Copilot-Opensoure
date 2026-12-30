@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { useSetting } from '@/stores/settingsStore';
+import { ConversationTreeLine } from './ConversationTreeLine';
 import { ChevronRightIcon, ThoughtBalloonIcon } from './icons';
 import { MarkdownLite } from './MarkdownLite';
 import { formatThoughtDuration, formatDurationMs } from './format';
@@ -247,6 +248,8 @@ export interface ReasoningActivityRowProps {
   thoughtMs?: number;
   announcementId?: string;
   shortcutLabel?: string;
+  treeLine?: boolean;
+  treeLineClassName?: string;
 }
 
 export function ReasoningActivityRow({
@@ -260,6 +263,8 @@ export function ReasoningActivityRow({
   thoughtMs,
   announcementId,
   shortcutLabel,
+  treeLine = false,
+  treeLineClassName,
 }: ReasoningActivityRowProps) {
   const expandedEver = useSyncExternalStore(
     subscribeReasoningExpansion,
@@ -296,12 +301,14 @@ export function ReasoningActivityRow({
 
   return (
     <div
+      className="relative"
       data-testid="assistant-reasoning-progress"
       data-a11y-chat-announcement="reasoning"
       data-a11y-announcement-id={announcementId}
       data-a11y-chat-announcement-copy={true}
       data-streaming={isActive ? 'true' : undefined}
     >
+      {treeLine ? <ConversationTreeLine active={isActive} className={treeLineClassName} /> : null}
       <button
         type="button"
         data-disclosure-row-button=""
@@ -355,6 +362,8 @@ export interface ThoughtRowProps {
   announcementId?: string;
   createdAt?: string;
   shortcutLabel?: string;
+  treeLine?: boolean;
+  treeLineClassName?: string;
 }
 
 export function ThoughtRow({
@@ -368,6 +377,8 @@ export function ThoughtRow({
   announcementId,
   createdAt,
   shortcutLabel,
+  treeLine = false,
+  treeLineClassName,
 }: ThoughtRowProps) {
   const settingCollapsed = useSetting<boolean>(REASONING_COLLAPSED_SETTING_KEY);
   const [localCollapsed, setLocalCollapsed] = useState<boolean | null>(null);
@@ -398,6 +409,8 @@ export function ThoughtRow({
             thoughtMs={thoughtMs}
             announcementId={announcementId}
             shortcutLabel={shortcutLabel}
+            treeLine={treeLine}
+            treeLineClassName={treeLineClassName}
           />
         </div>
       </div>
