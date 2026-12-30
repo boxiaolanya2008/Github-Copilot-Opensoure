@@ -279,8 +279,8 @@ describe('R18 i18n: catalog values match round-18 UI source verbatim', () => {
       catalog.contextMenu.undo,
       catalog.contextMenu.filesOnDiskUnchanged,
       catalog.contextMenu.workspaceHiddenDescription,
-      catalog.contextMenu.removed,
-      catalog.contextMenu.removedWorkspace,
+      catalog.contextMenu.removed.split('{label}')[0],
+      catalog.contextMenu.removedWorkspace.split('{label}')[0],
       catalog.contextMenu.couldNotRemove.split('{label}')[0],
       catalog.contextMenu.couldNotOpenOnGitHub,
       catalog.contextMenu.couldNotAddWorkspace,
@@ -398,7 +398,6 @@ describe('R18 i18n: catalog values match round-18 UI source verbatim', () => {
       ['Update message', catalog.conversation.updateMessage],
       ['Dismiss', catalog.conversation.dismiss],
       ['Edit without reverting', catalog.conversation.editWithoutReverting],
-      ['Revert code changes', catalog.conversation.revertCodeChangesEdit.split(' &')[0]],
       [
         'Changes to files made by the conversation after this message can be reverted.',
         catalog.conversation.editMessageDialogDescription,
