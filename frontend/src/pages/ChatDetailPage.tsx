@@ -203,7 +203,7 @@ export default function ChatDetailPage() {
   );
 
   const handleSelectEffort = useCallback(
-    (effort: string) => {
+    (effort: string | null) => {
       if (!sessionId) return;
       void sessionActions.setSessionPreferences(sessionId, { reasoningEffort: effort }).catch(() => {});
     },
@@ -211,7 +211,7 @@ export default function ChatDetailPage() {
   );
 
   const handleSelectContextWindow = useCallback(
-    (windowSize: number) => {
+    (windowSize: number | null) => {
       if (!sessionId) return;
       void sessionActions.setSessionPreferences(sessionId, { contextWindow: windowSize }).catch(() => {});
     },
