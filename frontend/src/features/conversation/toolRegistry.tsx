@@ -13,9 +13,46 @@ import { FileChangesTool } from './FileChangesTool';
 import { PlanToolCard } from './PlanToolCard';
 import { ToolApprovalCard } from './ToolApprovalCard';
 import { QuestionToolCard } from './QuestionToolCard';
-import { McpElicitationDialog } from './McpElicitationDialog';
+import { McpElicitationDialog, type McpElicitationRequest } from './McpElicitationDialog';
 
 type ToolCardComponent = ComponentType<ToolCardProps>;
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function textField(source: Record<string, unknown>, key: string): string | undefined {
+  const value = source[key];
+  return typeof value === 'string' && value.trim().length > 0 ? value : undefined;
+}
+
+function buildElicitationRequest(message: ConversationMessage): McpElicitationRequest | null {
+  const source = asRecord(message.arguments) ?? asRecord(message.result);
+  if (!source) return null;
+  const text = textField(source, 'message') ?? textField(source, 'prompt') ?? (message.content.trim() || undefined);
+  if (!text) return null;
+  const schema = asRecord(source.requestedSchema);
+  return {
+    id: textField(source, 'id') ?? message.toolCallId ?? message.id,
+    serverName: textField(source, 'serverName'),
+    message: text,
+    ...(schema ? { requestedSchema: schema } : {}),
+    url: textField(source, 'url'),
+    mode: textField(source, 'mode'),
+    elicitationSource: textField(source, 'elicitationSource'),
+  };
+}
+
+function ElicitationToolCard({ message }: ToolCardProps) {
+  const source = asRecord(message.arguments) ?? asRecord(message.result);
+  const ok = message.success !== false && source?.ok !== false;
+  if (!ok) return null;
+  const request = buildElicitationRequest(message);
+  if (!request) return null;
+  return <McpElicitationDialog open request={request} />;
+}
 
 const TOOL_CARD_ALIASES: Record<string, ToolCardComponent> = {
   read: ReadFileTool,
@@ -119,9 +156,9 @@ const TOOL_CARD_ALIASES: Record<string, ToolCardComponent> = {
   mcp: McpToolCard,
   mcp_tool: McpToolCard,
   mcp_call: McpToolCard,
-  elicitation: McpElicitationDialog,
-  mcp_elicitation: McpElicitationDialog,
-  elicit: McpElicitationDialog,
+  elicitation: ElicitationToolCard,
+  mcp_elicitation: ElicitationToolCard,
+  elicit: ElicitationToolCard,
 };
 
 const KIND_CARD_ROUTES: Record<string, ToolCardComponent> = {
@@ -131,9 +168,9 @@ const KIND_CARD_ROUTES: Record<string, ToolCardComponent> = {
   tool_permission: ToolApprovalCard,
   approval_request: ToolApprovalCard,
   permission_request: ToolApprovalCard,
-  elicitation: McpElicitationDialog,
-  mcp_elicitation: McpElicitationDialog,
-  elicitation_request: McpElicitationDialog,
+  elicitation: ElicitationToolCard,
+  mcp_elicitation: ElicitationToolCard,
+  elicitation_request: ElicitationToolCard,
   question: QuestionToolCard,
   ask_user: QuestionToolCard,
   user_question: QuestionToolCard,
