@@ -1,14 +1,14 @@
 # COVERAGE — 资产到领域覆盖矩阵（v2 忠实还原）
 
 由 `node tools/audit-coverage.mjs --write` 生成；数据来源 `github-app-no-soure/files/github-exe-extracted/_report.json`。
-生成日期：2026-12-29。
+生成日期：2026-12-30。
 
 ## 总计
 
 | 指标 | 数值 |
 |---|---|
 | 提取资产条目 | 1854（ok 1854 / fail 0） |
-| 已归类到 R01–R52 | 1852 |
+| 已归类到 R01–R55 | 1852 |
 | 非代码元数据 | 2 |
 | 未归类 | 0 |
 | 原始大小（raw / comp） | 81580824 / 23489296 字节 |
@@ -32,7 +32,7 @@
 | `metadata` | 非代码元数据 | 2 |
 | `html` | HTML 入口 | 2 |
 
-## 领域矩阵（R01–R52）
+## 领域矩阵（R01–R55）
 
 | ID | 成员 | 领域 | research | subsystem | 文档状态 | 资产数 | 类别分布 |
 |---|---|---|---|---|---|---|---|
@@ -88,6 +88,8 @@
 | R50 | redo-50 | 登录门禁（RequireAuth） | `docs/research/50-auth-gate.md`<br>`docs/research/50-login-design.md` | `docs/subsystems/50-login-design.md` | complete | 0 | — |
 | R51 | redo-51 | 原生文件夹选择器 | `docs/research/51-folder-picker.md` | `docs/subsystems/50-folder-picker.md` | complete | 0 | — |
 | R52 | redo-52 | 第三轮视觉 QA | `docs/research/52-visual-qa-round3.md` | `docs/subsystems/52-visual-qa-round3.md` | complete | 0 | — |
+| R54 | redo-54 | 对话区组件完整还原 | — | — | missing | 0 | — |
+| R55 | redo-55 | 第四轮视觉 QA | — | — | missing | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -163,7 +165,7 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 51 / partial 1 / missing 0（共 52）
+- 领域文档：complete 51 / partial 1 / missing 2（共 54）
 - docs/research 编号文件数：51；docs/subsystems 编号文件数：52
 
 ## 归类规则摘要

@@ -49,8 +49,10 @@ npm run build      # 前端生产构建
 
 ## GitHub OAuth 登录配置
 
-浏览器 OAuth 登录与设备码流程共用同一套凭据解析（`backend/src/github/oauthConfig.ts`），仓库中不硬编码任何
-Client ID / Client Secret。
+浏览器 OAuth 登录与设备码流程共用同一套凭据解析（`backend/src/github/oauthConfig.ts`）。
+
+按项目所有者要求，仓库**内置默认 GitHub OAuth App**（Client ID / Client Secret 作为后端兜底凭据），克隆后无需
+任何配置即可登录。也可以用自己的 OAuth App 覆盖：
 
 1. 在 GitHub 创建 OAuth App（Settings → Developer settings → OAuth Apps），Authorization callback URL 填本地
    回环地址 `http://127.0.0.1:<端口>/oauth/github/callback`；需固定端口时设置 `GITHUB_OAUTH_CALLBACK_PORT`，
@@ -58,10 +60,23 @@ Client ID / Client Secret。
 2. 将 `.env.example` 复制为 `.env`（已在 `.gitignore` 中），填写 `GITHUB_OAUTH_CLIENT_ID` 与
    `GITHUB_OAUTH_CLIENT_SECRET`。`.env.example` 中两项均为空，禁止提交真实凭据。
 3. 启动后端。优先级为环境变量（`.env` / `.env.local` / 进程环境）> 设置页写入的 `github.oauthClientId` /
-   `github.oauthClientSecret`；`github_oauth_config` 只返回是否已配置及来源，不返回值本身。
+   `github.oauthClientSecret` > 内置默认凭据；`github_oauth_config` 只返回是否已配置及来源
+   （`env` / `settings` / `builtin`），不返回值本身。
 
-不同设备只需各自在 `.env` 中配置同一个 OAuth App（或自己的 OAuth App）的凭据即可登录，仓库内不保存任何共享
-密钥。详见 `docs/subsystems/49-oauth-login.md`。
+**安全提示**：内置 Client Secret 随源码公开，任何拿到仓库的人都可以使用该 OAuth App 的配额与回调。正式部署
+或需要自己的身份与权限时，请务必通过 `.env` / 环境变量覆盖为自己的 OAuth App。
+
+详见 `docs/subsystems/49-oauth-login.md`。
+
+## 对话区组件
+
+对话时间线（`frontend/src/features/conversation/`）按原版 bundle 还原以下消息部件：
+
+- 思考过程（`ThoughtRow`）与助手消息 Markdown 流式渲染。
+- 工具卡片：读写/编辑/删除文件、Bash、搜索与 Web、MCP 工具与 MCP elicitation。
+- Diff / 文件变更视图、计划与待办、审批与权限请求、提问交互。
+- 附件与资源芯片、消息操作（复制/重试/分支等）、错误行、状态栏与 usage、文件预览、加载行、空态轮播。
+- 后端 `session_event` 流（delta / tool_call / tool_result / status / error）与上述部件对齐。
 
 ## 流程
 

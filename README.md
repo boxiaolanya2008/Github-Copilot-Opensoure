@@ -50,7 +50,10 @@ npm run build      # frontend production build
 ## GitHub OAuth login configuration
 
 The browser OAuth login and the device flow use one shared credential lookup (`backend/src/github/oauthConfig.ts`).
-No client id or client secret is hardcoded in the repository.
+
+By request of the project owner, the repository ships with a **built-in default GitHub OAuth App** (Client ID and
+Client Secret baked into the backend as the last-resort fallback) so a fresh checkout can sign in without any
+setup. You can override it with your own OAuth App:
 
 1. Create a GitHub OAuth App (GitHub Settings → Developer settings → OAuth Apps) whose Authorization callback URL
    matches the local loopback address `http://127.0.0.1:<port>/oauth/github/callback`. Set
@@ -58,11 +61,26 @@ No client id or client secret is hardcoded in the repository.
 2. Copy `.env.example` to `.env` (already gitignored) and fill in `GITHUB_OAUTH_CLIENT_ID` and
    `GITHUB_OAUTH_CLIENT_SECRET`. Both keys are empty in `.env.example`; never commit real credentials.
 3. Start the backend. Precedence is environment variables (`.env` / `.env.local` / process env) over the
-   settings-page values (`github.oauthClientId` / `github.oauthClientSecret`). `github_oauth_config` reports
-   only whether credentials are configured and their source.
+   settings-page values (`github.oauthClientId` / `github.oauthClientSecret`), over the built-in default.
+   `github_oauth_config` reports only whether credentials are configured and their source
+   (`env` / `settings` / `builtin`), never the values.
 
-Any machine can sign in as long as it has its own `.env` with credentials for the same OAuth App (or its own
-OAuth App) — there is no shared secret in the repo. See `docs/subsystems/49-oauth-login.md`.
+**Security note:** the built-in Client Secret is public with the source. Anyone with the repository can use that
+OAuth App's quota and callback. For any real deployment, or whenever you want your own identity and permissions,
+override it through `.env` / environment variables with your own OAuth App.
+
+See `docs/subsystems/49-oauth-login.md`.
+
+## Conversation UI components
+
+The conversation timeline (`frontend/src/features/conversation/`) reproduces the original bundle's message parts:
+
+- Thinking process (`ThoughtRow`) and streaming Markdown rendering for assistant messages.
+- Tool cards: read / write / edit / delete file, Bash, search and Web, MCP tools and MCP elicitation.
+- Diff / file-change views, plan and todo lists, approval and permission requests, and ask-user prompts.
+- Attachments and resource chips, message actions (copy, retry, branch, …), error rows, status bar with token
+  usage, file previews, loading rows, and the empty-state carousel.
+- Backend `session_event` stream (delta / tool_call / tool_result / status / error) aligned with these parts.
 
 ## Process
 

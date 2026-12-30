@@ -2,6 +2,22 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.4.0] - 2026-12-30 — 第四轮收敛：内置默认 GitHub OAuth App、对话区组件完整还原与文档登记
+
+### Added
+- **内置默认 GitHub OAuth App 凭据（S49）**：按项目所有者要求，仓库内置一对默认 OAuth App Client ID / Client Secret 作为兜底，开箱即可完成浏览器 OAuth 登录；`.env` / 进程环境变量（`GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET`）与设置项（`github.oauthClientId` / `github.oauthClientSecret`）仍可覆盖默认值，优先级不变。**安全提示**：内置 Client Secret 随源码公开，任何拿到仓库的人都可使用该 OAuth App 的配额与回调；正式部署或自建 App 时请务必通过 `.env` / 环境变量覆盖，且不要为该默认 App 授予超出必要的权限。
+- **对话区组件完整还原（S54）**：对齐原版对话时间线，补齐思考过程（ThoughtRow）、读写/编辑/删除文件工具卡片、Bash 命令、搜索与 Web 工具、MCP 工具与 elicitation 交互、Diff / 文件变更视图、计划与待办（Plan / Todo）、审批与权限请求、提问（Ask）、附件与资源芯片、消息操作（复制/重试/分支等）、Markdown 流式渲染、错误行、状态栏与 usage、文件预览、加载行、空态轮播，以及后端 `session_event` 事件对齐。
+- **第四轮视觉 QA（S55）**：`docs/research/55-visual-qa-round4.md`、`docs/subsystems/55-visual-qa-round4.md` 与 `docs/qa/round4/` 核对清单与截图（随对应分支合并登记）。
+
+### Changed
+- `tools/audit-coverage.mjs`：`DOMAINS` 登记 S54 `conversation-ui`（兼容 `docs/research/53-conversation-ui.md` 与 `54-conv-*.md` 多文件按编号/前缀归属）与 S55 `visual-qa-round4`；重生成 `docs/COVERAGE.md` 与 `docs/INDEX.md`。
+- `README.md` / `README-ZH.md`：GitHub OAuth 配置说明更新为“默认已内置 OAuth App，可用 `.env` / 环境变量或设置项覆盖”，保留安全风险提示；补充对话区组件清单。
+- `docs/subsystems/49-oauth-login.md`：记录内置默认凭据兜底与覆盖优先级（随对应分支合并）。
+- `docs/ISSUES.md` / `docs/PR.md` 追加第四轮记录；`package.json` 版本升至 3.4.0。
+
+### Notes
+- 本轮各任务的 Issue / PR 编号由协调者合并后统一登记至 `docs/ISSUES.md` 与 `docs/PR.md`；S54/S55 的 research/subsystem 文档随对应分支合并后，重跑 `node tools/audit-coverage.mjs --write --write-index` 即转为 `complete`。
+
 ## [3.3.0] - 2026-12-30 — 第三轮收敛：GitHub OAuth 浏览器登录、登录门禁与原生文件夹选择器
 
 ### Added
