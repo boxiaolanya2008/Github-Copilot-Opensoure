@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ConversationTimeline } from '@/features/conversation';
+import { ConversationStatusBar, ConversationTimeline } from '@/features/conversation';
 import type { ConversationMessage } from '@/features/conversation';
 import { ConversationEmptyState } from '@/features/conversation/ConversationEmptyState';
 import { ArrowDownIcon } from '@/features/conversation/icons';
@@ -8,7 +8,6 @@ import { useConversationScroll } from '@/features/conversation/useConversationSc
 import { formatSessionTitle } from '@/features/chats/sessionPresentation';
 import {
   MessageComposer,
-  MODE_LABELS,
   type ComposerAttachment,
   type ComposerMode,
   type ComposerModelOption,
@@ -210,9 +209,7 @@ export default function ChatDetailPage() {
 
   const title = formatSessionTitle(session?.title);
   const showNoModelNotice = modelsLoaded && models.length === 0;
-  const selectedModel = models.find((model) => model.id === selectedModelId);
-  const modelLabel = selectedModel?.name ?? selectedModelId ?? session?.model ?? 'Auto';
-  const statusLabel = running ? 'Running' : showNoModelNotice ? 'No models configured' : 'Ready';
+  const statusBarStatus = session?.status ?? (running ? 'running' : 'idle');
   const sessionNotFound = !session && sessionMissing && messages.length === 0 && !messagesLoading;
   const showEmptyState = messages.length === 0 && !messagesLoading && !messagesError;
 
@@ -418,24 +415,19 @@ export default function ChatDetailPage() {
                     onSend={(text, attachments) => void handleSend(text, attachments)}
                     className="pointer-events-auto"
                   />
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    data-testid="conversation-status-bar"
-                    data-status={running ? 'working' : 'idle'}
-                    className="mt-1 flex items-center justify-end gap-3 text-caption text-muted"
-                  >
-                    <span className="min-w-0 truncate" data-testid="conversation-status-model" title={modelLabel}>
-                      {modelLabel}
-                    </span>
-                    <span className="shrink-0" data-testid="conversation-status-mode">{MODE_LABELS[mode]}</span>
-                    <span
-                      data-testid="conversation-status-dot"
-                      title={statusLabel}
-                      className={`size-2.5 shrink-0 rounded-full border ${running ? 'border-success-emphasis' : 'border-muted'}`}
-                      aria-hidden="true"
-                    />
-                  </div>
+                  <ConversationStatusBar
+                    status={statusBarStatus}
+                    sessionId={sessionId}
+                    sessionTitle={session?.title}
+                    mode={mode}
+                    selectedModelId={selectedModelId}
+                    running={running}
+                    onSelectModel={setSelectedModelId}
+                    onOpenModelSettings={handleOpenModelSettings}
+                    onStop={handleStop}
+                    onRetry={handleRetry}
+                    className="mt-1"
+                  />
                 </div>
               </div>
             </div>
