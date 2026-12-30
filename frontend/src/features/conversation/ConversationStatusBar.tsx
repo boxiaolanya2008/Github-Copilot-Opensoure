@@ -15,7 +15,7 @@ import UsageSummary, {
   type ConversationUsage,
 } from './UsageSummary';
 import { useContextUsage, type ContextUsageLike, type ContextTokenUsage, type ContextUsageWindow } from '@/features/composer/ComposerContextMenu';
-import { MODE_LABELS, MODE_MENU_TITLE, MODE_ORDER } from '@/features/composer/composerStrings';
+import { MODE_LABELS, MODE_MENU_RADIUS, MODE_MENU_TITLE, MODE_ORDER } from '@/features/composer/composerStrings';
 import { ModeMenuPanel, persistSessionMode } from '@/features/composer/ComposerModeMenu';
 import type { ComposerMode, ComposerModelOption } from '@/features/composer/types';
 import {
@@ -209,9 +209,9 @@ const CONTEXT_POPOVER_CLASS =
 const POPOVER_WIDE_CLASS = 'w-80 max-w-none';
 const POPOVER_NARROW_CLASS = 'w-48 max-w-none';
 const MENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };
-// Width is owned by ModeMenuPanel; only the viewport cap stays here.
-const MODE_PANEL_STYLE: CSSProperties = { maxWidth: 'calc(100vw - 16px)', borderRadius: 16 };
-// ModeMenuPanel carries 14px horizontal padding; 6px here brings the total inset to the figure 30 20px spec.
+// Width and radius are owned by ModeMenuPanel; only the viewport cap stays here.
+const MODE_PANEL_STYLE: CSSProperties = { maxWidth: 'calc(100vw - 16px)', borderRadius: MODE_MENU_RADIUS };
+// 6px outer inset stacks on top of ModeMenuPanel's own horizontal panel padding.
 const MODE_PANEL_INSET_STYLE: CSSProperties = { padding: '8px 6px' };
 const SUBMENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };
 const POPOVER_STYLE: CSSProperties = { borderRadius: 16 };

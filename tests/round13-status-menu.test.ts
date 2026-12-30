@@ -126,8 +126,10 @@ describe('R13-01 compact menu sizing', () => {
   });
 
   it('lets ModeMenuPanel own its width while keeping the 20px inset', () => {
-    expect(source).toMatch(/const MODE_PANEL_STYLE: CSSProperties = \{ maxWidth: 'calc\(100vw - 16px\)', borderRadius: 16 \};/);
+    expect(source).toMatch(/const MODE_PANEL_STYLE: CSSProperties = \{ maxWidth: 'calc\(100vw - 16px\)', borderRadius: MODE_MENU_RADIUS \};/);
     expect(source).not.toMatch(/const MODE_PANEL_STYLE[^;]*width: 430/);
+    expect(source).toContain('MODE_MENU_RADIUS');
+    expect(source).not.toMatch(/const MODE_PANEL_STYLE[^;]*borderRadius: 16/);
     expect(source).toContain("const MODE_PANEL_INSET_STYLE: CSSProperties = { padding: '8px 6px' };");
   });
 
