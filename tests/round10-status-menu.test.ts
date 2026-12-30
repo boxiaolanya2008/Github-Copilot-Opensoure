@@ -225,15 +225,14 @@ describe('R10-01 status bar rendering compatibility', () => {
     expect(html).not.toContain('/No model');
   });
 
-  it('keeps the state labels and stop/retry controls', () => {
+  it('keeps the state labels and hides the status bar retry button', () => {
     const html = renderToStaticMarkup(
       createElement(ConversationStatusBar, {
         status: 'error',
-        onRetry: () => undefined,
       }),
     );
     expect(html).toContain('data-testid="conversation-status-dot"');
     expect(html).toContain('Failed');
-    expect(html).toContain('data-testid="conversation-status-retry"');
+    expect(html).not.toContain('conversation-status-retry');
   });
 });

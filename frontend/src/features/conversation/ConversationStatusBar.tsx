@@ -73,6 +73,7 @@ export interface ConversationStatusBarProps {
   onOpenToolPermissions?: () => void;
   onOpenModelSettings?: () => void;
   onStop?: () => void;
+  // Accepted for existing callers; the status bar no longer renders a Retry button.
   onRetry?: () => void;
   className?: string;
 }
@@ -151,8 +152,6 @@ const BUSY_STATUSES = new Set([
   'retrying',
   'stopping',
 ]);
-
-const RETRYABLE_STATUSES = new Set(['error', 'failed', 'stopped', 'cancelled', 'canceled', 'interrupted']);
 
 const STATUS_LABELS: Record<string, string> = {
   idle: 'Idle',
@@ -452,7 +451,6 @@ export function ConversationStatusBar({
   onOpenToolPermissions,
   onOpenModelSettings,
   onStop,
-  onRetry,
   className,
 }: ConversationStatusBarProps) {
   const busy = running === true || BUSY_STATUSES.has(status);
@@ -460,7 +458,6 @@ export function ConversationStatusBar({
   const label = formatStatusLabel(status);
   const elapsedLabel = formatElapsedMs(elapsedMs);
   const showStop = busy && typeof onStop === 'function';
-  const showRetry = !busy && RETRYABLE_STATUSES.has(status) && typeof onRetry === 'function';
   const modelMenuId = useId();
   const modeMenuId = useId();
   const contextPopoverId = useId();
@@ -1247,35 +1244,21 @@ export function ConversationStatusBar({
           {elapsedLabel}
         </span>
       ) : null}
-      {showStop || showRetry ? (
+      {showStop ? (
         <span className="flex shrink-0 items-center gap-2">
-          {showStop ? (
-            <button
-              type="button"
-              data-testid="conversation-status-stop"
-              aria-label="Stop"
-              aria-busy={stopping || stopRequested || undefined}
-              title="Stop (Esc)"
-              disabled={stopDisabled}
-              onClick={handleStop}
-              className={BUTTON_CLASS}
-            >
-              <StopGlyph />
-              <span>Stop</span>
-            </button>
-          ) : null}
-          {showRetry ? (
-            <button
-              type="button"
-              data-testid="conversation-status-retry"
-              aria-label="Retry"
-              title="Retry"
-              onClick={onRetry}
-              className={BUTTON_CLASS}
-            >
-              <span>Retry</span>
-            </button>
-          ) : null}
+          <button
+            type="button"
+            data-testid="conversation-status-stop"
+            aria-label="Stop"
+            aria-busy={stopping || stopRequested || undefined}
+            title="Stop (Esc)"
+            disabled={stopDisabled}
+            onClick={handleStop}
+            className={BUTTON_CLASS}
+          >
+            <StopGlyph />
+            <span>Stop</span>
+          </button>
         </span>
       ) : null}
       </span>

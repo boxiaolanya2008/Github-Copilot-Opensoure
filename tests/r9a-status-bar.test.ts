@@ -106,7 +106,7 @@ describe('ConversationStatusBar contract', () => {
     }
   });
 
-  it('renders the status dot, mode label, model button, context ring and stop/retry controls', () => {
+  it('renders the status dot, mode label, model button, context ring and stop controls', () => {
     for (const testId of [
       'conversation-status-bar',
       'conversation-status-dot',
@@ -116,7 +116,6 @@ describe('ConversationStatusBar contract', () => {
       'status-context-ring',
       'status-context-popover',
       'conversation-status-stop',
-      'conversation-status-retry',
     ]) {
       expect(source).toContain(`data-testid="${testId}"`);
     }
