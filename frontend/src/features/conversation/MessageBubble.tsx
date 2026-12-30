@@ -147,10 +147,11 @@ export function MessageBubble({
         data-status={status ?? 'complete'}
         data-entities="row"
       >
-        <div className="w-fit min-w-0 max-w-full">
+        <div className="w-fit min-w-0 max-w-full @[540px]:max-w-[80%]">
           <div
             data-testid="user-message-bubble"
             data-user-message-bubble=""
+            data-a11y-chat-announcement="conversation"
             data-markdown-compact=""
             data-selectable="true"
             className={`${USER_BUBBLE_BASE_CLASS} ${pending ? USER_BUBBLE_PENDING_CLASS : USER_BUBBLE_DEFAULT_CLASS}`}
