@@ -8,6 +8,9 @@ import {
   COMPOSER_CHIP_COUNT_CLASS,
   COMPOSER_CHIP_PILL_CLASS,
   COMPOSER_CHIP_SHELL_CLASS,
+  LIBRARY_EMPTY,
+  LIBRARY_LOADING,
+  LIBRARY_RETRY,
   LIBRARY_TITLE,
   MENTION_FILE_BUTTON_LABEL,
   MODE_LABELS,
@@ -32,6 +35,9 @@ const composer = readSource(MESSAGE_COMPOSER_PATH);
 describe('R9-B-06 composer copy from the bundle', () => {
   it('keeps the original chip, library, mention and voice strings verbatim', () => {
     expect(LIBRARY_TITLE).toBe('Library');
+    expect(LIBRARY_LOADING).toBe('Loading Library…');
+    expect(LIBRARY_EMPTY).toBe('No results found.');
+    expect(LIBRARY_RETRY).toBe('Try again.');
     expect(BACKGROUND_CHIP_LABEL).toBe('Background');
     expect(ARTIFACTS_CHIP_LABEL).toBe('Artifacts');
     expect(MENTION_FILE_BUTTON_LABEL).toBe('Repository file or folder…');

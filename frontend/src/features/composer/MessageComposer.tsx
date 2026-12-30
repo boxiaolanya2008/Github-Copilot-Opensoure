@@ -37,6 +37,7 @@ import {
   LIBRARY_EMPTY,
   LIBRARY_ERROR,
   LIBRARY_LOADING,
+  LIBRARY_RETRY,
   LIBRARY_TITLE,
   MENTION_FILE_BUTTON_LABEL,
   MODE_LABELS,
@@ -516,8 +517,8 @@ export function MessageComposer({
 
   const handleTextareaKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
-    if (SharedLibraryMenu && libraryTrigger && (event.key === 'Enter' || event.key === 'Tab')) {
-      event.preventDefault();
+    if (SharedLibraryMenu && libraryTrigger) {
+      if (event.key === 'Enter' || event.key === 'Tab') event.preventDefault();
       return;
     }
     if (trigger && popupItems.length > 0) {
@@ -861,7 +862,7 @@ export function MessageComposer({
                           className="shrink-0 cursor-pointer rounded-small border-0 bg-transparent p-0 text-accent hover:underline"
                           onClick={libraryMentionState.reload}
                         >
-                          Try again.
+                          {LIBRARY_RETRY}
                         </button>
                       </div>
                     ) : popupItems.length === 0 ? (
