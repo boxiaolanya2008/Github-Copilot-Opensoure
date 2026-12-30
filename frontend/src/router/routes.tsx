@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Route, Routes, useLocation, type Location } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom';
 import HomePage from '../pages/HomePage';
 import SignInPage from '@/pages/SignInPage';
 import OnboardingPage from '../pages/OnboardingPage';
@@ -38,7 +38,6 @@ import WorkflowsPage from '../pages/WorkflowsPage';
 import CloudProjectsPage from '../pages/CloudProjectsPage';
 import CloudWorkflowPage from '../pages/CloudWorkflowPage';
 import SoftwareFactoriesPage from '../pages/SoftwareFactoriesPage';
-import ProjectPage from '../pages/ProjectPage';
 import TakeoffPage from '../pages/TakeoffPage';
 import DreamingPage from '../pages/DreamingPage';
 import SettingsPage from '../pages/SettingsPage';
@@ -110,7 +109,7 @@ export function AppRoutes() {
           <Route path={CLOUD_ROUTE_PATTERNS.cloudProjects} element={<CloudProjectsPage />} />
           <Route path={CLOUD_ROUTE_PATTERNS.cloudWorkflow} element={<CloudWorkflowPage />} />
           <Route path={CLOUD_ROUTE_PATTERNS.softwareFactories} element={<SoftwareFactoriesPage />} />
-          <Route path={CLOUD_ROUTE_PATTERNS.project} element={<ProjectPage />} />
+          <Route path={CLOUD_ROUTE_PATTERNS.project} element={<Navigate to={PATHS.home} replace />} />
           <Route path={CLOUD_ROUTE_PATTERNS.takeoff} element={<TakeoffPage />} />
           <Route path={CLOUD_ROUTE_PATTERNS.dreaming} element={<DreamingPage />} />
           <Route path=":owner/:repo" element={<RepoLayoutPage />}>
