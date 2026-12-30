@@ -16,3 +16,5 @@ coverage/
 promo-output/
 scripts/promo/.cache/
 .promo/
+
+release/
