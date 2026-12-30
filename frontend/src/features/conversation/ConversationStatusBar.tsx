@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+import { StreamingIndicator, type StreamingIndicatorStatus } from './StreamingIndicator';
 import { capitalizeFirst, formatModelName } from './format';
 
 export type ConversationStatus =
@@ -50,7 +52,7 @@ const STATUS_LABELS: Record<string, string> = {
   creating: 'Creating…',
   working: 'Working…',
   running: 'Working…',
-  streaming: 'Generating…',
+  streaming: 'Working…',
   thinking: 'Thinking…',
   generating: 'Generating…',
   retrying: 'Retrying…',
@@ -63,6 +65,19 @@ const STATUS_LABELS: Record<string, string> = {
   interrupted: 'Interrupted',
   completed: 'Done',
   done: 'Done',
+};
+
+// Original conversation header shows `Working` plus the live activity; thinking/generating pick the matching indicator.
+const INDICATOR_STATUSES: Record<string, StreamingIndicatorStatus> = {
+  starting: 'tool',
+  creating: 'tool',
+  working: 'tool',
+  running: 'tool',
+  streaming: 'generating',
+  generating: 'generating',
+  thinking: 'thinking',
+  retrying: 'tool',
+  stopping: 'tool',
 };
 
 const ROOT_CLASS = 'flex min-w-0 items-center gap-2 text-body-small leading-body-small text-muted';
@@ -86,15 +101,6 @@ export function formatElapsedMs(elapsedMs: number | undefined): string | null {
   return `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`;
 }
 
-function StatusSpinner() {
-  return (
-    <svg className="size-3.5 shrink-0 animate-spin text-muted" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
-      <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function StopGlyph() {
   return <span aria-hidden="true" className="size-2 shrink-0 rounded-[1.5px] bg-current" />;
 }
@@ -115,16 +121,43 @@ export function ConversationStatusBar({
   const showStop = busy && typeof onStop === 'function';
   const showRetry = !busy && RETRYABLE_STATUSES.has(status) && typeof onRetry === 'function';
 
+  // Stop is one-shot until the status changes, mirroring the original composer's `stopButtonDisabled` guard.
+  const [stopRequested, setStopRequested] = useState(false);
+  const stopRef = useRef(onStop);
+  stopRef.current = onStop;
+  useEffect(() => {
+    setStopRequested(false);
+  }, [status]);
+  const stopDisabled = stopping || stopRequested;
+  const handleStop = () => {
+    if (stopDisabled) return;
+    setStopRequested(true);
+    stopRef.current?.();
+  };
+
+  const indicatorStatus = busy ? INDICATOR_STATUSES[status] ?? 'tool' : 'idle';
+  const indicatorLabel = label.replace(/…$/, '');
+
   return (
     <div
       role="status"
       aria-live="polite"
+      aria-busy={busy || undefined}
       data-testid="conversation-status-bar"
       data-status={status}
       className={`${ROOT_CLASS} ${className ?? ''}`.trim()}
     >
-      {busy ? <StatusSpinner /> : null}
-      <span data-testid="conversation-status-label" className="min-w-0 truncate text-muted">
+      {indicatorStatus !== 'idle' ? (
+        <StreamingIndicator
+          status={indicatorStatus}
+          label={indicatorLabel}
+          className="shrink-0"
+        />
+      ) : null}
+      <span
+        data-testid="conversation-status-label"
+        className={busy ? 'sr-only' : 'min-w-0 truncate text-muted'}
+      >
         {label}
       </span>
       {modelLabel ? (
@@ -148,9 +181,10 @@ export function ConversationStatusBar({
               type="button"
               data-testid="conversation-status-stop"
               aria-label="Stop"
+              aria-busy={stopping || stopRequested || undefined}
               title="Stop (Esc)"
-              disabled={stopping}
-              onClick={onStop}
+              disabled={stopDisabled}
+              onClick={handleStop}
               className={BUTTON_CLASS}
             >
               <StopGlyph />
