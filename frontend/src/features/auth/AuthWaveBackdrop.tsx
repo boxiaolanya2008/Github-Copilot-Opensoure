@@ -9,18 +9,17 @@ const WAVE_ANIMATION_CSS = `
   0% { transform: translate3d(16px, 0, 0); }
   100% { transform: translate3d(-16px, 0, 0); }
 }
-.auth-wave-animated {
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
+[data-testid="auth-wave-backdrop"][data-animated="true"] [data-auth-wave-layer="far"] {
+  animation: auth-wave-drift 22s ease-in-out infinite alternate;
 }
-.auth-wave-drift {
-  animation-name: auth-wave-drift;
-  animation-duration: 22s;
+[data-testid="auth-wave-backdrop"][data-animated="true"] [data-auth-wave-layer="mid"] {
+  animation: auth-wave-float 18s ease-in-out infinite alternate;
 }
-.auth-wave-float {
-  animation-name: auth-wave-float;
-  animation-duration: 18s;
+[data-testid="auth-wave-backdrop"][data-animated="true"] [data-auth-wave-layer="near"] {
+  animation: auth-wave-drift 26s ease-in-out infinite alternate;
+}
+[data-testid="auth-wave-backdrop"][data-animated="true"] [data-auth-wave-glow] {
+  animation: auth-wave-float 20s ease-in-out infinite alternate;
 }
 .auth-wave-far { fill: var(--true-color-cyan); fill-opacity: 0.18; }
 .auth-wave-mid { fill: var(--true-color-violet); fill-opacity: 0.16; }
@@ -35,7 +34,7 @@ const WAVE_ANIMATION_CSS = `
 [data-color-mode="dark"] .auth-wave-accent,
 [data-theme-tone="dark"] .auth-wave-accent { fill-opacity: 0.16; }
 @media (prefers-reduced-motion: reduce) {
-  .auth-wave-animated { animation: none !important; }
+  [data-testid="auth-wave-backdrop"] * { animation: none !important; }
 }
 `;
 
@@ -63,9 +62,6 @@ export function AuthWaveBackdrop({ className }: AuthWaveBackdropProps) {
     return undefined;
   }, []);
 
-  const driftClass = animated ? 'auth-wave-animated auth-wave-drift' : '';
-  const floatClass = animated ? 'auth-wave-animated auth-wave-float' : '';
-
   return (
     <div
       data-testid="auth-wave-backdrop"
@@ -77,16 +73,19 @@ export function AuthWaveBackdrop({ className }: AuthWaveBackdropProps) {
       <style>{WAVE_ANIMATION_CSS}</style>
 
       <div
-        className={`absolute -left-24 -top-32 h-[420px] w-[420px] rounded-full blur-3xl opacity-30 ${floatClass}`}
-        style={{ backgroundColor: 'var(--true-color-cyan)' }}
+        data-auth-wave-glow="cyan"
+        className="absolute -left-24 -top-32 h-[420px] w-[420px] rounded-full"
+        style={{ backgroundColor: 'var(--true-color-cyan)', filter: 'blur(72px)', opacity: 0.3 }}
       />
       <div
-        className={`absolute -right-20 top-1/4 h-[380px] w-[380px] rounded-full blur-3xl opacity-25 ${driftClass}`}
-        style={{ backgroundColor: 'var(--true-color-violet)' }}
+        data-auth-wave-glow="violet"
+        className="absolute -right-20 top-1/4 h-[380px] w-[380px] rounded-full"
+        style={{ backgroundColor: 'var(--true-color-violet)', filter: 'blur(72px)', opacity: 0.25 }}
       />
 
       <svg
-        className={`absolute inset-x-0 bottom-0 h-[46%] w-full ${driftClass}`}
+        data-auth-wave-layer="far"
+        className="absolute inset-x-0 bottom-0 h-[46%] w-full"
         viewBox="0 0 1440 320"
         preserveAspectRatio="none"
       >
@@ -97,7 +96,8 @@ export function AuthWaveBackdrop({ className }: AuthWaveBackdropProps) {
       </svg>
 
       <svg
-        className={`absolute inset-x-0 bottom-0 h-[38%] w-full ${floatClass}`}
+        data-auth-wave-layer="mid"
+        className="absolute inset-x-0 bottom-0 h-[38%] w-full"
         viewBox="0 0 1440 320"
         preserveAspectRatio="none"
       >
@@ -108,7 +108,8 @@ export function AuthWaveBackdrop({ className }: AuthWaveBackdropProps) {
       </svg>
 
       <svg
-        className={`absolute inset-x-0 bottom-0 h-[30%] w-full ${driftClass}`}
+        data-auth-wave-layer="near"
+        className="absolute inset-x-0 bottom-0 h-[30%] w-full"
         viewBox="0 0 1440 320"
         preserveAspectRatio="none"
       >
