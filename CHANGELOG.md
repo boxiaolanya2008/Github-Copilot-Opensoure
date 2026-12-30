@@ -2,6 +2,27 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.10.0] - 2026-12-30 — 第十轮收敛：状态栏菜单（Model/Effort/Context）、上下文 Tokens 与缓存命中率、会话偏好、@ 不预置、OAuth 自定义区块
+
+### Added
+- **状态栏菜单重构（S98 / `r10-status-effort-context` / R10-01）**：会话底部状态栏模型菜单改为一级 `Model` / `Effort` / `Context` 三行，各自向右展开子菜单：`Model` 为带 `Search models` 的搜索列表（✓ + 图标 + 模型名，`role=menu/menuitemradio/aria-checked`，↑↓ Enter Esc 键盘导航），`Effort` 为 `Low / High / Max`，`Context` 为上下文长度选项（如 128K / 200K / 1M）；上下文用量弹层移到右侧右对齐/向上展开，不遮挡输入栏。保留既有 `conversation-status-model-button` / `conversation-status-model-menu` / `status-context-ring` / `status-context-popover`，新增 `conversation-status-menu` 与 `conversation-status-menu-{model,effort,context}`、`conversation-status-model-search`、`conversation-status-{model,effort,context}-submenu`、`conversation-status-{effort,context}-option`。
+- **上下文 Tokens 区块与缓存命中率（R10-02）**：`UsageSummary` 增加 `Tokens` 区块，显示 `↑ input (cached cached)` 与 `↓ output (reasoning reasoning)`，并按 `cachedTokens / inputTokens` 显示缓存命中率（输入为 0 时回退）；修复 `Context` 行标签前留空，标签左对齐、数值右对齐。
+- **思考强度与上下文长度会话偏好（R10-03 / R10-04）**：`shared/src/domain/sessions.ts` 导出 `SESSION_REASONING_EFFORTS = ['low','high','max']`、`SessionReasoningEffort`、`SESSION_COMMANDS.setSessionPreferences = 'session_set_preferences'`；会话记录持久化 `reasoningEffort` 与 `contextWindow`，`send_message` 接受并透传到 LLM 请求选项（`reasoningEffort`、`contextWindow`）并广播 `session_updated`；`sessionStore` 与 `ChatDetailPage` 乐观更新并在重载后恢复；`useComposerModels` 提供 effort/context 选项 helper。
+- **i18n / 集成测试 / QA（R10-07 / R10-08）**：`catalog.ts` / `en.ts` / `zh-CN.ts` 登记 `Model`、`Effort`、`Context`、`Low/High/Max`、`Search models`、`Tokens`、`cached`、`reasoning`、缓存命中率等文案；新增 `tests/round10-*.test.ts`、`tests/round10-integration.test.ts`、`docs/qa/round10/README.md` 与评审/采集产物。
+
+### Fixed
+- 状态栏上下文弹层位置偏左、`Context` 标签前留空；模型菜单只有平铺列表、无法在会话内调整思考强度与上下文长度。
+- 点击输入栏 `@` 按钮会把 `@` 预填进输入框（R10-05：点击直接打开 Library 文件选择，不写入 `@`；手动输入 `@` 仍触发 mention 并带过滤，Esc/外点关闭并归还焦点）。
+- GitHub OAuth 设置页 `Use a custom GitHub OAuth App` 区块默认折叠且有空行/间距不一致（R10-06：默认展开、移除折叠开关、统一间距）。
+
+### Changed
+- `tools/audit-coverage.mjs`：`DOMAINS` 新增 S98 `r10-status-effort-context`；重生成 `docs/INDEX.md` 与 `docs/COVERAGE.md`。
+- 新增 `docs/research/98-round10.md`、`docs/subsystems/98-round10.md` 与 `tests/round10-conventions.test.ts`。
+- `README.md` / `README-ZH.md` 增加第十轮变更清单。
+
+### Notes
+- 第十轮各实现任务仍在并行分支开发（R10-10 视觉采集、R10-11/R10-12 评审），合并后由协调者统一登记 `docs/ISSUES.md` / `docs/PR.md` 并同步 `package.json` 版本 3.10.0。
+
 ## [3.9.0] - 2026-12-30 — 第九轮收敛：登录/设备码重做、模型目录与状态栏、对话/输入栏保真、PR 页签与标题栏双击
 
 ### Added

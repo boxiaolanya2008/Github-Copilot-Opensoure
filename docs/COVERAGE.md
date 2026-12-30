@@ -8,7 +8,7 @@
 | 指标 | 数值 |
 |---|---|
 | 提取资产条目 | 1854（ok 1854 / fail 0） |
-| 已归类到 R01–R96 | 1852 |
+| 已归类到 R01–R98 | 1852 |
 | 非代码元数据 | 2 |
 | 未归类 | 0 |
 | 原始大小（raw / comp） | 81580824 / 23489296 字节 |
@@ -32,7 +32,7 @@
 | `metadata` | 非代码元数据 | 2 |
 | `html` | HTML 入口 | 2 |
 
-## 领域矩阵（R01–R96）
+## 领域矩阵（R01–R98）
 
 | ID | 成员 | 领域 | research | subsystem | 文档状态 | 资产数 | 类别分布 |
 |---|---|---|---|---|---|---|---|
@@ -75,7 +75,7 @@
 | R37 | redo-37 | 测试与验证基建 | `docs/research/37-testing.md` | `docs/subsystems/37-testing.md` | complete | 0 | — |
 | R38 | redo-38 | Mock 数据与种子工厂 | `docs/research/38-mock-data.md` | `docs/subsystems/38-mock-data.md` | complete | 0 | — |
 | R39 | redo-39 | 文档与资产覆盖审计 | `docs/research/39-docs-audit.md` | `docs/subsystems/39-docs-audit.md` | complete | 0 | — |
-| R40 | redo-40 | 原版视觉 QA（图标 / 字体 / 主题 / 语法目录） | `docs/research/40-visual-qa.md` | `docs/subsystems/40-visual-qa.md` | complete | 549 | syntax:332, icon:136, theme:66, js-view:12, js-state:2, worker:1 |
+| R40 | redo-40 | 原版视觉 QA（图标 / 字体 / 主题 / 语法目录） | `docs/research/40-visual-qa.md`<br>`docs/research/94-visual-qa.md` | `docs/subsystems/40-visual-qa.md`<br>`docs/subsystems/94-visual-qa.md` | complete | 549 | syntax:332, icon:136, theme:66, js-view:12, js-state:2, worker:1 |
 | R41 | redo-41 | 模型提供商 / LLM | `docs/research/41-llm-providers.md` | `docs/subsystems/41-llm-providers.md` | complete | 0 | — |
 | R42 | redo-42 | Get Started 独立引导页 | `docs/research/42-get-started.md` | `docs/subsystems/42-get-started.md` | complete | 0 | — |
 | R43 | redo-43 | 云端浏览器认证与 kcool.work API | `docs/research/43-cloud-auth.md` | `docs/subsystems/43-cloud-auth.md` | complete | 0 | — |
@@ -124,9 +124,10 @@
 | R87 | redo-87 | 工具卡片折叠状态管理 | `docs/research/87-tool-disclosure.md` | `docs/subsystems/87-tool-disclosure.md` | complete | 0 | — |
 | R88 | redo-88 | 行 diff 算法（lineDiff） | `docs/research/88-line-diff.md` | `docs/subsystems/88-line-diff.md` | complete | 0 | — |
 | R89 | redo-89 | 流式 UI 与第八轮流式测试 | `docs/research/89-streaming-ui.md` | `docs/subsystems/89-streaming-ui.md` | complete | 0 | — |
-| R94 | redo-94 | 第九轮 A 域：登录重设计 / 模型提供商 / 设置侧栏 / 状态栏 | — | — | missing | 0 | — |
-| R95 | redo-95 | 第九轮 B 域：对话与输入栏 | — | — | missing | 0 | — |
-| R96 | redo-96 | 第九轮 C 域：PR 页签与桌面标题栏 | — | — | missing | 0 | — |
+| R94 | redo-94 | 第九轮 A 域：登录重设计 / 模型提供商 / 设置侧栏 / 状态栏 | `docs/research/94-auth-flow.md`<br>`docs/research/94-login-redesign.md`<br>`docs/research/94-login-review-1.md`<br>`docs/research/94-login-review-2.md`<br>`docs/research/94-model-providers.md`<br>`docs/research/94-oauth-device.md`<br>`docs/research/94-session-status-bar.md`<br>`docs/research/94-settings-sidebar.md` | `docs/subsystems/94-auth-flow.md`<br>`docs/subsystems/94-login-redesign.md`<br>`docs/subsystems/94-model-providers.md`<br>`docs/subsystems/94-oauth-device.md`<br>`docs/subsystems/94-session-status-bar.md`<br>`docs/subsystems/94-settings-sidebar.md` | complete | 0 | — |
+| R95 | redo-95 | 第九轮 B 域：对话与输入栏 | `docs/research/95-r9b-conversation-composer.md`<br>`docs/research/95-r9b-i18n-check.md` | `docs/subsystems/95-r9b-conversation-composer.md` | complete | 0 | — |
+| R96 | redo-96 | 第九轮 C 域：PR 页签与桌面标题栏 | `docs/research/96-r9c-pr-titlebar.md` | `docs/subsystems/96-r9c-pr-titlebar.md` | complete | 0 | — |
+| R98 | redo-98 | 第十轮：状态栏菜单（Model/Effort/Context）/ Tokens 缓存命中率 / 会话偏好透传 / @ 不预置 / OAuth 自定义区块 | `docs/research/98-round10.md` | `docs/subsystems/98-round10.md` | complete | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -202,8 +203,8 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 87 / partial 1 / missing 3（共 91）
-- docs/research 编号文件数：91；docs/subsystems 编号文件数：92
+- 领域文档：complete 91 / partial 1 / missing 0（共 92）
+- docs/research 编号文件数：96；docs/subsystems 编号文件数：97
 
 ## 归类规则摘要
 
