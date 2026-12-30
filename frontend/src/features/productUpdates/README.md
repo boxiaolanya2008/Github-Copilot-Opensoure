@@ -6,3 +6,4 @@ Product update highlights and the about dialog. Announcements come from the back
 - `productHighlightCampaigns.tsx`: generic `ProductUpdateHighlights` carousel and `FeatureHighlightBanner` rendered from real update data.
 - `ProductUpdatesPanel.tsx`: loads real announcements and release check status, shows empty/error/loading states and the current app version.
 - `AboutDialog.tsx`: "About GitHub Copilot" dialog; version comes from the backend health response, falling back to the package version.
+- `updateBridge.ts`: desktop update bridge (`window.copilotDesktop` check/download/install/status) and status copy helpers used by the Updates settings view.

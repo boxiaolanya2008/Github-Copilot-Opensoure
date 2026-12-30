@@ -81,6 +81,41 @@ function startDragging() {
   ipcRenderer.send('copilot:window-drag');
 }
 
+function checkForUpdates() {
+  return ipcRenderer.invoke('copilot:update-check');
+}
+
+function downloadUpdate() {
+  return ipcRenderer.invoke('copilot:update-download');
+}
+
+function installUpdate() {
+  return ipcRenderer.invoke('copilot:update-install');
+}
+
+function getUpdateStatus() {
+  return ipcRenderer.invoke('copilot:update-status');
+}
+
+function getAppVersion() {
+  return ipcRenderer.invoke('copilot:app-version');
+}
+
+const updateStatusListeners = new Set();
+
+function onUpdateStatus(callback) {
+  if (typeof callback !== 'function') return () => {};
+  updateStatusListeners.add(callback);
+  return () => {
+    updateStatusListeners.delete(callback);
+  };
+}
+
+function offUpdateStatus(callback) {
+  if (callback) updateStatusListeners.delete(callback);
+  else updateStatusListeners.clear();
+}
+
 contextBridge.exposeInMainWorld('copilotDesktop', {
   isDesktop: true,
   platform: process.platform,
@@ -88,12 +123,29 @@ contextBridge.exposeInMainWorld('copilotDesktop', {
   toggleMaximize,
   startDragging,
   onDeepLink,
+  getAppVersion,
+  checkForUpdates,
+  downloadUpdate,
+  installUpdate,
+  getUpdateStatus,
+  onUpdateStatus,
+  offUpdateStatus,
 });
 
 contextBridge.exposeInMainWorld('__COPILOT_DESKTOP_SIM__', true);
 
 ipcRenderer.on('copilot:deep-link', (_event, url) => {
   receiveDeepLink(url);
+});
+
+ipcRenderer.on('copilot:update-status', (_event, status) => {
+  for (const listener of updateStatusListeners) {
+    try {
+      listener(status);
+    } catch {
+      // A failing subscriber must not break delivery to others.
+    }
+  }
 });
 
 const TITLEBAR_STYLE_ID = 'copilot-desktop-titlebar-regions';
