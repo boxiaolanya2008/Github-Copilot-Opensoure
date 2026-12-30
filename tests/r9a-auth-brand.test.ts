@@ -24,7 +24,15 @@ const waveSource = readSource('frontend/src/features/auth/AuthWaveBackdrop.tsx')
 const iconsSource = readSource('frontend/src/features/auth/authBrandIcons.tsx');
 const deviceCodeSource = readSource('frontend/src/features/auth/AccountDeviceCodeView.tsx');
 
-const DEAD_CLASSES = ['max-w-' + '[520px]', 'md:' + 'items-center', 'md:' + 'p-8', 'border-' + 'danger'];
+const DEAD_CLASSES = [
+  'max-w-' + '[520px]',
+  'md:' + 'items-center',
+  'md:' + 'p-8',
+  'border-' + 'danger',
+  'blur-' + '3xl',
+  'animate-' + '[',
+  'motion-safe:animate-' + '[',
+];
 
 describe('R9-A-04 auth brand shell', () => {
   it('exposes the documented AuthBrandShell props including optional title', () => {
@@ -33,8 +41,10 @@ describe('R9-A-04 auth brand shell', () => {
     expect(shellSource).toMatch(/footer\?:\s*ReactNode/);
     expect(shellSource).toMatch(/className\?:\s*string/);
     expect(shellSource).toMatch(/testId\?:\s*string/);
+    expect(shellSource).toMatch(/pageTestId\?:\s*string/);
     expect(shellSource).toMatch(/title\?:\s*ReactNode/);
     expect(shellSource).toContain("testId = 'auth-shell'");
+    expect(shellSource).toContain('data-testid={pageTestId}');
     expect(shellSource).toContain("title = 'Sign in to GitHub'");
   });
 
@@ -67,7 +77,11 @@ describe('R9-A-04 AuthWaveBackdrop', () => {
     expect(waveSource).toContain('pointer-events-none select-none absolute inset-0 z-0 overflow-hidden');
     expect(waveSource).toContain('data-animated=');
     expect((waveSource.match(/<svg\b/g) ?? []).length).toBeGreaterThanOrEqual(3);
-    expect((waveSource.match(/rounded-full blur-3xl/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect((waveSource.match(/data-auth-wave-glow=/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    for (const layer of ['far', 'mid', 'near']) {
+      expect(waveSource).toContain(`data-auth-wave-layer="${layer}"`);
+      expect(waveSource).toContain(`[data-auth-wave-layer="${layer}"]`);
+    }
   });
 
   it('only uses allowed theme color variables and no literal colors', () => {
