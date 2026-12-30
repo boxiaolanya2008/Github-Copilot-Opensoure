@@ -171,6 +171,8 @@ describe('R9-B i18n: catalog entries match B-domain UI source verbatim', () => {
     expect(catalog.conversation.stopEscTitle).toBe('Stop (Esc)');
     expect(catalog.conversation.elapsedTitle).toBe('Elapsed {elapsed}');
     expect(catalog.composer.loadingLibrary).toBe('Loading Library…');
+    expect(catalog.composer.libraryEmpty).toBe('No results found.');
+    expect(catalog.composer.libraryRetry).toBe('Try again.');
     expect(catalog.composer.libraryLoadError).toBe("Couldn't load Library files. Retry.");
     expect(catalog.composer.workspaceFilesLoadError).toBe('Could not load workspace files.');
     expect(catalog.composer.startVoiceRecording).toBe('Start voice recording');
@@ -202,7 +204,8 @@ describe('R9-B i18n: catalog entries match B-domain UI source verbatim', () => {
       for (const token of [
         'Library',
         'Loading Library…',
-        'No files found',
+        'No results found.',
+        'Try again.',
         "Couldn't load Library files. Retry.",
         'Background',
         'Artifacts',

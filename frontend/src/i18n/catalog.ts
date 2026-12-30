@@ -227,6 +227,8 @@ export const catalog = {
     addContextAndMore: "Add context & more",
     dropFilesToAttach: "Drop files to attach",
     loadingLibrary: "Loading Library…",
+    libraryEmpty: "No results found.",
+    libraryRetry: "Try again.",
     libraryLoadError: "Couldn't load Library files. Retry.",
     workspaceFilesLoadError: "Could not load workspace files.",
     startVoiceRecording: "Start voice recording",
