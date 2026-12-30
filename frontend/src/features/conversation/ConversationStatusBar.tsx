@@ -58,8 +58,10 @@ export interface ConversationStatusBarProps {
   contextWindow?: number | null;
   contextWindowOptions?: number[];
   onSelectModel?: (modelId: string) => void;
-  onSelectEffort?: (effort: ConversationEffort | null) => void;
-  onSelectContextWindow?: (contextWindow: number | null) => void;
+  onSelectEffort?: (effort: ConversationEffort) => void;
+  onSelectContextWindow?: (contextWindow: number) => void;
+  onClearReasoningEffort?: () => void;
+  onClearContextWindow?: () => void;
   onOpenModelSettings?: () => void;
   onStop?: () => void;
   onRetry?: () => void;
@@ -502,6 +504,8 @@ export function ConversationStatusBar({
   onSelectModel,
   onSelectEffort,
   onSelectContextWindow,
+  onClearReasoningEffort,
+  onClearContextWindow,
   onOpenModelSettings,
   onStop,
   onRetry,
@@ -702,18 +706,32 @@ export function ConversationStatusBar({
     onSelectModel?.(modelId);
   };
 
-  const handleSelectEffort = (effort: ConversationEffort | null) => {
+  const handleSelectEffort = (effort: ConversationEffort) => {
     setOptimisticEffort(effort);
     closeModelMenu();
     modelButtonRef.current?.focus();
     onSelectEffort?.(effort);
   };
 
-  const handleSelectContextWindow = (value: number | null) => {
+  const handleClearEffort = () => {
+    setOptimisticEffort(null);
+    closeModelMenu();
+    modelButtonRef.current?.focus();
+    onClearReasoningEffort?.();
+  };
+
+  const handleSelectContextWindow = (value: number) => {
     setOptimisticContextWindow(value);
     closeModelMenu();
     modelButtonRef.current?.focus();
     onSelectContextWindow?.(value);
+  };
+
+  const handleClearContextWindow = () => {
+    setOptimisticContextWindow(null);
+    closeModelMenu();
+    modelButtonRef.current?.focus();
+    onClearContextWindow?.();
   };
 
   const handleOpenModelSettings = () => {
@@ -957,19 +975,21 @@ export function ConversationStatusBar({
                 className={`${MENU_PANEL_CLASS} w-48`}
               >
                 <div className="mx-1 flex flex-col py-1">
-                  <button
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={activeEffort === null}
-                    data-testid="conversation-status-effort-default"
-                    onClick={() => handleSelectEffort(null)}
-                    className={USAGE_ACTION_ROW_CLASS}
-                  >
-                    <span aria-hidden="true" className="w-4 shrink-0 text-default">
-                      {activeEffort === null ? '✓' : ''}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">Default</span>
-                  </button>
+                  {onClearReasoningEffort ? (
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={activeEffort === null}
+                      data-testid="conversation-status-effort-default"
+                      onClick={handleClearEffort}
+                      className={USAGE_ACTION_ROW_CLASS}
+                    >
+                      <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                        {activeEffort === null ? '✓' : ''}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">Default</span>
+                    </button>
+                  ) : null}
                   {effortChoices.map((option) => {
                     const checked = activeEffort === option;
                     return (
@@ -1003,19 +1023,21 @@ export function ConversationStatusBar({
                 className={`${MENU_PANEL_CLASS} w-48`}
               >
                 <div className="mx-1 flex flex-col py-1">
-                  <button
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={selectedContextWindow === null}
-                    data-testid="conversation-status-context-default"
-                    onClick={() => handleSelectContextWindow(null)}
-                    className={USAGE_ACTION_ROW_CLASS}
-                  >
-                    <span aria-hidden="true" className="w-4 shrink-0 text-default">
-                      {selectedContextWindow === null ? '✓' : ''}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">Default</span>
-                  </button>
+                  {onClearContextWindow ? (
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selectedContextWindow === null}
+                      data-testid="conversation-status-context-default"
+                      onClick={handleClearContextWindow}
+                      className={USAGE_ACTION_ROW_CLASS}
+                    >
+                      <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                        {selectedContextWindow === null ? '✓' : ''}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">Default</span>
+                    </button>
+                  ) : null}
                   {contextWindowChoices.map((option) => {
                     const checked = selectedContextWindow === option;
                     return (

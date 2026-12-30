@@ -82,8 +82,10 @@ describe('R10-01 status menu structure', () => {
       'effortOptions?: ConversationEffort[]',
       'contextWindow?: number | null',
       'contextWindowOptions?: number[]',
-      'onSelectEffort?: (effort: ConversationEffort | null) => void',
-      'onSelectContextWindow?: (contextWindow: number | null) => void',
+      'onSelectEffort?: (effort: ConversationEffort) => void',
+      'onSelectContextWindow?: (contextWindow: number) => void',
+      'onClearReasoningEffort?: () => void',
+      'onClearContextWindow?: () => void',
     ]) {
       expect(source).toContain(prop);
     }
@@ -163,11 +165,13 @@ describe('R10-01 status menu structure', () => {
     expect(source).toContain('{showContextRow ? (');
   });
 
-  it('supports clearing effort/context with null through Default rows and tightens popover padding to mx-1', () => {
+  it('supports clearing effort/context through optional clear callbacks and tightens popover padding to mx-1', () => {
     expect(source).toContain('data-testid="conversation-status-effort-default"');
     expect(source).toContain('data-testid="conversation-status-context-default"');
-    expect(source).toContain('onClick={() => handleSelectEffort(null)}');
-    expect(source).toContain('onClick={() => handleSelectContextWindow(null)}');
+    expect(source).toContain('onClick={handleClearEffort}');
+    expect(source).toContain('onClick={handleClearContextWindow}');
+    expect(source).toContain('onClearReasoningEffort?.()');
+    expect(source).toContain('onClearContextWindow?.()');
     expect(source).toContain('setOptimisticEffort(effort)');
     expect(source).toContain('setOptimisticContextWindow(value)');
     expect(source).toContain('getModelContextWindowOptions(selectedModelOption)');
@@ -190,8 +194,12 @@ describe('R10-01 status bar rendering compatibility', () => {
         contextWindow: 200000,
         mode: 'interactive',
         onSelectModel: () => undefined,
-        onSelectEffort: () => undefined,
-        onSelectContextWindow: () => undefined,
+        onSelectEffort: (effort: string) => {
+          void effort;
+        },
+        onSelectContextWindow: (windowSize: number) => {
+          void windowSize;
+        },
       }),
     );
     const inherited = renderToStaticMarkup(
