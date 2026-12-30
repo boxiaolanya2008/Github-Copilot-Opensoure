@@ -2,6 +2,29 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.12.0] - 2026-12-31 — 第十八轮收敛：供应商自定义请求头、工作区右键删除与菜单图标、上下文弹层间距、Pulse 旁 token 箭头、编辑消息回退代码
+
+### Added
+- **模型供应商自定义请求头（S101 / `r18-edits-context-tokens` / R18-02 / R18-16）**：Provider 记录新增 `headers`（自定义 HTTP 请求头，`Header name` / `Header value` / `Add header` / `Remove header`），持久化并校验 header 名与值；模型目录请求（`list_provider_models`）与对话请求（OpenAI 兼容 / Anthropic）合并自定义头。Add/Edit model provider 表单新增 `Custom headers` 区域，编辑时回显。
+- **工作区右键菜单删除与图标（R18-01 / R18-20）**：工作区/仓库组行右键菜单新增 `Delete workspace`（与 `Remove repository` 区分），后端 `delete_workspace` 命令与 `workspaceStore.deleteWorkspace` 持久化/回滚；菜单每项左侧带 16px 图标，全部菜单项调用真实 action。
+- **会话右键菜单图标（R18-03）**：`SessionContextMenu` 每项（含 `Copy ▸` / `Open in… ▸` 子菜单）左侧 16px `aria-hidden` 图标，`Delete` 使用 danger 色，子菜单箭头保留在右侧。
+- **Pulse 旁 token 箭头（R18-05 / R18-17）**：仓库头部 `Pulse` 标签旁显示 `↑ <上传 token> ↓ <下载 token>`（`Uploaded tokens` / `Downloaded tokens`），由只读命令 `repo_token_usage` 聚合该仓库/工作区下所有会话的 `totalInputTokens` / `totalOutputTokens`。
+- **编辑消息并回退代码（R18-07 / R18-15 / R18-19）**：用户消息操作行新增 `Edit`（`message-edit-button`），气泡内可编辑（`Save` / `Cancel`），保存前弹出 `EditMessageDialog`（`Edit message`：`Cancel` / `Edit without reverting` / `Revert code changes & edit`）；后端 `session_edit_message` 截断该消息之后的对话并重跑，`revertCode=true` 时依据 engine 在工具执行前保存的文件快照恢复被 Write/Edit/Delete 改动的文件，无法回退的文件以 warnings 返回。
+- **i18n / 集成测试 / QA（R18-09 / R18-10 / R18-11 / R18-12 / R18-14 / R18-18）**：`catalog.ts` 登记 `Custom headers`、`Delete workspace`、`Edit message`、`Revert code changes`、`Uploaded tokens` / `Downloaded tokens` 等文案；新增 `tests/round18-*.test.ts`、`docs/qa/round18/README.md`、评审、回归与视觉采集产物。
+
+### Fixed
+- **上下文弹层间距（R18-04）**：`UsageSummary` 的 `Context` 行标签列与进度条/百分比/明细行间距对齐，`System tools` / `MCP tools` / `Messages` / `Free space` / `Buffer` 不再被截断为 `System ...` / `Messag...`；弹层宽度与内边距与图 48 对齐，保留 `Tokens` 区块与既有交互。
+- **用户消息细节（R18-06）**：用户消息气泡下方操作行（时间 + 复制图标）右对齐于气泡右缘，复制图标在时间之后、间距 4–6px、12px muted，hover/focus 显示；assistant 操作栏不受影响。
+- **删除状态栏 Retry（R18-08）**：移除会话底部状态栏右侧 `conversation-status-retry` 与 `showRetry` 逻辑，`failed` 时仅显示状态点与 `Failed` 标签；错误消息行内的 Retry 保留。
+
+### Changed
+- `tools/audit-coverage.mjs`：`DOMAINS` 新增 S101 `r18-edits-context-tokens`；文档扫描支持 3 位编号（`\d{2,3}`）；重生成 `docs/INDEX.md` 与 `docs/COVERAGE.md`（S101 为 `complete`，无 missing 领域）。
+- 新增 `docs/research/101-round18.md`、`docs/subsystems/101-round18.md` 与 `tests/round18-conventions.test.ts`。
+- `README.md` / `README-ZH.md` 增加第十八轮变更清单。
+
+### Notes
+- 第十八轮各实现任务在并行 `feat/r18-*` 分支开发；合并后由协调者统一登记 `docs/ISSUES.md` / `docs/PR.md` 并同步 `package.json` 版本 3.12.0。
+
 ## [3.10.0] - 2026-12-30 — 第十轮收敛：状态栏菜单（Model/Effort/Context）、上下文 Tokens 与缓存命中率、会话偏好、@ 不预置、OAuth 自定义区块
 
 ### Added

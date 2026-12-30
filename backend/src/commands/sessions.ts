@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   NO_MODEL_PROVIDER_MESSAGE,
@@ -7,20 +9,26 @@ import {
   SESSION_EVENTS,
   SESSION_READ_STATES_KV_KEY,
   SESSION_READ_VISIBILITY_KV_KEY,
+  classifyFileToolOperation,
   isRecord,
   normalizeContextWindowSelection,
   normalizeReasoningEffort,
   normalizeSessionRecord,
+  planFileRevert,
   sortSessionsByUpdatedAt,
   type AbortSessionResponse,
   type ArchiveSessionResponse,
   type CreateSessionResponse,
   type DeleteSessionResponse,
+  type EditSessionMessageResponse,
+  type FileToolOperation,
   type ForkSessionResponse,
   type GetSessionResponse,
   type RenameSessionResponse,
   type ResumeSessionResponse,
+  type RevertedFile,
   type SendMessageResponse,
+  type SessionFileSnapshot,
   type SessionReasoningEffort,
   type SetSessionModeResponse,
   type SetSessionPreferencesResponse,
@@ -252,6 +260,12 @@ function normalizeSessionMessage(raw: unknown, sessionId: string, index: number)
   if (typeof statusRaw === 'string' && statusRaw.length > 0) message.status = statusRaw;
   if (typeof modelIdRaw === 'string' && modelIdRaw.length > 0) message.modelId = modelIdRaw;
   if (Array.isArray(raw.attachments)) message.attachments = raw.attachments;
+  if (Array.isArray(raw.fileSnapshots)) {
+    message.fileSnapshots = raw.fileSnapshots.filter(
+      (entry): entry is SessionFileSnapshot =>
+        isRecord(entry) && typeof entry.path === 'string' && typeof entry.root === 'string' && typeof entry.existed === 'boolean',
+    );
+  }
 
   if (startedAt !== undefined) message.startedAt = startedAt;
   if (completedAt !== undefined) message.completedAt = completedAt;
@@ -314,6 +328,139 @@ function loadSessionMessages(db: DatabaseSync, sessionId: string): SessionMessag
     const byTime = left.createdAt.localeCompare(right.createdAt);
     return byTime !== 0 ? byTime : left.id.localeCompare(right.id);
   });
+}
+
+interface FileRevertTarget {
+  path: string;
+  root: string;
+  absPath: string;
+  operations: FileToolOperation[];
+  snapshot?: SessionFileSnapshot;
+}
+
+interface FileRevertOutcome {
+  revertedFiles: RevertedFile[];
+  warnings: string[];
+}
+
+function isInsideRoot(root: string, candidate: string): boolean {
+  const rootNorm = process.platform === 'win32' ? root.toLowerCase() : root;
+  const candidateNorm = process.platform === 'win32' ? candidate.toLowerCase() : candidate;
+  return candidateNorm === rootNorm || candidateNorm.startsWith(`${rootNorm}${sep}`);
+}
+
+function resolveSnapshotAbsPath(snapshot: SessionFileSnapshot, workspacePath: string | undefined, sessionCwd: string): string | null {
+  const snapshotRoot = typeof snapshot.root === 'string' && snapshot.root.length > 0 ? snapshot.root : workspacePath ?? sessionCwd;
+  if (!snapshotRoot) return null;
+  const root = resolve(snapshotRoot);
+  const abs = isAbsolute(snapshot.path) ? resolve(snapshot.path) : resolve(root, snapshot.path);
+  if (!isInsideRoot(root, abs)) return null;
+  return abs;
+}
+
+function revertSessionFiles(targets: FileRevertTarget[]): FileRevertOutcome {
+  const revertedFiles: RevertedFile[] = [];
+  const warnings: string[] = [];
+  const seen = new Set<string>();
+  for (const target of targets) {
+    const root = resolve(target.root);
+    const absPath = target.absPath;
+    const dedupeKey = process.platform === 'win32' ? absPath.toLowerCase() : absPath;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+    if (!isInsideRoot(root, absPath)) {
+      warnings.push(`${target.path}: path is outside the workspace and was skipped`);
+      continue;
+    }
+    let currentContent: string | null = null;
+    let currentIsDirectory = false;
+    if (existsSync(absPath)) {
+      try {
+        currentIsDirectory = statSync(absPath).isDirectory();
+        if (!currentIsDirectory) currentContent = readFileSync(absPath, 'utf8');
+      } catch (error) {
+        warnings.push(`${target.path}: could not read the current file (${error instanceof Error ? error.message : String(error)})`);
+        continue;
+      }
+    }
+    const plan = planFileRevert({
+      path: target.path,
+      currentContent,
+      ...(target.snapshot ? { snapshot: target.snapshot } : {}),
+      operations: target.operations,
+    });
+    if (plan.action === 'keep') {
+      warnings.push(plan.warning);
+      continue;
+    }
+    try {
+      if (plan.action === 'delete') {
+        if (currentIsDirectory) {
+          warnings.push(`${target.path}: expected a file but found a directory`);
+          continue;
+        }
+        if (existsSync(absPath)) rmSync(absPath, { force: true });
+        revertedFiles.push({ path: target.path, action: 'deleted' });
+        continue;
+      }
+      if (currentIsDirectory) {
+        warnings.push(`${target.path}: expected a file but found a directory`);
+        continue;
+      }
+      mkdirSync(dirname(absPath), { recursive: true });
+      writeFileSync(absPath, plan.content, 'utf8');
+      revertedFiles.push({ path: target.path, action: 'restored' });
+    } catch (error) {
+      warnings.push(`${target.path}: could not ${plan.action === 'delete' ? 'delete' : 'restore'} the file (${error instanceof Error ? error.message : String(error)})`);
+    }
+  }
+  return { revertedFiles, warnings };
+}
+
+function collectRevertTargets(
+  messages: SessionMessageRecord[],
+  options: { workspacePath?: string; sessionCwd: string },
+): FileRevertTarget[] {
+  const byPath = new Map<string, FileRevertTarget>();
+  for (const message of messages) {
+    if (message.role !== 'tool') continue;
+    const operation = classifyFileToolOperation(message.toolName, message.arguments);
+    if (!operation) continue;
+    const snapshots = Array.isArray(message.fileSnapshots) ? (message.fileSnapshots as SessionFileSnapshot[]) : [];
+    const snapshot = snapshots.find((entry) => entry.path === operation.path) ?? snapshots[0];
+    let root: string | undefined;
+    let key = operation.path;
+    if (snapshot) {
+      const abs = resolveSnapshotAbsPath(snapshot, options.workspacePath, options.sessionCwd);
+      if (abs) {
+        root = resolve(snapshot.root);
+        key = abs;
+      }
+    }
+    if (!root) {
+      const base = options.workspacePath ?? options.sessionCwd;
+      if (!base) continue;
+      root = resolve(base);
+      const abs = isAbsolute(operation.path) ? resolve(operation.path) : resolve(root, operation.path);
+      key = abs;
+    }
+    const dedupeKey = process.platform === 'win32' ? key.toLowerCase() : key;
+    const existing = byPath.get(dedupeKey);
+    if (existing) {
+      existing.operations.push(operation);
+      if (!existing.snapshot && snapshot) existing.snapshot = snapshot;
+    } else {
+      const relPath = relative(root, key).split(sep).join('/');
+      byPath.set(dedupeKey, {
+        path: relPath && !relPath.startsWith('..') ? relPath : operation.path,
+        root,
+        absPath: key,
+        operations: [operation],
+        ...(snapshot ? { snapshot } : {}),
+      });
+    }
+  }
+  return [...byPath.values()];
 }
 
 export function registerCommands(registry: CommandRegistry, deps: SessionCommandDeps): void {
@@ -929,6 +1076,98 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
 
   register(SESSION_COMMANDS.sendMessage, sendMessageHandler);
   register(SESSION_COMMANDS.sessionsSendMessage, sendMessageHandler);
+
+  register(SESSION_COMMANDS.editMessage, (params): EditSessionMessageResponse => {
+    const sessionId = readSessionId(params);
+    const session = loadSession(db, sessionId);
+    if (!session) throw sessionError(`Session not found: ${sessionId}`, 'session_not_found');
+    const messageIdRaw = params.message_id ?? params.messageId;
+    const messageId = typeof messageIdRaw === 'string' ? messageIdRaw.trim() : '';
+    if (!messageId) throw sessionError('message_id is required', 'invalid_params');
+    const textRaw = params.text ?? params.content ?? params.message;
+    const text = typeof textRaw === 'string' ? textRaw.trim() : '';
+    if (!text) throw sessionError('Message text is required', 'invalid_params');
+
+    engine.cancelRun(sessionId);
+    const messages = loadSessionMessages(db, sessionId);
+    const targetIndex = messages.findIndex((message) => message.id === messageId);
+    if (targetIndex < 0) throw sessionError(`Message not found: ${messageId}`, 'message_not_found');
+    const target = messages[targetIndex];
+    if (target.role !== 'user') throw sessionError('Only user messages can be edited', 'invalid_message');
+
+    const trailing = messages.slice(targetIndex + 1);
+    const revertCode = params.revertCode === true || params.revert_code === true;
+    let revertedFiles: RevertedFile[] = [];
+    let warnings: string[] = [];
+    if (revertCode && trailing.length > 0) {
+      const workspaceInfo = readWorkspaceInfo(db, session.workspaceId);
+      const workspacePath = workspaceInfo?.path && existsSync(workspaceInfo.path) ? workspaceInfo.path : undefined;
+      const targets = collectRevertTargets(trailing, {
+        ...(workspacePath ? { workspacePath } : {}),
+        sessionCwd: session.cwd,
+      });
+      const outcome = revertSessionFiles(targets);
+      revertedFiles = outcome.revertedFiles;
+      warnings = outcome.warnings;
+    }
+
+    const trailingIds = new Set(trailing.map((message) => message.id));
+    const deleteMessageRecord = db.prepare('DELETE FROM records WHERE collection = ? AND id = ?');
+    for (const collection of MESSAGE_COLLECTIONS) {
+      for (const raw of listRecords<Record<string, unknown>>(db, collection)) {
+        if (!isRecord(raw)) continue;
+        const rawSessionId = raw.sessionId ?? raw.session_id;
+        if (rawSessionId !== sessionId) continue;
+        const rawId = raw.id ?? raw.messageId ?? raw.message_id ?? raw.toolCallId ?? raw.tool_call_id;
+        if (typeof rawId !== 'string' || !trailingIds.has(rawId)) continue;
+        deleteMessageRecord.run(collection, rawId);
+      }
+    }
+
+    const updatedMessage: SessionMessageRecord = { ...target, content: text };
+    upsertRecord(db, 'messages', target.id, updatedMessage);
+    deleteMessageRecord.run('session_messages', target.id);
+
+    const restartRequested = params.restart !== false;
+    let run: ReturnType<typeof engine.startRun> | undefined;
+    if (restartRequested) {
+      const requestedModel = readModelParam(params) ?? session.modelId ?? session.model;
+      let resolved: ReturnType<typeof resolveModelSelection>;
+      try {
+        resolved = resolveModelSelection(db, requestedModel);
+      } catch (error) {
+        throw sessionError(error instanceof Error ? error.message : NO_MODEL_PROVIDER_MESSAGE, 'invalid_model');
+      }
+      if (!resolved) throw sessionError(NO_MODEL_PROVIDER_MESSAGE, 'no_model_provider');
+      run = engine.startRun(sessionId, text, {
+        modelId: resolved.modelId,
+        userMessageId: target.id,
+        ...(typeof session.reasoningEffort === 'string' ? { reasoningEffort: session.reasoningEffort } : {}),
+        ...(typeof session.contextWindow === 'number' ? { contextWindow: session.contextWindow } : {}),
+        ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
+      });
+    }
+
+    const latest = loadSession(db, sessionId) ?? session;
+    const persisted = patchSession(db, latest, {
+      lastMessagePreview: text.slice(0, 140),
+      ...(restartRequested ? { status: 'working', isRunning: true, isLoading: false } : { status: 'idle', isRunning: false, isLoading: false }),
+    });
+    broadcast({ type: SESSION_EVENTS.updated, session_id: sessionId, session: persisted });
+    broadcastSessionEvent(sessionId, 'session.message_edited', { message_id: target.id });
+    notifySessionsChanged();
+    return {
+      session_id: sessionId,
+      message_id: target.id,
+      text,
+      session: enrichSessionWithWorkspace(db, persisted),
+      removed_message_ids: trailing.map((message) => message.id),
+      reverted_files: revertedFiles,
+      warnings,
+      restarted: run !== undefined,
+      ...(run ? { run_id: run.runId, user_message_id: run.userMessageId, assistant_message_id: run.assistantMessageId } : {}),
+    };
+  });
 
   const modelsHandler = (): SessionsModelsResponse => {
     const catalog = modelCatalog();

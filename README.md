@@ -115,6 +115,31 @@ The conversation timeline (`frontend/src/features/conversation/`) reproduces the
   usage, file previews, loading rows, and the empty-state carousel.
 - Backend `session_event` stream (delta / tool_call / tool_result / status / error) aligned with these parts.
 
+## Round 18 changes
+
+- **Model provider custom headers**: provider records carry `headers` (name / value rows edited in the `Custom headers`
+  section of the Add/Edit provider form); headers are validated and persisted, and merged into catalog refresh and
+  chat requests for both OpenAI-compatible and Anthropic providers.
+- **Workspace context menu**: every item has a 16px icon, and the menu gains `Delete workspace` (distinct from
+  `Remove repository`) backed by a `delete_workspace` command and `workspaceStore.deleteWorkspace` rollback on failure.
+- **Session context menu icons**: each item (including `Copy ▸` / `Open in… ▸` submenu entries) has a leading 16px
+  `aria-hidden` icon, with a danger-coloured `Delete` icon and the submenu chevron kept on the right.
+- **Context popover spacing**: the `Context` row and breakdown labels (`System tools`, `MCP tools`, `Messages`,
+  `Free space`, `Buffer`) are no longer truncated; popover width and padding match the reference, keeping the
+  `Tokens` block.
+- **Repository header token arrows**: next to `Pulse`, the header shows `↑ uploaded tokens` and `↓ downloaded tokens`
+  aggregated from all sessions of the workspace/repository by the read-only `repo_token_usage` command.
+- **User message details**: the timestamp and copy icon under a user bubble are right-aligned to the bubble, copy
+  after time, 4–6px gap, 12px muted, shown on hover/focus.
+- **Edit message and revert code**: user messages get an `Edit` action with an inline editor and an `Edit message`
+  dialog (`Cancel` / `Edit without reverting` / `Revert code changes & edit`); `session_edit_message` truncates
+  later turns, optionally restores files changed by Write/Edit/Delete tool calls from pre-execution snapshots, and
+  re-runs the conversation.
+- **Status bar Retry removed**: the `Retry` button in the session status bar is gone; the Retry button in error
+  message rows stays.
+
+See `docs/research/101-round18.md` and `docs/INDEX.md` for the round-18 registry.
+
 ## Round 10 changes
 
 - **Status bar menu (Model / Effort / Context)**: the model button opens a first-level menu with `Model`, `Effort`

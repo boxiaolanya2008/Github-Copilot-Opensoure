@@ -7,7 +7,10 @@ import {
   LLM_PROVIDER_LABELS,
   MODEL_PROVIDER_COMMANDS,
   MODEL_PROVIDER_EVENTS,
+  customHeaderEntriesOf,
+  parseCustomHeadersInput,
   parseModelListInput,
+  type CustomHeaderEntry,
   type LlmModelInfo,
   type LlmProviderKind,
   type ModelProviderListResult,
@@ -37,7 +40,18 @@ interface ProviderFormState {
   baseUrl: string;
   apiKey: string;
   modelsText: string;
+  headers: HeaderRow[];
   enabled: boolean;
+}
+
+interface HeaderRow extends CustomHeaderEntry {
+  key: string;
+}
+
+let headerRowSeq = 0;
+
+function headerRowsFrom(entries: CustomHeaderEntry[]): HeaderRow[] {
+  return entries.map((entry) => ({ ...entry, key: `hdr_${++headerRowSeq}` }));
 }
 
 function errorText(err: unknown): string {
@@ -53,6 +67,7 @@ function emptyForm(kind: LlmProviderKind = 'openai'): ProviderFormState {
     baseUrl: DEFAULT_PROVIDER_BASE_URLS[kind],
     apiKey: '',
     modelsText: '',
+    headers: [],
     enabled: true,
   };
 }
@@ -146,12 +161,31 @@ function ProvidersPane({ controller }: { controller: Controller }) {
       baseUrl: provider.baseUrl,
       apiKey: '',
       modelsText: provider.models.join('\n'),
+      headers: headerRowsFrom(customHeaderEntriesOf(provider.headers)),
       enabled: provider.enabled,
     });
   };
 
   const updateForm = (patch: Partial<ProviderFormState>) => {
     setForm((current) => (current ? { ...current, ...patch } : current));
+  };
+
+  const addHeaderRow = () => {
+    setForm((current) =>
+      current ? { ...current, headers: [...current.headers, { key: `hdr_${++headerRowSeq}`, name: '', value: '' }] } : current,
+    );
+  };
+
+  const updateHeaderRow = (key: string, patch: Partial<CustomHeaderEntry>) => {
+    setForm((current) =>
+      current
+        ? { ...current, headers: current.headers.map((row) => (row.key === key ? { ...row, ...patch } : row)) }
+        : current,
+    );
+  };
+
+  const removeHeaderRow = (key: string) => {
+    setForm((current) => (current ? { ...current, headers: current.headers.filter((row) => row.key !== key) } : current));
   };
 
   const changeKind = (kind: LlmProviderKind) => {
@@ -180,6 +214,11 @@ function ProvidersPane({ controller }: { controller: Controller }) {
       const params: Record<string, unknown> = { kind: form.kind, baseUrl };
       if (form.id) params.id = form.id;
       if (form.apiKey.trim()) params.apiKey = form.apiKey.trim();
+      if (form.headers.some((row) => row.name.trim().length > 0 && row.value.trim().length > 0)) {
+        params.headers = form.headers
+          .filter((row) => row.name.trim().length > 0 && row.value.trim().length > 0)
+          .map(({ name, value }) => ({ name: name.trim(), value: value.trim() }));
+      }
       const result = await wsInvoke<ProviderModelsResult>(MODEL_PROVIDER_COMMANDS.listProviderModels, params, { timeoutMs: 30_000 });
       if (result.error) {
         setFormError(result.error);
@@ -220,6 +259,15 @@ function ProvidersPane({ controller }: { controller: Controller }) {
       setFormError('Enter a valid URL starting with http:// or https://.');
       return;
     }
+    let headers: Record<string, string>;
+    try {
+      headers = parseCustomHeadersInput(
+        form.headers.filter((row) => row.name.trim().length > 0 || row.value.trim().length > 0).map(({ name, value }) => ({ name, value })),
+      );
+    } catch (err) {
+      setFormError(errorText(err));
+      return;
+    }
     setSaving(true);
     setFormError(null);
     try {
@@ -229,6 +277,7 @@ function ProvidersPane({ controller }: { controller: Controller }) {
         baseUrl,
         models: parseModelListInput(form.modelsText),
         enabled: form.enabled,
+        headers,
       };
       if (form.id) payload.id = form.id;
       if (form.apiKey.trim()) payload.apiKey = form.apiKey.trim();
@@ -478,6 +527,50 @@ function ProvidersPane({ controller }: { controller: Controller }) {
               <span className="text-body-small text-muted">Sync from the endpoint or add one by ID.</span>
               <SettingsButton onClick={() => void handleFetchModels()} disabled={fetching}>
                 {fetching ? 'Refreshing…' : 'Refresh catalog'}
+              </SettingsButton>
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1" data-testid="model-provider-field-headers">
+            <span className="flex h-5 items-center text-body-small font-medium text-default">Custom headers</span>
+            {form.headers.length > 0 && (
+              <ul className="space-y-2">
+                {form.headers.map((row, index) => (
+                  <li key={row.key} className="flex items-center gap-2" data-testid="model-provider-header-row">
+                    <input
+                      aria-label={`Header name ${index + 1}`}
+                      value={row.name}
+                      onChange={(event) => updateHeaderRow(row.key, { name: event.target.value })}
+                      placeholder="Name"
+                      spellCheck={false}
+                      data-testid="model-provider-header-name"
+                      className="h-8 min-w-0 flex-1 rounded-medium border border-control-rest bg-default px-3 text-body-medium text-default placeholder:text-control-placeholder focus:outline-borderColor-accent-emphasis focus:outline-2 focus:-outline-offset-1"
+                    />
+                    <input
+                      aria-label={`Header value ${index + 1}`}
+                      value={row.value}
+                      onChange={(event) => updateHeaderRow(row.key, { value: event.target.value })}
+                      placeholder="Value"
+                      spellCheck={false}
+                      data-testid="model-provider-header-value"
+                      className="h-8 min-w-0 flex-1 rounded-medium border border-control-rest bg-default px-3 text-body-medium text-default placeholder:text-control-placeholder focus:outline-borderColor-accent-emphasis focus:outline-2 focus:-outline-offset-1"
+                    />
+                    <SettingsButton
+                      variant="invisible"
+                      onClick={() => removeHeaderRow(row.key)}
+                      aria-label={`Remove header ${index + 1}`}
+                    >
+                      Remove
+                    </SettingsButton>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-body-small text-muted">
+                Extra HTTP headers sent with every request to this provider. Content-Type, Authorization and other required headers stay managed automatically.
+              </span>
+              <SettingsButton onClick={addHeaderRow} data-testid="model-provider-add-header">
+                Add header
               </SettingsButton>
             </div>
           </div>

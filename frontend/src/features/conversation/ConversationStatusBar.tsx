@@ -73,6 +73,7 @@ export interface ConversationStatusBarProps {
   onOpenToolPermissions?: () => void;
   onOpenModelSettings?: () => void;
   onStop?: () => void;
+  // Accepted for existing callers; the status bar no longer renders a Retry button.
   onRetry?: () => void;
   className?: string;
 }
@@ -152,8 +153,6 @@ const BUSY_STATUSES = new Set([
   'stopping',
 ]);
 
-const RETRYABLE_STATUSES = new Set(['error', 'failed', 'stopped', 'cancelled', 'canceled', 'interrupted']);
-
 const STATUS_LABELS: Record<string, string> = {
   idle: 'Idle',
   starting: 'Starting…',
@@ -213,7 +212,7 @@ const MENU_ROW_CLASS =
   'flex w-full shrink-0 cursor-pointer items-center rounded-medium text-left text-body-ui leading-body-ui text-default transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
 const CONTEXT_POPOVER_CLASS =
   'absolute bottom-full right-0 z-overlay mb-2 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-large surface-floating !gap-0 !p-0 shadow-[var(--shadow-floating-border-medium)]';
-const POPOVER_WIDE_CLASS = 'w-80 max-w-none';
+const POPOVER_WIDE_CLASS = '!w-[336px] !max-w-[calc(100vw-2rem)]';
 const POPOVER_NARROW_CLASS = 'w-48 max-w-none';
 const MENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };
 // Width and radius are owned by ModeMenuPanel; only the viewport cap stays here.
@@ -452,7 +451,6 @@ export function ConversationStatusBar({
   onOpenToolPermissions,
   onOpenModelSettings,
   onStop,
-  onRetry,
   className,
 }: ConversationStatusBarProps) {
   const busy = running === true || BUSY_STATUSES.has(status);
@@ -460,7 +458,6 @@ export function ConversationStatusBar({
   const label = formatStatusLabel(status);
   const elapsedLabel = formatElapsedMs(elapsedMs);
   const showStop = busy && typeof onStop === 'function';
-  const showRetry = !busy && RETRYABLE_STATUSES.has(status) && typeof onRetry === 'function';
   const modelMenuId = useId();
   const modeMenuId = useId();
   const contextPopoverId = useId();
@@ -1247,35 +1244,21 @@ export function ConversationStatusBar({
           {elapsedLabel}
         </span>
       ) : null}
-      {showStop || showRetry ? (
+      {showStop ? (
         <span className="flex shrink-0 items-center gap-2">
-          {showStop ? (
-            <button
-              type="button"
-              data-testid="conversation-status-stop"
-              aria-label="Stop"
-              aria-busy={stopping || stopRequested || undefined}
-              title="Stop (Esc)"
-              disabled={stopDisabled}
-              onClick={handleStop}
-              className={BUTTON_CLASS}
-            >
-              <StopGlyph />
-              <span>Stop</span>
-            </button>
-          ) : null}
-          {showRetry ? (
-            <button
-              type="button"
-              data-testid="conversation-status-retry"
-              aria-label="Retry"
-              title="Retry"
-              onClick={onRetry}
-              className={BUTTON_CLASS}
-            >
-              <span>Retry</span>
-            </button>
-          ) : null}
+          <button
+            type="button"
+            data-testid="conversation-status-stop"
+            aria-label="Stop"
+            aria-busy={stopping || stopRequested || undefined}
+            title="Stop (Esc)"
+            disabled={stopDisabled}
+            onClick={handleStop}
+            className={BUTTON_CLASS}
+          >
+            <StopGlyph />
+            <span>Stop</span>
+          </button>
         </span>
       ) : null}
       </span>

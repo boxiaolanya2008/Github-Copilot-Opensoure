@@ -36,7 +36,7 @@ interface ContextSegment {
 }
 
 const DEFAULT_CONTAINER_CLASS = 'flex flex-col gap-y-2 border-t border-muted px-4 py-2';
-const ROW_CLASS = 'grid grid-cols-[6.5rem_1fr] items-start gap-x-3';
+const ROW_CLASS = 'grid grid-cols-[4.5rem_minmax(0,1fr)] items-start gap-x-2';
 const ROW_LABEL_CLASS = 'flex min-h-6 items-center whitespace-nowrap text-body-small text-muted';
 const ROW_VALUE_CLASS = 'flex min-w-0 flex-col gap-y-0.5 text-body-small text-default';
 
@@ -254,7 +254,7 @@ function ContextBreakdown({
   const resolvedTabStop = tabStopKey && segments.some((segment) => segment.key === tabStopKey) ? tabStopKey : null;
 
   return (
-    <div role="group" aria-label="Context usage breakdown" className="mt-1 flex flex-col">
+    <div role="group" aria-label="Context usage breakdown" className="-mx-1 mt-1.5 -my-[3px] flex flex-col">
       {segments.map((segment, index) => {
         const highlighted = activeKey === segment.key;
         const dimmed = activeKey !== null && !highlighted;
@@ -295,7 +295,7 @@ function ContextBreakdown({
               aria-hidden="true"
               className={`size-2 shrink-0 rounded-full transition-opacity ${color}${dimmed ? ' opacity-30' : ''}`}
             />
-            <span aria-hidden="true" className="min-w-0 flex-1 truncate">
+            <span aria-hidden="true" className="min-w-0 flex-1 whitespace-nowrap">
               {segment.label}
             </span>
             <span aria-hidden="true" className="w-10 shrink-0 text-right tabular-nums">

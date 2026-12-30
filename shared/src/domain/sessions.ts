@@ -26,6 +26,7 @@ export const SESSION_COMMANDS = {
   setSessionMode: 'set_session_mode',
   removeSession: 'remove_session',
   sendMessage: 'send_message',
+  editMessage: 'session_edit_message',
   getSessionReadStates: 'get_session_read_states',
   setSessionReadState: 'set_session_read_state',
   setSessionReadStates: 'set_session_read_states',
@@ -454,6 +455,7 @@ export interface SessionMessageRecord {
   status?: string;
   modelId?: string;
   attachments?: unknown[];
+  fileSnapshots?: SessionFileSnapshot[];
   createdAt: string;
 }
 
@@ -570,6 +572,170 @@ export interface SendMessageResponse {
   model_id: string;
   model: string;
   status: 'running';
+}
+
+export type FileToolOperationKind = 'write' | 'edit' | 'delete';
+
+export interface FileToolOperation {
+  kind: FileToolOperationKind;
+  path: string;
+  content?: string;
+  oldString?: string;
+  newString?: string;
+}
+
+export interface SessionFileSnapshot {
+  path: string;
+  root: string;
+  existed: boolean;
+  content?: string;
+  size?: number;
+  truncated?: boolean;
+  capturedAt: string;
+}
+
+export interface RevertedFile {
+  path: string;
+  action: 'deleted' | 'restored';
+}
+
+export type FileRevertPlan =
+  | { action: 'delete' }
+  | { action: 'write'; content: string }
+  | { action: 'keep'; warning: string };
+
+export interface EditSessionMessageParams {
+  session_id?: string;
+  sessionId?: string;
+  message_id?: string;
+  messageId?: string;
+  text?: string;
+  revertCode?: boolean;
+  revert_code?: boolean;
+  restart?: boolean;
+  model?: string;
+  model_id?: string;
+  modelId?: string;
+  workspace_id?: string;
+  workspaceId?: string;
+}
+
+export interface EditSessionMessageResponse {
+  session_id: string;
+  message_id: string;
+  text: string;
+  session: SessionRecord;
+  removed_message_ids: string[];
+  reverted_files: RevertedFile[];
+  warnings: string[];
+  restarted: boolean;
+  run_id?: string;
+  user_message_id?: string;
+  assistant_message_id?: string;
+}
+
+const WRITE_FILE_TOOL_NAMES = new Set(['write', 'write_file', 'create', 'create_file', 'write_to_file', 'save_file', 'new_file']);
+const EDIT_FILE_TOOL_NAMES = new Set(['edit', 'edit_file', 'replace_file_content', 'str_replace_editor', 'apply_patch']);
+const DELETE_FILE_TOOL_NAMES = new Set(['delete', 'delete_file', 'remove', 'remove_file', 'rm', 'unlink']);
+
+function parseToolArguments(raw: unknown): Record<string, unknown> | null {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed.length === 0) return null;
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      return isRecord(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return isRecord(raw) ? raw : null;
+}
+
+function pickStringArg(args: Record<string, unknown>, keys: readonly string[]): string | undefined {
+  for (const key of keys) {
+    const value = args[key];
+    if (typeof value === 'string') return value;
+  }
+  return undefined;
+}
+
+export function classifyFileToolOperation(toolName: unknown, rawArguments: unknown): FileToolOperation | null {
+  if (typeof toolName !== 'string') return null;
+  const name = toolName.trim().toLowerCase();
+  const kind: FileToolOperationKind | null = WRITE_FILE_TOOL_NAMES.has(name)
+    ? 'write'
+    : EDIT_FILE_TOOL_NAMES.has(name)
+      ? 'edit'
+      : DELETE_FILE_TOOL_NAMES.has(name)
+        ? 'delete'
+        : null;
+  if (!kind) return null;
+  const args = parseToolArguments(rawArguments);
+  if (!args) return null;
+  const path = pickStringArg(args, ['path', 'file_path', 'filePath', 'target_file', 'filename', 'file']);
+  if (!path || path.trim().length === 0) return null;
+  const operation: FileToolOperation = { kind, path: path.trim() };
+  if (kind === 'write') {
+    const content = pickStringArg(args, ['content', 'file_text', 'text', 'new_string', 'newString', 'contents']);
+    if (content !== undefined) operation.content = content;
+  }
+  if (kind === 'edit') {
+    const oldString = pickStringArg(args, ['old_string', 'old_str', 'oldString', 'oldText', 'old_content']);
+    const newString = pickStringArg(args, ['new_string', 'new_str', 'newString', 'newText', 'new_content']);
+    if (oldString !== undefined) operation.oldString = oldString;
+    if (newString !== undefined) operation.newString = newString;
+  }
+  return operation;
+}
+
+export function revertEditInContent(
+  current: string,
+  oldString: string,
+  newString: string,
+): { ok: true; content: string } | { ok: false; reason: string } {
+  if (newString.length === 0) return { ok: false, reason: 'edit operation has an empty new_string' };
+  const index = current.indexOf(newString);
+  if (index < 0) return { ok: false, reason: 'edited text is no longer present in the file' };
+  return { ok: true, content: `${current.slice(0, index)}${oldString}${current.slice(index + newString.length)}` };
+}
+
+export function planFileRevert(options: {
+  path: string;
+  currentContent: string | null;
+  snapshot?: SessionFileSnapshot;
+  operations: FileToolOperation[];
+}): FileRevertPlan {
+  const { path, currentContent, snapshot, operations } = options;
+  if (snapshot) {
+    if (!snapshot.existed) return { action: 'delete' };
+    if (snapshot.truncated === true || typeof snapshot.content !== 'string') {
+      return { action: 'keep', warning: `${path}: snapshot is truncated and cannot be restored` };
+    }
+    return { action: 'write', content: snapshot.content };
+  }
+  if (operations.length === 0) return { action: 'keep', warning: `${path}: no file operation recorded` };
+  if (currentContent === null) return { action: 'keep', warning: `${path}: file is missing and no snapshot is available` };
+  if (operations.every((operation) => operation.kind === 'edit')) {
+    let content = currentContent;
+    for (let index = operations.length - 1; index >= 0; index -= 1) {
+      const operation = operations[index];
+      if (typeof operation.oldString !== 'string' || typeof operation.newString !== 'string' || operation.newString.length === 0) {
+        return { action: 'keep', warning: `${path}: edit arguments are incomplete; cannot revert` };
+      }
+      const reverted = revertEditInContent(content, operation.oldString, operation.newString);
+      if (!reverted.ok) return { action: 'keep', warning: `${path}: ${reverted.reason}` };
+      content = reverted.content;
+    }
+    return { action: 'write', content };
+  }
+  if (operations.every((operation) => operation.kind === 'delete')) {
+    return { action: 'keep', warning: `${path}: no snapshot is available to restore the deleted file` };
+  }
+  if (operations.every((operation) => operation.kind === 'write')) {
+    return { action: 'keep', warning: `${path}: no snapshot is available to restore the previous file` };
+  }
+  return { action: 'keep', warning: `${path}: mixed file operations without a snapshot cannot be reverted` };
 }
 
 export interface UpdateSessionParams {
