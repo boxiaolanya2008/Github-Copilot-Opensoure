@@ -19,8 +19,20 @@ import {
   type InvokeOptions,
   type ServerEvent,
 } from '@shared/protocol';
+import {
+  closeSse,
+  connectSse,
+  getSseStatus,
+  onSseMessage,
+  onSseStatus,
+  resolveSseUrl,
+  type SseStatus,
+} from './sseClient';
 
 export type SocketStatus = 'connecting' | 'open' | 'closed';
+export type EventTransportMode = 'sse' | 'auto' | 'ws';
+export { getSseStatus, onSseStatus };
+export type { SseStatus };
 
 export interface ResolveSocketUrlOptions {
   requireExplicitParams?: boolean;
@@ -65,6 +77,89 @@ export function onSocketStatus(handler: (status: SocketStatus) => void): () => v
 export function onServerEvent(handler: (event: ServerEvent) => void): () => void {
   eventHandlers.add(handler);
   return () => eventHandlers.delete(handler);
+}
+
+const SEEN_EVENT_ID_LIMIT = 2048;
+const seenEventIds = new Set<string>();
+let eventTransportMode: EventTransportMode = 'sse';
+let transportStarted = false;
+let sseBridgeAttached = false;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function rememberEventId(id: string): void {
+  seenEventIds.add(id);
+  if (seenEventIds.size > SEEN_EVENT_ID_LIMIT) {
+    const oldest = seenEventIds.values().next().value;
+    if (oldest !== undefined) seenEventIds.delete(oldest);
+  }
+}
+
+function collectEventIds(event: ServerEvent, transportId?: string): string[] {
+  const ids: string[] = [];
+  const push = (value: unknown, prefix = ''): void => {
+    if (typeof value === 'string' && value.length > 0) ids.push(`${prefix}${value}`);
+    else if (typeof value === 'number' && Number.isFinite(value)) ids.push(`${prefix}${value}`);
+  };
+  push(transportId, 'sse:');
+  push(event.id);
+  push(event.event_id);
+  if (isRecord(event.event)) push(event.event.id);
+  if (isRecord(event.data)) push(event.data.id);
+  push(event.request_id);
+  return ids;
+}
+
+function dispatchServerEvent(event: ServerEvent, source: 'ws' | 'sse', transportId?: string): void {
+  const ids = collectEventIds(event, transportId);
+  if (ids.some((id) => seenEventIds.has(id))) return;
+  for (const id of ids) rememberEventId(id);
+  for (const handler of eventHandlers) {
+    try {
+      handler(event);
+    } catch (err) {
+      console.error(`[${source === 'sse' ? 'SSE' : 'WebSocket'}] Handler error for`, event.type, err);
+    }
+  }
+}
+
+function attachSseBridge(): void {
+  if (sseBridgeAttached) return;
+  sseBridgeAttached = true;
+  onSseMessage((message) => {
+    if (eventTransportMode === 'ws') return;
+    dispatchServerEvent(message.event, 'sse', message.id);
+  });
+}
+
+attachSseBridge();
+
+function startSseIfNeeded(socketUrl?: string): void {
+  if (eventTransportMode === 'ws') return;
+  attachSseBridge();
+  connectSse({ socketUrl: socketUrl ?? resolveSocketUrl() });
+}
+
+export function connectSseEvents(): void {
+  transportStarted = true;
+  startSseIfNeeded();
+}
+
+export function closeSseEvents(): void {
+  closeSse();
+}
+
+export function setEventTransportMode(mode: EventTransportMode): void {
+  if (eventTransportMode === mode) return;
+  eventTransportMode = mode;
+  if (mode === 'ws') closeSse();
+  else if (transportStarted) startSseIfNeeded();
+}
+
+export function getEventTransportMode(): EventTransportMode {
+  return eventTransportMode;
 }
 
 function readStorage(key: string): string | null {
@@ -265,6 +360,14 @@ export function connectSocket(): void {
     return;
   }
   setStatus('connecting');
+  transportStarted = true;
+  if (eventTransportMode !== 'ws') {
+    try {
+      startSseIfNeeded(url);
+    } catch (err) {
+      console.warn('[SSE] Unable to resolve endpoint', err);
+    }
+  }
   const ws = new WebSocket(url);
   socket = ws;
 
@@ -301,13 +404,8 @@ export function connectSocket(): void {
       return;
     }
     if (typeof frame.type === 'string' && frame.type !== RESPONSE_FRAME_TYPE) {
-      for (const handler of eventHandlers) {
-        try {
-          handler(frame as ServerEvent);
-        } catch (err) {
-          console.error('[WebSocket] Handler error for', frame.type, err);
-        }
-      }
+      if (eventTransportMode === 'sse' && getSseStatus() === 'open') return;
+      dispatchServerEvent(frame as ServerEvent, 'ws');
     }
   };
 
@@ -322,6 +420,8 @@ export function connectSocket(): void {
 
 export function closeSocket(): void {
   manualClose = true;
+  transportStarted = false;
+  closeSse();
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;

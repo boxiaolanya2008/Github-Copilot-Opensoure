@@ -21,7 +21,12 @@ const CANONICAL_EVENT_TYPES: Record<string, string> = {
   message_delta: 'assistant.message_delta',
   message_completed: 'assistant.message',
   tool_call: 'tool.execution_start',
+  tool_update: 'tool.execution_update',
   tool_result: 'tool.execution_complete',
+  plan_update: 'plan.updated',
+  todos_update: 'todo.updated',
+  model_change: 'session.model_change',
+  usage: 'assistant.usage',
   error: 'session.error',
 };
 
@@ -526,7 +531,14 @@ function resolveEventType(event: ConversationSessionEvent, data: Record<string, 
     if (phase && STATUS_PHASE_EVENT_TYPES[phase]) return STATUS_PHASE_EVENT_TYPES[phase];
     return 'status';
   }
-  return CANONICAL_EVENT_TYPES[event.type] ?? event.type;
+  const direct = CANONICAL_EVENT_TYPES[event.type];
+  if (direct) return direct;
+  if (event.source_type) {
+    const source = event.source_type;
+    const mapped = CANONICAL_EVENT_TYPES[source] ?? source;
+    if (mapped !== event.type) return mapped;
+  }
+  return event.type;
 }
 
 function normalizeToolResult(data: Record<string, unknown>): unknown {
@@ -934,6 +946,29 @@ export function applySessionEvent(
       );
       return { messages: next };
     }
+    case 'tool.execution_update': {
+      const toolCallId = readString(data, ['toolCallId', 'tool_call_id', 'callId', 'call_id']);
+      if (!toolCallId) return { messages };
+      const progress = readString(data, ['message', 'progress', 'progressMessage', 'progress_message', 'text']);
+      const structured = isRecord(data.structured) ? data.structured : undefined;
+      const chunk = structured ? readString(structured, ['output', 'chunk', 'content', 'delta', 'text']) : undefined;
+      const statusRaw = readString(data, ['status', 'state']);
+      const toolName = readString(data, ['toolName', 'tool_name', 'name']);
+      const next = updateToolMessage(messages, toolCallId, (message) => {
+        const settled = message.status === 'complete' || message.status === 'failed' || message.status === 'cancelled';
+        if (settled) return message;
+        const status = statusRaw === 'complete' || statusRaw === 'failed' || statusRaw === 'cancelled' ? statusRaw : 'running';
+        return {
+          ...message,
+          ...(toolName && !message.toolName ? { toolName } : {}),
+          ...(progress ? { progress } : {}),
+          ...(chunk ? { output: `${message.output ?? ''}${chunk}` } : {}),
+          status,
+          toolPhase: status,
+        };
+      });
+      return { messages: next, streaming: true };
+    }
     case 'tool.execution_progress': {
       const toolCallId = readString(data, ['toolCallId', 'tool_call_id', 'callId', 'call_id']);
       if (!toolCallId) return { messages };
@@ -1092,4 +1127,43 @@ export function applySessionEvent(
       return { messages };
     }
   }
+}
+
+export interface ExtractedSessionEventPayload {
+  sessionId: string;
+  event: ConversationSessionEvent;
+}
+
+export function extractSessionEventPayload(payload: unknown): ExtractedSessionEventPayload | null {
+  if (!isRecord(payload)) return null;
+  const isEnvelope = payload.type === 'session_event' || (isRecord(payload.event) && typeof payload.event.type === 'string');
+  if (!isEnvelope) return null;
+  const rawEvent = isRecord(payload.event) ? payload.event : payload;
+  if (typeof rawEvent.type !== 'string') return null;
+  const event: ConversationSessionEvent = {
+    id: readString(rawEvent, ['id', 'event_id']),
+    type: rawEvent.type,
+    source_type: readString(rawEvent, ['source_type', 'sourceType']),
+    timestamp: readString(rawEvent, ['timestamp', 'created_at', 'createdAt']),
+    kind: readString(rawEvent, ['kind']),
+    ephemeral: readBoolean(rawEvent, ['ephemeral']),
+    data: isRecord(rawEvent.data) ? rawEvent.data : undefined,
+  };
+  return { sessionId: readString(payload, ['session_id', 'sessionId']) ?? '', event };
+}
+
+export interface AppliedSessionEventPayload extends AppliedSessionEvent {
+  handled: boolean;
+  sessionId: string;
+}
+
+export function applySessionEventPayload(
+  messages: ConversationMessage[],
+  payload: unknown,
+  fallbackSessionId = '',
+): AppliedSessionEventPayload {
+  const extracted = extractSessionEventPayload(payload);
+  if (!extracted) return { messages, handled: false, sessionId: fallbackSessionId };
+  const sessionId = extracted.sessionId || fallbackSessionId;
+  return { ...applySessionEvent(messages, sessionId, extracted.event), handled: true, sessionId };
 }
