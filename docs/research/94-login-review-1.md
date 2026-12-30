@@ -49,7 +49,11 @@ AccountDeviceCodeView 视觉）与 05（SignInPage 流程）实施。与 03 在 
 `sm:max-w-[440px]`、`md:max-w-[440px]`、`w-[min(440px,100%)]`、`w-[calc(100%-2rem)]`、`blur-3xl`、`scale-110`、
 `duration-700`、`duration-1000`、`opacity-25`、`bg-fixed`、`bg-center`、`h-1/2`、`h-2/3`、`rounded`、`border-danger`
 （应为 `border-danger-muted` 或 `border-danger-emphasis`；当前失败横幅与 01 规范 §2.3/§3.4 的 `border-danger` 都是死类）、
-`divide-y`、`space-y-4`、`sm:text-center`、`justify-items-center`、`w-dvw`、`mask-image`、`blur-*`；
+`divide-y`、`space-y-4`、`sm:text-center`、`justify-items-center`、`w-dvw`、`mask-image`、`blur-3xl`（以及 `blur-*`）；
+任意值动画类只有预编译 CSS 里出现过的精确字符串可用（`animate-[fade-in_50ms|180ms|250ms|700ms_ease-out_forwards]`、
+`animate-[spin_3s_linear_infinite]`、`animate-[shimmer_...]`、`animate-[prerelease-...]` 等，`motion-safe:` 同理只有
+`fade-in_180ms/250ms` 等少数已生成），除此之外的 `animate-[...]` 与 `motion-safe:animate-[...]` 都是死类；
+`h-[420px]`、`w-[420px]` 经复核在预编译 CSS 中存在（不是死类），但波浪层尺寸用 SVG `viewBox`/属性表达，不用像素工具类；
 01 规范旧稿 §2.4/§4.2 中的设备码字号类 `md:text-[30px]`、`text-[30px]`、`md:tracking-[0.16em]`、`tracking-[0.16em]`、`md:text-[24px]`
 也不存在（只有 `text-[20px]`、`text-[24px]`、`tracking-[0.12em]` 可用）；`md:px-6` 经复核同样不存在（`grep '\.md\\:px-6'` 无命中），
 页面横向内边距只用 `px-4`（或 `px-6`，二者均无断点前缀）。
@@ -135,13 +139,15 @@ AccountDeviceCodeView 视觉）与 05（SignInPage 流程）实施。与 03 在 
   （`translateY(-8px)` ↔ `translateY(8px)`，柔光层 18s）；`.auth-wave-animated` / `.auth-wave-layer` 只在该组件内联
   `<style>` 中使用，不写入 `styles/original`；同段 `<style>` 写
   `@media (prefers-reduced-motion: reduce) { .auth-wave-animated { animation: none !important; } }`，静止帧保留全部波浪。
-  层级仍为 `absolute inset-0 z-0` + 根 `relative isolate` + 卡片 `relative z-10`；根元素写 `data-animated="true|false"`
-  （与 03 ceb3ae9 一致，供测试断言 reduced-motion 静止）。宽屏 SVG `preserveAspectRatio="xMidYMax slice"`；
+  层级仍为 `absolute inset-0 z-0` + 根 `relative isolate` + 卡片 `relative z-10`；根元素 `data-animated` 为**可选**
+  （03 commit 9526f73 定稿；若写则 `data-animated="true|false"` 供测试断言 reduced-motion 静止，不写不阻断验收）；
+  波浪层选择器在局部 `<style>` 内用属性选择器 `[data-auth-wave-layer="far|mid|near"]`（或 `.auth-wave-animated`），不依赖
+  预编译 CSS 之外的任意值动画类。宽屏 SVG `preserveAspectRatio="xMidYMax slice"`；
   入场淡入只用既有 `motion-safe:animate-fade-in`（类存在）。
-- 测试可断言：`data-testid="auth-wave-backdrop"` 存在；`aria-hidden="true"`；`data-animated`；`[data-wave-layer]` 数量为 3
+- 测试可断言：`data-testid="auth-wave-backdrop"` 存在；`aria-hidden="true"`；`[data-auth-wave-layer]` 数量为 3
   （`far|mid|near`）+ 柔光层；每层 `fill` / `stopColor` 含 `var(--true-color-`；无任何 `#rrggbb`/`rgb(` 字面量；
   无 `--auth-*` 自定义变量；源码含 `prefers-reduced-motion` 与 `@keyframes auth-wave-`；不引用 `.glb`；
-  容器 class 含 `pointer-events-none` 与 `z-0`。
+  容器 class 含 `pointer-events-none` 与 `z-0`；无 `md:p-8`/`blur-3xl`/未生成的 `animate-[...]` 死类。
 
 ## 6. 四态布局
 
@@ -166,8 +172,9 @@ details 与上方内容之间 `mt-5` 或外层 `gap-5` + details `border-t borde
    自身不再渲染 h1）。
 3. `AuthWaveBackdrop.tsx`：3 条波浪 + 柔光层，`absolute inset-0 z-0 pointer-events-none`，仅用
    `var(--true-color-cyan|violet|pink|green)` 与 `var(--background-color-default)`，无 hex/`rgb(`/新变量；
-   `data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、`data-animated`；组件内联 `<style>` 的
-   `@keyframes auth-wave-*` + `prefers-reduced-motion` 静止规则（不用 rAF），不引用 `.glb`。
+   `data-testid="auth-wave-backdrop"`、`aria-hidden="true"`（`data-animated` 可选）；组件内联 `<style>` 的
+   `@keyframes auth-wave-*` + `prefers-reduced-motion` 静止规则（不用 rAF），不引用 `.glb`；不得用 `md:p-8`、`blur-3xl`、
+   未生成的 `animate-[...]`/`motion-safe:animate-[...]` 死类。
 4. `AccountDeviceCodeView.tsx` 保留全部既有导出与文案；含 `device-code-card`、`device-code-step-1|2|3` 与状态映射；
    代码按钮用白名单类（`text-[20px]` 或 `text-[24px]`，`tracking-[0.12em]`）；reduced-motion 跳过 8×50ms 抖动（03 第 5 条）。
 5. 新建测试可静态断言上述 class/字符串/属性（node 环境，无需真实渲染）；不新增 `styles/original/**` 中的 CSS 文件。
