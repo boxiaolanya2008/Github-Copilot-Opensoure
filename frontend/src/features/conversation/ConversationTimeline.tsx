@@ -39,6 +39,7 @@ export interface ConversationTimelineProps {
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
+  onEditMessage?: (messageId: string, nextText: string) => void;
   emptyMessage?: string;
   hints?: readonly ReactNode[];
   maxVisibleToolCalls?: number;
@@ -229,6 +230,7 @@ export function ConversationTimeline({
   loading = false,
   error = null,
   onRetry,
+  onEditMessage,
   emptyMessage,
   hints = DEFAULT_EMPTY_HINTS,
   maxVisibleToolCalls = DEFAULT_MAX_VISIBLE_TOOL_CALLS,
@@ -430,6 +432,7 @@ export function ConversationTimeline({
                 createdAt={message.createdAt}
                 streaming={streaming && isLast && message.role === 'assistant'}
                 status={message.status}
+                onEditMessage={onEditMessage}
               />
             </div>
           );
