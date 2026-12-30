@@ -1,4 +1,5 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -46,10 +47,45 @@ describe('R17-03 application icon assets', () => {
     expect(sizes).toEqual(expect.arrayContaining([256, 128, 64, 32]));
   });
 
-  it('ships an SVG vector source', () => {
+  it('ships an SVG vector source reusing the official Octocat mark path verbatim', () => {
     const svg = readFileSync(`${desktopDir}icon.svg`, 'utf8');
     expect(svg).toContain('<svg');
     expect(svg).toContain('viewBox="0 0 512 512"');
+    const brand = readFileSync(
+      fileURLToPath(new URL('../frontend/src/features/auth/authBrandIcons.tsx', import.meta.url)),
+      'utf8',
+    );
+    const match = brand.match(/OCTOCAT_MARK_PATH =\s*'([^']+)'/);
+    expect(match).not.toBeNull();
+    expect(svg).toContain(`d="${match![1]}"`);
+  });
+
+  it('paints a white Octocat mark on a green rounded tile', () => {
+    const data = readFileSync(`${desktopDir}icon.png`);
+    const idat: Buffer[] = [];
+    let offset = 8;
+    while (offset < data.length) {
+      const length = data.readUInt32BE(offset);
+      const type = data.toString('ascii', offset + 4, offset + 8);
+      if (type === 'IDAT') idat.push(data.subarray(offset + 8, offset + 8 + length));
+      offset += 12 + length;
+    }
+    const raw = inflateSync(Buffer.concat(idat));
+    const pixel = (x: number, y: number) => {
+      const i = y * (512 * 4 + 1) + 1 + x * 4;
+      return [raw[i], raw[i + 1], raw[i + 2], raw[i + 3]];
+    };
+    const corner = pixel(2, 2);
+    expect(corner[3]).toBe(0);
+    const tile = pixel(60, 60);
+    expect(tile[3]).toBe(255);
+    expect(tile[1]).toBeGreaterThan(tile[0]);
+    expect(tile[1]).toBeGreaterThan(tile[2]);
+    const disc = pixel(120, 256);
+    expect(disc).toEqual([255, 255, 255, 255]);
+    const head = pixel(256, 220);
+    expect(head[1]).toBeGreaterThan(head[0]);
+    expect(head[1]).toBeGreaterThan(head[2]);
   });
 
   it('exposes the app icon and favicon in frontend/public', () => {
