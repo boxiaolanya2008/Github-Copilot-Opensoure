@@ -1,4 +1,10 @@
 export { MessageComposer } from './MessageComposer';
+export { ComposerFooter } from './ComposerFooter';
+export type { ComposerFooterProps, ComposerFooterStatus, ComposerFooterUsage } from './ComposerFooter';
+export { ComposerModeMenu, persistSessionMode } from './ComposerModeMenu';
+export type { ComposerModeMenuProps } from './ComposerModeMenu';
+export { ComposerContextMenu, CONTEXT_USAGE_COMMAND, fetchContextUsage, useContextUsage } from './ComposerContextMenu';
+export type { ComposerContextMenuProps, ContextUsageLike, ContextUsageWindow, ContextTokenUsage } from './ComposerContextMenu';
 export { SLASH_COMMANDS, filterSlashCommands } from './slashCommands';
 export { MODE_LABELS, MODE_DESCRIPTIONS, MODE_ORDER, SURFACE_PLACEHOLDERS, resolveComposerPlaceholder } from './composerStrings';
 export { findComposerTrigger } from './mentions';

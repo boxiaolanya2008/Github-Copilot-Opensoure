@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { MODEL_PROVIDER_COMMANDS, NO_MODEL_PROVIDER_MESSAGE } from '@shared/domain/llm';
 import type { CreateSessionResponse } from '@shared/domain/sessions';
 import { wsInvoke } from '@/protocol/client';
 import { MessageComposer, extractActiveModelId } from '@/features/composer';
 import type { ComposerAttachment, ComposerMode, ComposerModelOption } from '@/features/composer';
-import { WorkspacePicker, prepareSettingsTab, type PickerWorkspace } from '@/features/workspacePicker';
+import {
+  WorkspacePicker,
+  listPickerWorkspaces,
+  normalizePickerWorkspace,
+  prepareSettingsTab,
+  type PickerWorkspace,
+} from '@/features/workspacePicker';
 
 interface CatalogModel {
   id?: string;
@@ -82,8 +88,21 @@ function hasConfiguredProvider(providers: ProviderLike[]): boolean {
   });
 }
 
+interface NewSessionLocationState {
+  workspaceId?: string;
+  workspacePath?: string;
+}
+
 export default function NewSessionPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const locationState = (location.state ?? null) as NewSessionLocationState | null;
+  const queryWorkspaceId = searchParams.get('workspace')?.trim() ?? '';
+  const stateWorkspaceId = typeof locationState?.workspaceId === 'string' ? locationState.workspaceId.trim() : '';
+  const requestedWorkspaceId = queryWorkspaceId || stateWorkspaceId || null;
+  const requestedWorkspacePath =
+    typeof locationState?.workspacePath === 'string' ? locationState.workspacePath : null;
   const [models, setModels] = useState<ComposerModelOption[]>([]);
   const [selectedModelId, setSelectedModelId] = useState('');
   const [noModelProvider, setNoModelProvider] = useState(false);
@@ -91,8 +110,32 @@ export default function NewSessionPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draftRestore, setDraftRestore] = useState<{ text: string; seq: number } | null>(null);
-  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
-  const [workspace, setWorkspace] = useState<PickerWorkspace | null>(null);
+  const [workspaceId, setWorkspaceId] = useState<string | null>(requestedWorkspaceId);
+  const [workspace, setWorkspace] = useState<PickerWorkspace | null>(() =>
+    requestedWorkspaceId
+      ? normalizePickerWorkspace({ id: requestedWorkspaceId, path: requestedWorkspacePath ?? '' })
+      : null,
+  );
+
+  useEffect(() => {
+    if (!requestedWorkspaceId) return;
+    let alive = true;
+    setWorkspaceId(requestedWorkspaceId);
+    setWorkspace((current) => {
+      if (current?.id === requestedWorkspaceId) return current;
+      return normalizePickerWorkspace({ id: requestedWorkspaceId, path: requestedWorkspacePath ?? '' });
+    });
+    void listPickerWorkspaces()
+      .then((workspaces) => {
+        if (!alive) return;
+        const match = workspaces.find((entry) => entry.id === requestedWorkspaceId);
+        if (match) setWorkspace(match);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [requestedWorkspaceId, requestedWorkspacePath]);
 
   useEffect(() => {
     let alive = true;
@@ -255,6 +298,7 @@ export default function NewSessionPage() {
                   autoFocus
                   minRows={1}
                   disabled={submitting}
+                  workspaceId={workspaceId}
                   footerStart={
                     <div className="flex min-w-0 items-center gap-1">
                       <WorkspacePicker

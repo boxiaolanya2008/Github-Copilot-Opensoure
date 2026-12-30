@@ -113,3 +113,32 @@ interface ComposerFooterProps {
 
 - `npx tsc --noEmit -p frontend/tsconfig.json`：仅出现依赖未合并的缺模块错误（见 §3.4）。
 - 临时合并 R6-10 `ComposerModeMenu.tsx` + R6-12 `ComposerContextMenu.tsx` 后 `ComposerFooter.tsx` 类型检查通过（验证后已删除临时副本）。
+
+## 6. R6-22 接入 `MessageComposer`（已落地）
+
+原版依据：`assets/composer-DIv7Hazy.js` 底栏行（`flex min-w-0 items-center gap-1 pt-1 pb-[5px]` + `pr-2/pl-2`，
+左侧 `startContent`、右侧 `endContent` 含模型标签、模式选择 `pg`/`mg` 与上下文用量/压缩 `Kh`/`Gh`），
+`assets/Conversation-DTjFx5aJ.js` 中 `data-rich-composer-footer` 插槽，`assets/composer-CoBxeWEg.css` 底栏间距。
+
+### 6.1 集成方式
+
+- `MessageComposer.tsx` 的 `{showFooter ? ... : null}` 区域用 `<ComposerFooter>` 替换原手写底栏行，
+  去掉外层重复的 `flex items-center justify-between gap-2 pt-1 pb-[5px] pr-2 pl-2` 与重复的模型/模式菜单按钮。
+- 右侧：`modelSlot` 复用原有模型按钮 + `ComposerMenu`（保留 `data-testid="composer-model-button"`、`aria-label={`Model: ${selectedModelLabel}`}`、
+  加载/错误/重试/打开设置项）；`ComposerFooter` 默认的 `ComposerModeMenu` 接管模式切换（单一模式按钮，不再重复渲染），
+  传入 `mode={activeMode}`、`onModeChange={handleModeSelect}`、`sessionId`、`modeDisabled={disabled}`；
+  上下文用量圆点与弹层由 `ComposerContextMenu` 渲染并透传 `sessionId`（未传 `usage`/`onRefreshContext` 时自管理，
+  按 `useSessionStore.activeSessionId` 调用 `get_session_usage`）；状态圆点 `status = busy ? 'working' : error ? 'error' : 'idle'`。
+- 左侧 `children`：`footerStart ??` 现有工作区按钮 + `WorkspaceSwitcherMenu`/`WorkspacePickerDialog`、环境菜单、`Repository: <label>` 控件，
+  原样保留 `data-testid="composer-workspace-button"`、`Workspace: ${selectedWorkspace?.name ?? 'New session'}`、`ComposerMenu ariaLabel="Workspace"` 等字面契约。
+- 模式生效：`ComposerModeMenu` 在传入 `sessionId` 时选择后调用 `wsInvoke('set_session_mode', { session_id, mode })` 并失败回滚；
+  同时 `onModeChange` 通知调用方（`NewSessionPage` 把 `mode` 作为 `create_session.mode` 提交，`ChatDetailPage` 把 `mode` 传给 `sendMessage`）。
+- 无障碍：`handleModeSelect`/`ComposerModeMenu` 维护模式按钮 `aria-label="Mode: <label>"`，底栏区另有 `role="status"` 隐藏实时区域播报当前模式。
+- `index.tsx` 导出 `ComposerFooter`（含类型 `ComposerFooterProps`/`ComposerFooterStatus`/`ComposerFooterUsage`）、
+  `ComposerModeMenu`/`persistSessionMode`、`ComposerContextMenu`/`fetchContextUsage`/`useContextUsage`/`CONTEXT_USAGE_COMMAND` 及其类型。
+
+### 6.2 验收
+
+- `npx tsc --noEmit -p frontend/tsconfig.json` → 退出码 0。
+- `npx vitest run tests/composer-menu.test.ts tests/composer-menu-v3.test.ts tests/slash-menu.test.ts tests/ui-controls.test.ts tests/r6-mode-context.test.ts tests/r6-workspace-sidebar.test.ts`
+  → 6 files passed，89 tests passed（保留 `r6-mode-context` / `r6-workspace-sidebar` 字面断言）。

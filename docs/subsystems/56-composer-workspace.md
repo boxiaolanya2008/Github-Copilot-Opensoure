@@ -75,3 +75,18 @@ export function loadWorkspacePickerApi(): Promise<WorkspacePickerApiModule | nul
 - `npx tsc --noEmit -p frontend/tsconfig.json` → 退出码 0。
 - `npx vitest run tests/composer-menu.test.ts tests/composer-menu-v3.test.ts tests/slash-menu.test.ts tests/ui-controls.test.ts`
   → 4 files passed，71 tests passed。
+
+## 6. R6-22 更新：底栏接入与 `?workspace=<id>` 预选
+
+- `MessageComposer.tsx` 底栏已改为 `<ComposerFooter>`（见 [65-composer-footer.md](./65-composer-footer.md) §6）：
+  工作区按钮/`WorkspaceSwitcherMenu`/`WorkspacePickerDialog`/环境/仓库控件整体作为 `children` 传入左侧插槽，
+  标记与交互（`data-testid="composer-workspace-button"`、`aria-label={`Workspace: ${selectedWorkspace?.name ?? 'New session'}`}`、
+  点击切换 `openMenu === 'workspace'`、`ComposerMenu ariaLabel="Workspace"`、`New session` 项、`Open folder…`、`WorkspacePickerDialog`）保持不变。
+- `NewSessionPage.tsx` 解析 `?workspace=<id>`（`useSearchParams`）与 `location.state.workspaceId` / `workspacePath`：
+  初始化 `workspaceId`/`workspace`，并通过 `listPickerWorkspaces()` 拉取 `list_workspaces` 匹配对应工作区补全名称/路径/仓库信息
+  （state 提供路径时先用 `normalizePickerWorkspace({ id, path })` 占位）；同一 `workspaceId` 传给 `MessageComposer`，
+  提交时继续写入 `create_session` 的 `workspaceId`/`workspace_id`/`cwd` 与导航 state。
+- 失败回退路径 `navigate('/new?workspace=<id>', { state: { workspaceId, workspacePath } })`（`MessageComposer.startSessionInWorkspace`）
+  现在会真正预选该工作区，而不再停留在 `New session`。
+- 验收：`npx tsc --noEmit -p frontend/tsconfig.json` 通过；
+  `npx vitest run tests/r6-workspace-sidebar.test.ts tests/composer-menu-v3.test.ts tests/composer-menu.test.ts` 通过。
