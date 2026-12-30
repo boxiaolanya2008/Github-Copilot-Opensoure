@@ -13,6 +13,7 @@ import {
   type SessionReasoningDeltaEventData,
   type SessionReasoningEventData,
   type SessionTodosEventData,
+  type SessionToolCallDeltaEventData,
   type SessionToolCompleteEventData,
   type SessionToolStartEventData,
   type SessionToolUpdateEventData,
@@ -23,6 +24,7 @@ import {
 const EPHEMERAL_SOURCE_TYPES = new Set<string>([
   SESSION_EVENT_SOURCE_TYPES.messageDelta,
   SESSION_EVENT_SOURCE_TYPES.reasoningDelta,
+  SESSION_EVENT_SOURCE_TYPES.toolCallDelta,
   SESSION_EVENT_SOURCE_TYPES.toolUpdate,
 ]);
 
@@ -218,6 +220,29 @@ export function buildToolStartEvent(
       turnId: ctx.turnId,
       status: 'running',
       startedAt: data.startedAt,
+    },
+  });
+}
+
+export function buildToolCallDeltaEvent(
+  ctx: TurnContext,
+  data: Omit<SessionToolCallDeltaEventData, 'turnId'>,
+): SessionEventEnvelope {
+  return createSessionEventEnvelope({
+    sessionId: ctx.sessionId,
+    type: 'tool_call_delta',
+    sourceType: SESSION_EVENT_SOURCE_TYPES.toolCallDelta,
+    kind: 'delta',
+    timestamp: ctx.timestamp,
+    ephemeral: true,
+    data: {
+      toolCallId: data.toolCallId,
+      ...(data.toolName ? { toolName: data.toolName } : {}),
+      turnId: ctx.turnId,
+      argumentsDelta: data.argumentsDelta,
+      ...(data.contentField ? { contentField: data.contentField } : {}),
+      ...(data.contentDelta ? { contentDelta: data.contentDelta } : {}),
+      ...(typeof data.index === 'number' ? { index: data.index } : {}),
     },
   });
 }

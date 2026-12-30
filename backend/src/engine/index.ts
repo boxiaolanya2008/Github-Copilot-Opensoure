@@ -27,6 +27,7 @@ import {
   buildSessionErrorEvent,
   buildSessionIdleEvent,
   buildTodosChangedEvent,
+  buildToolCallDeltaEvent,
   buildToolCompleteEvent,
   buildToolStartEvent,
   buildToolUpdateEvent,
@@ -107,6 +108,7 @@ export type EventChannel = 'message' | 'delta' | 'status';
 export type LegacyEventType =
   | 'user.message'
   | 'assistant.turn_start'
+  | 'assistant.tool_call_delta'
   | 'tool.execution_start'
   | 'tool.execution_update'
   | 'tool.execution_complete'
@@ -588,6 +590,19 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
                 buildMessageDeltaEvent(turnContext(run, nowIso()), {
                   messageId: roundMessageId,
                   deltaContent: text,
+                }),
+              );
+            },
+            onToolCallDelta: (delta) => {
+              if (run.cancelled || run.finished || disposed) return;
+              emitEnvelope(
+                buildToolCallDeltaEvent(turnContext(run, nowIso()), {
+                  toolCallId: delta.id || `call_${delta.index}`,
+                  ...(delta.name ? { toolName: delta.name } : {}),
+                  argumentsDelta: delta.argumentsDelta,
+                  ...(delta.contentField ? { contentField: delta.contentField } : {}),
+                  ...(delta.contentDelta ? { contentDelta: delta.contentDelta } : {}),
+                  index: delta.index,
                 }),
               );
             },
