@@ -225,3 +225,4 @@
 | #425 | fix: R9-A-04 登录品牌壳对齐 review-2 裁决（pageTestId/subtitle/波浪去死类） | feat/r9a-04-login-ui | merged | 2026-12-30 | — | R9-A-04 follow-up；AuthBrandShell pageTestId 与 subtitle。 |
 | #427 | test: R9-B-12 align integration assertions with merged B-domain implementations | feat/r9b-12-qa | merged | 2026-12-30 | — | R9-B-12 follow-up；集成断言对齐已合并实现。 |
 | #428 | R9-A-05 integration fix: AuthBrandShell pageTestId root + no subtitle | feat/r9a-05-shell-fix | open | 2026-12-30 | — | Closes #426；SignInPage 根 testid 走 pageTestId 并去掉 subtitle 依赖。 |
+| #430 | docs: R9-D-03 record round-9 changes, issues, PRs and summary | feat/r9d-03-docs | open | 2026-12-30 | — | Closes #429；README/README-ZH、ISSUES/PR、docs 97-round9-summary（research+subsystems）。 |

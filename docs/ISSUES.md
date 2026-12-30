@@ -189,3 +189,4 @@ stay in `open` status until pushed.
 | #421 | R9-C-01: fix Pull requests list tabs/search/top button overlap | open | P1 | 2026-12-30 | Pull requests 列表页搜索框、Open/Closed/Merged/All 页签与顶部按钮分区布局，修复重叠；docs 96-r9c-pr-titlebar。PR #422（merged）。 |
 | #423 | R9-A-05 follow-up: SignInPage 接入 AuthBrandShell（按态 title） | open | P2 | 2026-12-30 | SignInPage 接入 AuthBrandShell 按态 title 与焦点目标。PR #424（merged）。 |
 | #426 | R9-A-05 integration fix: SignInPage 根 testid 走 AuthBrandShell pageTestId，去掉 subtitle 依赖 | open | P1 | 2026-12-30 | SignInPage 根 `sign-in-page` testid 改由 AuthBrandShell pageTestId 输出，移除 subtitle 依赖。PR #428（open）。 |
+| #429 | R9-D-03: 第九轮文档收尾（README/README-ZH、ISSUES/PR、97 总结） | open | P2 | 2026-12-30 | README/README-ZH 第九轮变更；ISSUES/PR 登记本轮 R9 issue/PR；docs research/subsystems 97-round9-summary 记录 A/B/C/D 交付与残余差异。PR #430。 |
