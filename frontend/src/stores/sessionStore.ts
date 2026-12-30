@@ -10,7 +10,9 @@ import {
   type CreateSessionParams,
   type CreateSessionResponse,
   type DeleteSessionResponse,
+  type EditMessageResponse,
   type ForkSessionResponse,
+  type RevertedFileChange,
   type GetSessionResponse,
   type RenameSessionResponse,
   type SendMessageResponse,
@@ -749,6 +751,72 @@ async function retryLastMessage(sessionId: string): Promise<{ ok: boolean; error
   return sendMessage(sessionId, last.text, { modelId: last.modelId ?? state.activeModelId ?? undefined });
 }
 
+export interface EditChatMessageOptions {
+  revertCode?: boolean;
+  modelId?: string;
+}
+
+export interface EditChatMessageResult {
+  ok: boolean;
+  error?: string;
+  revertedFiles?: RevertedFileChange[];
+  unrevertableFiles?: RevertedFileChange[];
+}
+
+async function editMessage(
+  sessionId: string,
+  messageId: string,
+  text: string,
+  options: EditChatMessageOptions = {},
+): Promise<EditChatMessageResult> {
+  const trimmed = text.trim();
+  if (!sessionId || !messageId || !trimmed) return { ok: false, error: 'Message text is required' };
+  const state = sessionStore.getState();
+  sessionStore.setState({
+    sendErrors: { ...state.sendErrors, [sessionId]: null },
+    lastUserMessage: {
+      ...state.lastUserMessage,
+      [sessionId]: { text: trimmed, ...(options.modelId ? { modelId: options.modelId } : {}) },
+    },
+  });
+  const currentMessages = state.messagesBySession.get(sessionId) ?? [];
+  const targetIndex = currentMessages.findIndex((message) => message.id === messageId);
+  if (targetIndex >= 0) {
+    const nextMessages = currentMessages.slice(0, targetIndex + 1);
+    nextMessages[targetIndex] = { ...nextMessages[targetIndex], content: trimmed };
+    const messagesBySession = new Map(state.messagesBySession);
+    messagesBySession.set(sessionId, nextMessages);
+    sessionStore.setState({ messagesBySession });
+  }
+  updateSessionLocal(sessionId, { status: 'working', isRunning: true, hasUnread: false });
+  setSessionRunning(sessionId, true);
+  try {
+    const response = await wsInvoke<EditMessageResponse>(
+      SESSION_COMMANDS.editMessage,
+      {
+        session_id: sessionId,
+        message_id: messageId,
+        text: trimmed,
+        content: trimmed,
+        revertCode: options.revertCode === true,
+        ...(options.modelId ? { model_id: options.modelId, model: options.modelId } : {}),
+      },
+      { timeoutMs: 20000 },
+    );
+    return {
+      ok: true,
+      revertedFiles: response?.reverted_files ?? [],
+      unrevertableFiles: response?.unrevertable_files ?? [],
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    sessionStore.setState({ sendErrors: { ...sessionStore.getState().sendErrors, [sessionId]: message } });
+    setSessionRunning(sessionId, false);
+    updateSessionLocal(sessionId, { status: 'failed', isRunning: false });
+    return { ok: false, error: message };
+  }
+}
+
 async function loadModels(force = false): Promise<void> {
   const state = sessionStore.getState();
   if (!force && state.modelsLoaded) return;
@@ -1086,6 +1154,7 @@ export const sessionActions = {
   loadSessionMessages,
   sendMessage,
   retryLastMessage,
+  editMessage,
   loadModels,
   applyChatEventToSession,
   setSessionPreferences,
