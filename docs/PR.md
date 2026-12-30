@@ -94,4 +94,33 @@
 | #161 | docs: R3-09 document WorkspacePickerDialog and WorkspacePickerPanel | feat/r3-09-folder-picker-frontend | merged | 2026-12-30 | — | README 补充。 |
 | #163 | fix: R3-04 let RequireAuth redirect unauthenticated shell routes to /sign-in | fix/r3-04-auth-gate-redirect | merged | 2026-12-30 | — | AppShell 未登录时渲染 children，由 RequireAuth 地址栏重定向。 |
 | #165 | docs: R3-18 round-3 visual QA checklist and screenshots | feat/r3-18-visual-qa | merged | 2026-12-30 | — | Closes #164；跨轮逐项复测通过。 |
-| #171 | chore: R4-30 register conversation UI domains and update conventions | feat/r4-30-conventions | open | 2026-12-30 | — | Closes #168；audit-coverage 登记 S54/S55 并兼容 54-conv-*.md，CHANGELOG 3.4.0，README OAuth 默认凭据说明，COVERAGE/INDEX 重生成；`node tools/audit-coverage.mjs --write --write-index` 通过。 |
+| #167 | feat: R4-01 embed default GitHub OAuth app credentials with env override | feat/r4-01-oauth-hardcode | merged | 2026-12-30 | — | Closes #166；oauthConfig 内置默认 Client ID/Secret，优先级 env > settings > builtin，`github_oauth_config` 仅返回状态与来源；tsc、vitest 43 passed、smoke-login-gate 11/11。 |
+| #170 | feat: R4-19 conversation tool registry and barrel exports | feat/r4-19-conv-index | merged | 2026-12-30 | — | Closes #169；对话工具卡片注册表与统一导出。 |
+| #171 | chore: R4-30 register conversation UI domains and update conventions | feat/r4-30-conventions | merged | 2026-12-30 | — | Closes #168；audit-coverage 登记 S54/S55 并兼容 54-conv-*.md，CHANGELOG 3.4.0，README OAuth 默认凭据说明，COVERAGE/INDEX 重生成；`node tools/audit-coverage.mjs --write --write-index` 通过。 |
+| #173 | test: R4-25 conversation component and tool card regression tests | feat/r4-25-conv-tests | merged | 2026-12-30 | — | Closes #172；对话组件与工具卡片回归测试。 |
+| #175 | feat: R4-07 restore read/write/edit/delete file tool cards | feat/r4-07-conv-tool-files | merged | 2026-12-30 | — | Closes #174；Read/Write/Edit/Delete 文件工具卡片。 |
+| #177 | feat: R4-12 restore model change and system error rows | feat/r4-12-conv-model-change | merged | 2026-12-30 | — | Closes #176；模型切换行与系统错误行。 |
+| #180 | feat: R4-21 restore conversation status bar and usage summary | feat/r4-21-conv-status | merged | 2026-12-30 | — | Closes #178；ConversationStatusBar 与 UsageSummary，docs 54-conv-status。 |
+| #181 | feat: R4-05 restore reasoning/thinking blocks | feat/r4-05-conv-thinking | merged | 2026-12-30 | — | Closes #179；ThoughtRow / ReasoningBlock。 |
+| #184 | feat: R4-08 restore bash/terminal tool card | feat/r4-08-conv-tool-bash | merged | 2026-12-30 | — | Closes #182；Bash/终端工具卡片。 |
+| #186 | feat: R4-16 restore tool approval card and permission prompt | feat/r4-16-conv-approvals | merged | 2026-12-30 | — | Closes #183；工具审批卡片与权限提示。 |
+| #188 | feat: R4-18 extend conversation types, ingest and formatters | feat/r4-18-conv-types | merged | 2026-12-30 | — | Closes #187；对话数据模型、事件 ingest 与格式化纯函数。 |
+| #189 | feat: R4-06 restore tool call row and hook tool registry | feat/r4-06-conv-toolcall | merged | 2026-12-30 | — | Closes #185；ToolCallRow 分发器接入工具注册表。 |
+| #192 | docs: R4-02 catalog original conversation UI components | feat/r4-02-conv-catalog | merged | 2026-12-30 | — | Closes #190；原版对话区组件调研清单。 |
+| #193 | feat: R4-17 expand conversation and tool icons | feat/r4-17-conv-icons | merged | 2026-12-30 | — | Closes #191；对话与工具图标扩展。 |
+| #196 | feat: R4-15 restore plan/todo tool card | feat/r4-15-conv-todo-plan | merged | 2026-12-30 | — | Closes #194；Plan/Todo 工具卡片，docs 54-conv-todo-plan。 |
+| #198 | feat: R4-04 restore message bubble presentation | feat/r4-04-conv-message-bubble | merged | 2026-12-30 | — | Closes #195；消息气泡与悬停操作行。 |
+| #199 | feat: R4-20 add conversation file preview and open-file hook | feat/r4-20-conv-file-preview | merged | 2026-12-30 | — | Closes #197；对话内文件预览与打开文件 hook。 |
+| #202 | feat: R4-29 restore message actions row and clipboard hook | feat/r4-29-conv-message-actions | merged | 2026-12-30 | — | Closes #200；消息操作行与剪贴板 hook。 |
+| #203 | feat: R4-03 restore conversation timeline and loading rows | feat/r4-03-conv-timeline | merged | 2026-12-30 | — | Closes #201；时间线容器、工具调用分组、空态与加载组件，docs 54-conv-timeline。 |
+| #206 | R4-14: 还原消息附件与资源引用芯片 | feat/r4-14-conv-attachments | merged | 2026-12-30 | — | Closes #204；附件与资源引用芯片。 |
+| #207 | feat: R4-24 restore chat detail page and conversation empty state | feat/r4-24-conv-chat-page | merged | 2026-12-30 | — | Closes #205；对话详情页与空态。 |
+| #209 | feat: R4-09 restore search and web tool cards | feat/r4-09-conv-tool-search | merged | 2026-12-30 | — | Closes #208；搜索与 Web 工具卡片，docs 54-conv-tool-search。 |
+| #212 | feat: R4-23 restore conversation error row and retry state | feat/r4-23-conv-errors | merged | 2026-12-30 | — | Closes #211；ConversationErrorRow 与重试状态。 |
+| #213 | feat: R4-13 restore conversation markdown rendering | feat/r4-13-conv-markdown | merged | 2026-12-30 | — | Closes #210；MarkdownLite 流式渲染。 |
+| #215 | feat: R4-28 align session events for reasoning, tool lifecycle and plan updates | feat/r4-28-conv-backend-events | merged | 2026-12-30 | — | Closes #214；后端 session_event 对齐 reasoning、工具生命周期与 plan/todo 更新。 |
+| #219 | docs: R4-26 add round-4 visual QA for conversation components | feat/r4-26-conv-qa | merged | 2026-12-30 | — | Closes #216；docs/qa/round4 清单与截图，docs 55。 |
+| #220 | feat: R4-27 add conversation and tool card i18n strings | feat/r4-27-conv-i18n | merged | 2026-12-30 | — | Closes #217；对话区与工具卡片 i18n 文案。 |
+| #221 | feat: R4-10 restore MCP tool card and elicitation dialog | feat/r4-10-conv-tool-mcp | merged | 2026-12-30 | — | Closes #218；MCP 工具卡片与 elicitation 交互，docs 54-conv-tool-mcp。 |
+| #223 | feat: R4-22 restore question/ask-user tool card | feat/r4-22-conv-questions | merged | 2026-12-30 | — | Closes #222；ask_user 提问工具卡片。 |
+| #225 | feat: R4-11 restore diff and file changes tool cards | feat/r4-11-conv-tool-diff | merged | 2026-12-30 | — | Closes #224；diff 与文件变更卡片，docs 54-conv-tool-diff。 |

@@ -95,3 +95,32 @@ stay in `open` status until pushed.
 | #148 | R3-13 add round-3 auth gate, OAuth and folder picker i18n strings | closed | P2 | 2026-12-30 | 第三轮英文文案键。PR #150。 |
 | #164 | R3-18 round-3 visual QA checklist and screenshots | closed | P2 | 2026-12-30 | 12 张截图；未登录 / /new /settings 均跳转 /sign-in、设置无硬编码 ID、/pulls 无重叠、New session 菜单可见、Open folder 调 pick_local_folder；console 0 错误。PR #165。 |
 | #168 | R4-30: 仓库约定与文档登记（CHANGELOG 3.4.0、OAuth 默认凭据说明、S54/S55 登记） | closed | P2 | 2026-12-30 | audit-coverage DOMAINS 登记 S54 conversation-ui / S55 visual-qa-round4，兼容 53-conversation-ui.md 与 54-conv-*.md；CHANGELOG [3.4.0]；README/README-ZH 更新内置默认 GitHub OAuth App 说明与安全提示、对话区组件清单；package.json 3.4.0；重生成 COVERAGE/INDEX；LICENSE/AGENTS.md/CLAUDE.md 核对。PR #171。 |
+| #166 | R4-01: 内置默认 GitHub OAuth App 凭据（环境变量可覆盖） | closed | P0 | 2026-12-30 | oauthConfig 内置默认 Client ID/Secret，优先级 env > settings > builtin，`github_oauth_config` 不返回凭据值；更新测试、smoke 与 docs 49-oauth-login。PR #167。 |
+| #169 | R4-19: 对话工具卡片注册表与统一导出 | closed | P1 | 2026-12-30 | 工具卡片注册表与统一导出。PR #170。 |
+| #172 | R4-25: conversation component and tool card regression tests | closed | P2 | 2026-12-30 | 对话组件与工具卡片回归测试。PR #173。 |
+| #174 | R4-07: restore read/write/edit/delete file tool cards | closed | P1 | 2026-12-30 | ReadFile/WriteFile/EditFile/DeleteFile 工具卡片。PR #175。 |
+| #176 | R4-12 restore model change and system error rows | closed | P1 | 2026-12-30 | 模型切换行与系统错误行。PR #177。 |
+| #178 | R4-21: 还原对话状态栏与用量摘要 | closed | P1 | 2026-12-30 | ConversationStatusBar 与 UsageSummary，docs 54-conv-status。PR #180。 |
+| #179 | R4-05 restore reasoning/thinking blocks (ThoughtRow / ReasoningBlock) | closed | P1 | 2026-12-30 | ThoughtRow / ReasoningBlock 思考块。PR #181。 |
+| #182 | R4-08: restore bash/terminal tool card | closed | P1 | 2026-12-30 | Bash/终端工具卡片。PR #184。 |
+| #183 | R4-16: restore tool approval card and permission prompt | closed | P1 | 2026-12-30 | 工具审批卡片与权限提示。PR #186。 |
+| #185 | R4-06 还原工具调用行分发器（ToolCallRow）并接入工具注册表 | closed | P1 | 2026-12-30 | ToolCallRow 分发器接入工具注册表。PR #189。 |
+| #187 | R4-18: 扩展对话数据模型、事件 ingest 与格式化纯函数 | closed | P1 | 2026-12-30 | 对话类型、事件 ingest 与格式化纯函数。PR #188。 |
+| #190 | R4-02: 完整调研原版对话区组件并产出还原清单 | closed | P2 | 2026-12-30 | 原版对话区组件调研清单。PR #192。 |
+| #191 | R4-17: expand conversation and tool icons | closed | P2 | 2026-12-30 | 对话与工具图标扩展。PR #193。 |
+| #194 | R4-15: restore plan/todo tool card | closed | P1 | 2026-12-30 | Plan/Todo 工具卡片，docs 54-conv-todo-plan。PR #196。 |
+| #195 | R4-04: 还原消息气泡呈现与悬停操作行 | closed | P1 | 2026-12-30 | MessageBubble 与悬停操作行。PR #198。 |
+| #197 | R4-20: 对话内文件预览与打开文件 hook | closed | P1 | 2026-12-30 | 文件预览与 open-file hook。PR #199。 |
+| #200 | R4-29: restore message actions row and clipboard hook | closed | P1 | 2026-12-30 | 消息操作行与剪贴板 hook。PR #202。 |
+| #201 | R4-03: 还原对话时间线主容器、加载行与加载指示 | closed | P1 | 2026-12-30 | 时间线容器、工具调用分组、空态提示与加载组件，docs 54-conv-timeline。PR #203。 |
+| #204 | R4-14: 还原消息附件与资源引用芯片 | closed | P1 | 2026-12-30 | 消息附件与资源引用芯片。PR #206。 |
+| #205 | R4-24: restore chat detail page and conversation empty state | closed | P1 | 2026-12-30 | 对话详情页与空态。PR #207。 |
+| #208 | R4-09: restore search and web tool cards | closed | P1 | 2026-12-30 | 搜索与 Web 工具卡片，docs 54-conv-tool-search。PR #209。 |
+| #211 | R4-23 还原对话错误行与重试状态（ConversationErrorRow） | closed | P1 | 2026-12-30 | ConversationErrorRow 与重试状态。PR #212。 |
+| #210 | R4-13: 还原对话内 Markdown 渲染（MarkdownLite） | closed | P1 | 2026-12-30 | MarkdownLite 流式渲染。PR #213。 |
+| #214 | R4-28 对齐会话事件：reasoning、工具生命周期、plan/todo 更新 | closed | P1 | 2026-12-30 | 后端 session_event 对齐 reasoning、工具生命周期与 plan/todo 更新。PR #215。 |
+| #216 | R4-26 round-4 visual QA for conversation components | closed | P2 | 2026-12-30 | docs/qa/round4 核对清单与截图，docs 55。PR #219。 |
+| #217 | R4-27: conversation and tool card i18n strings | closed | P2 | 2026-12-30 | 对话与工具卡片 i18n 文案。PR #220。 |
+| #218 | R4-10: restore MCP tool card and elicitation dialog | closed | P1 | 2026-12-30 | MCP 工具卡片与 elicitation 交互，docs 54-conv-tool-mcp。PR #221。 |
+| #222 | feat: R4-22 restore question/ask-user tool card | closed | P1 | 2026-12-30 | ask_user 提问工具卡片。PR #223。 |
+| #224 | R4-11: restore diff and file changes tool cards | closed | P1 | 2026-12-30 | diff 与文件变更卡片，docs 54-conv-tool-diff。PR #225。 |

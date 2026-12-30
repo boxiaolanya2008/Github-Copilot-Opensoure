@@ -6,7 +6,7 @@ All notable changes to the reconstruction workspace are recorded here.
 
 ### Added
 - **内置默认 GitHub OAuth App 凭据（S49）**：按项目所有者要求，仓库内置一对默认 OAuth App Client ID / Client Secret 作为兜底，开箱即可完成浏览器 OAuth 登录；`.env` / 进程环境变量（`GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET`）与设置项（`github.oauthClientId` / `github.oauthClientSecret`）仍可覆盖默认值，优先级不变。**安全提示**：内置 Client Secret 随源码公开，任何拿到仓库的人都可使用该 OAuth App 的配额与回调；正式部署或自建 App 时请务必通过 `.env` / 环境变量覆盖，且不要为该默认 App 授予超出必要的权限。
-- **对话区组件完整还原（S54）**：对齐原版对话时间线，补齐思考过程（ThoughtRow）、读写/编辑/删除文件工具卡片、Bash 命令、搜索与 Web 工具、MCP 工具与 elicitation 交互、Diff / 文件变更视图、计划与待办（Plan / Todo）、审批与权限请求、提问（Ask）、附件与资源芯片、消息操作（复制/重试/分支等）、Markdown 流式渲染、错误行、状态栏与 usage、文件预览、加载行、空态轮播，以及后端 `session_event` 事件对齐。
+- **对话区组件完整还原（S54）**：对齐原版对话时间线，补齐思考过程（ThoughtRow）、读写/编辑/删除文件工具卡片、Bash 命令、搜索与 Web 工具、MCP 工具与 elicitation 交互、Diff / 文件变更视图、计划与待办（Plan / Todo）、审批与权限请求、提问（Ask）、附件与资源芯片、消息操作（复制/重试/分支等）、Markdown 流式渲染、错误行、状态栏与 usage、文件预览、加载行、空态轮播、对话/工具图标与工具调用行注册表、对话数据模型与 ingest，以及后端 `session_event` 事件对齐；配套对话组件与工具卡片回归测试、对话区 i18n 文案补齐。
 - **第四轮视觉 QA（S55）**：`docs/research/55-visual-qa-round4.md`、`docs/subsystems/55-visual-qa-round4.md` 与 `docs/qa/round4/` 核对清单与截图（随对应分支合并登记）。
 
 ### Changed
@@ -16,7 +16,7 @@ All notable changes to the reconstruction workspace are recorded here.
 - `docs/ISSUES.md` / `docs/PR.md` 追加第四轮记录；`package.json` 版本升至 3.4.0。
 
 ### Notes
-- 本轮各任务的 Issue / PR 编号由协调者合并后统一登记至 `docs/ISSUES.md` 与 `docs/PR.md`；S54/S55 的 research/subsystem 文档随对应分支合并后，重跑 `node tools/audit-coverage.mjs --write --write-index` 即转为 `complete`。
+- 本轮 30 个任务（R4-01–R4-30）的 30 条 Issue（#166–#224 区间内）与 PR #167–#225（均已合并，2026-12-30）已登记至 `docs/ISSUES.md` 与 `docs/PR.md`；S54/S55 的 research/subsystem 文档已合并，重跑 `node tools/audit-coverage.mjs --write --write-index` 后 INDEX 汇总为 complete 53 / partial 1 / missing 0（S48 仍为 partial，仅 subsystems 文档）。
 
 ## [3.3.0] - 2026-12-30 — 第三轮收敛：GitHub OAuth 浏览器登录、登录门禁与原生文件夹选择器
 

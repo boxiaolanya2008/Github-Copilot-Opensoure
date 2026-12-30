@@ -88,8 +88,8 @@
 | R50 | redo-50 | 登录门禁（RequireAuth） | `docs/research/50-auth-gate.md`<br>`docs/research/50-login-design.md` | `docs/subsystems/50-login-design.md` | complete | 0 | — |
 | R51 | redo-51 | 原生文件夹选择器 | `docs/research/51-folder-picker.md` | `docs/subsystems/50-folder-picker.md` | complete | 0 | — |
 | R52 | redo-52 | 第三轮视觉 QA | `docs/research/52-visual-qa-round3.md` | `docs/subsystems/52-visual-qa-round3.md` | complete | 0 | — |
-| R54 | redo-54 | 对话区组件完整还原 | — | — | missing | 0 | — |
-| R55 | redo-55 | 第四轮视觉 QA | — | — | missing | 0 | — |
+| R54 | redo-54 | 对话区组件完整还原 | `docs/research/53-conversation-ui.md`<br>`docs/research/54-conv-approvals.md`<br>`docs/research/54-conv-attachments.md`<br>`docs/research/54-conv-chat-page.md`<br>`docs/research/54-conv-data.md`<br>`docs/research/54-conv-errors.md`<br>`docs/research/54-conv-events.md`<br>`docs/research/54-conv-file-preview.md`<br>`docs/research/54-conv-icons.md`<br>`docs/research/54-conv-markdown.md`<br>`docs/research/54-conv-message-actions.md`<br>`docs/research/54-conv-message-bubble.md`<br>`docs/research/54-conv-model-change.md`<br>`docs/research/54-conv-questions.md`<br>`docs/research/54-conv-registry.md`<br>`docs/research/54-conv-status.md`<br>`docs/research/54-conv-thinking.md`<br>`docs/research/54-conv-timeline.md`<br>`docs/research/54-conv-todo-plan.md`<br>`docs/research/54-conv-tool-bash.md`<br>`docs/research/54-conv-tool-diff.md`<br>`docs/research/54-conv-tool-files.md`<br>`docs/research/54-conv-tool-mcp.md`<br>`docs/research/54-conv-tool-search.md`<br>`docs/research/54-conv-toolcall.md` | `docs/subsystems/53-conversation-ui.md`<br>`docs/subsystems/54-conv-approvals.md`<br>`docs/subsystems/54-conv-attachments.md`<br>`docs/subsystems/54-conv-chat-page.md`<br>`docs/subsystems/54-conv-data.md`<br>`docs/subsystems/54-conv-errors.md`<br>`docs/subsystems/54-conv-events.md`<br>`docs/subsystems/54-conv-file-preview.md`<br>`docs/subsystems/54-conv-icons.md`<br>`docs/subsystems/54-conv-markdown.md`<br>`docs/subsystems/54-conv-message-actions.md`<br>`docs/subsystems/54-conv-message-bubble.md`<br>`docs/subsystems/54-conv-model-change.md`<br>`docs/subsystems/54-conv-questions.md`<br>`docs/subsystems/54-conv-registry.md`<br>`docs/subsystems/54-conv-status.md`<br>`docs/subsystems/54-conv-thinking.md`<br>`docs/subsystems/54-conv-timeline.md`<br>`docs/subsystems/54-conv-todo-plan.md`<br>`docs/subsystems/54-conv-tool-bash.md`<br>`docs/subsystems/54-conv-tool-diff.md`<br>`docs/subsystems/54-conv-tool-files.md`<br>`docs/subsystems/54-conv-tool-mcp.md`<br>`docs/subsystems/54-conv-tool-search.md`<br>`docs/subsystems/54-conv-toolcall.md` | complete | 0 | — |
+| R55 | redo-55 | 第四轮视觉 QA | `docs/research/55-visual-qa-round4.md` | `docs/subsystems/55-visual-qa-round4.md` | complete | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -165,8 +165,8 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 51 / partial 1 / missing 2（共 54）
-- docs/research 编号文件数：51；docs/subsystems 编号文件数：52
+- 领域文档：complete 53 / partial 1 / missing 0（共 54）
+- docs/research 编号文件数：53；docs/subsystems 编号文件数：54
 
 ## 归类规则摘要
 
