@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ConversationTimeline } from '@/features/conversation';
 import type { ConversationMessage } from '@/features/conversation';
+import { ConversationEmptyState } from '@/features/conversation/ConversationEmptyState';
 import { ArrowDownIcon } from '@/features/conversation/icons';
+import { formatSessionTitle } from '@/features/chats/sessionPresentation';
 import {
   MessageComposer,
   MODE_LABELS,
@@ -91,6 +93,7 @@ export default function ChatDetailPage() {
 
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [mode, setMode] = useState<ComposerMode>('interactive');
+  const [sessionMissing, setSessionMissing] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
@@ -122,12 +125,19 @@ export default function ChatDetailPage() {
 
   useEffect(() => {
     if (!sessionId) return;
+    let cancelled = false;
+    setSessionMissing(false);
     atBottomRef.current = true;
     setShowScrollToBottom(false);
     sessionActions.setActiveSession(sessionId);
-    void sessionActions.loadSession(sessionId);
+    void sessionActions.loadSession(sessionId).then((result) => {
+      if (!cancelled) setSessionMissing(result === null);
+    });
     void sessionActions.loadSessionMessages(sessionId);
     void sessionActions.loadModels();
+    return () => {
+      cancelled = true;
+    };
   }, [sessionId]);
 
   const locationState = location.state as { initialPrompt?: string; attachments?: ComposerAttachment[] } | null;
@@ -192,6 +202,7 @@ export default function ChatDetailPage() {
 
   const handleRetryLoad = useCallback(() => {
     if (!sessionId) return;
+    void sessionActions.loadSession(sessionId).then((result) => setSessionMissing(result === null));
     void sessionActions.loadSessionMessages(sessionId, true);
   }, [sessionId]);
 
@@ -203,9 +214,11 @@ export default function ChatDetailPage() {
     openModelProviderSettings((path) => navigate(path));
   }, [navigate]);
 
-  const title = session?.title?.trim() || chatId || '';
+  const title = formatSessionTitle(session?.title);
   const showNoModelNotice = modelsLoaded && models.length === 0;
   const modelLabel = selectedModelId ?? session?.modelId ?? session?.model ?? (showNoModelNotice ? 'No model' : 'Auto');
+  const sessionNotFound = !session && sessionMissing && messages.length === 0 && !messagesLoading;
+  const showEmptyState = messages.length === 0 && !messagesLoading && !messagesError;
 
   if (!sessionId) {
     return (
@@ -216,18 +229,30 @@ export default function ChatDetailPage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 min-w-0" data-conversation-session-id={sessionId}>
-      <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
+    <div
+      className="flex h-full min-h-0 min-w-0"
+      data-conversation-session-id={sessionId}
+      data-session-status={session?.status ?? undefined}
+    >
+      <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col" data-window-header="split">
         <header
           className="flex h-11 shrink-0 items-center"
           aria-label="Utility"
           data-testid="conversation-header"
           data-layout="full-height-right-panel"
         >
-          <div className="flex min-w-0 flex-1 items-center gap-2 pr-2 pl-4">
-            <h1 className="min-w-0 truncate text-body-medium font-medium text-default">{title}</h1>
+          <div className="min-w-0 flex-1" data-testid="chat-header-title">
+            <div className="flex min-w-0 items-center">
+              <span className="min-w-0 truncate text-body-medium text-default">
+                <span className="font-medium">{title}</span>
+              </span>
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1 pr-2" data-testid="conversation-header-actions">
+          <div
+            className="absolute top-0 right-0 z-40 flex h-11 items-center gap-1 pr-2"
+            data-testid="conversation-header-actions"
+            data-window-caption-anchor=""
+          >
             <button
               type="button"
               tabIndex={0}
@@ -248,94 +273,125 @@ export default function ChatDetailPage() {
             <RightPanelToggle tab="changes" testId="conversation-panel-toggle" className={GHOST_ICON_BUTTON_CLASS} />
           </div>
         </header>
-        <div
-          ref={scrollRef}
-          onScroll={handleScroll}
-          tabIndex={-1}
-          className="peer relative min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
-          data-testid="conversation-body"
-          data-viewport-at-bottom={showScrollToBottom ? 'false' : 'true'}
-        >
-          <ConversationTimeline
-            messages={messages}
-            streaming={running}
-            sessionId={sessionId}
-            loading={messagesLoading && messages.length === 0}
-            error={messagesError}
-            onRetry={handleRetryLoad}
-          />
-          <div aria-hidden="true" data-testid="conversation-bottom-spacer" style={{ height: 184 }} />
-        </div>
-        {showScrollToBottom ? (
-          <button
-            type="button"
-            aria-label="Scroll to bottom"
-            title="Scroll to bottom"
-            onClick={() => scrollToBottom('smooth')}
-            style={{ right: 24, bottom: 196 }}
-            className="absolute z-30 flex size-8 items-center justify-center rounded-full border border-muted bg-default text-muted shadow-small hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-          >
-            <ArrowDownIcon size={16} />
-          </button>
-        ) : null}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
-          <div data-testid="conversation-composer-area" className="pointer-events-none">
-            <div className="conversation-status-area pointer-events-auto mx-auto w-full max-w-[800px] pr-6 pb-2 pl-5">
-              {showNoModelNotice ? <ModelProviderNotice onOpenSettings={handleOpenModelSettings} /> : null}
-              {sendError ? (
-                <div
-                  role="alert"
-                  data-testid="chat-send-error"
-                  className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-large border border-danger bg-default px-3 py-2 text-body-ui text-danger"
-                >
-                  <span className="min-w-0 break-words">{sendError}</span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    {isProviderSetupError(sendError) ? (
-                      <button
-                        type="button"
-                        data-testid="chat-error-open-settings"
-                        onClick={handleOpenModelSettings}
-                        className="rounded-medium border border-muted bg-default px-2.5 py-1 text-body-small text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-                      >
-                        Open Settings → Model providers
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      data-testid="chat-retry-send"
-                      onClick={handleRetry}
-                      className="rounded-medium border border-muted bg-default px-2.5 py-1 text-body-small text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-                    >
-                      Retry
-                    </button>
-                  </span>
-                </div>
-              ) : null}
-              <MessageComposer
-                surface="chat"
-                placeholder={STEER_PLACEHOLDER}
-                showFooter={false}
-                mode={mode}
-                onModeChange={setMode}
-                models={composerModels}
-                busy={running}
-                onStop={handleStop}
-                onSend={(text, attachments) => void handleSend(text, attachments)}
-                className="pointer-events-auto"
-              />
-              <div className="mt-1 flex items-center justify-end gap-3 text-caption text-muted">
-                <span className="min-w-0 truncate">
-                  {sessionId}/{modelLabel}
-                </span>
-                <span className="shrink-0">{MODE_LABELS[mode]}</span>
-                <span
-                  className={`size-2.5 shrink-0 rounded-full border ${running ? 'border-success-emphasis' : 'border-muted'}`}
-                  aria-hidden="true"
-                />
-              </div>
+        {sessionNotFound ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center px-6" data-testid="chat-session-not-found">
+            <div role="alert" className="flex max-w-[480px] flex-col items-center gap-2 text-center">
+              <h2 className="text-body-medium font-semibold text-default">Failed to restore session</h2>
+              <p className="text-body-ui leading-body-ui text-muted">
+                The previous conversation could not be loaded. Retry to load it again.
+              </p>
+              <button
+                type="button"
+                data-testid="chat-session-retry"
+                onClick={handleRetryLoad}
+                className="rounded-medium border border-muted bg-default px-3 py-1.5 text-body-ui leading-body-ui text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+              >
+                Retry
+              </button>
             </div>
           </div>
-        </div>
+        ) : (
+          <>
+            <div
+              ref={scrollRef}
+              onScroll={handleScroll}
+              tabIndex={-1}
+              className="peer relative min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
+              data-testid="conversation-body"
+              data-viewport-at-bottom={showScrollToBottom ? 'false' : 'true'}
+            >
+              {showEmptyState ? (
+                <div className="w-full pt-[10px] pb-6" data-conversation-empty-state="">
+                  <div className="pr-6 pl-5" data-conversation-row-layout="">
+                    <div className="flex min-w-0 flex-col pt-3 pb-2">
+                      <ConversationEmptyState sessionId={sessionId} />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <ConversationTimeline
+                  messages={messages}
+                  streaming={running}
+                  sessionId={sessionId}
+                  loading={messagesLoading && messages.length === 0}
+                  error={messagesError}
+                  onRetry={handleRetryLoad}
+                />
+              )}
+              <div aria-hidden="true" data-testid="conversation-bottom-spacer" style={{ height: 184 }} />
+            </div>
+            {showScrollToBottom ? (
+              <button
+                type="button"
+                aria-label="Scroll to bottom"
+                title="Scroll to bottom"
+                onClick={() => scrollToBottom('smooth')}
+                style={{ right: 24, bottom: 196 }}
+                className="absolute z-30 flex size-8 items-center justify-center rounded-full border border-muted bg-default text-muted shadow-small hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+              >
+                <ArrowDownIcon size={16} />
+              </button>
+            ) : null}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
+              <div data-testid="conversation-composer-area" className="pointer-events-none">
+                <div className="conversation-status-area pointer-events-auto mx-auto w-full max-w-[800px] pr-6 pb-2 pl-5">
+                  {showNoModelNotice ? <ModelProviderNotice onOpenSettings={handleOpenModelSettings} /> : null}
+                  {sendError ? (
+                    <div
+                      role="alert"
+                      data-testid="chat-send-error"
+                      className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-large border border-danger bg-default px-3 py-2 text-body-ui text-danger"
+                    >
+                      <span className="min-w-0 break-words">{sendError}</span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        {isProviderSetupError(sendError) ? (
+                          <button
+                            type="button"
+                            data-testid="chat-error-open-settings"
+                            onClick={handleOpenModelSettings}
+                            className="rounded-medium border border-muted bg-default px-2.5 py-1 text-body-small text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                          >
+                            Open Settings → Model providers
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          data-testid="chat-retry-send"
+                          onClick={handleRetry}
+                          className="rounded-medium border border-muted bg-default px-2.5 py-1 text-body-small text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                        >
+                          Retry
+                        </button>
+                      </span>
+                    </div>
+                  ) : null}
+                  <MessageComposer
+                    surface="chat"
+                    placeholder={STEER_PLACEHOLDER}
+                    showFooter={false}
+                    mode={mode}
+                    onModeChange={setMode}
+                    models={composerModels}
+                    busy={running}
+                    onStop={handleStop}
+                    onSend={(text, attachments) => void handleSend(text, attachments)}
+                    className="pointer-events-auto"
+                  />
+                  <div className="mt-1 flex items-center justify-end gap-3 text-caption text-muted">
+                    <span className="min-w-0 truncate">
+                      {sessionId}/{modelLabel}
+                    </span>
+                    <span className="shrink-0">{MODE_LABELS[mode]}</span>
+                    <span
+                      className={`size-2.5 shrink-0 rounded-full border ${running ? 'border-success-emphasis' : 'border-muted'}`}
+                      aria-hidden="true"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
       </div>
       <RightPanel sessionId={sessionId} />
     </div>
