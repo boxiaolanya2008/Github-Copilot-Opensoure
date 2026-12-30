@@ -21,11 +21,17 @@ export const WRITE_FILE_TOOLS = new Set([
 
 const ROW_CLASS =
   'group flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
-const ROW_LINE_CLASS = 'flex h-full min-w-0 w-full items-center font-mono text-[12px] leading-[20px]';
+export const DIFF_ROW_HEIGHT = 18;
+const DIFF_FONT_SIZE = 12;
+const ROW_LINE_CLASS = 'flex h-full min-w-0 w-full items-center font-mono text-[12px] leading-[18px]';
 const LINE_NUMBER_CLASS =
-  'flex h-full w-10 shrink-0 items-center justify-end pr-1 text-right select-none text-[color:var(--text-color-diffBlob-lineNum)]';
+  'flex h-full w-9 shrink-0 items-center justify-end pr-1 text-right select-none text-[color:var(--text-color-diffBlob-lineNum)]';
 const SIGN_CLASS = 'flex h-full w-4 shrink-0 items-center justify-center text-center select-none';
-const ROW_STYLE = { height: 20, contentVisibility: 'auto', containIntrinsicSize: 'auto 20px' } as const;
+const ROW_STYLE = {
+  height: DIFF_ROW_HEIGHT,
+  contentVisibility: 'auto',
+  containIntrinsicSize: `auto ${DIFF_ROW_HEIGHT}px`,
+} as const;
 const SHOW_FULL_DIFF_CLASS =
   'w-full cursor-pointer border-muted border-t bg-[color-mix(in_srgb,var(--background-color-muted)_55%,var(--background-color-default))] px-3 py-2 text-center text-caption leading-caption text-muted hover:bg-muted hover:text-default focus-visible:bg-muted focus-visible:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
 export const MAX_VISIBLE_DIFF_LINES = 200;
@@ -467,7 +473,7 @@ export function extractToolError(result: unknown, failed: boolean, message: Tool
 
 export function DiffLines({ rows }: { rows: WriteDiffLine[] }) {
   return (
-    <div className="font-mono text-[12px]">
+    <div className="font-mono text-[12px]" style={{ fontSize: DIFF_FONT_SIZE, lineHeight: `${DIFF_ROW_HEIGHT}px` }}>
       {rows.map((row, index) => {
         const sign = row.type === 'add' ? '+' : row.type === 'del' ? '-' : ' ';
         const isChange = row.type !== 'context';
@@ -500,7 +506,7 @@ export function DiffLines({ rows }: { rows: WriteDiffLine[] }) {
               <div className="h-full min-w-0 flex-1 overflow-x-clip overflow-y-hidden" data-diff-scroll-clip="">
                 <div data-diff-scroll-content="">
                   <div
-                    className="h-full min-w-max flex-1 whitespace-pre text-default cursor-text leading-[20px]"
+                    className="h-full min-w-max flex-1 whitespace-pre text-default cursor-text leading-[18px]"
                     data-selectable="true"
                     data-select-all-text="true"
                   >
@@ -661,7 +667,7 @@ export function WriteFileTool({ message, className }: ToolCardProps) {
                 <div className="px-3 py-1.5 border-b border-muted">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0 flex-1 flex items-center">
-                      <span className="flex min-w-0 max-w-full items-center gap-1.5 text-muted">
+                      <span className="flex min-w-0 max-w-full items-center gap-1.5 text-muted text-body-ui leading-body-ui">
                         <span aria-hidden="true" className="inline-flex shrink-0">
                           <FileIcon size={12} />
                         </span>
@@ -691,7 +697,7 @@ export function WriteFileTool({ message, className }: ToolCardProps) {
                       <div
                         ref={scrollRef}
                         className="isolate overflow-x-hidden overflow-y-auto"
-                        style={truncated ? { maxHeight: MAX_VISIBLE_DIFF_LINES * 20 } : undefined}
+                        style={truncated ? { maxHeight: MAX_VISIBLE_DIFF_LINES * DIFF_ROW_HEIGHT } : undefined}
                       >
                         <DiffLines rows={visibleRows} />
                       </div>

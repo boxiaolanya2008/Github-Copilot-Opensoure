@@ -22,11 +22,20 @@ export interface ToolCodeViewProps {
   onCopy?: () => void;
 }
 
+const CODE_FONT_SIZE = 12;
+const CODE_ROW_HEIGHT = 18;
+
 const CODE_FONT_STYLE: CSSProperties = {
   fontFamily: 'var(--code-font-family, var(--font-mono))',
-  fontSize: 12,
-  lineHeight: '20px',
+  fontSize: CODE_FONT_SIZE,
+  lineHeight: `${CODE_ROW_HEIGHT}px`,
 };
+
+const DIFF_GUTTER_STYLE = {
+  '--diff-gutter-old': '36px',
+  '--diff-gutter-new': '36px',
+  '--diff-gutter-sign': '20px',
+} as CSSProperties;
 
 const SCROLL_CLASS =
   'overflow-auto [scrollbar-width:thin] [scrollbar-color:var(--app-scrollbar-thumb-color)_transparent] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:border [&::-webkit-scrollbar-thumb]:border-transparent [&::-webkit-scrollbar-thumb]:bg-[var(--app-scrollbar-thumb-color)] [&::-webkit-scrollbar-thumb]:bg-clip-content [&::-webkit-scrollbar-thumb:hover]:border-0 [&::-webkit-scrollbar-thumb:hover]:bg-[var(--app-scrollbar-thumb-hover-color)] [&::-webkit-scrollbar-thumb:hover]:bg-clip-border';
@@ -35,7 +44,7 @@ const COPY_BUTTON_CLASS =
   'inline-flex cursor-pointer items-center gap-1 rounded-small px-1.5 py-0.5 text-body-small leading-body-small text-muted hover:bg-muted hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
 
 const CODE_LINE_NUMBER_STYLE: CSSProperties = {
-  width: 48,
+  width: 36,
   flexShrink: 0,
   position: 'sticky',
   left: 0,
@@ -251,7 +260,7 @@ export function ToolCodeView({
         className={`${SCROLL_CLASS} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default ${maxHeightClassName}`.trim()}
       >
         {isDiff ? (
-          <div className="font-mono" style={{ minWidth: 'max-content', ...CODE_FONT_STYLE }}>
+          <div className="font-mono" style={{ minWidth: 'max-content', ...DIFF_GUTTER_STYLE, ...CODE_FONT_STYLE }}>
             {(diffLines ?? []).map((line, index) => {
               if (line.type === 'hunk') {
                 return (
@@ -259,6 +268,7 @@ export function ToolCodeView({
                     key={index}
                     animate={streaming}
                     className={diffRowClass('hunk')}
+                    style={{ lineHeight: `${CODE_ROW_HEIGHT}px` }}
                     data-diff-line-type="hunk"
                     data-code-line=""
                   >
@@ -271,6 +281,7 @@ export function ToolCodeView({
                   key={index}
                   animate={streaming}
                   className={diffRowClass(line.type)}
+                  style={{ lineHeight: `${CODE_ROW_HEIGHT}px` }}
                   data-diff-line-type={line.type}
                   data-code-line=""
                 >
@@ -300,7 +311,7 @@ export function ToolCodeView({
                 key={index}
                 animate={streaming}
                 className="flex"
-                style={{ minHeight: 20 }}
+                style={{ minHeight: CODE_ROW_HEIGHT }}
                 data-code-line=""
                 data-line-number={showLineNumbers ? startLine + index : undefined}
               >
