@@ -2,14 +2,35 @@ import { wsInvoke } from '@/protocol/client';
 import { WsTimeoutError, WsTransportUnavailableError, type InvokeOptions } from '@shared/protocol';
 import { formatModelName } from './format';
 import type {
+  ConversationAttachment,
   ConversationMessage,
   ConversationMessageKind,
+  ConversationPlanItem,
+  ConversationResource,
   ConversationRole,
   ConversationSessionEvent,
   ConversationSessionSummary,
+  ConversationTokenUsage,
+  ConversationToolPhase,
 } from './types';
 
 const MESSAGE_COMMANDS = ['list_session_messages', 'get_session_messages', 'get_session_history', 'list_messages'] as const;
+
+const CANONICAL_EVENT_TYPES: Record<string, string> = {
+  user_message: 'user.message',
+  message_delta: 'assistant.message_delta',
+  message_completed: 'assistant.message',
+  tool_call: 'tool.execution_start',
+  tool_result: 'tool.execution_complete',
+  error: 'session.error',
+};
+
+const STATUS_PHASE_EVENT_TYPES: Record<string, string> = {
+  turn_start: 'assistant.turn_start',
+  turn_end: 'assistant.turn_end',
+  aborted: 'session.abort',
+  idle: 'session.idle',
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -30,11 +51,140 @@ function readValue(record: Record<string, unknown>, keys: string[]): unknown {
   return undefined;
 }
 
+function readNumber(record: Record<string, unknown>, keys: string[]): number | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+  }
+  return undefined;
+}
+
+function readBoolean(record: Record<string, unknown>, keys: string[]): boolean | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'boolean') return value;
+  }
+  return undefined;
+}
+
+function normalizeAttachments(value: unknown): ConversationAttachment[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const result: ConversationAttachment[] = [];
+  value.forEach((entry) => {
+    if (typeof entry === 'string' && entry.length > 0) {
+      result.push({ name: entry });
+      return;
+    }
+    if (!isRecord(entry)) return;
+    const attachment: ConversationAttachment = {};
+    const id = readString(entry, ['id', 'attachmentId', 'attachment_id']);
+    if (id) attachment.id = id;
+    const name = readString(entry, ['name', 'filename', 'fileName', 'file_name', 'title']);
+    if (name) attachment.name = name;
+    const filename = readString(entry, ['filename', 'fileName', 'file_name']);
+    if (filename) attachment.filename = filename;
+    const path = readString(entry, ['path', 'filePath', 'file_path', 'uri', 'url']);
+    if (path) attachment.path = path;
+    const mimeType = readString(entry, ['mimeType', 'mime_type', 'contentType', 'content_type']);
+    if (mimeType) attachment.mimeType = mimeType;
+    const size = readNumber(entry, ['size', 'sizeBytes', 'size_bytes']);
+    if (size !== undefined) attachment.size = size;
+    const url = readString(entry, ['url', 'uri']);
+    if (url) attachment.url = url;
+    const kind = readString(entry, ['kind', 'type']);
+    if (kind) attachment.kind = kind;
+    result.push(attachment);
+  });
+  return result.length > 0 ? result : undefined;
+}
+
+function normalizeResources(value: unknown): ConversationResource[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const result: ConversationResource[] = [];
+  value.forEach((entry) => {
+    if (typeof entry === 'string' && entry.length > 0) {
+      result.push({ resource: entry });
+      return;
+    }
+    if (!isRecord(entry)) return;
+    const resource: ConversationResource = {};
+    const type = readString(entry, ['type', 'kind']);
+    if (type) resource.type = type;
+    const target = readString(entry, ['resource', 'uri', 'url', 'path', 'resourceId', 'resource_id']);
+    if (target) resource.resource = target;
+    const uri = readString(entry, ['uri', 'url']);
+    if (uri) resource.uri = uri;
+    const title = readString(entry, ['title', 'name']);
+    if (title) resource.title = title;
+    if (entry.result !== undefined) resource.result = entry.result;
+    result.push(resource);
+  });
+  return result.length > 0 ? result : undefined;
+}
+
+function normalizePlanItems(value: unknown): ConversationPlanItem[] | undefined {
+  let list: unknown = value;
+  if (isRecord(value)) {
+    list = readValue(value, ['items', 'todos', 'steps', 'plan', 'entries']);
+  }
+  if (!Array.isArray(list) || list.length === 0) return undefined;
+  const items: ConversationPlanItem[] = [];
+  list.forEach((entry) => {
+    if (typeof entry === 'string' && entry.trim().length > 0) {
+      items.push({ content: entry.trim(), status: 'pending' });
+      return;
+    }
+    if (!isRecord(entry)) return;
+    const item: ConversationPlanItem = {};
+    const id = readString(entry, ['id', 'itemId', 'item_id']);
+    if (id) item.id = id;
+    const content = readString(entry, ['content', 'text', 'title', 'description', 'step']);
+    if (content) item.content = content;
+    const title = readString(entry, ['title']);
+    if (title) item.title = title;
+    const status = readString(entry, ['status', 'state']);
+    if (status) item.status = status;
+    const activeForm = readString(entry, ['activeForm', 'active_form']);
+    if (activeForm) item.activeForm = activeForm;
+    const priority = readString(entry, ['priority']);
+    if (priority) item.priority = priority;
+    items.push(item);
+  });
+  return items.length > 0 ? items : undefined;
+}
+
+function normalizeUsage(value: unknown): ConversationTokenUsage | undefined {
+  if (!isRecord(value)) return undefined;
+  const source = isRecord(value.usage) ? value.usage : value;
+  const usage: ConversationTokenUsage = {};
+  const inputTokens = readNumber(source, ['inputTokens', 'input_tokens', 'promptTokens', 'prompt_tokens', 'input']);
+  if (inputTokens !== undefined) usage.inputTokens = inputTokens;
+  const outputTokens = readNumber(source, ['outputTokens', 'output_tokens', 'completionTokens', 'completion_tokens', 'output']);
+  if (outputTokens !== undefined) usage.outputTokens = outputTokens;
+  const totalTokens = readNumber(source, ['totalTokens', 'total_tokens', 'total']);
+  if (totalTokens !== undefined) usage.totalTokens = totalTokens;
+  const cachedInputTokens = readNumber(source, ['cachedInputTokens', 'cached_input_tokens', 'cacheReadInputTokens', 'cache_read_input_tokens']);
+  if (cachedInputTokens !== undefined) usage.cachedInputTokens = cachedInputTokens;
+  const cacheReadTokens = readNumber(source, ['cacheReadTokens', 'cache_read_tokens', 'cache_read_input_tokens']);
+  if (cacheReadTokens !== undefined) usage.cacheReadTokens = cacheReadTokens;
+  const cacheWriteTokens = readNumber(source, ['cacheWriteTokens', 'cache_write_tokens', 'cache_creation_input_tokens']);
+  if (cacheWriteTokens !== undefined) usage.cacheWriteTokens = cacheWriteTokens;
+  const reasoningTokens = readNumber(source, ['reasoningTokens', 'reasoning_tokens']);
+  if (reasoningTokens !== undefined) usage.reasoningTokens = reasoningTokens;
+  return Object.keys(usage).length > 0 ? usage : undefined;
+}
+
+function mergeUsage(previous: ConversationTokenUsage | undefined, next: ConversationTokenUsage): ConversationTokenUsage {
+  return { ...(previous ?? {}), ...next };
+}
+
 function normalizeRole(value: unknown, kind: string | undefined): ConversationRole {
   const role = typeof value === 'string' ? value.toLowerCase() : '';
   if (role === 'user' || role === 'assistant' || role === 'tool' || role === 'system') return role;
   if (kind === 'tool_call' || kind === 'tool_result') return 'tool';
-  if (kind === 'model_change' || kind === 'thought' || kind === 'reasoning') return kind === 'model_change' ? 'system' : 'assistant';
+  if (kind === 'model_change') return 'system';
+  if (kind === 'thought' || kind === 'reasoning' || kind === 'thinking' || kind === 'plan') return 'assistant';
+  if (kind === 'error' || kind === 'warning') return 'system';
   return 'assistant';
 }
 
@@ -61,6 +211,16 @@ function looksLikeEvent(entry: unknown): boolean {
   );
 }
 
+function nestedResultExitCode(result: unknown): number | undefined {
+  if (isRecord(result)) return readNumber(result, ['exitCode', 'exit_code']);
+  return undefined;
+}
+
+function nestedResultError(result: unknown): string | undefined {
+  if (isRecord(result)) return readString(result, ['error', 'errorMessage', 'error_message']);
+  return undefined;
+}
+
 export function normalizeConversationMessage(
   raw: unknown,
   index: number,
@@ -69,26 +229,28 @@ export function normalizeConversationMessage(
   if (!isRecord(raw)) return null;
   if (looksLikeEvent(raw)) return null;
   const rawKind = readString(raw, ['kind', 'messageKind', 'type', 'message_type']);
-  const role = normalizeRole(readValue(raw, ['role', 'author', 'sender']), rawKind);
+  let kind: ConversationMessageKind | undefined = rawKind;
+  if (!kind && (raw.reasoning === true || raw.isReasoning === true || raw.is_reasoning === true)) kind = 'reasoning';
+  const role = normalizeRole(readValue(raw, ['role', 'author', 'sender']), kind);
   const content = normalizeContent(readValue(raw, ['content', 'text', 'message']));
   const id =
     readString(raw, ['id', 'messageId', 'message_id', 'toolCallId', 'tool_call_id']) ??
     `${sessionId ?? 'message'}:${index}`;
-  let kind: ConversationMessageKind = rawKind ?? (role === 'tool' ? 'tool_call' : 'text');
+  let finalKind: ConversationMessageKind = kind ?? (role === 'tool' ? 'tool_call' : 'text');
   if (
     role === 'system' &&
-    (kind === 'text' || kind === 'system') &&
+    (finalKind === 'text' || finalKind === 'system') &&
     /^(model changed|model will change|changing model|queued: model|limit reached\. model changed|content policy refusal\. model changed|auto switched)/i.test(
       content.trim(),
     )
   ) {
-    kind = 'model_change';
+    finalKind = 'model_change';
   }
   const message: ConversationMessage = {
     id,
     role,
     content,
-    kind,
+    kind: finalKind,
     createdAt: readString(raw, ['createdAt', 'created_at', 'timestamp']),
     status: readString(raw, ['status', 'state']),
     toolName: readString(raw, ['toolName', 'tool_name', 'name']),
@@ -110,6 +272,53 @@ export function normalizeConversationMessage(
   const completedAt = readString(raw, ['completedAt', 'completed_at']);
   if (startedAt) message.startedAt = startedAt;
   if (completedAt) message.completedAt = completedAt;
+
+  const attachments = normalizeAttachments(readValue(raw, ['attachments', 'files']));
+  if (attachments) message.attachments = attachments;
+  const resources = normalizeResources(readValue(raw, ['resources']));
+  if (resources) message.resources = resources;
+  const isThought = readBoolean(raw, ['isThought', 'is_thought', 'isReasoning', 'is_reasoning']);
+  if (isThought !== undefined) {
+    message.isThought = isThought;
+    if (isThought) message.isReasoning = true;
+  }
+  if (finalKind === 'thought' || finalKind === 'reasoning' || finalKind === 'thinking') {
+    message.isThought = true;
+    message.isReasoning = true;
+  }
+  const reasoningText = readString(raw, ['reasoningText', 'reasoning_text', 'reasoning']);
+  if (reasoningText !== undefined) message.reasoningText = reasoningText;
+  const reasoningEffort = readString(raw, ['reasoningEffort', 'reasoning_effort']);
+  if (reasoningEffort !== undefined) message.reasoningEffort = reasoningEffort;
+  const usage = normalizeUsage(readValue(raw, ['usage', 'tokenUsage', 'token_usage']));
+  if (usage) message.usage = usage;
+  const phase = readString(raw, ['phase', 'toolPhase', 'tool_phase']);
+  if (phase) message.phase = phase;
+  const toolPhase = readString(raw, ['toolPhase', 'tool_phase', 'phase']);
+  if (toolPhase) message.toolPhase = toolPhase as ConversationToolPhase;
+  const progress = readString(raw, ['progress', 'progressMessage', 'progress_message']);
+  if (progress) message.progress = progress;
+  const exitCode = readNumber(raw, ['exitCode', 'exit_code']) ?? nestedResultExitCode(message.result);
+  if (exitCode !== undefined) message.exitCode = exitCode;
+  const output = readString(raw, ['output', 'stdout']);
+  if (output !== undefined) message.output = output;
+  const errorText = readString(raw, ['error', 'errorMessage', 'error_message']) ?? nestedResultError(message.result);
+  if (errorText !== undefined) message.error = errorText;
+  const isError = readBoolean(raw, ['isError', 'is_error']);
+  if (isError !== undefined) message.isError = isError;
+  else if (finalKind === 'error' || message.status === 'error' || message.status === 'failed' || message.success === false) {
+    message.isError = true;
+  }
+  const planItems = normalizePlanItems(readValue(raw, ['planItems', 'plan_items', 'todos']));
+  if (planItems) message.planItems = planItems;
+  const parentToolCallId = readString(raw, ['parentToolCallId', 'parent_tool_call_id']);
+  if (parentToolCallId) message.parentToolCallId = parentToolCallId;
+  const turnId = readString(raw, ['turnId', 'turn_id']);
+  if (turnId) message.turnId = turnId;
+  const requestId = readString(raw, ['requestId', 'request_id']);
+  if (requestId) message.requestId = requestId;
+  const ephemeral = readBoolean(raw, ['ephemeral']);
+  if (ephemeral !== undefined) message.ephemeral = ephemeral;
   return message;
 }
 
@@ -158,8 +367,10 @@ function foldEventHistory(events: unknown[], sessionId: string): ConversationMes
     const event: ConversationSessionEvent = {
       id: typeof raw.id === 'string' ? raw.id : undefined,
       type: raw.type,
+      source_type: typeof raw.source_type === 'string' ? raw.source_type : undefined,
       timestamp: typeof raw.timestamp === 'string' ? raw.timestamp : undefined,
       kind: typeof raw.kind === 'string' ? raw.kind : undefined,
+      ephemeral: typeof raw.ephemeral === 'boolean' ? raw.ephemeral : undefined,
       data: isRecord(raw.data) ? raw.data : undefined,
     };
     const applied = applySessionEvent(messages, sessionId, event, `history:${index}`);
@@ -197,6 +408,10 @@ function normalizeSession(payload: unknown, sessionId: string): ConversationSess
   if (repositoryId) summary.repositoryId = repositoryId;
   const model = readString(candidate, ['model', 'modelId']);
   if (model) summary.model = model;
+  const modelName = readString(candidate, ['modelName', 'model_name']);
+  if (modelName) summary.modelName = modelName;
+  const agentName = readString(candidate, ['agentName', 'agent_name']);
+  if (agentName) summary.agentName = agentName;
   const status = readString(candidate, ['status', 'state']);
   if (status) summary.status = status;
   const createdAt = readString(candidate, ['createdAt', 'created_at']);
@@ -292,8 +507,26 @@ export interface AppliedSessionEvent {
 }
 
 function eventData(event: ConversationSessionEvent): Record<string, unknown> {
-  const { data, id: _id, type: _type, timestamp: _timestamp, kind: _kind, ...rest } = event as ConversationSessionEvent & Record<string, unknown>;
+  const {
+    data,
+    id: _id,
+    type: _type,
+    source_type: _sourceType,
+    timestamp: _timestamp,
+    kind: _kind,
+    ephemeral: _ephemeral,
+    ...rest
+  } = event as ConversationSessionEvent & Record<string, unknown>;
   return { ...rest, ...(isRecord(data) ? data : {}) };
+}
+
+function resolveEventType(event: ConversationSessionEvent, data: Record<string, unknown>): string {
+  if (event.type === 'status') {
+    const phase = readString(data, ['phase', 'status', 'state']);
+    if (phase && STATUS_PHASE_EVENT_TYPES[phase]) return STATUS_PHASE_EVENT_TYPES[phase];
+    return 'status';
+  }
+  return CANONICAL_EVENT_TYPES[event.type] ?? event.type;
 }
 
 function normalizeToolResult(data: Record<string, unknown>): unknown {
@@ -309,6 +542,26 @@ function toolResultSucceeded(data: Record<string, unknown>, result: unknown): bo
   if (isRecord(result) && typeof result.ok === 'boolean') return result.ok;
   if (typeof data.error === 'string' && data.error.length > 0) return false;
   return true;
+}
+
+function extractOutputText(result: unknown, depth = 0): string | undefined {
+  if (typeof result === 'string') return result;
+  if (isRecord(result) && depth < 2) {
+    for (const key of ['output', 'content', 'text', 'stdout']) {
+      const value = result[key];
+      if (typeof value === 'string' && value.length > 0) return value;
+    }
+    if (result.result !== undefined) return extractOutputText(result.result, depth + 1);
+  }
+  return undefined;
+}
+
+function durationBetween(startedAt: string | undefined, completedAt: string): number | undefined {
+  if (!startedAt) return undefined;
+  const start = Date.parse(startedAt);
+  const end = Date.parse(completedAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return undefined;
+  return end - start;
 }
 
 function upsertMessage(
@@ -327,15 +580,68 @@ function updateToolMessage(
   messages: ConversationMessage[],
   toolCallId: string,
   update: (message: ConversationMessage) => ConversationMessage,
+  fallback?: ConversationMessage,
 ): ConversationMessage[] {
   const liveId = `tool:${toolCallId}`;
   const index = messages.findIndex(
     (message) => message.id === liveId || message.toolCallId === toolCallId || (message.id === toolCallId && message.role === 'tool'),
   );
-  if (index === -1) return messages;
+  if (index === -1) return fallback ? [...messages, update(fallback)] : messages;
   const next = messages.slice();
   next[index] = update(messages[index]);
   return next;
+}
+
+function planItemsFromArguments(args: unknown): ConversationPlanItem[] | undefined {
+  if (isRecord(args)) return normalizePlanItems(readValue(args, ['todos', 'items', 'plan', 'steps']));
+  if (typeof args === 'string') {
+    const trimmed = args.trim();
+    if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return undefined;
+    try {
+      return planItemsFromArguments(JSON.parse(trimmed));
+    } catch {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
+function formatPlanContent(items: ConversationPlanItem[]): string {
+  return items
+    .map((item) => {
+      const label = item.content ?? item.title ?? '';
+      if (!label) return '';
+      const done = item.status === 'completed' || item.status === 'done';
+      return `${done ? '- [x]' : '- [ ]'} ${label}`;
+    })
+    .filter((line) => line.length > 0)
+    .join('\n');
+}
+
+function applyPlanUpdate(
+  messages: ConversationMessage[],
+  sessionId: string,
+  data: Record<string, unknown>,
+  timestamp: string,
+): ConversationMessage[] {
+  const items = normalizePlanItems(readValue(data, ['plan', 'items', 'todos', 'steps']));
+  if (!items) return messages;
+  const planId = readString(data, ['planId', 'plan_id', 'id']) ?? 'current';
+  const id = `plan:${planId}`;
+  const title = readString(data, ['title', 'summary', 'content']);
+  const content = title ?? formatPlanContent(items);
+  const status = readString(data, ['status']) ?? 'complete';
+  return upsertMessage(messages, id, (existing) => ({
+    ...(existing ?? { id, role: 'assistant', content: '', kind: 'plan' }),
+    role: 'assistant',
+    kind: 'plan',
+    content: content.length > 0 ? content : existing?.content ?? '',
+    planItems: items,
+    status,
+    sessionId,
+    createdAt: existing?.createdAt ?? timestamp,
+    ...(isRecord(data) && readString(data, ['turnId', 'turn_id']) ? { turnId: readString(data, ['turnId', 'turn_id']) } : {}),
+  }));
 }
 
 export function applySessionEvent(
@@ -347,11 +653,16 @@ export function applySessionEvent(
   const data = eventData(event);
   const eventId = event.id ?? fallbackId ?? `${event.type}:${event.timestamp ?? Date.now()}`;
   const timestamp = event.timestamp ?? new Date().toISOString();
+  const eventType = resolveEventType(event, data);
 
-  switch (event.type) {
+  switch (eventType) {
     case 'user.message': {
       const messageId = readString(data, ['messageId', 'message_id']) ?? `user:${eventId}`;
-      const content = normalizeContent(readValue(data, ['content', 'text']));
+      const content = normalizeContent(
+        readValue(data, ['content', 'text', 'transformedContent', 'transformed_content']),
+      );
+      const attachments = normalizeAttachments(data.attachments);
+      const turnId = readString(data, ['turnId', 'turn_id']);
       const next = upsertMessage(messages, messageId, (existing) => ({
         ...(existing ?? { id: messageId, role: 'user', content: '', kind: 'text' }),
         role: 'user',
@@ -359,22 +670,190 @@ export function applySessionEvent(
         kind: 'text',
         status: 'complete',
         sessionId,
+        ...(attachments ? { attachments } : {}),
+        ...(turnId ? { turnId } : {}),
         createdAt: existing?.createdAt ?? timestamp,
       }));
       return { messages: next };
     }
     case 'assistant.turn_start':
+    case 'assistant.message_start':
     case 'message_start':
     case 'turn_start': {
       return { messages, streaming: true };
     }
+    case 'assistant.message_delta':
+    case 'message_delta': {
+      const messageId =
+        readString(data, ['messageId', 'message_id']) ?? `assistant:${readString(data, ['turnId', 'turn_id']) ?? 'live'}`;
+      const delta = readString(data, ['deltaContent', 'delta', 'text', 'content']) ?? '';
+      if (delta.length === 0) return { messages, streaming: true };
+      const next = upsertMessage(messages, messageId, (existing) => {
+        if (existing && existing.status && existing.status !== 'streaming') return existing;
+        return {
+          ...(existing ?? { id: messageId, role: 'assistant', content: '', kind: 'text' }),
+          role: 'assistant',
+          content: `${existing?.content ?? ''}${delta}`,
+          kind: existing?.kind ?? 'text',
+          status: 'streaming',
+          sessionId,
+          startedAt: existing?.startedAt ?? timestamp,
+          createdAt: existing?.createdAt ?? timestamp,
+          ...(readString(data, ['modelId', 'model_id']) ? { modelId: readString(data, ['modelId', 'model_id']) } : {}),
+          ...(readString(data, ['turnId', 'turn_id']) ? { turnId: readString(data, ['turnId', 'turn_id']) } : {}),
+        };
+      });
+      return { messages: next, streaming: true };
+    }
+    case 'assistant.reasoning_delta':
+    case 'reasoning.delta':
+    case 'reasoning_delta': {
+      const reasoningKey =
+        readString(data, ['reasoningId', 'reasoning_id', 'messageId', 'message_id', 'turnId', 'turn_id']) ?? 'live';
+      const messageId = `reasoning:${reasoningKey}`;
+      const delta = readString(data, ['deltaContent', 'deltaText', 'delta', 'content', 'reasoningText']) ?? '';
+      if (delta.length === 0) return { messages, streaming: true };
+      const next = upsertMessage(messages, messageId, (existing) => {
+        if (existing && existing.status && existing.status !== 'streaming') return existing;
+        return {
+          ...(existing ?? { id: messageId, role: 'assistant', content: '', kind: 'reasoning' }),
+          role: 'assistant',
+          kind: 'reasoning',
+          content: `${existing?.content ?? ''}${delta}`,
+          status: 'streaming',
+          isThought: true,
+          isReasoning: true,
+          reasoningText: `${existing?.content ?? ''}${delta}`,
+          sessionId,
+          startedAt: existing?.startedAt ?? timestamp,
+          createdAt: existing?.createdAt ?? timestamp,
+          ...(readString(data, ['modelId', 'model_id']) ? { modelId: readString(data, ['modelId', 'model_id']) } : {}),
+          ...(readString(data, ['turnId', 'turn_id']) ? { turnId: readString(data, ['turnId', 'turn_id']) } : {}),
+        };
+      });
+      return { messages: next, streaming: true };
+    }
+    case 'assistant.reasoning':
+    case 'reasoning.reasoning':
+    case 'reasoning': {
+      const reasoningKey =
+        readString(data, ['reasoningId', 'reasoning_id', 'messageId', 'message_id', 'turnId', 'turn_id']) ?? 'live';
+      const messageId = `reasoning:${reasoningKey}`;
+      const content = readString(data, ['content', 'reasoningText', 'deltaContent', 'deltaText']);
+      const next = upsertMessage(messages, messageId, (existing) => {
+        const resolved = content !== undefined ? content : existing?.content ?? '';
+        const completedAt = existing?.completedAt ?? timestamp;
+        const durationMs =
+          existing?.durationMs ??
+          readNumber(data, ['durationMs', 'duration_ms']) ??
+          durationBetween(existing?.startedAt, completedAt);
+        return {
+          ...(existing ?? { id: messageId, role: 'assistant', content: '', kind: 'reasoning' }),
+          role: 'assistant',
+          kind: 'reasoning',
+          content: resolved,
+          reasoningText: resolved,
+          status: 'complete',
+          isThought: true,
+          isReasoning: true,
+          sessionId,
+          startedAt: existing?.startedAt ?? timestamp,
+          completedAt,
+          ...(durationMs !== undefined ? { durationMs } : {}),
+          createdAt: existing?.createdAt ?? timestamp,
+        };
+      });
+      return { messages: next };
+    }
+    case 'assistant.message':
+    case 'message_completed':
+    case 'assistant.message_complete':
+    case 'assistant.message_completed': {
+      const messageId = readString(data, ['messageId', 'message_id']) ?? eventId;
+      const content = readString(data, ['content', 'text', 'fullContent']);
+      const status = readString(data, ['status']) ?? 'complete';
+      const modelId = readString(data, ['modelId', 'model_id']);
+      let next = upsertMessage(messages, messageId, (existing) => {
+        const resolved = content ?? existing?.content ?? '';
+        const completedAt = existing?.completedAt ?? timestamp;
+        const durationMs =
+          existing?.durationMs ??
+          readNumber(data, ['durationMs', 'duration_ms']) ??
+          durationBetween(existing?.startedAt, completedAt);
+        return {
+          ...(existing ?? { id: messageId, role: 'assistant', content: resolved, kind: 'text' }),
+          role: 'assistant',
+          content: resolved,
+          kind: existing?.kind === 'reasoning' ? existing.kind : 'text',
+          status,
+          sessionId,
+          ...(modelId ? { modelId } : {}),
+          startedAt: existing?.startedAt ?? timestamp,
+          completedAt,
+          ...(durationMs !== undefined ? { durationMs } : {}),
+          createdAt: existing?.createdAt ?? timestamp,
+        };
+      });
+      const reasoningText = readString(data, ['reasoningText', 'reasoning_text']);
+      if (reasoningText !== undefined && reasoningText.trim().length > 0) {
+        const reasoningKey = readString(data, ['reasoningId', 'reasoning_id']) ?? messageId;
+        const reasoningId = `reasoning:${reasoningKey}`;
+        next = upsertMessage(next, reasoningId, (existing) => {
+          const resolved =
+            existing?.status === 'complete' && existing.content.trim().length > 0 ? existing.content : reasoningText;
+          const completedAt = existing?.completedAt ?? timestamp;
+          const durationMs =
+            existing?.durationMs ?? durationBetween(existing?.startedAt, completedAt);
+          return {
+            ...(existing ?? { id: reasoningId, role: 'assistant', content: resolved, kind: 'reasoning' }),
+            role: 'assistant',
+            kind: 'reasoning',
+            content: resolved,
+            reasoningText: resolved,
+            status: 'complete',
+            isThought: true,
+            isReasoning: true,
+            sessionId,
+            ...(modelId ? { modelId } : {}),
+            startedAt: existing?.startedAt ?? timestamp,
+            completedAt,
+            ...(durationMs !== undefined ? { durationMs } : {}),
+            createdAt: existing?.createdAt ?? timestamp,
+          };
+        });
+      }
+      return { messages: next };
+    }
+    case 'assistant.usage': {
+      const usage = normalizeUsage(readValue(data, ['usage']) ?? data);
+      if (!usage) return { messages };
+      const targetId = readString(data, ['messageId', 'message_id']);
+      let index = targetId ? messages.findIndex((message) => message.id === targetId) : -1;
+      if (index === -1) {
+        for (let cursor = messages.length - 1; cursor >= 0; cursor -= 1) {
+          const candidate = messages[cursor];
+          if (candidate.role === 'assistant' && candidate.kind !== 'reasoning' && candidate.kind !== 'thought') {
+            index = cursor;
+            break;
+          }
+        }
+      }
+      if (index === -1) return { messages };
+      const next = messages.slice();
+      next[index] = { ...next[index], usage: mergeUsage(next[index].usage, usage) };
+      return { messages: next };
+    }
     case 'tool.execution_start':
-    case 'tool_call': {
+    case 'tool_call':
+    case 'tool.user_requested': {
       const toolCallId = readString(data, ['toolCallId', 'tool_call_id', 'callId', 'call_id']) ?? eventId;
       const toolName = readString(data, ['toolName', 'tool_name', 'name']);
       const args = readValue(data, ['arguments', 'args']);
       const id = `tool:${toolCallId}`;
       const content = typeof args === 'string' ? args : JSON.stringify(args ?? {});
+      const planItems = planItemsFromArguments(args);
+      const turnId = readString(data, ['turnId', 'turn_id']);
+      const parentToolCallId = readString(data, ['parentToolCallId', 'parent_tool_call_id']);
       const next = upsertMessage(messages, id, (existing) => ({
         ...(existing ?? { id, role: 'tool', content, kind: 'tool_call' }),
         role: 'tool',
@@ -384,8 +863,15 @@ export function applySessionEvent(
         toolCallId,
         arguments: args ?? existing?.arguments,
         status: 'running',
+        toolPhase: 'running',
+        success: undefined,
+        isError: false,
         sessionId,
+        startedAt: existing?.startedAt ?? timestamp,
         createdAt: existing?.createdAt ?? timestamp,
+        ...(planItems ? { planItems } : {}),
+        ...(turnId ? { turnId } : {}),
+        ...(parentToolCallId ? { parentToolCallId } : {}),
       }));
       return { messages: next, streaming: true };
     }
@@ -393,52 +879,107 @@ export function applySessionEvent(
     case 'tool_result': {
       const toolCallId = readString(data, ['toolCallId', 'tool_call_id', 'callId', 'call_id']) ?? eventId;
       const result = normalizeToolResult(data);
-      const success = toolResultSucceeded(data, result);
-      const next = updateToolMessage(messages, toolCallId, (message) => ({
-        ...message,
-        success,
-        status: success ? 'complete' : 'failed',
-        result: result ?? message.result,
-      }));
+      const resultType = readString(data, ['resultType', 'result_type']);
+      let success = toolResultSucceeded(data, result);
+      let status = success ? 'complete' : 'failed';
+      let toolPhase: ConversationToolPhase = success ? 'complete' : 'failed';
+      if (resultType === 'denied' || resultType === 'rejected') {
+        success = false;
+        status = 'cancelled';
+        toolPhase = 'denied';
+      } else if (resultType === 'failure' || resultType === 'timeout') {
+        success = false;
+        status = 'failed';
+        toolPhase = 'failed';
+      }
+      const exitCode = readNumber(data, ['exitCode', 'exit_code']) ?? nestedResultExitCode(result);
+      const output = extractOutputText(result);
+      const errorText = readString(data, ['error', 'errorMessage', 'error_message']) ?? nestedResultError(result);
+      const toolName = readString(data, ['toolName', 'tool_name', 'name']);
+      const fallback: ConversationMessage = {
+        id: `tool:${toolCallId}`,
+        role: 'tool',
+        content: '',
+        kind: 'tool_result',
+        toolCallId,
+        ...(toolName ? { toolName } : {}),
+        sessionId,
+        createdAt: timestamp,
+      };
+      const next = updateToolMessage(
+        messages,
+        toolCallId,
+        (message) => {
+          const completedAt = message.completedAt ?? timestamp;
+          const durationMs =
+            message.durationMs ??
+            readNumber(data, ['durationMs', 'duration_ms']) ??
+            durationBetween(message.startedAt, completedAt);
+          return {
+            ...message,
+            success,
+            status,
+            toolPhase,
+            isError: !success,
+            result: result ?? message.result,
+            ...(output !== undefined ? { output } : {}),
+            ...(exitCode !== undefined ? { exitCode } : {}),
+            ...(errorText ? { error: errorText } : {}),
+            completedAt,
+            ...(durationMs !== undefined ? { durationMs } : {}),
+            ...(toolName && !message.toolName ? { toolName } : {}),
+          };
+        },
+        fallback,
+      );
       return { messages: next };
     }
-    case 'assistant.message_delta':
-    case 'message_delta': {
-      const messageId = readString(data, ['messageId', 'message_id']) ?? `assistant:${readString(data, ['turnId', 'turn_id']) ?? 'live'}`;
-      const delta = readString(data, ['deltaContent', 'delta', 'text', 'content']) ?? '';
-      if (delta.length === 0) return { messages, streaming: true };
-      const next = upsertMessage(messages, messageId, (existing) => {
-        if (existing && existing.status !== 'streaming') return existing;
-        return {
-          ...(existing ?? { id: messageId, role: 'assistant', content: '', kind: 'text' }),
-          role: 'assistant',
-          content: `${existing?.content ?? ''}${delta}`,
-          status: 'streaming',
-          sessionId,
-          createdAt: existing?.createdAt ?? timestamp,
-        };
-      });
+    case 'tool.execution_progress': {
+      const toolCallId = readString(data, ['toolCallId', 'tool_call_id', 'callId', 'call_id']);
+      if (!toolCallId) return { messages };
+      const progress = readString(data, ['message', 'progress', 'progressMessage', 'progress_message', 'text']);
+      const next = updateToolMessage(messages, toolCallId, (message) => ({
+        ...message,
+        status: message.status === 'complete' || message.status === 'failed' ? message.status : 'running',
+        toolPhase: message.toolPhase === 'complete' || message.toolPhase === 'failed' ? message.toolPhase : 'running',
+        ...(progress ? { progress } : {}),
+      }));
       return { messages: next, streaming: true };
     }
-    case 'assistant.message':
-    case 'message_completed':
-    case 'assistant.message_complete': {
-      const messageId = readString(data, ['messageId', 'message_id']) ?? eventId;
-      const content = readString(data, ['content', 'text', 'fullContent']);
-      const next = upsertMessage(messages, messageId, (existing) => ({
-        ...(existing ?? { id: messageId, role: 'assistant', content: content ?? '', kind: 'text' }),
-        role: 'assistant',
-        content: content ?? existing?.content ?? '',
-        status: 'complete',
-        sessionId,
-        createdAt: existing?.createdAt ?? timestamp,
+    case 'tool.shell_output':
+    case 'tool.execution_partial_result': {
+      const toolCallId = readString(data, ['toolCallId', 'tool_call_id', 'callId', 'call_id']);
+      if (!toolCallId) return { messages };
+      const chunk = readString(data, ['output', 'chunk', 'content', 'delta', 'text']);
+      if (!chunk) return { messages };
+      const next = updateToolMessage(messages, toolCallId, (message) => ({
+        ...message,
+        status: message.status === 'complete' || message.status === 'failed' ? message.status : 'running',
+        toolPhase: message.toolPhase === 'complete' || message.toolPhase === 'failed' ? message.toolPhase : 'running',
+        output: `${message.output ?? ''}${chunk}`,
       }));
+      return { messages: next, streaming: true };
+    }
+    case 'plan.updated':
+    case 'plan.created':
+    case 'plan_ready':
+    case 'session.plan':
+    case 'plan':
+    case 'todo.updated': {
+      const next = applyPlanUpdate(messages, sessionId, data, timestamp);
       return { messages: next };
     }
     case 'status': {
-      const status = readString(data, ['status', 'state']) ?? '';
+      const status = readString(data, ['status', 'state', 'phase']) ?? '';
       if (status === 'working' || status === 'running' || status === 'streaming') return { messages, streaming: true };
-      if (status === 'idle' || status === 'completed' || status === 'done' || status === 'error' || status === 'interrupted' || status === 'cancelled') {
+      if (
+        status === 'idle' ||
+        status === 'completed' ||
+        status === 'done' ||
+        status === 'error' ||
+        status === 'interrupted' ||
+        status === 'cancelled'
+      ) {
         const settled = messages.map((message) =>
           message.status === 'running' || message.status === 'streaming'
             ? { ...message, status: status === 'error' ? 'failed' : message.status === 'running' ? 'complete' : 'interrupted' }
@@ -450,9 +991,13 @@ export function applySessionEvent(
     }
     case 'assistant.turn_end':
     case 'turn_end': {
-      const settled = messages.map((message) =>
-        message.status === 'running' ? { ...message, status: 'complete', success: message.success ?? true } : message,
-      );
+      const settled = messages.map((message) => {
+        if (message.status === 'running') return { ...message, status: 'complete', success: message.success ?? true };
+        if (message.status === 'streaming' && (message.kind === 'reasoning' || message.kind === 'thought')) {
+          return { ...message, status: 'complete', completedAt: message.completedAt ?? timestamp };
+        }
+        return message;
+      });
       return { messages: settled, streaming: false };
     }
     case 'session.model_change': {
@@ -503,24 +1048,48 @@ export function applySessionEvent(
         kind: 'error',
         content: message,
         status: 'error',
+        isError: true,
+        error: readString(data, ['error']) ?? message,
         sessionId,
         createdAt: existing?.createdAt ?? timestamp,
       }));
       return { messages: next, streaming: false };
+    }
+    case 'session.warning': {
+      const message = readString(data, ['message', 'warning', 'text']) ?? 'Warning';
+      const id = `system-warning:${eventId}`;
+      const next = upsertMessage(messages, id, (existing) => ({
+        ...(existing ?? { id, role: 'system', content: message, kind: 'warning' }),
+        role: 'system',
+        kind: 'warning',
+        content: message,
+        status: 'warning',
+        sessionId,
+        createdAt: existing?.createdAt ?? timestamp,
+      }));
+      return { messages: next };
     }
     case 'session.idle':
     case 'session.abort':
     case 'idle':
     case 'abort':
     case 'cancelled': {
+      const interrupted = eventType === 'session.abort' || eventType === 'abort' || data.interrupted === true;
       const settled = messages.map((message) => {
         if (message.status === 'running') return { ...message, status: 'complete', success: message.success ?? true };
-        if (message.status === 'streaming') return { ...message, status: 'interrupted' };
+        if (message.status === 'streaming') {
+          return { ...message, status: interrupted ? 'interrupted' : 'complete' };
+        }
         return message;
       });
       return { messages: settled, streaming: false };
     }
-    default:
+    default: {
+      if (event.type.startsWith('plan')) {
+        const next = applyPlanUpdate(messages, sessionId, data, timestamp);
+        return { messages: next };
+      }
       return { messages };
+    }
   }
 }
