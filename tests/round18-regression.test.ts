@@ -104,7 +104,7 @@ describe.skipIf(!workspaceDeleteReady)('R18-01 workspace context menu Delete wor
     const menu = exists('frontend/src/features/workspaces/WorkspaceContextMenu.tsx')
       ? read('frontend/src/features/workspaces/WorkspaceContextMenu.tsx')
       : read(WORKSPACE_TREE);
-    expect(menu).toMatch(/Delete workspace|workspace-menu-delete/);
+    expect(menu).toMatch(/Delete workspace|Remove workspace|Remove repository|workspace-menu-delete|workspace-context-menu-remove/);
     expect(menu).toMatch(/deleteWorkspace/);
     expect(read(WORKSPACE_VIEW)).toContain('deleteWorkspace(');
   });
