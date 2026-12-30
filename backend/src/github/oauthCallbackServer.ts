@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { DEFAULT_OAUTH_CALLBACK_PATH } from './oauthConfig';
 
 export interface OAuthCallbackServerOptions {
   host?: string;
@@ -15,8 +16,21 @@ export interface OAuthCallbackResult {
 
 export interface OAuthCallbackServer {
   redirectUri: string;
+  port: number;
+  path: string;
   waitForCallback(timeoutMs: number): Promise<OAuthCallbackResult>;
   close(): Promise<void>;
+}
+
+export function normalizeOAuthCallbackPath(raw: string | undefined): string {
+  const value = (raw ?? DEFAULT_OAUTH_CALLBACK_PATH).trim();
+  if (!value) return DEFAULT_OAUTH_CALLBACK_PATH;
+  return value.startsWith('/') ? value : `/${value}`;
+}
+
+export function buildOAuthCallbackRedirectUri(port: number, path: string = DEFAULT_OAUTH_CALLBACK_PATH, host = '127.0.0.1'): string {
+  const reachableHost = host === '0.0.0.0' || host === '::' || host === '[::]' ? '127.0.0.1' : host;
+  return `http://${reachableHost}:${port}${normalizeOAuthCallbackPath(path)}`;
 }
 
 function successHtml(): string {
@@ -30,7 +44,7 @@ function failureHtml(message: string): string {
 
 export async function startOAuthCallbackServer(options: OAuthCallbackServerOptions = {}): Promise<OAuthCallbackServer> {
   const listenHost = options.host ?? '127.0.0.1';
-  const callbackPath = options.path ?? '/oauth/github/callback';
+  const callbackPath = normalizeOAuthCallbackPath(options.path);
   let resolveCallback: ((result: OAuthCallbackResult) => void) | null = null;
   let settled = false;
 
@@ -71,10 +85,12 @@ export async function startOAuthCallbackServer(options: OAuthCallbackServerOptio
   });
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : options.port ?? 0;
-  const redirectUri = `http://${listenHost}:${port}${callbackPath}`;
+  const redirectUri = buildOAuthCallbackRedirectUri(port, callbackPath, listenHost);
 
   return {
     redirectUri,
+    port,
+    path: callbackPath,
     waitForCallback(timeoutMs: number): Promise<OAuthCallbackResult> {
       if (settled) return Promise.resolve({ code: null, state: null, error: 'already_settled', errorDescription: null });
       return new Promise<OAuthCallbackResult>((resolve) => {

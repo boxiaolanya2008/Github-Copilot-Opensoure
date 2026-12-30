@@ -100,6 +100,28 @@ export interface StartLoginPayload {
 
 export type DeviceLoginStatus = 'pending' | 'authorized' | 'expired' | 'error';
 
+export type GithubOAuthConfigSource = 'env' | 'settings' | 'builtin' | null;
+
+export interface GithubOAuthConfigPayload {
+  configured: boolean;
+  clientIdConfigured: boolean;
+  clientSecretConfigured: boolean;
+  source: GithubOAuthConfigSource;
+  redirectUri?: string | null;
+  browserAvailable?: boolean;
+  redirectUriError?: string;
+}
+
+export interface GithubOAuthFlowStatusPayload {
+  status: 'idle' | 'pending' | 'authorized' | 'error';
+  account?: Account;
+  message?: string;
+  host?: string;
+  redirectUri?: string;
+  browserAvailable?: boolean;
+  errorCode?: string;
+}
+
 export interface PollLoginPayload {
   status: DeviceLoginStatus;
   account?: Account;
