@@ -62,12 +62,43 @@ export function hasExpandedReasoning(storage?: ReasoningVisibilityStorage | null
   return readReasoningVisibility(storage).hasExpandedReasoning;
 }
 
-export function markReasoningExpanded(storage?: ReasoningVisibilityStorage | null): boolean {
+export function setReasoningExpanded(
+  expanded: boolean,
+  storage?: ReasoningVisibilityStorage | null,
+): boolean {
   const current = readReasoningVisibility(storage);
-  if (current.hasExpandedReasoning) return false;
-  writeReasoningVisibility({ isVisible: true, hasExpandedReasoning: true }, storage);
+  const next = expanded === true;
+  if (current.hasExpandedReasoning === next) return false;
+  writeReasoningVisibility({ isVisible: true, hasExpandedReasoning: next }, storage);
   for (const listener of Array.from(expansionListeners)) listener();
   return true;
+}
+
+export function toggleReasoningExpanded(storage?: ReasoningVisibilityStorage | null): boolean {
+  const next = !hasExpandedReasoning(storage);
+  setReasoningExpanded(next, storage);
+  return next;
+}
+
+export function markReasoningExpanded(storage?: ReasoningVisibilityStorage | null): boolean {
+  return setReasoningExpanded(true, storage);
+}
+
+export function resetReasoningVisibility(storage?: ReasoningVisibilityStorage | null): void {
+  const target = resolveStorage(storage);
+  if (!target) return;
+  const hadExpanded = hasExpandedReasoning(target);
+  try {
+    target.setItem(
+      REASONING_VISIBILITY_STORAGE_KEY,
+      JSON.stringify({ state: { ...DEFAULT_REASONING_VISIBILITY }, version: REASONING_VISIBILITY_VERSION }),
+    );
+  } catch {
+    return;
+  }
+  if (hadExpanded) {
+    for (const listener of Array.from(expansionListeners)) listener();
+  }
 }
 
 export function subscribeReasoningExpansion(listener: () => void): () => void {
