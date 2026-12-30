@@ -1,5 +1,21 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../backend/src/db', () => ({
+  DEFAULT_DB_PATH: '',
+  openDatabase: () => {
+    throw new Error('openDatabase is not used by the model catalog tests');
+  },
+  readKv: () => null,
+  writeKv: () => undefined,
+  deleteKv: () => false,
+  listRecords: () => [],
+  getRecord: () => undefined,
+  upsertRecord: () => undefined,
+  deleteRecord: () => false,
+  countRecords: () => 0,
+  listCollections: () => [],
+}));
 import {
   CONTEXT_WINDOW_OPTIONS,
   DEFAULT_CONTEXT_WINDOW,
@@ -29,6 +45,8 @@ import {
   resolveModelContextWindow,
   resolveModelReasoningEffort,
 } from '../frontend/src/features/composer/useComposerModels';
+
+const { streamChat: engineStreamChat } = await import('../backend/src/engine/llmClient');
 
 function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
@@ -169,6 +187,34 @@ describe('LLM request body construction', () => {
       expect(server.bodies[0].reasoning_effort).toBe('high');
       expect(server.bodies[0].max_tokens).toBe(200_000);
       expect(server.bodies[0].contextWindow).toBeUndefined();
+    } finally {
+      await server.close();
+    }
+  });
+  it('engine client applies effort and context window to OpenAI-compatible requests', async () => {
+    const server = await startCaptureServer((_body, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }));
+    });
+    try {
+      await engineStreamChat({
+        provider: { id: 'prov', name: 'Capture', kind: 'openai', baseUrl: `${server.url}/v1`, apiKey: 'sk-test', models: [], enabled: true },
+        model: 'gpt-5',
+        messages: [{ role: 'user', content: 'hi' }],
+        reasoningEffort: 'high',
+        contextWindow: 128_000,
+      } as Parameters<typeof engineStreamChat>[0]);
+      expect(server.bodies[0].reasoning_effort).toBe('high');
+      expect(server.bodies[0].max_tokens).toBe(8192);
+
+      await engineStreamChat({
+        provider: { id: 'prov', name: 'Capture', kind: 'openai', baseUrl: `${server.url}/v1`, apiKey: 'sk-test', models: [], enabled: true },
+        model: 'gpt-4o',
+        messages: [{ role: 'user', content: 'hi' }],
+        reasoningEffort: 'high',
+      } as Parameters<typeof engineStreamChat>[0]);
+      expect('reasoning_effort' in server.bodies[1]).toBe(false);
+      expect('max_tokens' in server.bodies[1]).toBe(false);
     } finally {
       await server.close();
     }
