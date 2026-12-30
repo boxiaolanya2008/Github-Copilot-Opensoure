@@ -5,7 +5,6 @@ import UsageSummary, {
   USAGE_ACTION_ROW_CLASS,
   formatContextLimit,
   formatTokenCount,
-  formatUsagePercent,
   type ConversationUsage,
 } from './UsageSummary';
 import { useContextUsage, type ContextUsageLike, type ContextTokenUsage, type ContextUsageWindow } from '@/features/composer/ComposerContextMenu';
@@ -357,133 +356,6 @@ function ContextRingGlyph({ percent }: { percent: number }) {
   );
 }
 
-interface ContextSegment {
-  key: string;
-  label: string;
-  tokens: number;
-  percent: number;
-  tokensLabel: string;
-  colorClassName: string;
-}
-
-function buildContextSegments(usage: ConversationUsage, limit: number): ContextSegment[] {
-  if (limit <= 0) return [];
-  const inputLimit = usage.inputTokenLimit ?? limit;
-  const bufferBase = usage.bufferTokens;
-  const buffer = bufferBase === undefined ? undefined : bufferBase + Math.max(limit - inputLimit, 0);
-  const definitions: Array<{ key: string; label: string; colorClassName: string; tokens: number | undefined }> = [
-    { key: 'system', label: 'System prompt', colorClassName: 'bg-accent-emphasis', tokens: usage.systemTokens },
-    {
-      key: 'system-tools',
-      label: 'System tools',
-      colorClassName: 'bg-done-emphasis',
-      tokens:
-        usage.toolDefinitionsTokens === undefined
-          ? undefined
-          : Math.max(usage.toolDefinitionsTokens - (usage.mcpToolsTokens ?? 0), 0),
-    },
-    { key: 'mcp-tools', label: 'MCP tools', colorClassName: 'bg-sponsors-emphasis', tokens: usage.mcpToolsTokens },
-    { key: 'messages', label: 'Messages', colorClassName: 'bg-success-emphasis', tokens: usage.conversationTokens },
-    {
-      key: 'free-space',
-      label: 'Free space',
-      colorClassName: 'bg-neutral-muted',
-      tokens: buffer === undefined ? undefined : Math.max(limit - (usage.contextTokens ?? 0) - buffer, 0),
-    },
-    { key: 'buffer', label: 'Buffer', colorClassName: 'bg-neutral-muted', tokens: buffer },
-  ];
-  const segments: ContextSegment[] = [];
-  for (const definition of definitions) {
-    const tokens = definition.tokens;
-    if (tokens === undefined || !Number.isFinite(tokens) || tokens <= 0) continue;
-    segments.push({
-      key: definition.key,
-      label: definition.label,
-      tokens,
-      percent: (tokens / limit) * 100,
-      tokensLabel: formatTokenCount(tokens),
-      colorClassName: definition.colorClassName,
-    });
-  }
-  return segments;
-}
-
-function ContextUsageSection({ usage }: { usage: ConversationUsage }) {
-  const [expanded, setExpanded] = useState(false);
-  const breakdownId = useId();
-  const limit = usage.contextLimit ?? usage.contextWindow ?? 0;
-  if (limit <= 0) return null;
-
-  const contextTokens = usage.contextTokens ?? 0;
-  const percent = Math.max(0, Math.min(100, (contextTokens / limit) * 100));
-  const percentLabel = formatUsagePercent(percent);
-  const limitLabel = formatContextLimit(limit) ?? formatTokenCount(limit);
-  const segments = buildContextSegments(usage, limit);
-
-  return (
-    <div data-testid="usage-context-row" className="flex items-start gap-x-3 px-1 py-2">
-      <span className="flex h-6 shrink-0 items-center whitespace-nowrap text-body-small text-muted">Context</span>
-      <div className="flex min-w-0 flex-1 flex-col">
-        {segments.length > 0 ? (
-          <>
-            <button
-              type="button"
-              data-testid="usage-context-toggle"
-              aria-expanded={expanded}
-              aria-controls={breakdownId}
-              aria-label={`${percentLabel} of ${limitLabel} context used. Toggle breakdown`}
-              onClick={() => setExpanded((value) => !value)}
-              className="-mx-1 flex w-[calc(100%+0.5rem)] flex-col rounded-medium px-1 pb-0.5 text-left transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-            >
-              <span aria-hidden="true" className="flex h-6 w-full items-center">
-                <span className="flex h-1.5 w-full items-stretch rounded-full bg-neutral-muted">
-                  {segments.map((segment) => (
-                    <span
-                      key={segment.key}
-                      className={`relative flex border-r border-[color:var(--background-color-default)] transition-[width] duration-200 ease-out first:rounded-l-full last:rounded-r-full last:border-r-0 ${segment.percent > 0 ? 'min-w-0.5' : ''}`}
-                      style={{ width: `${segment.percent}%` }}
-                    >
-                      <span className={`min-w-0 flex-1 rounded-[inherit] ${segment.colorClassName}`} />
-                    </span>
-                  ))}
-                </span>
-              </span>
-              <span className="flex items-center justify-between gap-x-2 text-body-small text-default">
-                <span className="tabular-nums">{percentLabel}</span>
-                <span className="shrink-0 tabular-nums text-muted">{limitLabel}</span>
-              </span>
-            </button>
-            {expanded ? (
-              <div id={breakdownId} data-testid="usage-context-breakdown" className="mt-1.5 flex min-w-0 flex-col">
-                {segments.map((segment) => (
-                  <div
-                    key={segment.key}
-                    data-context-breakdown-row=""
-                    aria-label={`${segment.label}, ${formatUsagePercent(segment.percent)}, ${segment.tokensLabel}`}
-                    className="flex min-h-6 min-w-0 items-center gap-x-1 rounded-small px-1 py-[3px] text-caption text-muted"
-                  >
-                    <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${segment.colorClassName}`} />
-                    <span aria-hidden="true" className="min-w-0 truncate">
-                      {segment.label}
-                    </span>
-                    <span aria-hidden="true" className="ml-auto shrink-0 tabular-nums">
-                      {segment.tokensLabel}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <span className="text-body-small text-default">
-            Used {percentLabel} of {limitLabel}
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function ConversationStatusBar({
   status,
   model,
@@ -616,15 +488,6 @@ export function ConversationStatusBar({
     contextWindowOptions && contextWindowOptions.length > 0 ? contextWindowOptions : modelContextChoices,
   );
   const filteredModels = filterModelOptions(catalog.models, modelQuery);
-  const tokensOnlyUsage: ConversationUsage | null = normalizedUsage
-    ? {
-        inputTokens: normalizedUsage.inputTokens,
-        outputTokens: normalizedUsage.outputTokens,
-        cachedTokens: normalizedUsage.cachedTokens,
-        reasoningTokens: normalizedUsage.reasoningTokens,
-      }
-    : null;
-
   useEffect(() => {
     if (!modelMenuOpen && !contextOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
@@ -1087,10 +950,7 @@ export function ConversationStatusBar({
                     </button>
                   </div>
                 ) : normalizedUsage && contextHasData ? (
-                  <>
-                    <UsageSummary usage={tokensOnlyUsage ?? {}} className="!gap-y-0 [&>div]:px-1 [&>div]:py-2" />
-                    <ContextUsageSection usage={normalizedUsage} />
-                  </>
+                  <UsageSummary usage={normalizedUsage} className="!gap-y-0 [&>div]:px-1 [&>div]:py-2" />
                 ) : context.loading ? (
                   <p role="status" aria-busy="true" className="px-1 py-2 text-body-small text-muted">
                     Loading context usage…
