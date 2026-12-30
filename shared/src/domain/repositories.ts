@@ -329,7 +329,130 @@ export const REPOSITORY_COMMANDS = {
   create: 'create_repository_from_path',
   delete: 'delete_repository',
   access: 'check_repository_access',
+  tokenUsage: 'repo_token_usage',
 } as const;
+
+export interface RepositoryTokenUsageTotals {
+  inputTokens: number;
+  outputTokens: number;
+  cachedTokens: number;
+  reasoningTokens: number;
+}
+
+export interface RepositoryTokenUsageResponse extends RepositoryTokenUsageTotals {
+  sessionCount: number;
+}
+
+export interface RepositoryTokenUsageFilter {
+  workspaceId?: string | null;
+  repositoryFullName?: string | null;
+  workspaceRepositories?: Record<string, string | null | undefined>;
+}
+
+export interface RepositoryTokenUsageSession {
+  workspaceId?: unknown;
+  workspace_id?: unknown;
+  repositoryId?: unknown;
+  projectId?: unknown;
+  repositoryFullName?: unknown;
+  tokenUsage?: unknown;
+}
+
+function tokenField(record: Record<string, unknown>, keys: string[]): number | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+  }
+  return undefined;
+}
+
+function trimmedString(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const text = value.trim();
+  return text.length > 0 ? text : undefined;
+}
+
+export function normalizeRepositoryFullName(value: unknown): string | null {
+  const raw = trimmedString(value);
+  if (!raw) return null;
+  let text = raw;
+  const ssh = /^git@[^:]+:(.+)$/.exec(text);
+  if (ssh) text = ssh[1];
+  else text = text.replace(/^https?:\/\/[^/]+\//i, '');
+  text = text.replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '');
+  const parts = text.split('/').filter(Boolean);
+  if (parts.length < 2) return null;
+  const [owner, repo] = parts;
+  const valid = /^[A-Za-z0-9_.-]+$/;
+  if (!valid.test(owner) || !valid.test(repo)) return null;
+  return `${owner}/${repo}`;
+}
+
+export function readSessionTokenUsage(value: unknown): RepositoryTokenUsageTotals | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const input = tokenField(record, ['totalInputTokens', 'total_input_tokens', 'inputTokens', 'input_tokens']);
+  const output = tokenField(record, ['totalOutputTokens', 'total_output_tokens', 'outputTokens', 'output_tokens']);
+  const cached = tokenField(record, ['totalCachedTokens', 'total_cached_tokens', 'cachedTokens', 'cached_tokens']);
+  const cacheRead = tokenField(record, ['totalCacheReadTokens', 'total_cache_read_tokens', 'cacheReadTokens', 'cache_read_tokens']);
+  const cacheWrite = tokenField(record, ['totalCacheWriteTokens', 'total_cache_write_tokens', 'cacheWriteTokens', 'cache_write_tokens']);
+  const reasoning = tokenField(record, ['totalReasoningTokens', 'total_reasoning_tokens', 'reasoningTokens', 'reasoning_tokens']);
+  if (
+    input === undefined &&
+    output === undefined &&
+    cached === undefined &&
+    cacheRead === undefined &&
+    cacheWrite === undefined &&
+    reasoning === undefined
+  ) {
+    return null;
+  }
+  return {
+    inputTokens: input ?? 0,
+    outputTokens: output ?? 0,
+    cachedTokens: cached ?? (cacheRead ?? 0) + (cacheWrite ?? 0),
+    reasoningTokens: reasoning ?? 0,
+  };
+}
+
+export function aggregateRepositoryTokenUsage(
+  sessions: RepositoryTokenUsageSession[],
+  filter: RepositoryTokenUsageFilter,
+): RepositoryTokenUsageResponse {
+  const workspaceId = trimmedString(filter.workspaceId) ?? null;
+  const targetRepo = normalizeRepositoryFullName(filter.repositoryFullName)?.toLowerCase() ?? null;
+  const totals: RepositoryTokenUsageResponse = {
+    inputTokens: 0,
+    outputTokens: 0,
+    cachedTokens: 0,
+    reasoningTokens: 0,
+    sessionCount: 0,
+  };
+  const knownRepos = filter.workspaceRepositories ?? {};
+  for (const session of sessions) {
+    if (!session || typeof session !== 'object') continue;
+    const usage = readSessionTokenUsage(session.tokenUsage);
+    if (!usage) continue;
+    const sessionWorkspaceId = trimmedString(session.workspaceId) ?? trimmedString(session.workspace_id) ?? null;
+    if (workspaceId && sessionWorkspaceId !== workspaceId) continue;
+    if (targetRepo) {
+      const candidates = [
+        session.repositoryFullName,
+        session.repositoryId,
+        session.projectId,
+        sessionWorkspaceId ? knownRepos[sessionWorkspaceId] : null,
+      ];
+      const matched = candidates.some((candidate) => normalizeRepositoryFullName(candidate)?.toLowerCase() === targetRepo);
+      if (!matched) continue;
+    }
+    totals.inputTokens += usage.inputTokens;
+    totals.outputTokens += usage.outputTokens;
+    totals.cachedTokens += usage.cachedTokens;
+    totals.reasoningTokens += usage.reasoningTokens;
+    totals.sessionCount += 1;
+  }
+  return totals;
+}
 
 export const REPOSITORY_COLORS = ['neutral', 'green', 'blue', 'violet', 'pink', 'red', 'orange', 'yellow'] as const;
 export type RepositoryColor = (typeof REPOSITORY_COLORS)[number];
