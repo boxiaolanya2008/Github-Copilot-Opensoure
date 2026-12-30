@@ -41,6 +41,8 @@ export interface ComposerMentionItem {
   label: string;
   description?: string;
   kind: 'file' | 'folder' | 'skill' | 'issue' | 'session';
+  path?: string;
+  parentPath?: string;
 }
 
 export interface ComposerTriggerState {
