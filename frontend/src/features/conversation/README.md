@@ -32,5 +32,40 @@ wired to real `session_event` streaming through `features/chats/chatEvents.ts`.
 - `MarkdownLite.tsx` — compact safe markdown renderer used by bubbles and reasoning bodies.
 - `format.ts` — timestamp, thought duration and tool label helpers.
 - `icons.tsx` — inline icons (copilot mark, thought balloon, terminal, file, search, tool, model, chevron, copy, arrow down).
+- `toolRegistry.tsx` — `renderRegisteredTool(message)` / `resolveToolCard(message)`: maps `message.toolName`
+  (lowercased, `mcp__` prefix stripped, aliases) and approval / elicitation / question `kind` to the dedicated
+  tool cards; returns `null` when nothing matches.
 
-See `docs/research/09-conversation.md` and `docs/subsystems/09-conversation.md`.
+### Tool cards (props `ToolCardProps` from `types.ts`)
+
+- `ReadFileTool.tsx` (`ReadFileTool`) — `read` / `view` / `read_file` / `ls` aliases.
+- `WriteFileTool.tsx` (`WriteFileTool`) — `write` / `create` / `write_file`.
+- `EditFileTool.tsx` (`EditFileTool`) — `edit` / `replace` / `str_replace_editor`.
+- `DeleteFileTool.tsx` (`DeleteFileTool`) — `delete` / `remove_file`.
+- `BashTool.tsx` (`BashTool`) — `bash` / `shell` / `terminal` / `run_command`.
+- `SearchTools.tsx` (`SearchTool`) — `grep` / `glob` / `search` / `find`.
+- `WebTools.tsx` (`WebTool`) — `web_fetch` / `web_search`.
+- `McpToolCard.tsx` (`McpToolCard`) — `mcp__*` tools without a more specific alias.
+- `DiffToolCard.tsx` (`DiffToolCard`) — `apply_patch` / `patch` / `view_diff`.
+- `FileChangesTool.tsx` (`FileChangesTool`) — `file_changes` / `list_changes` / `changed_files`.
+- `PlanToolCard.tsx` (`PlanToolCard`) — `update_plan` / `todo` / `plan`.
+- `ToolApprovalCard.tsx` (`ToolApprovalCard`) — approval / permission tools and kinds.
+- `QuestionToolCard.tsx` (`QuestionToolCard`) — `ask_user` / `question` tools and kinds.
+
+### Message-level components
+
+- `ReasoningBlock.tsx` (`ReasoningBlock`) — reasoning content block.
+- `Attachments.tsx` (`MessageAttachments`) — message attachment list.
+- `ResourceChips.tsx` (`ResourceChips`) — resource reference chips.
+- `MessageActions.tsx` (`MessageActions`) — per-message action row (copy, timestamps).
+- `ConversationFilePreview.tsx` (`ConversationFilePreview`) — inline file preview.
+- `ConversationStatusBar.tsx` (`ConversationStatusBar`) — session status bar.
+- `UsageSummary.tsx` (`UsageSummary`) — token/usage summary.
+- `ConversationErrorRow.tsx` (`ConversationErrorRow`) — error/retry row.
+- `ConversationEmptyState.tsx` (`ConversationEmptyState`) — empty transcript state.
+- `McpElicitationDialog.tsx` (`McpElicitationDialog`) — MCP elicitation prompt.
+- `PermissionPrompt.tsx` (`PermissionPrompt`) — permission prompt.
+- `index.ts` — barrel exporting timeline, legacy rows, all tool cards, message-level components, registry and types.
+
+See `docs/research/09-conversation.md`, `docs/subsystems/09-conversation.md`,
+`docs/research/54-conv-registry.md` and `docs/subsystems/54-conv-registry.md`.
