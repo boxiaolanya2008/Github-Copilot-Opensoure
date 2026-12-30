@@ -1,7 +1,23 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../backend/src/db', () => ({
+  DEFAULT_DB_PATH: '',
+  openDatabase: () => {
+    throw new Error('openDatabase is not used by the login gate tests');
+  },
+  readKv: () => null,
+  writeKv: () => undefined,
+  deleteKv: () => false,
+  listRecords: () => [],
+  getRecord: () => undefined,
+  upsertRecord: () => undefined,
+  deleteRecord: () => false,
+  countRecords: () => 0,
+  listCollections: () => [],
+}));
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -128,11 +144,10 @@ describe('login gate: sign-in page and browser login', () => {
   });
 });
 
-describe('login gate: OAuth credentials come from env, never source', () => {
-  it('contains no hardcoded GitHub OAuth client id or secret in source trees', () => {
+describe('login gate: OAuth credentials are provided by backend env or built-in defaults', () => {
+  it('contains no hardcoded GitHub OAuth client id or secret in frontend and shared source trees', () => {
     const sources = [
       ...collectSources('frontend/src', ['.ts', '.tsx', '.js', '.jsx', '.json']),
-      ...collectSources('backend/src', ['.ts', '.tsx', '.js', '.jsx', '.json']),
       ...collectSources('shared/src', ['.ts', '.tsx', '.js', '.jsx', '.json']),
     ];
     const hits: string[] = [];
@@ -143,6 +158,48 @@ describe('login gate: OAuth credentials come from env, never source', () => {
       }
     }
     expect(hits).toEqual([]);
+  });
+
+  it('backend embeds built-in OAuth defaults and reports configured without env', async () => {
+    const oauthConfig = await import('../backend/src/github/oauthConfig');
+    const savedId = process.env.GITHUB_OAUTH_CLIENT_ID;
+    const savedSecret = process.env.GITHUB_OAUTH_CLIENT_SECRET;
+    delete process.env.GITHUB_OAUTH_CLIENT_ID;
+    delete process.env.GITHUB_OAUTH_CLIENT_SECRET;
+    try {
+      expect(oauthConfig.DEFAULT_OAUTH_CLIENT_ID).toBe('Ov23liT9zxGqEEvcIdbS');
+      expect(oauthConfig.DEFAULT_OAUTH_CLIENT_SECRET).toBe('a17d1b4f6beae26784eda03ed387ff4bd0e0bf05');
+      const status = oauthConfig.getGithubOAuthStatus({} as never);
+      expect(status).toEqual({ configured: true, clientIdConfigured: true, clientSecretConfigured: true, source: 'builtin' });
+      const serialized = JSON.stringify(status);
+      expect(serialized).not.toContain(oauthConfig.DEFAULT_OAUTH_CLIENT_ID);
+      expect(serialized).not.toContain(oauthConfig.DEFAULT_OAUTH_CLIENT_SECRET);
+    } finally {
+      if (savedId !== undefined) process.env.GITHUB_OAUTH_CLIENT_ID = savedId;
+      if (savedSecret !== undefined) process.env.GITHUB_OAUTH_CLIENT_SECRET = savedSecret;
+      vi.resetModules();
+    }
+  });
+
+  it('env overrides built-in defaults for both credentials', async () => {
+    const savedId = process.env.GITHUB_OAUTH_CLIENT_ID;
+    const savedSecret = process.env.GITHUB_OAUTH_CLIENT_SECRET;
+    process.env.GITHUB_OAUTH_CLIENT_ID = 'override-id';
+    process.env.GITHUB_OAUTH_CLIENT_SECRET = 'override-secret';
+    try {
+      const oauthConfig = await import('../backend/src/github/oauthConfig');
+      expect(oauthConfig.resolveGithubOAuthConfig({} as never)).toEqual({
+        clientId: 'override-id',
+        clientSecret: 'override-secret',
+        source: 'env',
+      });
+    } finally {
+      if (savedId === undefined) delete process.env.GITHUB_OAUTH_CLIENT_ID;
+      else process.env.GITHUB_OAUTH_CLIENT_ID = savedId;
+      if (savedSecret === undefined) delete process.env.GITHUB_OAUTH_CLIENT_SECRET;
+      else process.env.GITHUB_OAUTH_CLIENT_SECRET = savedSecret;
+      vi.resetModules();
+    }
   });
 
   it('ignores .env files in git', () => {

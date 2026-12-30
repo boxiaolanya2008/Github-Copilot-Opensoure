@@ -7,7 +7,10 @@ export const GITHUB_OAUTH_CLIENT_ID_SETTING = 'github.oauthClientId';
 export const GITHUB_OAUTH_CLIENT_SECRET_SETTING = 'github.oauthClientSecret';
 export const SETTINGS_VALUES_KV_KEY = 'settings:values';
 
-export type GithubOAuthConfigSource = 'env' | 'settings' | null;
+export const DEFAULT_OAUTH_CLIENT_ID = 'Ov23liT9zxGqEEvcIdbS';
+export const DEFAULT_OAUTH_CLIENT_SECRET = 'a17d1b4f6beae26784eda03ed387ff4bd0e0bf05';
+
+export type GithubOAuthConfigSource = 'env' | 'settings' | 'builtin' | null;
 
 export interface GithubOAuthConfig {
   clientId: string | null;
@@ -44,18 +47,21 @@ function resolveCredential(
   envName: string,
   settingKey: string,
   settings: Record<string, unknown>,
+  builtin: string,
 ): { value: string | null; source: GithubOAuthConfigSource } {
   const fromEnv = trimmedEnv(envName);
   if (fromEnv) return { value: fromEnv, source: 'env' };
   const fromSettings = trimmedSetting(settings, settingKey);
   if (fromSettings) return { value: fromSettings, source: 'settings' };
+  const fallback = builtin.trim();
+  if (fallback) return { value: fallback, source: 'builtin' };
   return { value: null, source: null };
 }
 
 export function resolveGithubOAuthConfig(db: DatabaseSync): GithubOAuthConfig {
   const settings = readSettingsValues(db);
-  const id = resolveCredential(GITHUB_OAUTH_CLIENT_ID_ENV, GITHUB_OAUTH_CLIENT_ID_SETTING, settings);
-  const secret = resolveCredential(GITHUB_OAUTH_CLIENT_SECRET_ENV, GITHUB_OAUTH_CLIENT_SECRET_SETTING, settings);
+  const id = resolveCredential(GITHUB_OAUTH_CLIENT_ID_ENV, GITHUB_OAUTH_CLIENT_ID_SETTING, settings, DEFAULT_OAUTH_CLIENT_ID);
+  const secret = resolveCredential(GITHUB_OAUTH_CLIENT_SECRET_ENV, GITHUB_OAUTH_CLIENT_SECRET_SETTING, settings, DEFAULT_OAUTH_CLIENT_SECRET);
   const source: GithubOAuthConfigSource = id.source ?? secret.source;
   return { clientId: id.value, clientSecret: secret.value, source };
 }
