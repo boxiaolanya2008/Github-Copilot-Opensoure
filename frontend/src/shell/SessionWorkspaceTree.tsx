@@ -1,8 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { SessionRecord } from '@shared/domain/sessions';
 import { cx } from '@/lib/utils';
 import { SessionRow } from '@/features/chats/SessionRow';
+import {
+  WorkspaceContextMenu,
+  applyHiddenWorkspaces,
+  applyWorkspaceOrder,
+  moveItemUp,
+  parseRepositoryFullName,
+  useHiddenWorkspaceIds,
+  useWorkspaceOrderOverride,
+  workspaceMenuActions,
+  type WorkspaceContextMenuTarget,
+} from '@/features/workspaces/WorkspaceContextMenu';
+import { useWorkspaceStore } from '@/stores/workspaceStore';
 import {
   NEW_SESSION_TITLE,
   NO_REPOSITORY_LABEL,
@@ -123,7 +135,11 @@ export function SessionWorkspaceTree({
   const sourceFilters = useSessionStore((state) => state.sourceFilters);
   const expandedGroups = useSidebarStore((state) => state.expandedGroups);
   const headerExpanded = useSidebarStore((state) => state.sessionsExpanded);
+  const hiddenWorkspaceIds = useHiddenWorkspaceIds();
+  const workspaceOrderOverride = useWorkspaceOrderOverride();
+  const workspacesById = useWorkspaceStore((state) => state.workspacesById);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [contextMenu, setContextMenu] = useState<{ folderId: string; position: { x: number; y: number } } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const routeSessionId = /^\/chats\/([^/]+)/.exec(pathname)?.[1] ?? null;
@@ -193,8 +209,89 @@ export function SessionWorkspaceTree({
         });
       }
     }
-    return result;
-  }, [sessions, viewMode, sortMode, filters, repositoryNames, workspaceNames]);
+    return applyWorkspaceOrder(applyHiddenWorkspaces(result, hiddenWorkspaceIds), workspaceOrderOverride);
+  }, [sessions, viewMode, sortMode, filters, repositoryNames, workspaceNames, hiddenWorkspaceIds, workspaceOrderOverride]);
+
+  const buildContextTarget = (folder: WorkspaceFolder): WorkspaceContextMenuTarget => {
+    const workspaceIds = new Set<string>();
+    if (folder.workspaceId) workspaceIds.add(folder.workspaceId);
+    for (const session of folder.rows) {
+      if (session.workspaceId) workspaceIds.add(session.workspaceId);
+    }
+    const firstWorkspaceId = folder.workspaceId ?? Array.from(workspaceIds)[0] ?? null;
+    const workspace = firstWorkspaceId ? workspacesById[firstWorkspaceId] : undefined;
+    const sessionPath = folder.rows.find((session) => session.workspacePath)?.workspacePath ?? null;
+    const repositoryKey = folder.id.startsWith('repository:') ? folder.id.slice('repository:'.length) : null;
+    const repositoryId = workspace?.repositoryId ?? repositoryKey;
+    const repositoryFullName =
+      parseRepositoryFullName(workspace?.repositoryFullName) ??
+      parseRepositoryFullName(workspace?.remoteUrl) ??
+      parseRepositoryFullName(repositoryKey);
+    const kind: WorkspaceContextMenuTarget['kind'] = folder.id === 'pinned'
+      ? 'group'
+      : folder.workspaceId
+        ? 'workspace'
+        : folder.id.startsWith('repository:')
+          ? 'repository'
+          : folder.id.startsWith('folder:')
+            ? 'folder'
+            : 'group';
+    return {
+      folderId: folder.id,
+      label: folder.name,
+      kind,
+      workspaceId: firstWorkspaceId,
+      workspaceIds: Array.from(workspaceIds),
+      repositoryId: repositoryId ?? null,
+      repositoryFullName,
+      path: workspace?.path ?? workspace?.displayPath ?? sessionPath,
+    };
+  };
+
+  const openContextMenuAt = (folder: WorkspaceFolder, x: number, y: number) => {
+    setMenuOpen(false);
+    setContextMenu({ folderId: folder.id, position: { x, y } });
+  };
+
+  const handleRowContextMenu = (folder: WorkspaceFolder) => (event: ReactMouseEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    openContextMenuAt(folder, event.clientX, event.clientY);
+  };
+
+  const handleRowKeyDown = (folder: WorkspaceFolder) => (event: ReactKeyboardEvent<HTMLLIElement>) => {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = event.currentTarget.getBoundingClientRect();
+      openContextMenuAt(folder, rect.left + 24, rect.bottom);
+      return;
+    }
+    if (event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      const expanded = expandedGroups[folder.id] ?? folder.rows.some((session) => session.id === currentSessionId);
+      sidebarActions.setGroupExpanded(folder.id, !expanded);
+      return;
+    }
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      sidebarActions.setGroupExpanded(folder.id, true);
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      sidebarActions.setGroupExpanded(folder.id, false);
+    }
+  };
+
+  const contextFolder = contextMenu ? folders.find((folder) => folder.id === contextMenu.folderId) ?? null : null;
+  const contextTarget = contextFolder ? buildContextTarget(contextFolder) : null;
+  const movableFolderIds = folders.filter((folder) => folder.id !== 'pinned').map((folder) => folder.id);
+
+  const handleMoveUp = (folderId: string) => {
+    const next = moveItemUp(movableFolderIds, folderId);
+    if (next) workspaceMenuActions.setOrder(next);
+  };
+
 
   const handleSelectSession = (sessionId: string) => {
     sessionActions.openSession(sessionId);
@@ -305,6 +402,23 @@ export function SessionWorkspaceTree({
                   <span className="min-w-0 flex-1 truncate">{SESSION_SORT_MODE_LABELS[mode]}</span>
                 </button>
               ))}
+              {hiddenWorkspaceIds.length > 0 ? (
+                <>
+                  <hr className="mx-4 my-1 border-b border-muted" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="sidebar-restore-hidden-workspaces"
+                    className="flex w-full items-center gap-2 rounded-medium px-2 py-1.5 text-left text-body-ui leading-body-ui text-default hover:bg-control-transparent-hover"
+                    onClick={() => {
+                      workspaceMenuActions.restoreHiddenWorkspaces();
+                      setMenuOpen(false);
+                    }}
+                  >
+                    <span className="min-w-0 flex-1 truncate">Show hidden workspaces ({hiddenWorkspaceIds.length})</span>
+                  </button>
+                </>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -368,12 +482,15 @@ export function SessionWorkspaceTree({
                           data-roving-item="true"
                           data-roving-key={folder.id}
                           className={TREE_ITEM_CLASS}
+                          onKeyDown={handleRowKeyDown(folder)}
                         >
                           <div
                             data-testid="repository-group-row"
                             data-repository={folder.id}
                             data-workspace-id={folder.workspaceId ?? undefined}
+                            data-popup-open={contextMenu?.folderId === folder.id ? 'true' : undefined}
                             className={REPOSITORY_GROUP_ROW_CLASS}
+                            onContextMenu={handleRowContextMenu(folder)}
                           >
                             <div
                               id={`sidebar-group-${folder.id}`}
@@ -463,6 +580,24 @@ export function SessionWorkspaceTree({
           </li>
         </ul>
       </div>
+      {contextMenu && contextTarget ? (
+        <WorkspaceContextMenu
+          target={contextTarget}
+          position={contextMenu.position}
+          onClose={() => setContextMenu(null)}
+          onNewSession={
+            contextFolder
+              ? () => handleNewSessionInFolder(contextFolder)
+              : undefined
+          }
+          onMoveUp={contextFolder ? () => handleMoveUp(contextFolder.id) : undefined}
+          canMoveUp={
+            contextFolder
+              ? movableFolderIds.indexOf(contextFolder.id) > 0
+              : false
+          }
+        />
+      ) : null}
     </div>
   );
 }
