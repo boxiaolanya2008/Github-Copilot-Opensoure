@@ -253,34 +253,33 @@ export function ConversationTimeline({
       data-selection-boundary="conversation-transcript"
       data-transcript-session-id={sessionId}
     >
-      <div className="pr-6 pb-4 pl-5" data-conversation-row-layout="">
-        <div
-          className="flex min-w-0 flex-col gap-2"
-          data-conversation-recent-activity=""
-          data-testid="conversation-recent-activity"
-          data-streaming-recent={streaming ? '' : undefined}
-        >
-          <div className="sr-only" aria-live="polite">
-            {announcement}
-          </div>
-          {groupedMessages.map((group, groupIndex) => {
-            if (group.kind === 'tool-list') {
-              const items = group.items;
-              const expanded = expandedToolLists[group.key] === true;
-              const hiddenCount = expanded ? 0 : Math.max(0, items.length - visibleLimit);
-              const visibleItems = hiddenCount > 0 ? items.slice(hiddenCount) : items;
-              const showEarlier = () => {
-                setExpandedToolLists((previous) => ({ ...previous, [group.key]: true }));
-                setPendingFocus({ key: group.key, hiddenCount });
-              };
-              return (
+      <div
+        className="flex min-w-0 flex-col gap-2"
+        data-conversation-recent-activity=""
+        data-testid="conversation-recent-activity"
+        data-streaming-recent={streaming ? '' : undefined}
+      >
+        <div className="sr-only" aria-live="polite">
+          {announcement}
+        </div>
+        {groupedMessages.map((group, groupIndex) => {
+          if (group.kind === 'tool-list') {
+            const items = group.items;
+            const expanded = expandedToolLists[group.key] === true;
+            const hiddenCount = expanded ? 0 : Math.max(0, items.length - visibleLimit);
+            const visibleItems = hiddenCount > 0 ? items.slice(hiddenCount) : items;
+            const showEarlier = () => {
+              setExpandedToolLists((previous) => ({ ...previous, [group.key]: true }));
+              setPendingFocus({ key: group.key, hiddenCount });
+            };
+            return (
+              <div key={group.key} className="pr-6 pl-5" data-conversation-row-layout="">
                 <div
-                  key={group.key}
                   ref={(node) => {
                     if (node) toolListRefs.current.set(group.key, node);
                     else toolListRefs.current.delete(group.key);
                   }}
-                  className="flex flex-col"
+                  className={`flex flex-col ${visibleItems.length > 0 ? '-mb-2' : ''}`.trim()}
                   data-testid="tool-call-list"
                 >
                   {hiddenCount > 0 ? (
@@ -298,16 +297,17 @@ export function ConversationTimeline({
                     <ToolCallMessage key={message.id} message={message} />
                   ))}
                 </div>
-              );
-            }
+              </div>
+            );
+          }
 
-            const message = group.items[0];
-            const isLast = groupIndex === groupedMessages.length - 1;
+          const message = group.items[0];
+          const isLast = groupIndex === groupedMessages.length - 1;
 
-            if (isThoughtMessage(message)) {
-              return (
+          if (isThoughtMessage(message)) {
+            return (
+              <div key={group.key} className="pr-6 pl-5" data-conversation-row-layout="">
                 <ThoughtRow
-                  key={group.key}
                   content={message.content}
                   isActive={message.status === 'streaming' || (streaming && isLast)}
                   startedAt={message.startedAt ?? message.createdAt}
@@ -317,12 +317,13 @@ export function ConversationTimeline({
                   createdAt={message.createdAt}
                   announcementId={sessionId ? `${sessionId}::${message.id}` : message.id}
                 />
-              );
-            }
-            if (message.role === 'system' || message.kind === 'model_change' || message.kind === 'error') {
-              return (
+              </div>
+            );
+          }
+          if (message.role === 'system' || message.kind === 'model_change' || message.kind === 'error') {
+            return (
+              <div key={group.key} className="pr-6 pl-5" data-conversation-row-layout="">
                 <ModelChangeRow
-                  key={group.key}
                   text={message.content}
                   kind={
                     message.kind === 'model_change'
@@ -333,11 +334,12 @@ export function ConversationTimeline({
                   }
                   createdAt={message.createdAt}
                 />
-              );
-            }
-            return (
+              </div>
+            );
+          }
+          return (
+            <div key={group.key} className="pr-6 pl-5" data-conversation-row-layout="">
               <MessageBubble
-                key={group.key}
                 role={message.role}
                 content={message.content}
                 messageId={message.id}
@@ -345,21 +347,20 @@ export function ConversationTimeline({
                 streaming={streaming && isLast && message.role === 'assistant'}
                 status={message.status}
               />
-            );
-          })}
-          {showStreamingRow ? (
-            <div
-              className="relative"
-              data-conversation-loading-surface=""
-              data-loading-active=""
-              data-conversation-row-layout=""
-            >
-              <div className="min-h-0 overflow-hidden" data-conversation-row-layout="">
+            </div>
+          );
+        })}
+        {showStreamingRow ? (
+          <div className="pr-6 pl-5" data-conversation-row-layout="">
+            <div className="relative" data-conversation-loading-surface="" data-loading-active="">
+              <div className="min-h-0 overflow-hidden">
                 <ConversationLoadingRow startedAt={lastMessage.createdAt} showTimer showSpinner />
               </div>
             </div>
-          ) : null}
-          {error && messages.length > 0 ? (
+          </div>
+        ) : null}
+        {error && messages.length > 0 ? (
+          <div className="pr-6 pl-5" data-conversation-row-layout="">
             <div
               role="alert"
               data-testid="conversation-error-banner"
@@ -368,12 +369,14 @@ export function ConversationTimeline({
               <span className="min-w-0 flex-1">{error}</span>
               {onRetry ? <RetryButton onRetry={onRetry} /> : null}
             </div>
-          ) : lastMessageIsError && onRetry ? (
+          </div>
+        ) : lastMessageIsError && onRetry ? (
+          <div className="pr-6 pl-5" data-conversation-row-layout="">
             <div className="flex justify-start">
               <RetryButton onRetry={onRetry} />
             </div>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

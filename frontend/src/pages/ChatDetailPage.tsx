@@ -59,7 +59,7 @@ function ModelProviderNotice({ onOpenSettings }: { onOpenSettings: () => void })
     <div
       role="status"
       data-testid="chat-no-provider-notice"
-      className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-large border border-muted bg-default px-3 py-2 text-body-ui text-default"
+      className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-large border border-muted bg-default px-3 py-2 text-body-ui leading-body-ui text-default"
     >
       <span className="min-w-0">
         No model provider configured. Add an API key in Settings → Model providers.
@@ -97,10 +97,12 @@ export default function ChatDetailPage() {
   const [mode, setMode] = useState<ComposerMode>('interactive');
   const [sessionMissing, setSessionMissing] = useState(false);
   const [composerHeight, setComposerHeight] = useState(0);
+  const [headerActionsWidth, setHeaderActionsWidth] = useState(0);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerAreaRef = useRef<HTMLDivElement>(null);
+  const headerActionsRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
   const initialPromptRef = useRef<string | null>(null);
 
@@ -265,6 +267,23 @@ export default function ChatDetailPage() {
     return () => observer.disconnect();
   }, [sessionId, sessionNotFound]);
 
+  useLayoutEffect(() => {
+    const element = headerActionsRef.current;
+    if (!element) return;
+    const update = () => {
+      const next = element.offsetWidth;
+      setHeaderActionsWidth((previous) => (Math.abs(previous - next) < 0.5 ? previous : next));
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update);
+      return () => window.removeEventListener('resize', update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [sessionId, sessionNotFound]);
+
   if (!sessionId) {
     return (
       <div className="flex h-full min-h-0 flex-col items-center justify-center text-body-ui text-muted" data-testid="chat-detail-empty">
@@ -285,15 +304,17 @@ export default function ChatDetailPage() {
           aria-label="Utility"
           data-testid="conversation-header"
           data-layout="full-height-right-panel"
+          style={headerActionsWidth > 0 ? { paddingRight: headerActionsWidth } : undefined}
         >
           <div className="min-w-0 flex-1" data-testid="chat-header-title">
-            <div className="flex min-w-0 items-center">
+            <div className="flex min-w-0 items-center gap-2 select-none">
               <span className="min-w-0 truncate text-body-medium text-default">
                 <span className="font-medium">{title}</span>
               </span>
             </div>
           </div>
           <div
+            ref={headerActionsRef}
             className="absolute top-0 right-0 z-40 flex h-11 items-center gap-1 pr-2"
             data-testid="conversation-header-actions"
             data-window-caption-anchor=""
@@ -341,7 +362,7 @@ export default function ChatDetailPage() {
               ref={scrollRef}
               onScroll={handleScroll}
               tabIndex={-1}
-              className="peer relative min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
+              className="peer relative min-h-0 flex-1 overflow-y-auto bg-[var(--conversation-surface,var(--background-color-default))] focus-visible:outline-none"
               data-testid="conversation-body"
               data-viewport-at-bottom={showScrollToBottom ? 'false' : 'true'}
               style={{ overflowAnchor: 'none', scrollPaddingBottom: composerHeight + COMPOSER_BOTTOM_GAP }}
@@ -386,13 +407,13 @@ export default function ChatDetailPage() {
             ) : null}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
               <div ref={composerAreaRef} data-testid="conversation-composer-area" className="pointer-events-none">
-                <div className="conversation-status-area pointer-events-auto mx-auto w-full max-w-[800px] pr-6 pb-2 pl-5">
+                <div className="conversation-status-area @container pointer-events-auto mx-auto w-full max-w-[800px] pr-[max(0px,calc(1.5rem-var(--conversation-composer-scrollbar-inset,var(--conversation-scrollbar-overlay-inset,0px))))] pb-2 pl-5">
                   {showNoModelNotice ? <ModelProviderNotice onOpenSettings={handleOpenModelSettings} /> : null}
                   {sendError ? (
                     <div
                       role="alert"
                       data-testid="chat-send-error"
-                      className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-large border border-danger bg-default px-3 py-2 text-body-ui text-danger"
+                      className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-large border border-danger bg-default px-3 py-2 text-body-ui leading-body-ui text-danger"
                     >
                       <span className="min-w-0 break-words">{sendError}</span>
                       <span className="flex shrink-0 items-center gap-1.5">

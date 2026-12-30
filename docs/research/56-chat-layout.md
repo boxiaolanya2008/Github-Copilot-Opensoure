@@ -92,3 +92,53 @@ R5-23 修改 `frontend/src/pages/ChatDetailPage.tsx`：
   - 展开 `Create index.html`（不手动滚动）：卡片 y=248..700，`scrollTop` 611→1043（自动贴底），与 composer 区域重叠 0px、覆盖区以下 0px（修复前重叠 127px、263px 落在覆盖区以下）。
   - 用户上滚（`scrollTop=100`）后展开卡片：`scrollTop` 保持 100，不被强制拉到底；手动滚到底后卡片完整可见。
   - 控制台错误 0 条。
+
+## 7. R6-14：对照原版收敛对话页整体布局与视觉
+
+任务：R6-14（`feat/r6-14-chat-layout`）。目标按原版 bundle 还原对话页整体布局：内容列最大宽度与居中、工具列表/消息行间距、顶部会话标题与右上操作区（不遮挡标题）、底部 composer 关系，同时保留 R5-09/R5-23 的底部动态 spacer、`scroll-padding-bottom` 与贴底跟随。
+
+### 7.1 原版依据（文件清单）
+
+| 原版文件 | 关键片段 | 结论 |
+|---|---|---|
+| `Conversation-DTjFx5aJ.js` | `data-testid="conversation-body"` 类含 `bg-[var(--conversation-surface,var(--background-color-default))]`、`role="region"`、`aria-label="Conversation transcript"`；内联 `overflowAnchor:'none'`、`scrollPaddingBottom: M+64` | 滚动区表面色使用 `--conversation-surface` 令牌；滚动行为同 R5-09/R5-23 |
+| `Conversation-DTjFx5aJ.js` | 逐行渲染：`div.pr-6.pl-5[data-conversation-row-layout][data-row-id]`，行内容容器 `flex flex-col gap-2`；`data-conversation-recent-activity` = `flex flex-col gap-2` | 每一行（消息/工具/加载/错误）各自带 `pr-6 pl-5` 与 `data-conversation-row-layout`，由 CSS Grid 居中到内容列 |
+| `app-base.part8.css:6884–6896` | `[data-conversation-row-layout]{--conversation-row-content-width:45.25rem;--conversation-row-breakout-width:69.25rem;grid-template-columns:... min(100%,45.25rem) ...}`；`[data-conversation-row-layout]>*{grid-column:content-start/content-end;min-width:0}` | 内容列最大宽度 45.25rem（724px）并水平居中；`pr-6 pl-5` 作为外内边距 |
+| `Conversation-DTjFx5aJ.js`（`Bu` 工具列表） | 列表容器 `div.flex.flex-col`；工具项 `data-testid="tool-call-list-item"` 非末项 `marginBottom:8`、末项 `0`；"Show N earlier tool calls" 按钮 `mb-2` | 工具行间距 8px，末项无多余下边距 |
+| `Conversation-DTjFx5aJ.js`（消息行） | 助手行 `group/message flex w-full justify-start`，其 markdown 容器（DiffViewer 导出 `c` = `ue`）为 `py-2`；用户行 `group/message my-2 flex w-full justify-end`（`useConversationTaskOpener-Bff7rtj7.js`） | 消息行间距与气泡内边距；容器 `gap-2` 提供行间 8px |
+| `ChatSessionShell-DQaf0MOT.js` / `useChatSessionTitleMenu-C8P4-H4-.js` | 壳层渲染会话标题：`div.flex.min-w-0.items-center.gap-2.select-none[data-testid="chat-header-title"]`，标题文本 `span.min-w-0.truncate.text-body-medium.text-default > span.font-medium`；`view-header` 头部 `flex h-11 shrink-0 items-center` | 标题结构与字体/间距 |
+| `chatTitleStyles-Cwhb2dch.js`（`Oe`） | 动作区锚点 `div.absolute.top-0.right-0.z-40.flex.h-11.items-center.gap-1.pr-2[data-testid="chat-header-actions-anchor"][data-window-caption-anchor]`；`ResizeObserver` 测量锚点 `offsetWidth` 写入 `--chat-header-actions-width`；头部 `paddingRight: var(--chat-header-actions-width)`（`padsHeaderForAnchoredActions && !isCanvasPanelOpen`） | 头部需为绝对定位动作区预留实测宽度，长标题截断而不被按钮覆盖 |
+| `ChatPanelResizeHandle-BcqwgMXG.js` | 导出常量 `--chat-header-actions-width` | 动作区宽度 CSS 变量来源 |
+| `view-header-BmMCcn4L.js` | 视图标题按钮 `group/view-title flex h-7 min-w-0 cursor-pointer items-center rounded-medium -mx-1 px-1 ...`；头部 `flex h-11 shrink-0 items-center gap-2 pr-[var(--view-header-trailing-inset,12px)]` | 标题行高 28px、头部 44px |
+| `useConversationTaskOpener-Bff7rtj7.js` | `uA` = `conversation-status-area pointer-events-auto mx-auto w-full max-w-[800px] pr-[max(0px,calc(1.5rem-var(--conversation-composer-scrollbar-inset,var(--conversation-scrollbar-overlay-inset,0px))))] pb-2 pl-5 @container` | composer 状态区宽 800px 居中、上 `@container`、右内边距扣除滚动条覆盖宽度 |
+| `ChatSessionShell-CjiH0B3U.js` / `ChatSessionSlot-Btw60JUV.js` / `ChatPanel-CQdhw6-p.js` / `useConversationPaneController-B2rbSLZY.js` | 壳层转发、会话槽上下文、`ChatPanel` 渲染会话与 `useConversation`/`useConversationPane` 控制器 | 页面壳层与 composer/时间线组合方式，不改变行/按钮语义 |
+| `composer.css`、`app-base.part*.css` | `composer.css` 仅含控件内部尺寸变量；`app-base.part3.css:324` `bg-[var(--conversation-surface,...)]`、`app-base.part3.css:2677` `pr-[max(...)]`、`app-base.part8.css:6904` `conversation-status-area` 仅在 `[data-agent-presentation]` 下改 `max-width:none` | 重建直接加载原版 CSS，类名必须使用原版已生成工具类 |
+
+### 7.2 重建现状与差异
+
+- `ChatDetailPage.tsx` 头部标题容器 `min-w-0 flex-1` 没有为绝对定位的 `conversation-header-actions` 预留右内边距；长会话标题会延伸到 Run / 面板开关按钮下方（与 `56-conversation-css.md` §5 第 4 条一致）。
+- `ConversationTimeline.tsx` 把 `data-conversation-row-layout` 放在所有行共用的外层容器上；原版是每行各自 `pr-6 pl-5 [data-conversation-row-layout]`，外层只是一列 `flex flex-col gap-2`，且外层无 `pb-4`。
+- 工具列表最后一项沿用 `ToolCardShell` 固定的 `marginBottom:8`，与原版末项 `marginBottom:0` 不一致，末尾多出 8px。
+- 滚动容器缺少原版 `--conversation-surface` 背景令牌；composer 状态区缺少 `@container` 且右内边距写死 `pr-6`（原版按滚动条覆盖变量计算，默认同为 1.5rem）。
+- 提示条/错误条 `text-body-ui` 未配 `leading-body-ui`，多行时行高继承 1.5。
+
+### 7.3 改动
+
+`frontend/src/pages/ChatDetailPage.tsx`：
+- 新增 `headerActionsRef` + `headerActionsWidth` 状态：`useLayoutEffect` 中读 `offsetWidth` 并用 `ResizeObserver`（回退 `window.resize`，差值 < 0.5px 不重渲染）跟踪动作区宽度；头部 `paddingRight` 取实测宽度，长标题在按钮左侧截断，不再被覆盖（对应原版 `--chat-header-actions-width`）。
+- 标题内层改为原版结构 `flex min-w-0 items-center gap-2 select-none`，文本仍为 `text-body-medium text-default` + `font-medium`。
+- 滚动区加 `bg-[var(--conversation-surface,var(--background-color-default))]`。
+- composer 状态区类改为原版 `uA`：`conversation-status-area @container ... max-w-[800px] pr-[max(0px,calc(1.5rem-var(--conversation-composer-scrollbar-inset,var(--conversation-scrollbar-overlay-inset,0px))))] pb-2 pl-5`。
+- 无模型提示条、发送错误条补 `leading-body-ui`。
+- 保留 R5-09/R5-23 的 `composerHeight + 64` spacer/scrollPadding/居中回底按钮/`overflowAnchor:none`/ResizeObserver+MutationObserver 贴底逻辑不变。
+
+`frontend/src/features/conversation/ConversationTimeline.tsx`：
+- 去掉外层统一 `pr-6 pb-4 pl-5[data-conversation-row-layout]`；外层改为 `flex min-w-0 flex-col gap-2[data-conversation-recent-activity]`，每个消息行、工具列表、ThoughtRow、ModelChangeRow、流式加载行、错误条各自包一层 `div.pr-6.pl-5[data-conversation-row-layout]`，与原始逐行布局一致（内容列 724px 居中不变）。
+- 工具列表容器在存在可见工具项时加 `-mb-2`，抵消 `ToolCardShell` 末项固定的 `marginBottom:8`，使工具列表末尾间距符合原版（末项 0，行间仍为 8px）。
+- `ConversationTimelineProps` 及内部状态、空态/加载/错误/工具折叠逻辑不变；未修改 `ToolCallRow`、`ToolCardShell`、`MessageBubble` 等组件内部。
+
+### 7.4 验证
+
+- `npx tsc --noEmit -p frontend/tsconfig.json`：0 错误。
+- `npx vitest run tests/conversation-components.test.ts tests/conversation-css.test.ts`：21 通过、2 跳过（共 23）。未引入新的失效工具类；`border-danger` 仍在 `conversation-css.test.ts` 白名单中，未在本任务改动（归 CSS 修复任务）。
+- 未做浏览器视觉回归（本 worktree 无运行中的 QA 脚本环境）；容器宽度由原版 `[data-conversation-row-layout]` 规则保证 45.25rem 居中，与 R5 报告实测 724px 一致。
