@@ -95,7 +95,10 @@ interface FetchPayload {
 }
 
 function parseFetchPayload(value: unknown): FetchPayload | null {
-  const record = parseRecord(value);
+  let record = parseRecord(value);
+  if (record && record.result !== undefined && record.result !== value) {
+    record = parseRecord(record.result) ?? record;
+  }
   if (!record) return null;
   const title = readString(record, ['title', 'name']);
   const url = readString(record, ['url', 'finalUrl', 'final_url']);
@@ -178,11 +181,11 @@ export function WebTool({ message, className }: ToolCardProps) {
 
   const extracted = extractOutput(message.result);
   const resultRecord = parseRecord(message.result);
+  const errorText = extracted.error || (failed ? extracted.output : '');
   const timeout =
     extracted.timeout ||
     (failed && /timeout/i.test(readString(resultRecord, ['code', 'status', 'reason']))) ||
-    (failed && TIMEOUT_RE.test(extracted.error));
-  const errorText = extracted.error;
+    (failed && TIMEOUT_RE.test(errorText));
 
   const statusLabel = statusLabelOf(message.status, message.success, running);
   const statusTone = running ? 'running' : failed || cancelled ? 'failed' : 'muted';
@@ -217,8 +220,8 @@ export function WebTool({ message, className }: ToolCardProps) {
           onClick={() => setOpen((value) => !value)}
           className={TRIGGER_CLASS}
         >
-          <span className="shrink-0 text-muted">
-            <ToolIcon size={14} className="shrink-0" />
+          <span className={`shrink-0 ${failed ? 'text-danger' : 'text-muted'}`}>
+            <ToolIcon size={12} className="shrink-0" />
           </span>
           <span className="min-w-0 truncate" title={query || undefined}>
             {titleText}
@@ -366,8 +369,8 @@ export function WebTool({ message, className }: ToolCardProps) {
         onClick={() => setOpen((value) => !value)}
         className={TRIGGER_CLASS}
       >
-        <span className="shrink-0 text-muted">
-          <ToolIcon size={14} className="shrink-0" />
+        <span className={`shrink-0 ${failed ? 'text-danger' : 'text-muted'}`}>
+          <ToolIcon size={12} className="shrink-0" />
         </span>
         <span className="min-w-0 truncate" title={url || undefined}>
           {titleText}
