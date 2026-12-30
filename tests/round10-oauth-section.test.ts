@@ -31,6 +31,10 @@ describe('R10-06 GitHub OAuth custom override section', () => {
     expect(form).toContain('data-subsetting-id="oauth-custom-override"');
   });
 
+  it('separates the OAuth status section content from its heading by mt-5', () => {
+    expect(source).toContain('<div className="mt-5 flex max-w-[520px] flex-col gap-3" data-subsetting-id="oauth-status">');
+  });
+
   it('lets the parent flex gap control spacing above the override block', () => {
     const form = customOverrideMarkup();
     expect(form).toContain('<div data-subsetting-id="oauth-custom-override">');

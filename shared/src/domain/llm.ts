@@ -32,7 +32,7 @@ export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
 
 export const CONTEXT_WINDOW_OPTIONS = [128_000, 200_000, 1_000_000] as const;
 
-export const DEFAULT_CONTEXT_WINDOW = 200_000;
+export const DEFAULT_MODEL_CONTEXT_WINDOW: number = CONTEXT_WINDOW_OPTIONS[0];
 
 export function normalizeReasoningEffort(value: unknown): ReasoningEffort | null {
   if (typeof value !== 'string') return null;
@@ -42,7 +42,7 @@ export function normalizeReasoningEffort(value: unknown): ReasoningEffort | null
 
 export function normalizeContextWindow(value: unknown): number | null {
   const numeric = typeof value === 'number' ? value : typeof value === 'string' && value.trim().length > 0 ? Number(value) : Number.NaN;
-  if (!Number.isFinite(numeric) || numeric < 1024) return null;
+  if (!Number.isFinite(numeric) || numeric <= 1024) return null;
   return Math.floor(numeric);
 }
 
