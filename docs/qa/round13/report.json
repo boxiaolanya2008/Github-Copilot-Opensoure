@@ -1,0 +1,1628 @@
+{
+  "meta": {
+    "capturedAt": "2026-12-30T14:20:45.034Z",
+    "baseUrl": "http://localhost:5480",
+    "repo": "D:\\31702\\_r13_verify",
+    "repoAtStart": {
+      "branch": "HEAD",
+      "commit": "bc95461"
+    },
+    "viewport": {
+      "width": 1600,
+      "height": 1000
+    },
+    "sessionId": "sess_r13_status",
+    "screenshotDir": "screens",
+    "tempDb": "C:\\Users\\31702\\AppData\\Local\\Temp\\r13-visual-qa-JWdGZw\\qa.db",
+    "workspaceDir": "C:\\Users\\31702\\AppData\\Local\\Temp\\r13-visual-qa-JWdGZw\\workspace",
+    "finishedAt": "2026-12-30T14:21:17.881Z",
+    "repoAtFinish": {
+      "branch": "HEAD",
+      "commit": "bc95461"
+    }
+  },
+  "checks": {
+    "chatReady": true,
+    "layout": {
+      "barRect": {
+        "left": 560,
+        "top": 964,
+        "right": 1316,
+        "bottom": 992,
+        "width": 756,
+        "height": 28
+      },
+      "barStyle": {
+        "borderRadius": "0px",
+        "paddingTop": 0,
+        "paddingRight": 0,
+        "paddingBottom": 0,
+        "paddingLeft": 0,
+        "fontSize": 12,
+        "lineHeight": "19.9992px",
+        "width": 756,
+        "height": 28
+      },
+      "barText": "Idle claude-sonnet-4-5 Interactive",
+      "dot": {
+        "testid": "conversation-status-dot",
+        "tag": "span",
+        "text": "",
+        "rect": {
+          "left": 560,
+          "top": 974,
+          "right": 568,
+          "bottom": 982,
+          "width": 8,
+          "height": 8
+        },
+        "leftFromBarLeft": 0,
+        "rightFromBarRight": 748,
+        "centerY": 978
+      },
+      "label": {
+        "testid": "conversation-status-label",
+        "tag": "span",
+        "text": "Idle",
+        "rect": {
+          "left": 576,
+          "top": 968,
+          "right": 595.5,
+          "bottom": 988,
+          "width": 19.5,
+          "height": 20
+        },
+        "leftFromBarLeft": 16,
+        "rightFromBarRight": 720.5,
+        "centerY": 978
+      },
+      "model": {
+        "testid": "conversation-status-model-button",
+        "tag": "button",
+        "text": "claude-sonnet-4-5",
+        "rect": {
+          "left": 1062.8,
+          "top": 966,
+          "right": 1188.8,
+          "bottom": 990,
+          "width": 126.1,
+          "height": 24
+        },
+        "leftFromBarLeft": 502.8,
+        "rightFromBarRight": 127.2,
+        "centerY": 978
+      },
+      "mode": {
+        "testid": "conversation-status-mode",
+        "tag": "button",
+        "text": "Interactive",
+        "rect": {
+          "left": 1196.8,
+          "top": 966,
+          "right": 1280,
+          "bottom": 990,
+          "width": 83.2,
+          "height": 24
+        },
+        "leftFromBarLeft": 636.8,
+        "rightFromBarRight": 36,
+        "centerY": 978
+      },
+      "modeIsButton": true,
+      "modeAriaHaspopup": "menu",
+      "modeAriaExpanded": "false",
+      "ring": {
+        "testid": "status-context-ring",
+        "tag": "button",
+        "text": "",
+        "rect": {
+          "left": 1288,
+          "top": 964,
+          "right": 1316,
+          "bottom": 992,
+          "width": 28,
+          "height": 28
+        },
+        "leftFromBarLeft": 728,
+        "rightFromBarRight": 0,
+        "centerY": 978
+      },
+      "composerRect": {
+        "left": 560,
+        "top": 917,
+        "right": 1316,
+        "bottom": 960,
+        "width": 756,
+        "height": 43
+      },
+      "ringCenter": {
+        "x": 1302,
+        "y": 978
+      },
+      "modeCenter": {
+        "x": 1238.4,
+        "y": 978
+      },
+      "modelCenter": {
+        "x": 1125.8046875,
+        "y": 977.9921875
+      }
+    },
+    "statusButtons": {
+      "model": {
+        "testid": "conversation-status-model-button",
+        "text": "claude-sonnet-4-5",
+        "className": "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-medium px-1.5 py-0.5 text-body-small text-muted transition-colors hover:bg-control-transparent-hover hover:text-default disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "backgroundImage": "none",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "solid",
+        "borderTopColor": "rgb(96, 98, 101)",
+        "boxShadow": "none",
+        "rect": {
+          "left": 1062.8,
+          "top": 966,
+          "right": 1188.8,
+          "bottom": 990,
+          "width": 126.1,
+          "height": 24
+        }
+      },
+      "mode": {
+        "testid": "conversation-status-mode",
+        "text": "Interactive",
+        "className": "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-medium px-1.5 py-0.5 text-body-small text-muted transition-colors hover:bg-control-transparent-hover hover:text-default disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default",
+        "backgroundColor": "rgba(0, 0, 0, 0)",
+        "backgroundImage": "none",
+        "borderTopWidth": "0px",
+        "borderTopStyle": "solid",
+        "borderTopColor": "rgb(96, 98, 101)",
+        "boxShadow": "none",
+        "rect": {
+          "left": 1196.8,
+          "top": 966,
+          "right": 1280,
+          "bottom": 990,
+          "width": 83.2,
+          "height": 24
+        }
+      }
+    },
+    "modeTrigger": {
+      "selector": "[data-r13-mode=\"1\"]",
+      "present": true,
+      "isButton": true,
+      "ariaHaspopup": "menu"
+    },
+    "modeMenu": {
+      "open": true,
+      "surfaces": [
+        {
+          "role": "menu",
+          "testid": "conversation-status-mode-menu",
+          "rect": {
+            "left": 1009.6,
+            "top": 733,
+            "right": 1280,
+            "bottom": 958,
+            "width": 270.4,
+            "height": 225
+          },
+          "style": {
+            "borderRadius": "12px",
+            "paddingTop": 0,
+            "paddingRight": 0,
+            "paddingBottom": 0,
+            "paddingLeft": 0,
+            "fontSize": 12,
+            "lineHeight": "19.9992px",
+            "width": 270.4,
+            "height": 225
+          },
+          "text": "Mode Interactive Step-by-step collaboration Plan Plan first, execute when ready Autopilot End-to-end execution without interruption Tool permissions Approve all ›",
+          "items": [
+            {
+              "tag": "button",
+              "role": "menuitemradio",
+              "testid": "mode-option-interactive",
+              "text": "Interactive Step-by-step collaboration",
+              "ariaHaspopup": null,
+              "ariaExpanded": null,
+              "ariaChecked": "true",
+              "rect": {
+                "left": 1022.6,
+                "top": 766,
+                "right": 1267,
+                "bottom": 814,
+                "width": 244.4,
+                "height": 48
+              },
+              "style": {
+                "borderRadius": "8px",
+                "paddingTop": 4,
+                "paddingRight": 8,
+                "paddingBottom": 4,
+                "paddingLeft": 8,
+                "fontSize": 13,
+                "lineHeight": "21.6658px",
+                "width": 244.4,
+                "height": 48
+              }
+            },
+            {
+              "tag": "button",
+              "role": "menuitemradio",
+              "testid": "mode-option-plan",
+              "text": "Plan Plan first, execute when ready",
+              "ariaHaspopup": null,
+              "ariaExpanded": null,
+              "ariaChecked": "false",
+              "rect": {
+                "left": 1022.6,
+                "top": 814,
+                "right": 1267,
+                "bottom": 862,
+                "width": 244.4,
+                "height": 48
+              },
+              "style": {
+                "borderRadius": "8px",
+                "paddingTop": 4,
+                "paddingRight": 8,
+                "paddingBottom": 4,
+                "paddingLeft": 8,
+                "fontSize": 13,
+                "lineHeight": "21.6658px",
+                "width": 244.4,
+                "height": 48
+              }
+            },
+            {
+              "tag": "button",
+              "role": "menuitemradio",
+              "testid": "mode-option-autopilot",
+              "text": "Autopilot End-to-end execution without interruption",
+              "ariaHaspopup": null,
+              "ariaExpanded": null,
+              "ariaChecked": "false",
+              "rect": {
+                "left": 1022.6,
+                "top": 862,
+                "right": 1267,
+                "bottom": 910,
+                "width": 244.4,
+                "height": 48
+              },
+              "style": {
+                "borderRadius": "8px",
+                "paddingTop": 4,
+                "paddingRight": 8,
+                "paddingBottom": 4,
+                "paddingLeft": 8,
+                "fontSize": 13,
+                "lineHeight": "21.6658px",
+                "width": 244.4,
+                "height": 48
+              }
+            },
+            {
+              "tag": "button",
+              "role": "menuitem",
+              "testid": "mode-tool-permissions",
+              "text": "Tool permissions Approve all ›",
+              "ariaHaspopup": null,
+              "ariaExpanded": null,
+              "ariaChecked": null,
+              "rect": {
+                "left": 1022.6,
+                "top": 913,
+                "right": 1267,
+                "bottom": 949,
+                "width": 244.4,
+                "height": 36
+              },
+              "style": {
+                "borderRadius": "8px",
+                "paddingTop": 0,
+                "paddingRight": 8,
+                "paddingBottom": 0,
+                "paddingLeft": 8,
+                "fontSize": 12,
+                "lineHeight": "19.9992px",
+                "width": 244.4,
+                "height": 36
+              }
+            }
+          ],
+          "triggerRect": {
+            "left": 1196.8,
+            "top": 966,
+            "right": 1280,
+            "bottom": 990,
+            "width": 83.2,
+            "height": 24
+          },
+          "gapToStatusBarTop": 6,
+          "gapToComposerBottom": 2,
+          "gapToTriggerTop": 8,
+          "rightGapToViewport": 320,
+          "leftGapToViewport": 1009.6,
+          "withinViewport": true,
+          "overlapsComposer": true,
+          "leftOffsetFromComposer": 449.6,
+          "titleRect": {
+            "left": 1022.6,
+            "top": 742,
+            "right": 1267,
+            "bottom": 766,
+            "width": 244.4,
+            "height": 24
+          },
+          "footerRect": {
+            "left": 1190.9,
+            "top": 921,
+            "right": 1251.2,
+            "bottom": 941,
+            "width": 60.3,
+            "height": 20
+          },
+          "footerText": "Approve all"
+        }
+      ],
+      "content": {
+        "text": "Mode Interactive Step-by-step collaboration Plan Plan first, execute when ready Autopilot End-to-end execution without interruption Tool permissions Approve all ›",
+        "title": {
+          "text": "Mode",
+          "rect": {
+            "left": 1022.6,
+            "top": 742,
+            "right": 1267,
+            "bottom": 766,
+            "width": 244.4,
+            "height": 24
+          },
+          "style": {
+            "borderRadius": "0px",
+            "paddingTop": 0,
+            "paddingRight": 0,
+            "paddingBottom": 0,
+            "paddingLeft": 0,
+            "fontSize": 12,
+            "lineHeight": "19.9992px",
+            "width": 244.4,
+            "height": 24
+          }
+        },
+        "hasTitleMode": true,
+        "hasInteractive": true,
+        "hasStepByStep": true,
+        "hasPlan": true,
+        "hasPlanDesc": true,
+        "hasAutopilot": true,
+        "hasAutopilotDesc": true,
+        "hasToolPermissions": true,
+        "hasApproveAll": true,
+        "hasCheckmark": true,
+        "checkedItems": [
+          "Interactive Step-by-step collaboration"
+        ],
+        "options": [
+          {
+            "text": "Interactive Step-by-step collaboration",
+            "role": "menuitemradio",
+            "rect": {
+              "left": 1022.6,
+              "top": 766,
+              "right": 1267,
+              "bottom": 814,
+              "width": 244.4,
+              "height": 48
+            },
+            "height": 48,
+            "ariaChecked": "true"
+          },
+          {
+            "text": "Plan Plan first, execute when ready",
+            "role": "menuitemradio",
+            "rect": {
+              "left": 1022.6,
+              "top": 814,
+              "right": 1267,
+              "bottom": 862,
+              "width": 244.4,
+              "height": 48
+            },
+            "height": 48,
+            "ariaChecked": "false"
+          },
+          {
+            "text": "Autopilot End-to-end execution without interruption",
+            "role": "menuitemradio",
+            "rect": {
+              "left": 1022.6,
+              "top": 862,
+              "right": 1267,
+              "bottom": 910,
+              "width": 244.4,
+              "height": 48
+            },
+            "height": 48,
+            "ariaChecked": "false"
+          }
+        ],
+        "footer": {
+          "rect": {
+            "left": 1190.9,
+            "top": 921,
+            "right": 1251.2,
+            "bottom": 941,
+            "width": 60.3,
+            "height": 20
+          },
+          "height": 20,
+          "text": "Approve all"
+        },
+        "surface": {
+          "borderRadius": "12px",
+          "paddingTop": 0,
+          "paddingRight": 0,
+          "paddingBottom": 0,
+          "paddingLeft": 0,
+          "fontSize": 12,
+          "lineHeight": "19.9992px",
+          "width": 270.4,
+          "height": 225
+        }
+      }
+    },
+    "modeSelect": {
+      "ok": true,
+      "afterText": "Plan",
+      "stillOpen": false,
+      "restored": "Interactive"
+    },
+    "modelMenu": {
+      "open": true,
+      "surfaces": [
+        {
+          "role": "menu",
+          "testid": "conversation-status-model-menu",
+          "rect": {
+            "left": 908.8,
+            "top": 844,
+            "right": 1188.8,
+            "bottom": 958,
+            "width": 280,
+            "height": 114
+          },
+          "style": {
+            "borderRadius": "12px",
+            "paddingTop": 0,
+            "paddingRight": 0,
+            "paddingBottom": 0,
+            "paddingLeft": 0,
+            "fontSize": 12,
+            "lineHeight": "19.9992px",
+            "width": 280,
+            "height": 114
+          },
+          "text": "Model claude-sonnet-4-5 Effort Default Context 200K",
+          "items": [
+            {
+              "tag": "button",
+              "role": "menuitem",
+              "testid": "conversation-status-menu-model",
+              "text": "Model claude-sonnet-4-5",
+              "ariaHaspopup": "menu",
+              "ariaExpanded": "false",
+              "ariaChecked": null,
+              "rect": {
+                "left": 915.8,
+                "top": 851,
+                "right": 1181.8,
+                "bottom": 883,
+                "width": 266,
+                "height": 32
+              },
+              "style": {
+                "borderRadius": "6px",
+                "paddingTop": 6,
+                "paddingRight": 8,
+                "paddingBottom": 6,
+                "paddingLeft": 8,
+                "fontSize": 13,
+                "lineHeight": "18px",
+                "width": 266,
+                "height": 32
+              }
+            },
+            {
+              "tag": "button",
+              "role": "menuitem",
+              "testid": "conversation-status-menu-effort",
+              "text": "Effort Default",
+              "ariaHaspopup": "menu",
+              "ariaExpanded": "false",
+              "ariaChecked": null,
+              "rect": {
+                "left": 915.8,
+                "top": 885,
+                "right": 1181.8,
+                "bottom": 917,
+                "width": 266,
+                "height": 32
+              },
+              "style": {
+                "borderRadius": "6px",
+                "paddingTop": 6,
+                "paddingRight": 8,
+                "paddingBottom": 6,
+                "paddingLeft": 8,
+                "fontSize": 13,
+                "lineHeight": "18px",
+                "width": 266,
+                "height": 32
+              }
+            },
+            {
+              "tag": "button",
+              "role": "menuitem",
+              "testid": "conversation-status-menu-context",
+              "text": "Context 200K",
+              "ariaHaspopup": "menu",
+              "ariaExpanded": "false",
+              "ariaChecked": null,
+              "rect": {
+                "left": 915.8,
+                "top": 919,
+                "right": 1181.8,
+                "bottom": 951,
+                "width": 266,
+                "height": 32
+              },
+              "style": {
+                "borderRadius": "6px",
+                "paddingTop": 6,
+                "paddingRight": 8,
+                "paddingBottom": 6,
+                "paddingLeft": 8,
+                "fontSize": 13,
+                "lineHeight": "18px",
+                "width": 266,
+                "height": 32
+              }
+            }
+          ],
+          "triggerRect": {
+            "left": 1062.8,
+            "top": 966,
+            "right": 1188.8,
+            "bottom": 990,
+            "width": 126.1,
+            "height": 24
+          },
+          "gapToStatusBarTop": 6,
+          "gapToComposerBottom": 2,
+          "gapToTriggerTop": 8,
+          "rightGapToViewport": 411.2,
+          "leftGapToViewport": 908.8,
+          "withinViewport": true,
+          "overlapsComposer": true,
+          "leftOffsetFromComposer": 348.8,
+          "titleRect": {
+            "left": 923.8,
+            "top": 858,
+            "right": 960.8,
+            "bottom": 876,
+            "width": 36.9,
+            "height": 18
+          },
+          "footerRect": null,
+          "footerText": null
+        }
+      ],
+      "level1": {
+        "text": "Model claude-sonnet-4-5 Effort Default Context 200K",
+        "items": [
+          {
+            "tag": "button",
+            "role": "menuitem",
+            "testid": "conversation-status-menu-model",
+            "text": "Model claude-sonnet-4-5",
+            "ariaHaspopup": "menu",
+            "ariaExpanded": "false",
+            "ariaChecked": null,
+            "rect": {
+              "left": 915.8,
+              "top": 851,
+              "right": 1181.8,
+              "bottom": 883,
+              "width": 266,
+              "height": 32
+            },
+            "style": {
+              "borderRadius": "6px",
+              "paddingTop": 6,
+              "paddingRight": 8,
+              "paddingBottom": 6,
+              "paddingLeft": 8,
+              "fontSize": 13,
+              "lineHeight": "18px",
+              "width": 266,
+              "height": 32
+            }
+          },
+          {
+            "tag": "button",
+            "role": "menuitem",
+            "testid": "conversation-status-menu-effort",
+            "text": "Effort Default",
+            "ariaHaspopup": "menu",
+            "ariaExpanded": "false",
+            "ariaChecked": null,
+            "rect": {
+              "left": 915.8,
+              "top": 885,
+              "right": 1181.8,
+              "bottom": 917,
+              "width": 266,
+              "height": 32
+            },
+            "style": {
+              "borderRadius": "6px",
+              "paddingTop": 6,
+              "paddingRight": 8,
+              "paddingBottom": 6,
+              "paddingLeft": 8,
+              "fontSize": 13,
+              "lineHeight": "18px",
+              "width": 266,
+              "height": 32
+            }
+          },
+          {
+            "tag": "button",
+            "role": "menuitem",
+            "testid": "conversation-status-menu-context",
+            "text": "Context 200K",
+            "ariaHaspopup": "menu",
+            "ariaExpanded": "false",
+            "ariaChecked": null,
+            "rect": {
+              "left": 915.8,
+              "top": 919,
+              "right": 1181.8,
+              "bottom": 951,
+              "width": 266,
+              "height": 32
+            },
+            "style": {
+              "borderRadius": "6px",
+              "paddingTop": 6,
+              "paddingRight": 8,
+              "paddingBottom": 6,
+              "paddingLeft": 8,
+              "fontSize": 13,
+              "lineHeight": "18px",
+              "width": 266,
+              "height": 32
+            }
+          }
+        ]
+      },
+      "compact": {
+        "rect": {
+          "left": 908.8,
+          "top": 844,
+          "right": 1188.8,
+          "bottom": 958,
+          "width": 280,
+          "height": 114
+        },
+        "style": {
+          "borderRadius": "12px",
+          "paddingTop": 0,
+          "paddingRight": 0,
+          "paddingBottom": 0,
+          "paddingLeft": 0,
+          "fontSize": 12,
+          "lineHeight": "19.9992px",
+          "width": 280,
+          "height": 114
+        },
+        "rows": [
+          {
+            "testid": "conversation-status-menu-model",
+            "rect": {
+              "left": 915.8,
+              "top": 851,
+              "right": 1181.8,
+              "bottom": 883,
+              "width": 266,
+              "height": 32
+            },
+            "fontSize": "13px",
+            "style": {
+              "borderRadius": "6px",
+              "paddingTop": 6,
+              "paddingRight": 8,
+              "paddingBottom": 6,
+              "paddingLeft": 8,
+              "fontSize": 13,
+              "lineHeight": "18px",
+              "width": 266,
+              "height": 32
+            }
+          },
+          {
+            "testid": "conversation-status-menu-effort",
+            "rect": {
+              "left": 915.8,
+              "top": 885,
+              "right": 1181.8,
+              "bottom": 917,
+              "width": 266,
+              "height": 32
+            },
+            "fontSize": "13px",
+            "style": {
+              "borderRadius": "6px",
+              "paddingTop": 6,
+              "paddingRight": 8,
+              "paddingBottom": 6,
+              "paddingLeft": 8,
+              "fontSize": 13,
+              "lineHeight": "18px",
+              "width": 266,
+              "height": 32
+            }
+          },
+          {
+            "testid": "conversation-status-menu-context",
+            "rect": {
+              "left": 915.8,
+              "top": 919,
+              "right": 1181.8,
+              "bottom": 951,
+              "width": 266,
+              "height": 32
+            },
+            "fontSize": "13px",
+            "style": {
+              "borderRadius": "6px",
+              "paddingTop": 6,
+              "paddingRight": 8,
+              "paddingBottom": 6,
+              "paddingLeft": 8,
+              "fontSize": 13,
+              "lineHeight": "18px",
+              "width": 266,
+              "height": 32
+            }
+          }
+        ],
+        "maxRowHeight": 32,
+        "minRowHeight": 32,
+        "rowFontSizes": [
+          "13px",
+          "13px",
+          "13px"
+        ]
+      },
+      "hover": {
+        "model": {
+          "foundRow": true,
+          "row": {
+            "left": 915.8,
+            "top": 851,
+            "right": 1181.8,
+            "bottom": 883,
+            "width": 266,
+            "height": 32
+          },
+          "steps": [
+            {
+              "step": "hover-row",
+              "surfaces": 2
+            }
+          ],
+          "liveRowBefore": {
+            "left": 915.8,
+            "top": 851,
+            "right": 1181.8,
+            "bottom": 883,
+            "width": 266,
+            "height": 32
+          },
+          "pointerHit": {
+            "tag": "SPAN",
+            "testid": null,
+            "closest": {
+              "testid": "conversation-status-menu-model",
+              "text": "Model claude-sonnet-4-5",
+              "role": "menuitem",
+              "expanded": "true"
+            }
+          },
+          "submenuAfterHover": {
+            "present": true,
+            "testid": "conversation-status-model-submenu",
+            "role": "menu",
+            "rect": {
+              "left": 624.8,
+              "top": 844,
+              "right": 904.8,
+              "bottom": 1063,
+              "width": 280,
+              "height": 219
+            },
+            "style": {
+              "borderRadius": "12px",
+              "paddingTop": 0,
+              "paddingRight": 0,
+              "paddingBottom": 0,
+              "paddingLeft": 0,
+              "fontSize": 12,
+              "lineHeight": "19.9992px",
+              "width": 280,
+              "height": 219
+            },
+            "gapFromMainRight": 4,
+            "submenuSide": "left",
+            "topDeltaFromMain": 0,
+            "mainRect": {
+              "left": 908.8,
+              "top": 844,
+              "right": 1188.8,
+              "bottom": 958,
+              "width": 280,
+              "height": 114
+            },
+            "mainBottomGapToStatusBar": 6,
+            "text": "✓ claude-sonnet-4-5 QA Provider claude-opus-4-1 QA Provider gpt-4o QA Provider gpt-4o-mini QA Provider o3-mini QA Provider",
+            "items": [
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-model-option",
+                "text": "✓ claude-sonnet-4-5 QA Provider",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "true",
+                "rect": {
+                  "left": 633.8,
+                  "top": 898,
+                  "right": 895.8,
+                  "bottom": 930,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              },
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-model-option",
+                "text": "claude-opus-4-1 QA Provider",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "false",
+                "rect": {
+                  "left": 633.8,
+                  "top": 930,
+                  "right": 895.8,
+                  "bottom": 962,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              },
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-model-option",
+                "text": "gpt-4o QA Provider",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "false",
+                "rect": {
+                  "left": 633.8,
+                  "top": 962,
+                  "right": 895.8,
+                  "bottom": 994,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              },
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-model-option",
+                "text": "gpt-4o-mini QA Provider",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "false",
+                "rect": {
+                  "left": 633.8,
+                  "top": 994,
+                  "right": 895.8,
+                  "bottom": 1026,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              },
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-model-option",
+                "text": "o3-mini QA Provider",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "false",
+                "rect": {
+                  "left": 633.8,
+                  "top": 1026,
+                  "right": 895.8,
+                  "bottom": 1058,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              }
+            ],
+            "searchInputs": [
+              {
+                "placeholder": "Search models",
+                "rect": {
+                  "left": 633.8,
+                  "top": 853,
+                  "right": 895.8,
+                  "bottom": 885,
+                  "width": 262,
+                  "height": 32
+                }
+              }
+            ],
+            "center": {
+              "x": 764.8,
+              "y": 953.5
+            }
+          },
+          "submenuStillOpenAfterMoveInto": true
+        },
+        "effort": {
+          "foundRow": true,
+          "row": {
+            "left": 915.8,
+            "top": 885,
+            "right": 1181.8,
+            "bottom": 917,
+            "width": 266,
+            "height": 32
+          },
+          "steps": [
+            {
+              "step": "hover-row",
+              "surfaces": 2
+            }
+          ],
+          "liveRowBefore": {
+            "left": 915.8,
+            "top": 885,
+            "right": 1181.8,
+            "bottom": 917,
+            "width": 266,
+            "height": 32
+          },
+          "pointerHit": {
+            "tag": "BUTTON",
+            "testid": "conversation-status-menu-effort",
+            "closest": {
+              "testid": "conversation-status-menu-effort",
+              "text": "Effort Default",
+              "role": "menuitem",
+              "expanded": "true"
+            }
+          },
+          "submenuAfterHover": {
+            "present": true,
+            "testid": "conversation-status-effort-submenu",
+            "role": "menu",
+            "rect": {
+              "left": 624.8,
+              "top": 844,
+              "right": 904.8,
+              "bottom": 982,
+              "width": 280,
+              "height": 138
+            },
+            "style": {
+              "borderRadius": "12px",
+              "paddingTop": 0,
+              "paddingRight": 0,
+              "paddingBottom": 0,
+              "paddingLeft": 0,
+              "fontSize": 12,
+              "lineHeight": "19.9992px",
+              "width": 280,
+              "height": 138
+            },
+            "gapFromMainRight": 4,
+            "submenuSide": "left",
+            "topDeltaFromMain": 0,
+            "mainRect": {
+              "left": 908.8,
+              "top": 844,
+              "right": 1188.8,
+              "bottom": 958,
+              "width": 280,
+              "height": 114
+            },
+            "mainBottomGapToStatusBar": 6,
+            "text": "✓ Default Low High Max",
+            "items": [
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-effort-default",
+                "text": "✓ Default",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "true",
+                "rect": {
+                  "left": 633.8,
+                  "top": 849,
+                  "right": 895.8,
+                  "bottom": 881,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              },
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-effort-option",
+                "text": "Low",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "false",
+                "rect": {
+                  "left": 633.8,
+                  "top": 881,
+                  "right": 895.8,
+                  "bottom": 913,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              },
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-effort-option",
+                "text": "High",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "false",
+                "rect": {
+                  "left": 633.8,
+                  "top": 913,
+                  "right": 895.8,
+                  "bottom": 945,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              },
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-effort-option",
+                "text": "Max",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "false",
+                "rect": {
+                  "left": 633.8,
+                  "top": 945,
+                  "right": 895.8,
+                  "bottom": 977,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              }
+            ],
+            "searchInputs": [],
+            "center": {
+              "x": 764.8,
+              "y": 913
+            }
+          },
+          "submenuStillOpenAfterMoveInto": true
+        },
+        "context": {
+          "foundRow": true,
+          "row": {
+            "left": 915.8,
+            "top": 919,
+            "right": 1181.8,
+            "bottom": 951,
+            "width": 266,
+            "height": 32
+          },
+          "steps": [
+            {
+              "step": "hover-row",
+              "surfaces": 2
+            }
+          ],
+          "liveRowBefore": {
+            "left": 915.8,
+            "top": 919,
+            "right": 1181.8,
+            "bottom": 951,
+            "width": 266,
+            "height": 32
+          },
+          "pointerHit": {
+            "tag": "SPAN",
+            "testid": null,
+            "closest": {
+              "testid": "conversation-status-menu-context",
+              "text": "Context 200K",
+              "role": "menuitem",
+              "expanded": "true"
+            }
+          },
+          "submenuAfterHover": {
+            "present": true,
+            "testid": "conversation-status-context-submenu",
+            "role": "menu",
+            "rect": {
+              "left": 624.8,
+              "top": 844,
+              "right": 904.8,
+              "bottom": 982,
+              "width": 280,
+              "height": 138
+            },
+            "style": {
+              "borderRadius": "12px",
+              "paddingTop": 0,
+              "paddingRight": 0,
+              "paddingBottom": 0,
+              "paddingLeft": 0,
+              "fontSize": 12,
+              "lineHeight": "19.9992px",
+              "width": 280,
+              "height": 138
+            },
+            "gapFromMainRight": 4,
+            "submenuSide": "left",
+            "topDeltaFromMain": 0,
+            "mainRect": {
+              "left": 908.8,
+              "top": 844,
+              "right": 1188.8,
+              "bottom": 958,
+              "width": 280,
+              "height": 114
+            },
+            "mainBottomGapToStatusBar": 6,
+            "text": "✓ Default 128K 200K 1M",
+            "items": [
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-context-default",
+                "text": "✓ Default",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "true",
+                "rect": {
+                  "left": 633.8,
+                  "top": 849,
+                  "right": 895.8,
+                  "bottom": 881,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              },
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-context-option",
+                "text": "128K",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "false",
+                "rect": {
+                  "left": 633.8,
+                  "top": 881,
+                  "right": 895.8,
+                  "bottom": 913,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              },
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-context-option",
+                "text": "200K",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "false",
+                "rect": {
+                  "left": 633.8,
+                  "top": 913,
+                  "right": 895.8,
+                  "bottom": 945,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              },
+              {
+                "tag": "button",
+                "role": "menuitemradio",
+                "testid": "conversation-status-context-option",
+                "text": "1M",
+                "ariaHaspopup": null,
+                "ariaExpanded": null,
+                "ariaChecked": "false",
+                "rect": {
+                  "left": 633.8,
+                  "top": 945,
+                  "right": 895.8,
+                  "bottom": 977,
+                  "width": 262,
+                  "height": 32
+                },
+                "style": {
+                  "borderRadius": "6px",
+                  "paddingTop": 6,
+                  "paddingRight": 8,
+                  "paddingBottom": 6,
+                  "paddingLeft": 8,
+                  "fontSize": 13,
+                  "lineHeight": "18px",
+                  "width": 262,
+                  "height": 32
+                }
+              }
+            ],
+            "searchInputs": [],
+            "center": {
+              "x": 764.8,
+              "y": 913
+            }
+          },
+          "submenuStillOpenAfterMoveInto": true
+        }
+      },
+      "escapeCloses": true
+    },
+    "contextPopover": {
+      "open": true,
+      "rect": {
+        "left": 996,
+        "top": 810.4,
+        "right": 1316,
+        "bottom": 956,
+        "width": 320,
+        "height": 145.6
+      },
+      "style": {
+        "borderRadius": "16px",
+        "paddingTop": 0,
+        "paddingRight": 0,
+        "paddingBottom": 0,
+        "paddingLeft": 0,
+        "fontSize": 12,
+        "lineHeight": "19.9992px",
+        "width": 320,
+        "height": 145.6
+      },
+      "triggerRect": {
+        "left": 1288,
+        "top": 964,
+        "right": 1316,
+        "bottom": 992,
+        "width": 28,
+        "height": 28
+      },
+      "barRect": {
+        "left": 560,
+        "top": 964,
+        "right": 1316,
+        "bottom": 992,
+        "width": 756,
+        "height": 28
+      },
+      "composerRect": {
+        "left": 560,
+        "top": 917,
+        "right": 1316,
+        "bottom": 960,
+        "width": 756,
+        "height": 43
+      },
+      "gapToStatusBarTop": 8,
+      "gapToRingTop": 8,
+      "gapToComposerBottom": 4,
+      "rightGapToViewport": 284,
+      "rightEdgeDeltaFromRing": 0,
+      "withinViewport": true,
+      "overlapsComposer": true,
+      "text": "Tokens Sent to model ↑ 48.2K (16.4K cached) Received from model ↓ 9.1K (2.6K reasoning) Cache hit 34.0% Context 0% 200K",
+      "rowHeights": [
+        {
+          "testid": "usage-tokens",
+          "height": 80,
+          "text": "Tokens Sent to model ↑ 48.2K (16.4K cached) Received from model ↓ 9.1K (2.6K rea"
+        },
+        {
+          "testid": "usage-cache-hit",
+          "height": 20,
+          "text": "Cache hit 34.0%"
+        },
+        {
+          "testid": "usage-context-row",
+          "height": 63.7,
+          "text": "Context 0% 200K"
+        },
+        {
+          "testid": "usage-context-toggle",
+          "height": 47.7,
+          "text": "0% 200K"
+        }
+      ]
+    },
+    "composerAtButton": {
+      "mentionButtonPresent": false,
+      "boxStartButtons": [
+        {
+          "testid": null,
+          "label": "Add context & more",
+          "text": ""
+        }
+      ],
+      "mentionGlyphButtons": []
+    },
+    "chatLibrary": {
+      "opened": true,
+      "detail": {
+        "text": "components src docs guides docs src app.ts src Button.tsx src/components package.json README.md setup.md docs/guides",
+        "optionCount": 9,
+        "optionTexts": [
+          "components src",
+          "docs",
+          "guides docs",
+          "src",
+          "app.ts src",
+          "Button.tsx src/components",
+          "package.json",
+          "README.md",
+          "setup.md docs/guides"
+        ],
+        "workspaceNotFound": false,
+        "rect": {
+          "left": 570,
+          "top": 625,
+          "right": 1306,
+          "bottom": 905,
+          "width": 736,
+          "height": 280
+        }
+      }
+    },
+    "homeAtButton": {
+      "mentionButtonPresent": false,
+      "boxStartButtons": [
+        {
+          "testid": null,
+          "label": "Add context & more",
+          "text": ""
+        }
+      ]
+    },
+    "homeLibrary": {
+      "opened": true,
+      "detail": {
+        "text": "components src docs guides docs src app.ts src Button.tsx src/components package.json README.md setup.md docs/guides",
+        "optionCount": 9,
+        "optionTexts": [
+          "components src",
+          "docs",
+          "guides docs",
+          "src",
+          "app.ts src",
+          "Button.tsx src/components",
+          "package.json",
+          "README.md",
+          "setup.md docs/guides"
+        ],
+        "workspaceNotFound": false,
+        "rect": {
+          "left": 567,
+          "top": 176,
+          "right": 1313,
+          "bottom": 456,
+          "width": 746,
+          "height": 280
+        }
+      }
+    },
+    "staleChatLibrary": {
+      "opened": true,
+      "detail": {
+        "text": "components src docs guides docs src app.ts src Button.tsx src/components package.json README.md setup.md docs/guides",
+        "optionCount": 9,
+        "optionTexts": [
+          "components src",
+          "docs",
+          "guides docs",
+          "src",
+          "app.ts src",
+          "Button.tsx src/components",
+          "package.json",
+          "README.md",
+          "setup.md docs/guides"
+        ],
+        "workspaceNotFound": false,
+        "rect": {
+          "left": 570,
+          "top": 625,
+          "right": 1306,
+          "bottom": 905,
+          "width": 736,
+          "height": 280
+        }
+      }
+    }
+  },
+  "consoleErrors": {
+    "statusBar+library": []
+  },
+  "serverReady": {
+    "backend": true,
+    "vite": true
+  },
+  "notes": [],
+  "serverLogs": {
+    "backend": [
+      "[backend] ws://127.0.0.1:7948?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r13-visual-qa-JWdGZw\\qa.db modules=30 methods=511"
+    ],
+    "vite": [
+      "\u001b[32m\u001b[1mVITE\u001b[22m v6.4.6\u001b[39m  \u001b[2mready in \u001b[0m\u001b[1m430\u001b[22m\u001b[2m\u001b[0m ms\u001b[22m",
+      "\u001b[32m➜\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://127.0.0.1:\u001b[1m5480\u001b[22m/\u001b[39m"
+    ]
+  }
+}
