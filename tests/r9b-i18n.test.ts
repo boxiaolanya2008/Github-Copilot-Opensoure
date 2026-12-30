@@ -175,7 +175,7 @@ describe('R9-B i18n: catalog entries match B-domain UI source verbatim', () => {
     expect(catalog.composer.workspaceFilesLoadError).toBe('Could not load workspace files.');
     expect(catalog.composer.startVoiceRecording).toBe('Start voice recording');
     expect(catalog.composer.repositoryFileOrFolder).toBe('Repository file or folder…');
-    expect(catalog.composer.emptyNoFilesFound).toBe('No files found');
+    expect(catalog.conversation.emptyNoFilesFound).toBe('No files found');
     expect(catalog.toolCard.showBackgroundTasks).toBe('Show background tasks');
     expect(catalog.toolCard.hideBackgroundTasks).toBe('Hide background tasks');
     expect(catalog.toolCard.showArtifactFiles).toBe('Show artifact files');
