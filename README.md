@@ -19,17 +19,50 @@ The goal is a runnable full-stack TypeScript monorepo at the repository root (np
 | `backend/` | Rebuilt Node.js WebSocket command server, LLM/GitHub/agent engines, SQLite persistence |
 | `shared/` | Shared protocol, commands and domain contracts |
 | `tests/` | Vitest suites for protocol, visual comparison and fake GitHub/LLM servers |
-| `scripts/` | Dev runner, original-bundle server, screenshot/visual compare, smoke and fake-server scripts |
+| `desktop/` | Electron desktop shell (main process, preload, README) — the default runtime |
+| `scripts/` | Dev runner, desktop launcher/build, original-bundle server, screenshot/visual compare, smoke and fake-server scripts |
 | `tools/` | Asset coverage audit (`audit-coverage.mjs`) and CSS verification (`css-verify.mjs`) |
 | `docs/` | Subsystem registry, research notes, PLAN, SPEC, ISSUES, PR logs |
 
-## Development
+## Running the app
+
+The **desktop app (Electron) is the default runtime**. It starts the local backend, loads the built frontend,
+enforces a single instance and handles `myapp://` deep links.
 
 ```bash
-npm run dev        # backend (7801) + frontend (5173)
+npm install          # install workspace deps (electron is a devDependency)
+npm start            # desktop app: build frontend if needed, start backend + Electron window
+npm run desktop      # same as npm start (desktop/main.cjs)
+npm run desktop:dev  # desktop in development: backend (7801) + Vite (5173) + Electron window
+npm run build        # frontend production build (used by the desktop shell)
+```
+
+Web mode is still available when you explicitly ask for it:
+
+```bash
+npm run dev -- --web   # backend (7801) + Vite dev server (5173), open in browser at http://localhost:5173
+npm run dev:frontend   # Vite dev server only
+npm run dev:backend    # backend only
+npm run start:backend  # backend only (web/server mode, no Electron)
+```
+
+Desktop build and shell notes:
+
+- `scripts/desktop-build.mjs` (or `BUILD_TARGET=desktop` with the Vite build) produces a `frontend/dist` with
+  relative asset paths so Electron can load it from `file://`; it checks `dist/index.html` and CSS `url()`s for
+  absolute `/assets/` references.
+- The Electron shell lives in `desktop/` (`main.cjs`, `preload.cjs`); `preload` exposes only a minimal
+  `window.copilotDesktop` API (`isDesktop`, `platform`, deep-link events) behind `contextIsolation`.
+- `FRONTEND_URL` points the desktop shell at a dev server (used by `desktop:dev`, default
+  `http://localhost:5173`); otherwise it loads the built `frontend/dist/index.html`.
+- If Electron is not installed, `npm run desktop` prints the install hint (`npm install --save-dev electron`).
+- See `docs/subsystems/57-desktop-shell.md`.
+
+Quality checks:
+
+```bash
 npm run typecheck  # shared + backend + frontend
 npm test           # vitest suites
-npm run build      # frontend production build
 ```
 
 ## Auth, routes and cloud access

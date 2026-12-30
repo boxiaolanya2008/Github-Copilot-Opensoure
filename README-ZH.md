@@ -20,17 +20,49 @@ Tauri WebView，共 1567 个 JS 分块、22 个 CSS 文件），进行**重命�
 | `backend/` | 还原后的 Node.js WebSocket 命令服务、LLM/GitHub/Agent 引擎与 SQLite 持久化 |
 | `shared/` | 前后端共享的协议、命令与领域契约 |
 | `tests/` | Vitest 套件（协议、视觉对比、假 GitHub/LLM 服务） |
-| `scripts/` | 开发启动、原版 bundle 服务、截图/视觉对比、冒烟与假服务脚本 |
+| `desktop/` | Electron 桌面壳（主进程、preload、README）——默认运行方式 |
+| `scripts/` | 开发启动、桌面启动/构建、原版 bundle 服务、截图/视觉对比、冒烟与假服务脚本 |
 | `tools/` | 资产覆盖审计（`audit-coverage.mjs`）与 CSS 校验（`css-verify.mjs`） |
 | `docs/` | 子系统登记处、调研笔记、PLAN、SPEC、ISSUES、PR 记录 |
 
-## 开发
+## 运行方式
+
+**默认使用桌面端（Electron）**：启动本地后端、加载构建后的前端、单实例锁并处理 `myapp://` 深链。
 
 ```bash
-npm run dev        # 后端 (7801) + 前端 (5173)
+npm install          # 安装 workspace 依赖（electron 为 devDependency）
+npm start            # 桌面端：必要时先构建前端，再启动后端 + Electron 窗口
+npm run desktop      # 同 npm start（desktop/main.cjs）
+npm run desktop:dev  # 桌面端开发模式：后端 (7801) + Vite (5173) + Electron 窗口
+npm run build        # 前端生产构建（桌面壳加载用）
+```
+
+网页模式需显式指定：
+
+```bash
+npm run dev -- --web   # 后端 (7801) + Vite 开发服务器 (5173)，浏览器打开 http://localhost:5173
+npm run dev:frontend   # 仅 Vite 开发服务器
+npm run dev:backend    # 仅后端
+npm run start:backend  # 仅后端（网页/服务模式，不启动 Electron）
+```
+
+桌面构建与壳层说明：
+
+- `scripts/desktop-build.mjs`（或带 `BUILD_TARGET=desktop` 的 Vite 构建）产出使用相对资源路径的
+  `frontend/dist`，供 Electron 通过 `file://` 加载；并检查 `dist/index.html` 与 CSS `url()` 是否残留绝对
+  `/assets/` 引用。
+- Electron 壳位于 `desktop/`（`main.cjs`、`preload.cjs`）；`preload` 在 `contextIsolation` 下只通过
+  `contextBridge` 暴露最小 `window.copilotDesktop` API（`isDesktop`、`platform`、深链事件）。
+- `FRONTEND_URL` 指定桌面壳连接的开发服务器（`desktop:dev` 使用，默认 `http://localhost:5173`）；未设置时
+  加载构建产物 `frontend/dist/index.html`。
+- 未安装 Electron 时，`npm run desktop` 会打印安装提示（`npm install --save-dev electron`）。
+- 详见 `docs/subsystems/57-desktop-shell.md`。
+
+质量检查：
+
+```bash
 npm run typecheck  # shared + backend + frontend
 npm test           # vitest 套件
-npm run build      # 前端生产构建
 ```
 
 ## 登录、路由与云端访问

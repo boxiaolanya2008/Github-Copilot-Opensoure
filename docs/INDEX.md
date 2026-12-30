@@ -12,10 +12,10 @@
 | S90 | [COVERAGE.md](COVERAGE.md) | present | 资产到领域覆盖矩阵、类别统计、哈希 chunk 解析、未归类清单（`tools/audit-coverage.mjs`） |
 | S91 | [ISSUES.md](ISSUES.md) | present | Issue 记录 |
 | S92 | [PR.md](PR.md) | present | Pull Request 记录 |
-| S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛） |
+| S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛） |
 | S94 | [SPEC.md](SPEC.md) | present | v2 保真契约与线协议规格 |
 
-## 领域登记表（S01–S55）
+## 领域登记表（S01–S58）
 
 | ID | 成员 | 领域 | 状态 | research | subsystem |
 |---|---|---|---|---|---|
@@ -71,7 +71,10 @@
 | S50 | redo-50 | 登录门禁（RequireAuth） | complete | [research/50-auth-gate.md](research/50-auth-gate.md)<br>[research/50-login-design.md](research/50-login-design.md) | [subsystems/50-login-design.md](subsystems/50-login-design.md) |
 | S51 | redo-51 | 原生文件夹选择器 | complete | [research/51-folder-picker.md](research/51-folder-picker.md) | [subsystems/50-folder-picker.md](subsystems/50-folder-picker.md) |
 | S52 | redo-52 | 第三轮视觉 QA | complete | [research/52-visual-qa-round3.md](research/52-visual-qa-round3.md) | [subsystems/52-visual-qa-round3.md](subsystems/52-visual-qa-round3.md) |
-| S54 | redo-54 | 对话区组件完整还原 | missing | — | — |
-| S55 | redo-55 | 第四轮视觉 QA | missing | — | — |
+| S54 | redo-54 | 对话区组件完整还原 | complete | [research/53-conversation-ui.md](research/53-conversation-ui.md)<br>[research/54-conv-approvals.md](research/54-conv-approvals.md)<br>[research/54-conv-attachments.md](research/54-conv-attachments.md)<br>[research/54-conv-chat-page.md](research/54-conv-chat-page.md)<br>[research/54-conv-data.md](research/54-conv-data.md)<br>[research/54-conv-errors.md](research/54-conv-errors.md)<br>[research/54-conv-events.md](research/54-conv-events.md)<br>[research/54-conv-file-preview.md](research/54-conv-file-preview.md)<br>[research/54-conv-icons.md](research/54-conv-icons.md)<br>[research/54-conv-markdown.md](research/54-conv-markdown.md)<br>[research/54-conv-message-actions.md](research/54-conv-message-actions.md)<br>[research/54-conv-message-bubble.md](research/54-conv-message-bubble.md)<br>[research/54-conv-model-change.md](research/54-conv-model-change.md)<br>[research/54-conv-questions.md](research/54-conv-questions.md)<br>[research/54-conv-registry.md](research/54-conv-registry.md)<br>[research/54-conv-status.md](research/54-conv-status.md)<br>[research/54-conv-thinking.md](research/54-conv-thinking.md)<br>[research/54-conv-timeline.md](research/54-conv-timeline.md)<br>[research/54-conv-todo-plan.md](research/54-conv-todo-plan.md)<br>[research/54-conv-tool-bash.md](research/54-conv-tool-bash.md)<br>[research/54-conv-tool-diff.md](research/54-conv-tool-diff.md)<br>[research/54-conv-tool-files.md](research/54-conv-tool-files.md)<br>[research/54-conv-tool-mcp.md](research/54-conv-tool-mcp.md)<br>[research/54-conv-tool-search.md](research/54-conv-tool-search.md)<br>[research/54-conv-toolcall.md](research/54-conv-toolcall.md) | [subsystems/53-conversation-ui.md](subsystems/53-conversation-ui.md)<br>[subsystems/54-conv-approvals.md](subsystems/54-conv-approvals.md)<br>[subsystems/54-conv-attachments.md](subsystems/54-conv-attachments.md)<br>[subsystems/54-conv-chat-page.md](subsystems/54-conv-chat-page.md)<br>[subsystems/54-conv-data.md](subsystems/54-conv-data.md)<br>[subsystems/54-conv-errors.md](subsystems/54-conv-errors.md)<br>[subsystems/54-conv-events.md](subsystems/54-conv-events.md)<br>[subsystems/54-conv-file-preview.md](subsystems/54-conv-file-preview.md)<br>[subsystems/54-conv-icons.md](subsystems/54-conv-icons.md)<br>[subsystems/54-conv-markdown.md](subsystems/54-conv-markdown.md)<br>[subsystems/54-conv-message-actions.md](subsystems/54-conv-message-actions.md)<br>[subsystems/54-conv-message-bubble.md](subsystems/54-conv-message-bubble.md)<br>[subsystems/54-conv-model-change.md](subsystems/54-conv-model-change.md)<br>[subsystems/54-conv-questions.md](subsystems/54-conv-questions.md)<br>[subsystems/54-conv-registry.md](subsystems/54-conv-registry.md)<br>[subsystems/54-conv-status.md](subsystems/54-conv-status.md)<br>[subsystems/54-conv-thinking.md](subsystems/54-conv-thinking.md)<br>[subsystems/54-conv-timeline.md](subsystems/54-conv-timeline.md)<br>[subsystems/54-conv-todo-plan.md](subsystems/54-conv-todo-plan.md)<br>[subsystems/54-conv-tool-bash.md](subsystems/54-conv-tool-bash.md)<br>[subsystems/54-conv-tool-diff.md](subsystems/54-conv-tool-diff.md)<br>[subsystems/54-conv-tool-files.md](subsystems/54-conv-tool-files.md)<br>[subsystems/54-conv-tool-mcp.md](subsystems/54-conv-tool-mcp.md)<br>[subsystems/54-conv-tool-search.md](subsystems/54-conv-tool-search.md)<br>[subsystems/54-conv-toolcall.md](subsystems/54-conv-toolcall.md) |
+| S55 | redo-55 | 第四轮视觉 QA | complete | [research/55-visual-qa-round4.md](research/55-visual-qa-round4.md) | [subsystems/55-visual-qa-round4.md](subsystems/55-visual-qa-round4.md) |
+| S56 | redo-56 | 对话工具卡片与斜杠菜单还原（第五轮） | missing | — | — |
+| S57 | redo-57 | Electron 桌面壳与桌面构建/启动（第五轮） | missing | — | — |
+| S58 | redo-58 | 第五轮视觉 QA | missing | — | — |
 
-汇总（生成日期 2026-12-30）：complete 51 / partial 1 / missing 2。
+汇总（生成日期 2026-12-30）：complete 53 / partial 1 / missing 3。
