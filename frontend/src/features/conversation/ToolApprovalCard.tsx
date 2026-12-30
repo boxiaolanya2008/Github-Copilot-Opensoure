@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FileIcon, SearchIcon, TerminalIcon, ToolIcon } from './icons';
+import { FileIcon, McpIcon, SearchIcon, TerminalIcon, ToolIcon } from './icons';
 import { capitalizeFirst } from './format';
 import type { ConversationMessage } from './types';
 
@@ -12,7 +12,7 @@ export interface ToolApprovalCardProps {
 
 type ApprovalState = 'pending' | 'approved' | 'denied';
 
-type ToolVariant = 'bash' | 'write' | 'read' | 'search' | 'generic';
+type ToolVariant = 'bash' | 'write' | 'read' | 'search' | 'mcp' | 'generic';
 
 interface ActionCopy {
   variant: ToolVariant;
@@ -24,6 +24,11 @@ const BASH_TOOLS = new Set(['bash', 'shell', 'terminal', 'command', 'run_command
 const WRITE_TOOLS = new Set(['edit', 'write', 'write_file', 'create_file', 'apply_patch', 'str_replace_editor', 'create']);
 const READ_TOOLS = new Set(['view', 'read', 'read_file', 'open_file', 'cat', 'inspect', 'list_dir', 'list_files', 'ls', 'list']);
 const SEARCH_TOOLS = new Set(['grep', 'search', 'search_files', 'find', 'glob']);
+
+function isMcpToolName(toolName: string): boolean {
+  const normalized = toolName.trim().toLowerCase();
+  return normalized.startsWith('mcp__') || normalized.startsWith('mcp.') || normalized === 'mcp' || normalized.startsWith('mcp_');
+}
 
 const APPROVED_STATUSES = new Set([
   'approve',
@@ -82,7 +87,10 @@ function humanizeToolName(toolName: string): string {
   return spaced.length > 0 ? capitalizeFirst(spaced) : '';
 }
 
-function actionCopyFor(toolKey: string): ActionCopy {
+function actionCopyFor(toolKey: string, mcpServerName?: string): ActionCopy {
+  if (mcpServerName || isMcpToolName(toolKey)) {
+    return { variant: 'mcp', title: 'Use this MCP tool', denyLabel: 'Don\u2019t use this MCP tool' };
+  }
   if (BASH_TOOLS.has(toolKey)) {
     return { variant: 'bash', title: 'Run this command', denyLabel: 'Don\u2019t run this command' };
   }
@@ -129,7 +137,11 @@ export function ToolApprovalCard({ message, className, onApprove, onDeny }: Tool
 
   const args = parseArguments(message.content, message.arguments);
   const toolKey = (message.toolName ?? '').trim().toLowerCase();
-  const copy = actionCopyFor(toolKey);
+  const mcpServerName =
+    typeof (message as ConversationMessage & { mcpServerName?: unknown }).mcpServerName === 'string'
+      ? ((message as ConversationMessage & { mcpServerName?: string }).mcpServerName ?? '').trim()
+      : '';
+  const copy = actionCopyFor(toolKey, mcpServerName);
   const command = readString(args, ['command', 'cmd', 'script']);
   const path = readString(args, ['path', 'file_path', 'filePath', 'file', 'filename']);
   const description = readString(args, ['description', 'title']);
@@ -147,6 +159,8 @@ export function ToolApprovalCard({ message, className, onApprove, onDeny }: Tool
       <FileIcon size={14} className="shrink-0" />
     ) : copy.variant === 'search' ? (
       <SearchIcon size={14} className="shrink-0" />
+    ) : copy.variant === 'mcp' ? (
+      <McpIcon size={14} className="shrink-0" />
     ) : (
       <ToolIcon size={14} className="shrink-0" />
     );
