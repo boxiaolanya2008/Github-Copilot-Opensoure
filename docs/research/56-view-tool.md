@@ -80,13 +80,23 @@ basename 为根文档名（`README`、`Makefile` 等）或内容含代码特征�
 - 头部：文件名 + 可选 `:range`，带目录/文件图标；有路径时可点击派发 `conversation:file-open`（`detail: { path, messageId }`），
   与 R4 读取卡片行为一致。
 - 元信息：`Started`（完整时间）、`Duration`（秒）、`Files N`（目录）/`Lines N`（文件）、`Output`（字节，`B`/`KB`/`MB`）。
-- 路由：`toolRegistry.tsx` 将 `view`/`read`/`read_file`/`view_file`/`open_file`/`cat`/`inspect` 与
-  `list_dir`/`list_files`/`ls`/`list` 指向 `ViewTool`，其余别名不变；`ReadFileTool.tsx` 重新导出 `ViewTool`
-  并保留 `READ_FILE_TOOLS` 常量（含列表类工具名）。
+- 路由：`toolRegistry.tsx` 只将 `view`/`read`/`read_file`/`view_file`/`open_file`/`cat`/`inspect` 指向 `ViewTool`，
+  与 `useWebSocketTransport-B_zITPWP.js` 的 `kfe` 别名表（`read`→`view`、`read_file`→`view`）一致；
+  `list_dir`/`list_files`/`ls`/`list` 不再映射到 `ViewTool`，不再渲染 `view-tool-call` 的 `View .` 卡片，
+  而是由 `ToolCallRow` 的通用 `generic-tool-call` 分支渲染（`humanizeToolName` → 首字母大写、`_`/`-` 变空格 → `List dir`），
+  对应原版 `Yme` 的 `default: return pa(a,t).label`（`Vme`）。`ReadFileTool.tsx` 仍重新导出 `ViewTool` 并保留
+  `READ_FILE_TOOLS` 常量（含列表类工具名）以兼容旧导入；`ViewTool.tsx` 的 `LISTING_TOOLS`/目录分支保留给直接使用
+  `ViewTool`/`ReadFileTool` 的调用方与旧测试。
+- `ToolCallRow.tsx` 兜底 `VIEW_TOOLS` 同步移除 `list_dir`/`list_files`/`ls`/`list`（保留 `view`/`read`/`read_file`/`open_file`/`cat`/`inspect`），
+  否则注册表不再命名的 `list_dir` 仍会在 `ToolCallRow` 内走 `view` 分支显示 `View .`（R5-24 经 board 与
+  `w5-tool-card-shell`/指挥官确认后做的单行最小改动）。
 
 ## 4. 与原版的差异与取舍
 
-1. **`list_dir` 工具名**：原版无此工具，属重建项目兼容的别名扩展；沿用原版 `view` 目录分支的渲染。
+1. **`list_dir` 工具名（R5-24 已修正）**：原版无此工具，`grep list_dir` 全 bundle 仅命中一处无关字符串；原版 `Yme` 对未知工具
+   走通用标签 `Vme`，`list_dir` → `List dir`，由通用 `generic-tool-call` 卡片渲染。R5-03 曾把 `list_dir` 别名到 `ViewTool`，
+   导致 R5-19 视觉 QA 复现的第二张 `View .` 卡片与重复头部；R5-24 已从 `toolRegistry.tsx` 与 `ToolCallRow.tsx` 的别名/兜底集合中
+   移除列表类工具名，恢复原版通用卡片。`ViewTool` 的目录分支仅服务 `view`/`read` 及直接调用方。
 2. **空目录文案**：任务要求 `(empty directory)`，而原版 bundle 无此字符串（原版空态为 `No content`）。
    重建对目录统一使用 `(empty directory)`，文件仍用原版 `No content`；已在此记录证据差异。
 3. **目录条目交互**：原版展开体把目录内容作为纯文本/代码视图输出（`_T` 默认渲染），无逐项图标与点击打开；
@@ -106,6 +116,7 @@ basename 为根文档名（`README`、`Makefile` 等）或内容含代码特征�
 ## 5. 验证
 
 - `npx tsc --noEmit -p frontend/tsconfig.json` → 退出码 0。
+- `npx vitest run tests/conversation-tools.test.ts tests/conversation-components.test.ts` → 2 files passed，33 passed / 17 skipped（R5-24 复验，2026-12-30）。
 - 原版证据范围：`useConversationTaskOpener-Bff7rtj7.js`（`Qce`/`D2`/`k2`/`Zce`/`Xce`/`w2`/`x2`/`JD`/`qie`）、
   `useWebSocketTransport-B_zITPWP.js`（`uhe`/`Qme`/`phe`/`Ive`/`fhe`/`Yme`/`kfe`）、
   `StartupPermissionPrompt-B3VSX06M.js`（`nr`/`tr`/`er`/`mn`/`Ht`）。

@@ -7,8 +7,9 @@
 
 ## 1. 职责
 
-- 还原对话时间线中 `view` / `read` / `read_file` 及目录列表类工具（`list_dir` / `list_files` / `ls` / `list` 等）的折叠/展开渲染，
-  替代原先直接裸露 `{ "path": "." }` JSON 与 `Output` 的通用渲染。
+- 还原对话时间线中 `view` / `read` / `read_file` 的折叠/展开渲染，替代原先直接裸露 `{ "path": "." }` JSON 与 `Output` 的通用渲染。
+- `list_dir` / `list_files` / `ls` / `list` 不在原版别名表 (`kfe`) 中，属原版未知工具：R5-24 起不再由 `toolRegistry` 映射到
+  `ViewTool`，交给 `ToolCallRow` 的通用 `generic-tool-call` 卡片，标题按原版 `Vme` 规则显示 `List dir`。
 - 目录模式：`View <path>` 行头（`.` 显示为 `View .`）、展开后显示文件名+路径与目录项列表（每项目录/文件图标 + 名称、
   保持结果顺序）、空目录显示 `(empty directory)`、超过 18 行折叠 `Show more`。
 - 文件模式：文件名（basename）+ 完整路径、可选 `:range` 行号范围、行号前缀归一化、等宽代码预览、
@@ -24,7 +25,8 @@
 |---|---|---|
 | `ViewTool.tsx` | `ViewTool`（具名 + 默认）、`VIEW_TOOLS`、`LISTING_TOOLS` | 统一查看/列表卡片：`data-testid="view-tool-call"`, `data-a11y-chat-announcement="file-read"`；目录列表 `data-testid="directory-listing"` |
 | `ReadFileTool.tsx` | `ReadFileTool`（`ViewTool` 别名）、`READ_FILE_TOOLS` | 兼容旧导入；`READ_FILE_TOOLS = VIEW_TOOLS ∪ LISTING_TOOLS` |
-| `toolRegistry.tsx` | `resolveToolCard`、`renderRegisteredTool` | `view`/`read`/`read_file`/`view_file`/`open_file`/`cat`/`inspect`/`list_dir`/`list_files`/`ls`/`list` → `ViewTool`；其余路由不变 |
+| `toolRegistry.tsx` | `resolveToolCard`、`renderRegisteredTool` | `view`/`read`/`read_file`/`view_file`/`open_file`/`cat`/`inspect` → `ViewTool`；`list_dir`/`list_files`/`ls`/`list` 不注册，回落到 `ToolCallRow` 通用卡片 `List dir`；其余路由不变 |
+| `ToolCallRow.tsx` | `ToolCallRow`（R5-24 最小改动） | 兜底 `VIEW_TOOLS` 仅保留 `view`/`read`/`read_file`/`open_file`/`cat`/`inspect`，移除 `list_dir`/`list_files`/`ls`/`list`，使未知列表工具落入原版 `generic-tool-call` 分支 |
 
 ## 3. 组件契约
 
@@ -43,11 +45,16 @@ export function ViewTool({ message, className }: ToolCardProps): JSX.Element;
 
 - 依赖：`./icons`（`ChevronRightIcon`/`ErrorIcon`/`FileIcon`/`ToolIcon`，目录图标为本地 SVG）、`./format`（`formatFullTimestamp`）、
   `./types`（`ToolCardProps`）。
-- 不修改 `types.ts` / `index.ts` / `ToolCallRow.tsx` / `SearchTools.tsx` / `ToolApprovalCard.tsx`。
-- `ToolCardShell` 当前工作树中尚未提供；行头与展开容器采用与 R4 文件卡片一致的本地结构，未创建 `ToolCardShell.tsx`。
-- `list_dir` 非原版工具名，为兼容别名；`(empty directory)` 为任务指定的空目录文案（原版 bundle 无此字面量，原版空态为 `No content`），
+- 不修改 `types.ts` / `index.ts` / `SearchTools.tsx` / `ToolApprovalCard.tsx`；`ToolCallRow.tsx` 仅在 R5-24 做了一处最小改动
+  （兜底 `VIEW_TOOLS` 移除列表类工具名，见 §2），不改其通用卡片渲染逻辑。
+- `ToolCardShell` 已由 R5-02 合入；本组件仍保留 R5-03 的本地折叠行头/展开容器实现，未改接 `ToolCardShell`（避免改变
+  `ViewTool` 既有结构与 testid）。
+- `list_dir` 非原版工具名（原版无内置规则），R5-24 起按原版未知工具走 `generic-tool-call`（标题 `List dir`）；`(empty directory)` 为任务指定的空目录文案（原版 bundle 无此字面量，原版空态为 `No content`），
   详见 `docs/research/56-view-tool.md`。
 
 ## 5. 验证
 
-- `npx tsc --noEmit -p frontend/tsconfig.json` → 退出码 0。
+- `npx tsc --noEmit -p frontend/tsconfig.json` → 退出码 0（R5-24 复验）。
+- `npx vitest run tests/conversation-tools.test.ts tests/conversation-components.test.ts` → 2 files passed，33 passed / 17 skipped（R5-24 复验）。
+- R5-24：`resolveToolCard` 对 `toolName: 'list_dir'` 返回 `null`，`ToolCallRow` 的 `VIEW_TOOLS` 不再命中，落入通用卡片
+  （`generic-tool-call`，`humanizeToolName('list_dir')` = `List dir`）；`view`/`read`/`read_file` 仍由 `ViewTool` 渲染单个 `View .` 头。
