@@ -1,0 +1,1244 @@
+{
+  "baseUrl": "http://localhost:5183",
+  "startedAt": "2026-12-30T04:43:33.840Z",
+  "checks": {
+    "newSlash": {
+      "ready": true,
+      "unfiltered": {
+        "present": true,
+        "role": "listbox",
+        "ariaLabel": "Slash commands",
+        "className": "z-context-menu flex min-w-48 flex-col rounded-large surface-floating bg-clip-padding px-1 py-2 shadow-[var(--shadow-floating-border-medium)] w-full max-w-[766px]",
+        "rect": {
+          "left": 558,
+          "top": 8,
+          "right": 1322,
+          "bottom": 465,
+          "width": 764,
+          "height": 457
+        },
+        "composerRect": {
+          "left": 557,
+          "top": 468,
+          "right": 1323,
+          "bottom": 511,
+          "width": 766,
+          "height": 43
+        },
+        "viewport": {
+          "width": 1600,
+          "height": 1000
+        },
+        "zIndex": "80",
+        "position": "fixed",
+        "scrollHeight": 455,
+        "clientHeight": 455,
+        "itemCount": 42,
+        "overlappingItemCount": 0,
+        "overflowingItemCount": 42,
+        "adjacentRowOverlaps": 41,
+        "overlapSamples": [
+          {
+            "text": "/review",
+            "itemRect": {
+              "left": 565,
+              "top": 21,
+              "right": 1315,
+              "bottom": 49,
+              "width": 750,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 14,
+              "right": 1307,
+              "bottom": 36,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 36,
+              "right": 1307,
+              "bottom": 56,
+              "width": 712,
+              "height": 20
+            },
+            "contentHeight": 42,
+            "descBelowItemBottomPx": 7
+          },
+          {
+            "text": "/mcp",
+            "itemRect": {
+              "left": 565,
+              "top": 49,
+              "right": 1315,
+              "bottom": 77,
+              "width": 750,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 42,
+              "right": 1307,
+              "bottom": 64,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 64,
+              "right": 1307,
+              "bottom": 84,
+              "width": 712,
+              "height": 20
+            },
+            "contentHeight": 42,
+            "descBelowItemBottomPx": 7
+          },
+          {
+            "text": "/pr-open",
+            "itemRect": {
+              "left": 565,
+              "top": 77,
+              "right": 1315,
+              "bottom": 105,
+              "width": 750,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 70,
+              "right": 1307,
+              "bottom": 92,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 92,
+              "right": 1307,
+              "bottom": 112,
+              "width": 712,
+              "height": 20
+            },
+            "contentHeight": 42,
+            "descBelowItemBottomPx": 7
+          },
+          {
+            "text": "/pr-merge",
+            "itemRect": {
+              "left": 565,
+              "top": 105,
+              "right": 1315,
+              "bottom": 133,
+              "width": 750,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 98,
+              "right": 1307,
+              "bottom": 120,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 120,
+              "right": 1307,
+              "bottom": 140,
+              "width": 712,
+              "height": 20
+            },
+            "contentHeight": 42,
+            "descBelowItemBottomPx": 7
+          },
+          {
+            "text": "/pr-request-changes",
+            "itemRect": {
+              "left": 565,
+              "top": 133,
+              "right": 1315,
+              "bottom": 161,
+              "width": 750,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 126,
+              "right": 1307,
+              "bottom": 148,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 148,
+              "right": 1307,
+              "bottom": 168,
+              "width": 712,
+              "height": 20
+            },
+            "contentHeight": 42,
+            "descBelowItemBottomPx": 7
+          }
+        ],
+        "items": [
+          {
+            "text": "/review",
+            "description": "Run code review — Review changes in the current session.",
+            "itemRect": {
+              "left": 565,
+              "top": 21,
+              "right": 1315,
+              "bottom": 49,
+              "width": 750,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 14,
+              "right": 1307,
+              "bottom": 36,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 36,
+              "right": 1307,
+              "bottom": 56,
+              "width": 712,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 7,
+            "descBelowItemBottomPx": 7,
+            "contentHeight": 42,
+            "descInsideItem": false
+          },
+          {
+            "text": "/mcp",
+            "description": "Manage MCP servers — Manage MCP servers in this session.",
+            "itemRect": {
+              "left": 565,
+              "top": 49,
+              "right": 1315,
+              "bottom": 77,
+              "width": 750,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 42,
+              "right": 1307,
+              "bottom": 64,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 64,
+              "right": 1307,
+              "bottom": 84,
+              "width": 712,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 7,
+            "descBelowItemBottomPx": 7,
+            "contentHeight": 42,
+            "descInsideItem": false
+          },
+          {
+            "text": "/pr-open",
+            "description": "Open pull request — Opens a pull request with the current session changes.",
+            "itemRect": {
+              "left": 565,
+              "top": 77,
+              "right": 1315,
+              "bottom": 105,
+              "width": 750,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 70,
+              "right": 1307,
+              "bottom": 92,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 92,
+              "right": 1307,
+              "bottom": 112,
+              "width": 712,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 7,
+            "descBelowItemBottomPx": 7,
+            "contentHeight": 42,
+            "descInsideItem": false
+          },
+          {
+            "text": "/pr-merge",
+            "description": "Merge pull request — Merges the current pull request.",
+            "itemRect": {
+              "left": 565,
+              "top": 105,
+              "right": 1315,
+              "bottom": 133,
+              "width": 750,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 98,
+              "right": 1307,
+              "bottom": 120,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 120,
+              "right": 1307,
+              "bottom": 140,
+              "width": 712,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 7,
+            "descBelowItemBottomPx": 7,
+            "contentHeight": 42,
+            "descInsideItem": false
+          },
+          {
+            "text": "/pr-request-changes",
+            "description": "Submit review: request changes — Requests changes on the current pull request.",
+            "itemRect": {
+              "left": 565,
+              "top": 133,
+              "right": 1315,
+              "bottom": 161,
+              "width": 750,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 126,
+              "right": 1307,
+              "bottom": 148,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 148,
+              "right": 1307,
+              "bottom": 168,
+              "width": 712,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 7,
+            "descBelowItemBottomPx": 7,
+            "contentHeight": 42,
+            "descInsideItem": false
+          },
+          {
+            "text": "/pr-approve",
+            "description": "Submit review: approve — Approves the current pull request.",
+            "itemRect": {
+              "left": 565,
+              "top": 161,
+              "right": 1315,
+              "bottom": 189,
+              "width": 750,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 154,
+              "right": 1307,
+              "bottom": 176,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 176,
+              "right": 1307,
+              "bottom": 196,
+              "width": 712,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 7,
+            "descBelowItemBottomPx": 7,
+            "contentHeight": 42,
+            "descInsideItem": false
+          }
+        ],
+        "menuOverlapsComposer": false,
+        "menuAboveViewport": false
+      },
+      "filterMo": {
+        "present": true,
+        "role": "listbox",
+        "ariaLabel": "Slash commands",
+        "className": "z-context-menu flex min-w-48 flex-col rounded-large surface-floating bg-clip-padding px-1 py-2 shadow-[var(--shadow-floating-border-medium)] w-full max-w-[766px]",
+        "rect": {
+          "left": 558,
+          "top": 139,
+          "right": 1322,
+          "bottom": 465,
+          "width": 764,
+          "height": 326
+        },
+        "composerRect": {
+          "left": 557,
+          "top": 468,
+          "right": 1323,
+          "bottom": 511,
+          "width": 766,
+          "height": 43
+        },
+        "viewport": {
+          "width": 1600,
+          "height": 1000
+        },
+        "zIndex": "80",
+        "position": "fixed",
+        "scrollHeight": 324,
+        "clientHeight": 324,
+        "itemCount": 6,
+        "overlappingItemCount": 0,
+        "overflowingItemCount": 0,
+        "adjacentRowOverlaps": 0,
+        "overlapSamples": [],
+        "items": [
+          {
+            "text": "/remote",
+            "description": "Enable remote control — Enable remote control for this session. Use /remote off to disable.",
+            "itemRect": {
+              "left": 565,
+              "top": 152,
+              "right": 1315,
+              "bottom": 202,
+              "width": 750,
+              "height": 50
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 156,
+              "right": 1307,
+              "bottom": 178,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 178,
+              "right": 1307,
+              "bottom": 198,
+              "width": 712,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 0,
+            "descBelowItemBottomPx": 0,
+            "contentHeight": 42,
+            "descInsideItem": true
+          },
+          {
+            "text": "/memory",
+            "description": "Memory — Show or toggle agent memory for new and resumed local sessions.",
+            "itemRect": {
+              "left": 565,
+              "top": 202,
+              "right": 1315,
+              "bottom": 252,
+              "width": 750,
+              "height": 50
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 206,
+              "right": 1307,
+              "bottom": 228,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 228,
+              "right": 1307,
+              "bottom": 248,
+              "width": 712,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 0,
+            "descBelowItemBottomPx": 0,
+            "contentHeight": 42,
+            "descInsideItem": true
+          },
+          {
+            "text": "/interactive",
+            "description": "Switch to Interactive mode — Step-by-step collaboration. Accepts a message after the command.",
+            "itemRect": {
+              "left": 565,
+              "top": 252,
+              "right": 1315,
+              "bottom": 302,
+              "width": 750,
+              "height": 50
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 256,
+              "right": 1307,
+              "bottom": 278,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 278,
+              "right": 1307,
+              "bottom": 298,
+              "width": 712,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 0,
+            "descBelowItemBottomPx": 0,
+            "contentHeight": 42,
+            "descInsideItem": true
+          },
+          {
+            "text": "/plan",
+            "description": "Switch to Plan mode — Plan first, execute when ready. Accepts a message after the command.",
+            "itemRect": {
+              "left": 565,
+              "top": 302,
+              "right": 1315,
+              "bottom": 352,
+              "width": 750,
+              "height": 50
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 306,
+              "right": 1307,
+              "bottom": 328,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 328,
+              "right": 1307,
+              "bottom": 348,
+              "width": 712,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 0,
+            "descBelowItemBottomPx": 0,
+            "contentHeight": 42,
+            "descInsideItem": true
+          },
+          {
+            "text": "/model",
+            "description": "Select model — Open the model picker, or select by model name or ID.",
+            "itemRect": {
+              "left": 565,
+              "top": 352,
+              "right": 1315,
+              "bottom": 402,
+              "width": 750,
+              "height": 50
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 356,
+              "right": 1307,
+              "bottom": 378,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 378,
+              "right": 1307,
+              "bottom": 398,
+              "width": 712,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 0,
+            "descBelowItemBottomPx": 0,
+            "contentHeight": 42,
+            "descInsideItem": true
+          },
+          {
+            "text": "/models",
+            "description": "Select model — Alias for /model. Open the model picker, or select by model name or ID.",
+            "itemRect": {
+              "left": 565,
+              "top": 402,
+              "right": 1315,
+              "bottom": 452,
+              "width": 750,
+              "height": 50
+            },
+            "titleRect": {
+              "left": 595,
+              "top": 406,
+              "right": 1307,
+              "bottom": 428,
+              "width": 712,
+              "height": 22
+            },
+            "descRect": {
+              "left": 595,
+              "top": 428,
+              "right": 1307,
+              "bottom": 448,
+              "width": 712,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 0,
+            "descBelowItemBottomPx": 0,
+            "contentHeight": 42,
+            "descInsideItem": true
+          }
+        ],
+        "menuOverlapsComposer": false,
+        "menuAboveViewport": false
+      },
+      "keyboardSelect": {
+        "value": "/review ",
+        "menuStillOpen": false
+      }
+    },
+    "chat": {
+      "loaded": true,
+      "toolCalls": [
+        {
+          "toolName": null,
+          "status": null,
+          "variant": "assistant-reasoning-progress",
+          "announcement": "reasoning",
+          "label": "Thought for 1",
+          "expanded": "false"
+        },
+        {
+          "toolName": null,
+          "status": "completed",
+          "variant": "view-tool-call",
+          "announcement": "file-read",
+          "label": "View .",
+          "expanded": "false"
+        },
+        {
+          "toolName": null,
+          "status": "completed",
+          "variant": "view-tool-call",
+          "announcement": "file-read",
+          "label": "View .",
+          "expanded": "false"
+        },
+        {
+          "toolName": null,
+          "status": "completed",
+          "variant": "edit-tool-call",
+          "announcement": "file-create",
+          "label": "Create index.html\n+12",
+          "expanded": "false"
+        }
+      ],
+      "bottomCollapsed": {
+        "bodyScrollTop": 432,
+        "bodyScrollHeight": 1388,
+        "bodyClientHeight": 956,
+        "spacerRect": {
+          "left": 280,
+          "top": 816,
+          "right": 1600,
+          "bottom": 1000,
+          "width": 1320,
+          "height": 184
+        },
+        "composerAreaRect": {
+          "left": 280,
+          "top": 873,
+          "right": 1600,
+          "bottom": 1000,
+          "width": 1320,
+          "height": 127
+        },
+        "composerBoxRect": {
+          "left": 560,
+          "top": 927,
+          "right": 1316,
+          "bottom": 970,
+          "width": 756,
+          "height": 43
+        },
+        "lastCardRect": {
+          "left": 576,
+          "top": 687,
+          "right": 1300,
+          "bottom": 707,
+          "width": 724,
+          "height": 20
+        },
+        "lastCardLabel": "Create index.html\n+12",
+        "lastCardBottomVsAreaTopPx": -166,
+        "cardsOverlappingArea": []
+      },
+      "viewDot": {
+        "found": true,
+        "expanded": "true",
+        "cardVariant": "view-tool-call",
+        "cardRect": {
+          "left": 576,
+          "top": 647,
+          "right": 1300,
+          "bottom": 831,
+          "width": 724,
+          "height": 184
+        },
+        "composerAreaRect": {
+          "left": 280,
+          "top": 873,
+          "right": 1600,
+          "bottom": 1000,
+          "width": 1320,
+          "height": 127
+        },
+        "composerBoxRect": {
+          "left": 560,
+          "top": 927,
+          "right": 1316,
+          "bottom": 970,
+          "width": 756,
+          "height": 43
+        },
+        "overlapWithComposerAreaPx": 0,
+        "hiddenBelowAreaTopPx": 0,
+        "bodyScrollTop": 432,
+        "bodyScrollHeight": 1552,
+        "contentText": "View .\n.\n2 line \nREADME.md\n rc/\n\nStarted\n2026年12月30日 17:00:03\nLine \n2\nOutput\n15 char"
+      },
+      "createAtCard": {
+        "found": true,
+        "expanded": "true",
+        "cardVariant": "edit-tool-call",
+        "cardRect": {
+          "left": 576,
+          "top": 851,
+          "right": 1300,
+          "bottom": 1286,
+          "width": 724,
+          "height": 435
+        },
+        "composerAreaRect": {
+          "left": 280,
+          "top": 873,
+          "right": 1600,
+          "bottom": 1000,
+          "width": 1320,
+          "height": 127
+        },
+        "composerBoxRect": {
+          "left": 560,
+          "top": 927,
+          "right": 1316,
+          "bottom": 970,
+          "width": 756,
+          "height": 43
+        },
+        "overlapWithComposerAreaPx": 127,
+        "hiddenBelowAreaTopPx": 413,
+        "bodyScrollTop": 432,
+        "bodyScrollHeight": 1967,
+        "contentText": "Create index.html\n+12\nindex.html\n+12 -0\n+\n<!doctype html>\n+\n<html lang=\"en\">\n+\n  <head>\n+\n    <meta char et=\"utf-8\" />\n+\n    <title>Landing</title>\n+\n  </head>\n+\n  <body>\n+\n    <main>\n+\n      <h1>Hello</h1>\n+\n    </main>\n+\n  </body>\n+\n</html>\nOutput\nCreated index.html\nStarted\n2026年12月30日 17:00:05\nLi"
+      },
+      "createAtBottom": {
+        "found": true,
+        "expanded": "true",
+        "cardVariant": "edit-tool-call",
+        "cardRect": {
+          "left": 576,
+          "top": 272,
+          "right": 1300,
+          "bottom": 707,
+          "width": 724,
+          "height": 435
+        },
+        "composerAreaRect": {
+          "left": 280,
+          "top": 873,
+          "right": 1600,
+          "bottom": 1000,
+          "width": 1320,
+          "height": 127
+        },
+        "composerBoxRect": {
+          "left": 560,
+          "top": 927,
+          "right": 1316,
+          "bottom": 970,
+          "width": 756,
+          "height": 43
+        },
+        "overlapWithComposerAreaPx": 0,
+        "hiddenBelowAreaTopPx": 0,
+        "bodyScrollTop": 1011,
+        "bodyScrollHeight": 1967,
+        "contentText": "Create index.html\n+12\nindex.html\n+12 -0\n+\n<!doctype html>\n+\n<html lang=\"en\">\n+\n  <head>\n+\n    <meta char et=\"utf-8\" />\n+\n    <title>Landing</title>\n+\n  </head>\n+\n  <body>\n+\n    <main>\n+\n      <h1>Hello</h1>\n+\n    </main>\n+\n  </body>\n+\n</html>\nOutput\nCreated index.html\nStarted\n2026年12月30日 17:00:05\nLi"
+      },
+      "listDir": {
+        "found": true,
+        "variant": "view-tool-call",
+        "label": "View .",
+        "expanded": "true",
+        "text": "View .\n.\n2 line \nREADME.md\n rc/\n\nStarted\n2026年12月30日 17:00:03\nLine \n2\nOutput\n15 char",
+        "cardCount": 3
+      },
+      "chatSlash": {
+        "present": true,
+        "role": "listbox",
+        "ariaLabel": "Slash commands",
+        "className": "z-context-menu flex min-w-48 flex-col rounded-large surface-floating bg-clip-padding px-1 py-2 shadow-[var(--shadow-floating-border-medium)] w-full max-w-[766px]",
+        "rect": {
+          "left": 561,
+          "top": 8,
+          "right": 1315,
+          "bottom": 924,
+          "width": 754,
+          "height": 916
+        },
+        "composerRect": {
+          "left": 560,
+          "top": 927,
+          "right": 1316,
+          "bottom": 970,
+          "width": 756,
+          "height": 43
+        },
+        "viewport": {
+          "width": 1600,
+          "height": 1000
+        },
+        "zIndex": "80",
+        "position": "fixed",
+        "scrollHeight": 914,
+        "clientHeight": 914,
+        "itemCount": 59,
+        "overlappingItemCount": 0,
+        "overflowingItemCount": 59,
+        "adjacentRowOverlaps": 58,
+        "overlapSamples": [
+          {
+            "text": "/review",
+            "itemRect": {
+              "left": 568,
+              "top": 21,
+              "right": 1308,
+              "bottom": 49,
+              "width": 740,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 598,
+              "top": 14,
+              "right": 1300,
+              "bottom": 36,
+              "width": 702,
+              "height": 22
+            },
+            "descRect": {
+              "left": 598,
+              "top": 36,
+              "right": 1300,
+              "bottom": 56,
+              "width": 702,
+              "height": 20
+            },
+            "contentHeight": 42,
+            "descBelowItemBottomPx": 7
+          },
+          {
+            "text": "/mcp",
+            "itemRect": {
+              "left": 568,
+              "top": 49,
+              "right": 1308,
+              "bottom": 77,
+              "width": 740,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 598,
+              "top": 42,
+              "right": 1300,
+              "bottom": 64,
+              "width": 702,
+              "height": 22
+            },
+            "descRect": {
+              "left": 598,
+              "top": 64,
+              "right": 1300,
+              "bottom": 84,
+              "width": 702,
+              "height": 20
+            },
+            "contentHeight": 42,
+            "descBelowItemBottomPx": 7
+          },
+          {
+            "text": "/issue-fix",
+            "itemRect": {
+              "left": 568,
+              "top": 77,
+              "right": 1308,
+              "bottom": 105,
+              "width": 740,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 598,
+              "top": 70,
+              "right": 1300,
+              "bottom": 92,
+              "width": 702,
+              "height": 22
+            },
+            "descRect": {
+              "left": 598,
+              "top": 92,
+              "right": 1300,
+              "bottom": 112,
+              "width": 702,
+              "height": 20
+            },
+            "contentHeight": 42,
+            "descBelowItemBottomPx": 7
+          },
+          {
+            "text": "/pr-open",
+            "itemRect": {
+              "left": 568,
+              "top": 105,
+              "right": 1308,
+              "bottom": 133,
+              "width": 740,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 598,
+              "top": 98,
+              "right": 1300,
+              "bottom": 120,
+              "width": 702,
+              "height": 22
+            },
+            "descRect": {
+              "left": 598,
+              "top": 120,
+              "right": 1300,
+              "bottom": 140,
+              "width": 702,
+              "height": 20
+            },
+            "contentHeight": 42,
+            "descBelowItemBottomPx": 7
+          },
+          {
+            "text": "/pr-merge",
+            "itemRect": {
+              "left": 568,
+              "top": 133,
+              "right": 1308,
+              "bottom": 161,
+              "width": 740,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 598,
+              "top": 126,
+              "right": 1300,
+              "bottom": 148,
+              "width": 702,
+              "height": 22
+            },
+            "descRect": {
+              "left": 598,
+              "top": 148,
+              "right": 1300,
+              "bottom": 168,
+              "width": 702,
+              "height": 20
+            },
+            "contentHeight": 42,
+            "descBelowItemBottomPx": 7
+          }
+        ],
+        "items": [
+          {
+            "text": "/review",
+            "description": "Run code review — Review changes in the current session.",
+            "itemRect": {
+              "left": 568,
+              "top": 21,
+              "right": 1308,
+              "bottom": 49,
+              "width": 740,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 598,
+              "top": 14,
+              "right": 1300,
+              "bottom": 36,
+              "width": 702,
+              "height": 22
+            },
+            "descRect": {
+              "left": 598,
+              "top": 36,
+              "right": 1300,
+              "bottom": 56,
+              "width": 702,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 7,
+            "descBelowItemBottomPx": 7,
+            "contentHeight": 42,
+            "descInsideItem": false
+          },
+          {
+            "text": "/mcp",
+            "description": "Manage MCP servers — Manage MCP servers in this session.",
+            "itemRect": {
+              "left": 568,
+              "top": 49,
+              "right": 1308,
+              "bottom": 77,
+              "width": 740,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 598,
+              "top": 42,
+              "right": 1300,
+              "bottom": 64,
+              "width": 702,
+              "height": 22
+            },
+            "descRect": {
+              "left": 598,
+              "top": 64,
+              "right": 1300,
+              "bottom": 84,
+              "width": 702,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 7,
+            "descBelowItemBottomPx": 7,
+            "contentHeight": 42,
+            "descInsideItem": false
+          },
+          {
+            "text": "/issue-fix",
+            "description": "Fix linked issue — Fix the issue linked to the current session.",
+            "itemRect": {
+              "left": 568,
+              "top": 77,
+              "right": 1308,
+              "bottom": 105,
+              "width": 740,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 598,
+              "top": 70,
+              "right": 1300,
+              "bottom": 92,
+              "width": 702,
+              "height": 22
+            },
+            "descRect": {
+              "left": 598,
+              "top": 92,
+              "right": 1300,
+              "bottom": 112,
+              "width": 702,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 7,
+            "descBelowItemBottomPx": 7,
+            "contentHeight": 42,
+            "descInsideItem": false
+          },
+          {
+            "text": "/pr-open",
+            "description": "Open pull request — Opens a pull request with the current session changes.",
+            "itemRect": {
+              "left": 568,
+              "top": 105,
+              "right": 1308,
+              "bottom": 133,
+              "width": 740,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 598,
+              "top": 98,
+              "right": 1300,
+              "bottom": 120,
+              "width": 702,
+              "height": 22
+            },
+            "descRect": {
+              "left": 598,
+              "top": 120,
+              "right": 1300,
+              "bottom": 140,
+              "width": 702,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 7,
+            "descBelowItemBottomPx": 7,
+            "contentHeight": 42,
+            "descInsideItem": false
+          },
+          {
+            "text": "/pr-merge",
+            "description": "Merge pull request — Merges the current pull request.",
+            "itemRect": {
+              "left": 568,
+              "top": 133,
+              "right": 1308,
+              "bottom": 161,
+              "width": 740,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 598,
+              "top": 126,
+              "right": 1300,
+              "bottom": 148,
+              "width": 702,
+              "height": 22
+            },
+            "descRect": {
+              "left": 598,
+              "top": 148,
+              "right": 1300,
+              "bottom": 168,
+              "width": 702,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 7,
+            "descBelowItemBottomPx": 7,
+            "contentHeight": 42,
+            "descInsideItem": false
+          },
+          {
+            "text": "/pr-request-changes",
+            "description": "Submit review: request changes — Requests changes on the current pull request.",
+            "itemRect": {
+              "left": 568,
+              "top": 161,
+              "right": 1308,
+              "bottom": 189,
+              "width": 740,
+              "height": 28
+            },
+            "titleRect": {
+              "left": 598,
+              "top": 154,
+              "right": 1300,
+              "bottom": 176,
+              "width": 702,
+              "height": 22
+            },
+            "descRect": {
+              "left": 598,
+              "top": 176,
+              "right": 1300,
+              "bottom": 196,
+              "width": 702,
+              "height": 20
+            },
+            "titleFont": "13px/20px",
+            "descFont": "13px/20px",
+            "overlapPx": 0,
+            "titleBelowItemTopPx": 7,
+            "descBelowItemBottomPx": 7,
+            "contentHeight": 42,
+            "descInsideItem": false
+          }
+        ],
+        "menuOverlapsComposer": false,
+        "menuAboveViewport": false
+      }
+    }
+  },
+  "consoleErrors": {
+    "new-slash": [],
+    "chat-tools": []
+  },
+  "finishedAt": "2026-12-30T04:43:53.528Z"
+}
