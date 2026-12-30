@@ -11,34 +11,42 @@
 | 需求 | 用户图 | 契约测试分组 | 实现归属 | 断言要点 |
 |---|---|---|---|---|
 | ① 模型供应商自定义请求头 | 图 46 | `provider custom headers` | R18-02 `r18-provider-headers` / R18-16 `r18-provider-backend` | `shared/src/domain/llm.ts`：`ProviderHeaders`、`ModelProviderRecord/Summary/UpsertInput.headers`、`parseCustomHeadersInput` / `normalizeProviderHeaders` / `mergeRequestHeaders`、`BLOCKED_CUSTOM_HEADER_NAMES` / `RESERVED_CUSTOM_HEADER_NAMES`；纯函数行为：对象/数组解析、非法头名/CRLF/空值/`Host`/`Authorization` 抛错、内置 `content-type`/`authorization` 不被自定义覆盖；`backend/src/llm/client.ts` 的 `buildHeaders`/`buildModelListHeaders` 与 `engine/llmClient.ts` 的 `streamOpenAiCompatible`/`streamAnthropic` 均走 `mergeRequestHeaders`；`commands/providers.ts` 调用 `parseCustomHeadersInput`，`llm/storage.ts` 读写保留/返回 headers；`modelProviders/index.tsx` 含 `Custom headers` / `model-provider-field-headers` / `model-provider-add-header` / `model-provider-header-name` / `model-provider-header-value` / `Add header` / `Remove` 并调用 `parseCustomHeadersInput` |
-| ② 工作区右键菜单含删除工作区与图标 | 图 46 / 图 47 | `workspace context menu Delete workspace and icons` | R18-01 `r18-workspace-menu` / R18-20 `r18-workspace-delete` | `WorkspaceContextMenu.tsx`（或 `SessionWorkspaceTree.tsx`）含 `workspace-context-menu`、`role="menu"` / `role="menuitem"`、`Delete workspace`（或 `Remove workspace`）调用 `deleteWorkspace(`、`Move up`、`New session`、`Show in `、`Open on GitHub`、`Remove repository`、≥6 个 `<svg>` 且带 `aria-hidden="true"`、`Escape` / `ArrowDown` / `pointerdown`；`SessionWorkspaceTree.tsx` 有 `onContextMenu` 并接入菜单；`native.ts` 通过 `copilotDesktop?.revealItem|openPath` 不抛错；`workspaceStore.ts` 的 `deleteWorkspace` 走 `WORKSPACE_COMMANDS.remove|deleteWorkspace` |
-| ③ 会话右键菜单每项图标 | 图 47 | `session context menu item icons` | R18-03 `r18-menu-icons` | `SessionContextMenu.tsx` 引用 `features/chats/icons`（或 `MenuItemIcon` 等）；图标 `viewBox="0 0 16 16"`、`aria-hidden`；Delete 保留 `text-danger hover:bg-danger-muted`；右侧子菜单箭头 `ChevronRightIcon` 保留；`role="menu"` / `role="menuitem"`、`Copy session ID`、`Create nested session` 项仍在 |
+| ② 工作区右键菜单含删除工作区与图标 | 图 46 / 图 47 | `workspace context menu Delete workspace and icons` | R18-01 `r18-workspace-menu` / R18-20 `r18-workspace-delete` | `WorkspaceContextMenu.tsx`（或 `SessionWorkspaceTree.tsx`）含 `workspace-context-menu`、`role="menu"` / `role="menuitem"`、`Remove workspace`（或 `Delete workspace`）与 `workspace-context-menu-remove` 调用 `deleteWorkspace(`、`Move up`、`New session`、`Show in `、`Open on GitHub`、`Remove repository`、≥6 个 `<MenuIcon>` 且带 `aria-hidden="true"`、`Escape` / `ArrowDown` / `pointerdown`；`SessionWorkspaceTree.tsx` 有 `onContextMenu` 并接入菜单；`native.ts` 通过 `copilotDesktop?.revealItem|openPath` 不抛错；`workspaceStore.ts` 的 `deleteWorkspace` 走 `WORKSPACE_COMMANDS.remove|deleteWorkspace` |
+| ③ 会话右键菜单每项图标 | 图 47 | `session context menu item icons` | R18-03 `r18-menu-icons` | `SessionContextMenu.tsx` 引用 `./icons` 并定义 `function MenuIcon`（`<MenuIcon` ≥6 次、`data-session-menu-icon`）；`chats/icons.tsx` 含 `viewBox: '0 0 16 16'`、`aria-hidden`、`strokeWidth: 1.5`；Delete 保留 `text-danger hover:bg-danger-muted`；右侧子菜单箭头 `ChevronRightIcon` 保留；`role="menu"` / `role="menuitem"`、`Copy session ID`、`Create nested session` 项仍在 |
 | ④ 上下文弹层间距/不截断 | 图 48 | `context popover spacing and complete labels` | R18-04 `r18-context-spacing` | `UsageSummary.tsx` 的 `ROW_CLASS` 不再是 `grid-cols-[6.5rem_1fr]`；breakdown 行无 `min-w-0 flex-1 truncate`，有 `whitespace-nowrap`；`System tools` / `MCP tools` / `Messages` / `Free space` / `Buffer` 标签完整；Tokens 区块 `↑`/`↓` 与 `Cache hit` 保留；`ConversationStatusBar.tsx` 的 `status-context-popover` 与 `POPOVER_WIDE_CLASS`（`w-`/`max-w`）存在 |
-| ⑤ 仓库头部 Pulse 旁 ↑/↓ token 与聚合命令 | 图 49 | `repo header Pulse token arrows and aggregation command` | R18-05 `r18-token-arrows` / R18-17 `r18-token-backend` | `RepositoryHeader.tsx` 含 `repo-token-usage`、`↑`、`↓`、`Uploaded tokens`、`Downloaded tokens`、`tabular-nums`、`Pulse`，并调用 `repo_token_usage` / `REPOSITORY_COMMANDS.tokenUsage`；`shared/src/domain/repositories.ts` 含 `tokenUsage: 'repo_token_usage'`、`aggregateRepositoryTokenUsage` 返回 `inputTokens/outputTokens/sessionCount`；`backend/src/commands/repositories.ts` 注册 `REPOSITORY_COMMANDS.tokenUsage`；纯函数行为：只聚合匹配 `workspaceId` 的会话 |
+| ⑤ 仓库头部 Pulse 旁 ↑/↓ token 与聚合命令 | 图 49 | `repo header Pulse token arrows and aggregation command` | R18-05 `r18-token-arrows` / R18-17 `r18-token-backend` | `RepositoryHeader.tsx` 含 `repo-token-usage`、`↑|TokenArrowUpIcon`、`↓|TokenArrowDownIcon`、`repo-token-uploaded`、`repo-token-downloaded`、`Uploaded tokens`、`Downloaded tokens`、`formatTokenCount`、`tabular-nums`、`Pulse`、`useRepositoryTokenUsage`；`shared/src/domain/repositories.ts` 含 `tokenUsage: 'repo_token_usage'`、`aggregateRepositoryTokenUsage` 返回 `inputTokens/outputTokens/sessionCount`；`backend/src/commands/repositories.ts` 注册 `REPOSITORY_COMMANDS.tokenUsage`；纯函数行为：只聚合匹配 `workspaceId` 的会话 |
 | ⑥ 用户消息操作行时间/复制细节 | 图 50 | `user message actions time and copy details` | R18-06 `r18-message-details` | `MessageBubble.tsx` 的 `USER_ACTION_GUTTER_CLASS` 不再是 `absolute ... right-full`；`USER_ACTIONS_CLASS` 含 `justify-end`；`user-message-actions` 段内 `<MessageTimestamp` 在 `<CopyButton` 之前且时间带 `text-muted`/`text-body-small`；assistant 操作行 `assistant-message-actions` 保留；`MessageActions.tsx` 保留 `onEdit` |
 | ⑦ 编辑消息 + 回退代码弹窗与后端命令 | 图 51 | `edit message with revert-code dialog and backend command` | R18-07 `r18-07-edit-message` / R18-15 `r18-edit-backend` / R18-19 `r18-edit-ui` | `shared/src/domain/sessions.ts` 含 `editMessage: 'session_edit_message'` 与 `revertCode`；`backend/src/commands/sessions.ts` 注册 `SESSION_COMMANDS.editMessage` 并处理 `revertCode|revert_code`；`backend/src/engine/index.ts` 保存 `fileSnapshots`/快照；`sessionStore.ts` 的 `editMessage` 调用 `SESSION_COMMANDS.editMessage` 并传 `message_id` 与 `revertCode`；`MessageBubble.tsx` / `ConversationTimeline.tsx` 含 `onEdit` 或 `EditMessageDialog`；`EditMessageDialog.tsx`（或编辑 UI 所在文件）含 `Edit message`、`Revert`、`Cancel`、`revertCode` 及保留/回退两个选项 |
 | ⑧ 状态栏 Retry 已删除且错误行 Retry 保留 | 图 51 | `status bar Retry removed, error row Retry kept` | R18-08 `r18-remove-retry` | `ConversationStatusBar.tsx` 不含 `conversation-status-retry` / `showRetry` / `RETRYABLE_STATUSES`，保留 `onRetry?: () => void` 与 `conversation-status-stop`；用 `react-dom/server` 渲染 error/failed/stopped/cancelled/interrupted 五种状态（即使传 `onRetry`）均无 `>Retry<` 与 `conversation-status-retry`；`ConversationErrorRow.tsx` 保留 `conversation-error-retry-button`，`ConversationTimeline.tsx` 保留 `function RetryButton` |
 
 ### 当前合并状态（如实记录）
 
-本任务分支 `feat/r18-10-integration` 基于 `1bb0fe4`（master）。编写本套件时各实现分支状态：
+本任务分支 `feat/r18-10-integration` 最初基于 `1bb0fe4`（master）。编写初版时各实现分支均未合并；随后 master 依次合入 R18-01/02/03/04/05/06/08/09/13/15/16/17/18/20（最新核对为 `bd46e79`），R18-10 分支已合并最新 master 并按其实际实现修订断言。r18-review-a 复验（board #533）发现的 4 条失败均为**测试断言过窄**，不是产品缺陷，修订如下：
 
-| 分组 | 生效条件（基于当前源码） | 在 `1bb0fe4` 上 | 分支/提交 | 探测合并后结果 |
-|---|---|---|---|---|
-| ① 自定义 headers | `llm.ts` 含 `ProviderHeaders` 且有 `headers?:`，`client.ts` 调用 `mergeRequestHeaders` | skip | `feat/r18-02-provider-headers` `fef8754` | 4 条通过 |
-| ② 工作区菜单 | 存在 `WorkspaceContextMenu.tsx`，或 `SessionWorkspaceTree.tsx` 含 `workspace-context-menu`/`WorkspaceContextMenu` | skip | `feat/r18-01-workspace-menu`（未提交）、`feat/r18-20-workspace-delete`（未提交） | skip |
-| ③ 会话菜单图标 | 存在 `chats/icons.tsx` 且含 `viewBox`，或 `SessionContextMenu.tsx` 引用图标组件且 ≥3 个 `<svg>` | skip | `feat/r18-03-session-menu-icons`（未提交） | skip |
-| ④ 上下文间距 | `UsageSummary.tsx` 不再含 `grid-cols-[6.5rem_1fr]` 与 `min-w-0 flex-1 truncate`，且含 `System tools` | skip | `feat/r18-04-context-spacing`（未提交） | skip |
-| ⑤ Pulse token 箭头 | `RepositoryHeader.tsx` 含 `repo-token-usage`/`Uploaded tokens`/`Downloaded tokens`，且 `repositories.ts` 含 `repo_token_usage` | skip（后端已有 `feat/r18-17-token-backend` `54490a7`，前端未提交） | `feat/r18-05-token-arrows`、`feat/r18-17-token-backend` | skip（缺前端） |
-| ⑥ 消息操作行 | `MessageBubble.tsx` 不再含 `USER_ACTION_GUTTER_CLASS = '...right-full...'`，且 `<MessageTimestamp ... <CopyButton` | skip | `feat/r18-06-message-details`（未提交） | skip |
-| ⑦ 编辑消息 | `sessions.ts` 含 `session_edit_message`、`commands/sessions.ts` 注册 `editMessage`、`sessionStore.ts` 有 `editMessage(`、且有 `EditMessageDialog.tsx` 或 `MessageBubble` 含 `onEdit`/`message-edit-button` | skip（后端分支 `feat/r18-15-edit-backend` `78a667b` 已提交；前端/store 未提交） | `feat/r18-07-edit-message`、`feat/r18-15-edit-backend`、`feat/r18-19-edit-ui` | skip（缺前端/store） |
-| ⑧ 状态栏去 Retry | `ConversationStatusBar.tsx` 不含 `conversation-status-retry` 与 `showRetry` | skip | `feat/r18-08-remove-retry` `6d6944b`（PR #532） | 2 条通过 |
+| 分组 | 修订后的断言 |
+|---|---|
+| ② 工作区菜单 | 图标由 `MenuIcon`/`StrokeIcon` 组件渲染而非字面 `<svg>`，改为断言 `<MenuIcon` 出现 ≥6 次、存在 `function MenuIcon` 或 `function StrokeIcon` 与 `aria-hidden="true"`；删除项实际实现为 `Remove workspace`（工作区组，`workspace-context-menu-remove`；repository 组的 `Remove repository` 在 `removeLabel` 中；backend 对 delete 与 remove 映射同一 handler）；`native.ts` 断言改为 `DesktopPathBridge` + `bridge?.revealItem/openPath` + 导出 `revealItemInFileManager` / `openPathInDefaultApp` 且不抛错 |
+| ③ 会话菜单图标 | 图标组件集中在 `chats/icons.tsx`，`viewBox` 写在 `baseProps` 对象中而非 JSX 字面量；改为断言 `viewBox: '0 0 16 16'`、`aria-hidden`、`strokeWidth: 1.[45]`；菜单断言 `from './icons'`、`function MenuIcon`、`<MenuIcon` ≥6 次、`data-session-menu-icon`、`aria-hidden="true"`、Delete 的 `text-danger hover:bg-danger-muted` |
+| ⑤ Pulse token 箭头 | 箭头为 SVG 图标 `TokenArrowUpIcon` / `TokenArrowDownIcon`（源码无字面 ↑/↓）；改为断言 `/↑|TokenArrowUpIcon/` 与 `/↓|TokenArrowDownIcon/`，并断言 `repo-token-uploaded`、`repo-token-downloaded`、`Uploaded tokens`、`Downloaded tokens`、`formatTokenCount`、`tabular-nums`、`useRepositoryTokenUsage` |
 
-在基线 `1bb0fe4` 上运行 `npx vitest run tests/round18-integration.test.ts`：**1 passed / 17 skipped / 0 failed**（仅调试快照用例通过，8 个功能组全部跳过）。
+分组生效条件（`describe.skipIf` 探测）：
 
-探测性核对（临时 worktree 合并 `fef8754` + `6d6944b` + `54490a7` + `78a667b` 后运行同一文件，随后已删除该临时 worktree，不改本分支）：
-**7 passed / 11 skipped**：① 自定义 headers 4 条通过、⑧ 状态栏去 Retry 2 条通过；⑤ 因前端 `RepositoryHeader.tsx` 未合并而跳过，⑦ 因 store/UI 未合并而跳过。
-合并其余实现分支（R18-01/03/04/05/06/07/14/19/20）后，应全部 18 条通过；若命名有变化，按实际契约同步本套件并在本节更新结果。
+| 分组 | 生效条件 |
+|---|---|
+| ① 自定义 headers | `llm.ts` 含 `ProviderHeaders` 且有 `headers?:`，`client.ts` 调用 `mergeRequestHeaders` |
+| ② 工作区菜单 | 存在 `WorkspaceContextMenu.tsx`，或 `SessionWorkspaceTree.tsx` 含 `workspace-context-menu`/`WorkspaceContextMenu` |
+| ③ 会话菜单图标 | 存在 `chats/icons.tsx` 且含 `viewBox`，或 `SessionContextMenu.tsx` 引用图标组件且 ≥3 个 `<svg>` |
+| ④ 上下文间距 | `UsageSummary.tsx` 不再含 `grid-cols-[6.5rem_1fr]` 与 `min-w-0 flex-1 truncate`，且含 `System tools` |
+| ⑤ Pulse token 箭头 | `RepositoryHeader.tsx` 含 `repo-token-usage`/`Uploaded tokens`/`Downloaded tokens`，且 `repositories.ts` 含 `repo_token_usage` |
+| ⑥ 消息操作行 | `MessageBubble.tsx` 不再含 `USER_ACTION_GUTTER_CLASS = '...right-full...'`，且 `<MessageTimestamp ... <CopyButton` |
+| ⑦ 编辑消息 | `sessions.ts` 含 `session_edit_message`、`commands/sessions.ts` 注册 `editMessage`、`sessionStore.ts` 有 `editMessage(`、且有 `EditMessageDialog.tsx` 或 `MessageBubble` 含 `onEdit`/`message-edit-button` |
+| ⑧ 状态栏去 Retry | `ConversationStatusBar.tsx` 不含 `conversation-status-retry` 与 `showRetry` |
+
+实测结果（如实记录）：
+
+- 在 `feat/r18-10-integration` 合并最新 master `bd46e79` 后运行 `npx vitest run tests/round18-integration.test.ts`：**15 passed / 3 skipped / 0 failed**。仅 ⑦ 编辑消息整组跳过，原因是 `feat/r18-07-edit-message`（含 `EditMessageDialog.tsx` 与 store `editMessage`）尚在 PR 中未合并到 master。
+- 临时 worktree 额外合并 `origin/feat/r18-07-edit-message` 后复跑：**17 passed / 1 skipped**；跳过的 ⑥ 组是因为该分支尚未 rebase 到含 R18-06 的最新 master（其 `MessageBubble.tsx` 仍是旧版）、并非测试故障；该 worktree 已删除。R18-07 合并到最新 master 后预期 18/18 通过；如命名再变按实际契约同步本套件并更新本节。
+- 初版基线 `1bb0fe4` 的记录（历史）：1 passed / 17 skipped；临时合并 `fef8754` + `6d6944b` + `54490a7` + `78a667b` 探测 7 passed / 11 skipped。
 
 ## 逐项人工验收步骤
 
