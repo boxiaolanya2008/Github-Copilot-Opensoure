@@ -64,8 +64,9 @@ export default function SignInPage() {
   const initialIdsRef = useRef<Set<string> | null>(null);
   const sawCodeRef = useRef(false);
   const phaseRef = useRef<SignInPhase>(phase);
-  const loginHeadingRef = useRef<HTMLHeadingElement>(null);
-  const statusHeadingRef = useRef<HTMLHeadingElement>(null);
+  const deviceRegionRef = useRef<HTMLElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const successRef = useRef<HTMLDivElement>(null);
   phaseRef.current = phase;
 
   const returnTarget = resolveReturnTarget(location.state);
@@ -103,8 +104,12 @@ export default function SignInPage() {
   }, [phase, userCode, authError, accounts]);
 
   useEffect(() => {
-    if (phase === 'login') loginHeadingRef.current?.focus();
-    if (phase === 'success') statusHeadingRef.current?.focus();
+    if (phase === 'login') {
+      if (authError) errorRef.current?.focus();
+      else deviceRegionRef.current?.focus();
+    } else if (phase === 'success') {
+      successRef.current?.focus();
+    }
   }, [phase, authError]);
 
   const startLogin = useCallback((host?: string) => {
@@ -153,17 +158,17 @@ export default function SignInPage() {
   if (phase === 'login') {
     content = (
       <section
-        className="flex flex-col gap-5"
+        ref={deviceRegionRef}
+        tabIndex={-1}
+        className="flex flex-col gap-5 outline-none"
         aria-label="Device code sign-in"
         data-testid="sign-in-device-region"
         aria-busy={!userCode}
       >
         <div className="flex flex-col gap-1">
           <h1
-            ref={loginHeadingRef}
-            tabIndex={-1}
             data-testid="sign-in-login-heading"
-            className="text-body-ui leading-body-ui font-semibold text-default outline-none"
+            className="text-body-ui leading-body-ui font-semibold text-default"
           >
             {failed ? 'Authorization failed' : 'Sign in to GitHub'}
           </h1>
@@ -174,6 +179,7 @@ export default function SignInPage() {
         {failed ? (
           <>
             <div
+              ref={errorRef}
               tabIndex={-1}
               data-testid="sign-in-error"
               className="animate-fade-in rounded-medium border border-danger-muted px-3 py-2 text-body-small text-danger outline-none"
@@ -216,13 +222,15 @@ export default function SignInPage() {
     );
   } else if (phase === 'success' && defaultAccount) {
     content = (
-      <div className="flex flex-col gap-5" role="status">
+      <div
+        ref={successRef}
+        tabIndex={-1}
+        data-testid="sign-in-success"
+        className="flex flex-col gap-5 outline-none"
+        role="status"
+      >
         <div className="flex flex-col gap-1">
-          <h1
-            ref={statusHeadingRef}
-            tabIndex={-1}
-            className="text-body-ui leading-body-ui font-semibold text-default outline-none"
-          >
+          <h1 className="text-body-ui leading-body-ui font-semibold text-default">
             Authorization complete
           </h1>
         </div>

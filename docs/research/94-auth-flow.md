@@ -36,7 +36,7 @@
 - 维持 `github_oauth_start` / `github_oauth_status` / `cancel_github_auth` 流程与 `data-testid="github-browser-login"`。
 - props 新增 `onUseDeviceCode?: () => void`。
 - `describeOAuthError(message, code)`：`code === 'github_oauth_redirect_uri_invalid'` 或 message 匹配 `/redirect_uri_mismatch|redirect[_ ]uri|redirect URI/i` 时，
-  显示 `GitHub rejected the redirect URI for this app. Use device code instead, or register this callback URL in the GitHub OAuth App settings.`；
+  显示 `GitHub rejected the redirect URI for this app. Register the callback URL in your GitHub OAuth App settings, or use device code instead.`；
   传入 `onUseDeviceCode` 时错误下方渲染 `Use device code instead` 按钮（`data-testid="sign-in-use-device-code"`）。
 - 保留 `github_oauth_not_configured` 的管理员配置提示。
 

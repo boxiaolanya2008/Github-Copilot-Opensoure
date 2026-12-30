@@ -20,7 +20,7 @@ GitHub 登录与账户管理 UI，逐字对照 bundle 的 `AccountAuthFlow-B_TBG
   成功后先 `requestAccountsList()` 刷新账户再回调 `onSignedIn`。若后端返回 `github_oauth_not_configured`
   （或消息含 OAuth not configured），显示管理员配置提示（`GITHUB_OAUTH_CLIENT_ID` / `GITHUB_OAUTH_CLIENT_SECRET`），
   不包含任何硬编码 Client ID。`redirect_uri` 被拒（`github_oauth_redirect_uri_invalid` 或消息含 redirect_uri）时提示
-  `GitHub rejected the redirect URI for this app. Use device code instead, or register this callback URL in the GitHub OAuth App settings.`，
+  `GitHub rejected the redirect URI for this app. Register the callback URL in your GitHub OAuth App settings, or use device code instead.`，
   传入 `onUseDeviceCode` 时显示 `Use device code instead` 回退按钮（`sign-in-use-device-code`）。默认 label 为 `Sign in with GitHub in browser`。
 
 独立登录页 `frontend/src/pages/SignInPage.tsx`（`/sign-in`，R3-05）是唯一登录入口：挂载时 `bindAccountEvents()` +

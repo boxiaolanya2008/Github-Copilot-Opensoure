@@ -71,7 +71,11 @@ describe('r9a auth flow: SignInPage defaults to device code', () => {
     expect(signInSource).toContain('data-testid="sign-in-login-heading"');
     expect(signInSource).toContain('data-testid="sign-in-error"');
     expect(signInSource).toContain('data-testid="sign-in-device-region"');
+    expect(signInSource).toContain('data-testid="sign-in-success"');
     expect(signInSource).toContain('aria-busy={!userCode}');
+    expect(signInSource).toContain('deviceRegionRef.current?.focus()');
+    expect(signInSource).toContain('errorRef.current?.focus()');
+    expect(signInSource).toContain('successRef.current?.focus()');
     expect(signInSource).toMatch(/tabIndex=\{-1\}/);
     expect(signInSource).toContain('.focus()');
     expect(signInSource).toContain('describeDeviceLoginError(authError, hostLabel)');
@@ -103,7 +107,7 @@ describe('r9a auth flow: GitHubBrowserLogin is a secondary path with redirect_ur
 
   it('maps redirect_uri failures from code or message to a friendly redirect URI prompt', () => {
     expect(browserLoginSource).toContain('github_oauth_redirect_uri_invalid');
-    expect(browserLoginSource).toContain('GitHub rejected the redirect URI for this app. Use device code instead, or register this callback URL in the GitHub OAuth App settings.');
+    expect(browserLoginSource).toContain('GitHub rejected the redirect URI for this app. Register the callback URL in your GitHub OAuth App settings, or use device code instead.');
     expect(browserLoginSource).toMatch(/redirect_uri_mismatch\|redirect\[_ \]uri/);
   });
 

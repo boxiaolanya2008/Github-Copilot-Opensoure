@@ -30,7 +30,7 @@ export interface GitHubBrowserLoginProps {
 const POLL_INTERVAL_MS = 1200;
 const DEFAULT_LABEL = 'Sign in with GitHub in browser';
 const REDIRECT_URI_ERROR_MESSAGE =
-  'GitHub rejected the redirect URI for this app. Use device code instead, or register this callback URL in the GitHub OAuth App settings.';
+  'GitHub rejected the redirect URI for this app. Register the callback URL in your GitHub OAuth App settings, or use device code instead.';
 const REDIRECT_URI_ERROR_PATTERN = /redirect_uri_mismatch|redirect[_ ]uri|redirect URI/i;
 
 function errorCode(caught: unknown): string | undefined {
