@@ -1,0 +1,1037 @@
+{
+  "meta": {
+    "capturedAt": "2026-12-30T16:48:13.175Z",
+    "baseUrl": "http://localhost:5496",
+    "repo": "D:\\31702\\_r18_verify",
+    "repoAtStart": {
+      "branch": "HEAD",
+      "commit": "070ec4a"
+    },
+    "viewport": {
+      "width": 1600,
+      "height": 1000
+    },
+    "sessionId": "sess_r18_main",
+    "errorSessionId": "sess_r18_error",
+    "screenshotDir": "screens",
+    "tempDb": "C:\\Users\\31702\\AppData\\Local\\Temp\\r18-visual-qa-dQyGVt\\qa.db",
+    "workspaceDir": "C:\\Users\\31702\\AppData\\Local\\Temp\\r18-visual-qa-dQyGVt\\workspace",
+    "items": {
+      "1-provider-custom-headers": "R18-02 (merged, PR #535)",
+      "2-workspace-context-menu": "R18-01 (merged, PR #554) + R18-20 (merged, PR #549)",
+      "3-session-context-menu-icons": "R18-03 (merged, PR #557)",
+      "4-context-popover-spacing": "R18-04 (merged, PR #543)",
+      "5-repo-token-arrows": "R18-05 (branch feat/r18-05-token-arrows, merged into verify checkout for capture) + R18-17 (merged, PR #540)",
+      "6-user-message-details": "R18-06 (merged, PR #552)",
+      "7-edit-message": "R18-07/R18-19 (not merged at capture time)",
+      "8-status-bar-retry": "R18-08 (merged, PR #532)"
+    },
+    "finishedAt": "2026-12-30T16:48:43.418Z",
+    "repoAtFinish": {
+      "branch": "HEAD",
+      "commit": "070ec4a"
+    }
+  },
+  "checks": {
+    "providerForm": {
+      "status": "measured",
+      "settingsReady": true,
+      "viewReady": true,
+      "seededProviderHeaders": {
+        "present": true,
+        "text": "QA Provider OpenAI http://127.0.0.1:7970/v1 2 models · API key qa-••••-key Enable QA Provider Test connection Edit Delete"
+      },
+      "addClicked": true,
+      "formReady": true,
+      "addForm": {
+        "present": true,
+        "rect": {
+          "left": 614,
+          "top": 831.5,
+          "right": 1226,
+          "bottom": 967.5,
+          "width": 612,
+          "height": 136
+        },
+        "text": "Custom headers Remove Remove Extra HTTP headers sent with every request to this provider. Content-Type, Authorization and other required headers stay managed automatically. Add header",
+        "heading": "Custom headers",
+        "rowCount": 2,
+        "rows": [
+          {
+            "name": "X-Session-Id",
+            "value": "qa-session",
+            "namePlaceholder": "Name",
+            "valuePlaceholder": "Value",
+            "rect": {
+              "left": 614,
+              "top": 855.5,
+              "right": 1226,
+              "bottom": 887.5,
+              "width": 612,
+              "height": 32
+            }
+          },
+          {
+            "name": "X-Team",
+            "value": "qa-team",
+            "namePlaceholder": "Name",
+            "valuePlaceholder": "Value",
+            "rect": {
+              "left": 614,
+              "top": 895.5,
+              "right": 1226,
+              "bottom": 927.5,
+              "width": 612,
+              "height": 32
+            }
+          }
+        ],
+        "addHeaderButton": {
+          "text": "Add header",
+          "rect": {
+            "left": 1135.2,
+            "top": 934.8,
+            "right": 1226,
+            "bottom": 964.3,
+            "width": 90.8,
+            "height": 29.5
+          }
+        },
+        "formRect": {
+          "left": 601,
+          "top": 344.5,
+          "right": 1239,
+          "bottom": 1054,
+          "width": 638,
+          "height": 709.5
+        }
+      },
+      "editClicked": true,
+      "editFormReady": true,
+      "editForm": {
+        "title": "Edit QA Provider",
+        "fieldPresent": true,
+        "rowCount": 2,
+        "rows": [
+          {
+            "name": "X-Session-Id",
+            "value": "qa-session"
+          },
+          {
+            "name": "X-Team",
+            "value": "qa-team"
+          }
+        ],
+        "rect": {
+          "left": 614,
+          "top": 831.5,
+          "right": 1226,
+          "bottom": 967.5,
+          "width": 612,
+          "height": 136
+        }
+      }
+    },
+    "chatMenus": {
+      "chatReady": true,
+      "workspaceRow": {
+        "text": "github-app-opensoure",
+        "workspaceId": "ws_r18_1t",
+        "rect": {
+          "left": 8,
+          "top": 386,
+          "right": 271,
+          "bottom": 418,
+          "width": 263,
+          "height": 32
+        }
+      },
+      "workspaceMenu": {
+        "open": true,
+        "menu": {
+          "testid": "workspace-context-menu",
+          "ariaLabel": "github-app-opensoure, workspace options",
+          "rect": {
+            "left": 88,
+            "top": 402,
+            "right": 308,
+            "bottom": 718,
+            "width": 220,
+            "height": 316
+          },
+          "itemCount": 10,
+          "itemsWithIcon": 10,
+          "items": [
+            {
+              "text": "New session",
+              "role": "menuitem",
+              "testid": "workspace-context-menu-new-session",
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 93,
+                "top": 411,
+                "right": 303,
+                "bottom": 439,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Create from…",
+              "role": "menuitem",
+              "testid": "workspace-context-menu-create-from",
+              "disabled": false,
+              "hasSubmenu": true,
+              "iconCount": 2,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 93,
+                "top": 439,
+                "right": 303,
+                "bottom": 467,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Show in Explorer",
+              "role": "menuitem",
+              "testid": "workspace-context-menu-show-in-file-manager",
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 93,
+                "top": 467,
+                "right": 303,
+                "bottom": 495,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Open on GitHub",
+              "role": "menuitem",
+              "testid": "workspace-context-menu-open-on-github",
+              "disabled": true,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 93,
+                "top": 495,
+                "right": 303,
+                "bottom": 523,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Settings",
+              "role": "menuitem",
+              "testid": "workspace-context-menu-settings",
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 93,
+                "top": 523,
+                "right": 303,
+                "bottom": 551,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Hide",
+              "role": "menuitem",
+              "testid": "workspace-context-menu-hide",
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 93,
+                "top": 551,
+                "right": 303,
+                "bottom": 579,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Customize…",
+              "role": "menuitem",
+              "testid": "workspace-context-menu-customize",
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 93,
+                "top": 588,
+                "right": 303,
+                "bottom": 616,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Move up",
+              "role": "menuitem",
+              "testid": "workspace-context-menu-move-up",
+              "disabled": true,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 93,
+                "top": 616,
+                "right": 303,
+                "bottom": 644,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Manage sessions",
+              "role": "menuitem",
+              "testid": "workspace-context-menu-manage-sessions",
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 93,
+                "top": 653,
+                "right": 303,
+                "bottom": 681,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Remove workspace",
+              "role": "menuitem",
+              "testid": "workspace-context-menu-remove",
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": true,
+              "rect": {
+                "left": 93,
+                "top": 681,
+                "right": 303,
+                "bottom": 709,
+                "width": 210,
+                "height": 28
+              }
+            }
+          ]
+        },
+        "removeItemLabels": [
+          "Remove workspace"
+        ],
+        "hasDeleteWorkspaceItem": false,
+        "hasRemoveWorkspaceItem": true,
+        "hasRemoveRepositoryItem": false
+      },
+      "sessionRow": {
+        "text": "Round 18 visual QA",
+        "rect": {
+          "left": 8,
+          "top": 418,
+          "right": 271,
+          "bottom": 446,
+          "width": 263,
+          "height": 28
+        }
+      },
+      "sessionMenu": {
+        "open": true,
+        "menu": {
+          "testid": null,
+          "ariaLabel": "Round 18 visual QA, session options",
+          "rect": {
+            "left": 98,
+            "top": 432,
+            "right": 318,
+            "bottom": 767,
+            "width": 220,
+            "height": 335
+          },
+          "itemCount": 11,
+          "itemsWithIcon": 11,
+          "items": [
+            {
+              "text": "Open in new window",
+              "role": "menuitem",
+              "testid": null,
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 103,
+                "top": 441,
+                "right": 313,
+                "bottom": 469,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Rename",
+              "role": "menuitem",
+              "testid": null,
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 103,
+                "top": 469,
+                "right": 313,
+                "bottom": 497,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Pin",
+              "role": "menuitem",
+              "testid": null,
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 103,
+                "top": 497,
+                "right": 313,
+                "bottom": 525,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Mark as unread",
+              "role": "menuitem",
+              "testid": null,
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 103,
+                "top": 525,
+                "right": 313,
+                "bottom": 553,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Show in Explorer",
+              "role": "menuitem",
+              "testid": null,
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 103,
+                "top": 553,
+                "right": 313,
+                "bottom": 581,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Share as secret gist",
+              "role": "menuitem",
+              "testid": null,
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 103,
+                "top": 581,
+                "right": 313,
+                "bottom": 609,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Copy",
+              "role": "menuitem",
+              "testid": null,
+              "disabled": false,
+              "hasSubmenu": true,
+              "iconCount": 2,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 103,
+                "top": 609,
+                "right": 313,
+                "bottom": 637,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Open in…",
+              "role": "menuitem",
+              "testid": null,
+              "disabled": false,
+              "hasSubmenu": true,
+              "iconCount": 2,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 103,
+                "top": 637,
+                "right": 313,
+                "bottom": 665,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Create nested session",
+              "role": "menuitem",
+              "testid": null,
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 103,
+                "top": 665,
+                "right": 313,
+                "bottom": 693,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Archive",
+              "role": "menuitem",
+              "testid": null,
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": false,
+              "rect": {
+                "left": 103,
+                "top": 702,
+                "right": 313,
+                "bottom": 730,
+                "width": 210,
+                "height": 28
+              }
+            },
+            {
+              "text": "Delete",
+              "role": "menuitem",
+              "testid": null,
+              "disabled": false,
+              "hasSubmenu": false,
+              "iconCount": 1,
+              "iconBoxes": [
+                {
+                  "w": 16,
+                  "h": 16
+                }
+              ],
+              "isDanger": true,
+              "rect": {
+                "left": 103,
+                "top": 730,
+                "right": 313,
+                "bottom": 758,
+                "width": 210,
+                "height": 28
+              }
+            }
+          ]
+        },
+        "missingIconItems": []
+      }
+    },
+    "contextPopover": {
+      "status": "measured",
+      "open": true,
+      "toggleClicked": true,
+      "detail": {
+        "rect": {
+          "left": 970,
+          "top": 671.5,
+          "right": 1306,
+          "bottom": 952,
+          "width": 336,
+          "height": 280.5
+        },
+        "width": 336,
+        "style": {
+          "borderRadius": "16px",
+          "paddingTop": 0,
+          "paddingLeft": 0
+        },
+        "text": "Tokens Sent to model ↑ 48.2K (16.4K cached) Received from model ↓ 9.1K (2.6K reasoning) Cache hit 34.0% Context 26% 200K System prompt 3% 6.2K System tools 5% 9.4K Messages 18% 35.6K Free space 70% 140.8K Buffer 4% 8.0K",
+        "rows": [
+          {
+            "text": "System prompt 3% 6.2K",
+            "labelText": "System prompt",
+            "labelClass": "min-w-0 flex-1 whitespace-nowrap",
+            "labelClientWidth": 110,
+            "labelScrollWidth": 110,
+            "truncated": false,
+            "whiteSpace": "nowrap",
+            "rowRect": {
+              "left": 1055,
+              "top": 816.1,
+              "right": 1301,
+              "bottom": 842.1,
+              "width": 246,
+              "height": 26
+            }
+          },
+          {
+            "text": "System tools 5% 9.4K",
+            "labelText": "System tools",
+            "labelClass": "min-w-0 flex-1 whitespace-nowrap",
+            "labelClientWidth": 110,
+            "labelScrollWidth": 110,
+            "truncated": false,
+            "whiteSpace": "nowrap",
+            "rowRect": {
+              "left": 1055,
+              "top": 842.1,
+              "right": 1301,
+              "bottom": 868,
+              "width": 246,
+              "height": 26
+            }
+          },
+          {
+            "text": "Messages 18% 35.6K",
+            "labelText": "Messages",
+            "labelClass": "min-w-0 flex-1 whitespace-nowrap",
+            "labelClientWidth": 110,
+            "labelScrollWidth": 110,
+            "truncated": false,
+            "whiteSpace": "nowrap",
+            "rowRect": {
+              "left": 1055,
+              "top": 868,
+              "right": 1301,
+              "bottom": 894,
+              "width": 246,
+              "height": 26
+            }
+          },
+          {
+            "text": "Free space 70% 140.8K",
+            "labelText": "Free space",
+            "labelClass": "min-w-0 flex-1 whitespace-nowrap",
+            "labelClientWidth": 110,
+            "labelScrollWidth": 110,
+            "truncated": false,
+            "whiteSpace": "nowrap",
+            "rowRect": {
+              "left": 1055,
+              "top": 894,
+              "right": 1301,
+              "bottom": 920,
+              "width": 246,
+              "height": 26
+            }
+          },
+          {
+            "text": "Buffer 4% 8.0K",
+            "labelText": "Buffer",
+            "labelClass": "min-w-0 flex-1 whitespace-nowrap",
+            "labelClientWidth": 110,
+            "labelScrollWidth": 110,
+            "truncated": false,
+            "whiteSpace": "nowrap",
+            "rowRect": {
+              "left": 1055,
+              "top": 920,
+              "right": 1301,
+              "bottom": 946,
+              "width": 246,
+              "height": 26
+            }
+          }
+        ],
+        "truncatedRows": [],
+        "contextLabelRect": {
+          "left": 979,
+          "top": 760.4,
+          "right": 1051,
+          "bottom": 784.4,
+          "width": 72,
+          "height": 24
+        },
+        "contextLabelGridColumn": "72px 238px",
+        "tokensText": "Tokens Sent to model ↑ 48.2K (16.4K cached) Received from model ↓ 9.1K (2.6K reasoning) Cache hit 34.0%"
+      }
+    },
+    "userMessageDetails": {
+      "status": "measured",
+      "rowRect": {
+        "left": 576,
+        "top": 62,
+        "right": 1300,
+        "bottom": 125,
+        "width": 724,
+        "height": 63
+      },
+      "detail": {
+        "present": true,
+        "bubbleRect": {
+          "left": 1025.8,
+          "top": 62,
+          "right": 1300,
+          "bottom": 103,
+          "width": 274.2,
+          "height": 41
+        },
+        "actionsRect": {
+          "left": 1025.8,
+          "top": 107,
+          "right": 1300,
+          "bottom": 125,
+          "width": 274.2,
+          "height": 18
+        },
+        "innerRect": {
+          "left": 1250,
+          "top": 107,
+          "right": 1300,
+          "bottom": 125,
+          "width": 50,
+          "height": 18
+        },
+        "timeText": "0:46",
+        "timeTitle": "Dec 31, 2026 · 12:46 AM",
+        "timeRect": {
+          "left": 1250,
+          "top": 107,
+          "right": 1272,
+          "bottom": 125,
+          "width": 22,
+          "height": 18
+        },
+        "copyRect": {
+          "left": 1278,
+          "top": 107,
+          "right": 1300,
+          "bottom": 125,
+          "width": 22,
+          "height": 18
+        },
+        "copyLabel": "Copy user message",
+        "copyTitle": "Copy",
+        "childrenOrder": [
+          "time",
+          "button"
+        ],
+        "timeBeforeCopy": true,
+        "gapTimeToCopy": 6,
+        "gapTimeToCopyY": 0,
+        "rightDeltaActionsVsBubble": 0,
+        "rightDeltaInnerVsBubble": 0,
+        "actionsJustify": "flow-end",
+        "actionsMarginTop": 4,
+        "actionsOpacity": "1",
+        "timeFontSize": 12,
+        "timeColor": "rgb(96, 98, 101)",
+        "copyFontSize": 16,
+        "bubbleBottomToActionsTop": 4,
+        "editButtonPresent": false,
+        "editButtonInActions": false
+      }
+    },
+    "editMessage": {
+      "status": "missing-edit-button",
+      "probe": {
+        "rowPresent": true,
+        "editButtonPresent": false,
+        "editButtonClickable": false,
+        "moreButtonPresent": false
+      },
+      "menuItems": []
+    },
+    "repoTokenArrows": {
+      "status": "measured",
+      "headerReady": true,
+      "probe": {
+        "present": true,
+        "text": "48.2K 9.1K",
+        "title": "Uploaded tokens: 48,200 · Downloaded tokens: 9,100",
+        "ariaLabel": "Uploaded tokens 48,200, downloaded tokens 9,100",
+        "rect": {
+          "left": 627.5,
+          "top": 44,
+          "right": 730.9,
+          "bottom": 70,
+          "width": 103.5,
+          "height": 26
+        },
+        "pulseRect": {
+          "left": 555.4,
+          "top": 44,
+          "right": 623.5,
+          "bottom": 71.5,
+          "width": 68.1,
+          "height": 27.5
+        },
+        "gapFromPulseRight": 4,
+        "beforeActions": true,
+        "overlapsActions": false,
+        "uploaded": {
+          "text": "48.2K",
+          "rect": {
+            "left": 635.5,
+            "top": 48,
+            "right": 678.4,
+            "bottom": 66,
+            "width": 43,
+            "height": 18
+          },
+          "hasSvg": true
+        },
+        "downloaded": {
+          "text": "9.1K",
+          "rect": {
+            "left": 686.4,
+            "top": 48,
+            "right": 722.9,
+            "bottom": 66,
+            "width": 36.5,
+            "height": 18
+          },
+          "hasSvg": true
+        },
+        "navText": "Code Issues Pull requests Pulse 48.2K 9.1K",
+        "fontStyle": {
+          "fontSize": 12,
+          "color": "rgb(96, 98, 101)",
+          "fontVariantNumeric": "lining-nums tabular-nums"
+        }
+      }
+    },
+    "statusBarRetry": {
+      "status": "measured",
+      "ready": true,
+      "detail": {
+        "barPresent": true,
+        "barText": "Failed claude-sonnet-4-5 Interactive",
+        "barStatusLabel": "Failed",
+        "barButtons": [
+          {
+            "testid": "conversation-status-model-button",
+            "text": "claude-sonnet-4-5"
+          },
+          {
+            "testid": "conversation-status-mode",
+            "text": "Interactive"
+          },
+          {
+            "testid": "status-context-ring",
+            "text": ""
+          }
+        ],
+        "barHasRetryButton": false,
+        "barRetryText": null,
+        "bodyRetryButtons": [
+          {
+            "testid": "conversation-retry-button",
+            "text": "Retry",
+            "rect": {
+              "left": 576,
+              "top": 169,
+              "right": 631.4,
+              "bottom": 203,
+              "width": 55.4,
+              "height": 34
+            }
+          }
+        ],
+        "errorRowPresent": true,
+        "errorRowText": "The model provider returned an error while responding.0:47",
+        "chatSendErrorPresent": false
+      },
+      "barHasRetry": false,
+      "bodyRetryCount": 1
+    },
+    "summary": {
+      "providerCustomHeaders": "measured",
+      "workspaceContextMenu": "measured",
+      "workspaceDeleteWorkspaceLabel": "Remove workspace",
+      "sessionMenuAllIcons": true,
+      "contextPopover": "measured",
+      "contextPopoverTruncatedRows": [],
+      "repoTokenArrows": "measured",
+      "userMessageDetails": "measured",
+      "editMessage": "missing-edit-button",
+      "statusBarNoRetry": true,
+      "errorRowHasRetry": true
+    }
+  },
+  "consoleErrors": {
+    "providerForm": [],
+    "chatMenus": [],
+    "contextPopover": [],
+    "userMessage+edit": [],
+    "repoHeader": [],
+    "statusBarError": []
+  },
+  "serverReady": {
+    "backend": true,
+    "vite": true
+  },
+  "notes": [
+    "Item 7 (edit message): user message has no Edit button / edit-state / revert-code dialog in this capture checkout; R18-07/R18-19 edit UI is not merged on master yet.",
+    "Item 2 (workspace menu): the merged R18-01 menu shows \"Remove workspace\" instead of a separate \"Delete workspace\" entry; no row has both Remove repository and Delete workspace."
+  ],
+  "serverLogs": {
+    "backend": [
+      "[backend] ws://127.0.0.1:7962?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r18-visual-qa-dQyGVt\\qa.db modules=30 methods=513"
+    ],
+    "vite": [
+      "\u001b[32m\u001b[1mVITE\u001b[22m v6.4.6\u001b[39m  \u001b[2mready in \u001b[0m\u001b[1m425\u001b[22m\u001b[2m\u001b[0m ms\u001b[22m",
+      "\u001b[32m➜\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://127.0.0.1:\u001b[1m5496\u001b[22m/\u001b[39m"
+    ]
+  }
+}
