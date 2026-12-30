@@ -51,6 +51,20 @@ describe('R10-05 composer @ button opens Library without pre-filling @', () => {
     expect(body).toContain('setLibraryOpen(false)');
   });
 
+  it('replaces the typed filter token at the caret when a Library item is picked without a typed @', () => {
+    const helper = blockAfter(composer, 'function replaceQueryTokenAtCaret(');
+    expect(helper.slice(0, helper.indexOf('\n}'))).toContain('if (!query) return null;');
+    expect(helper).toContain('const tokenStart = end - query.length;');
+    expect(helper).toContain('source.slice(tokenStart, end) !== query');
+    expect(helper).toContain('/\\s/.test(source[tokenStart - 1])');
+    expect(helper).toContain('return { text: `${before}${inserted}${source.slice(end)}`, caret: tokenStart + inserted.length };');
+    const body = functionBody(composer, 'selectLibraryItem');
+    expect(body).toContain('const replaced = libraryQuery');
+    expect(body).toContain('? replaceQueryTokenAtCaret(source, start, end, libraryQuery, `@${target} `)');
+    expect(body).toContain('if (replaced) {');
+    expect(body).toMatch(/\[libraryTrigger, libraryQuery, textareaRef, value, resize\]/);
+  });
+
   it('keeps manual @ typing as a mention trigger with query filtering', () => {
     const body = blockAfter(composer, 'const handleValueChange =');
     expect(body).toContain('const nextTrigger = findComposerTrigger(element.value, caret);');
