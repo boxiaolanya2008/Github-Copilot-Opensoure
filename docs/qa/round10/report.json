@@ -1,11 +1,11 @@
 {
   "meta": {
-    "capturedAt": "2026-12-30T13:18:15.127Z",
+    "capturedAt": "2026-12-30T13:21:48.909Z",
     "baseUrl": "http://localhost:5468",
     "repo": "D:/31702/github-copilot-opensoure",
     "repoAtStart": {
       "branch": "master",
-      "commit": "83ba2a0"
+      "commit": "eba6036"
     },
     "viewport": {
       "width": 1600,
@@ -13,17 +13,17 @@
     },
     "sessionId": "sess_r10_status",
     "screenshotDir": "screens",
-    "tempDb": "C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-RmZdJ9\\qa.db",
-    "workspaceDir": "C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-RmZdJ9\\workspace",
-    "finishedAt": "2026-12-30T13:18:39.491Z",
+    "tempDb": "C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-L3Wego\\qa.db",
+    "workspaceDir": "C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-L3Wego\\workspace",
+    "finishedAt": "2026-12-30T13:22:13.751Z",
     "repoAtFinish": {
       "branch": "master",
-      "commit": "83ba2a0"
+      "commit": "659a9ee"
     },
     "r10Branches": {
       "feat/r10-01-status-menu": {
         "exists": true,
-        "head": "710014c",
+        "head": "5ea55a5",
         "mergedIntoHead": true
       },
       "feat/r10-02-context-tokens": {
@@ -34,11 +34,11 @@
       "feat/r10-03-session-prefs": {
         "exists": true,
         "head": "379bbad",
-        "mergedIntoHead": false
+        "mergedIntoHead": true
       },
       "feat/r10-04-model-catalog": {
         "exists": true,
-        "head": "83ba2a0",
+        "head": "eba6036",
         "mergedIntoHead": true
       },
       "feat/r10-05-composer-at": {
@@ -48,13 +48,13 @@
       },
       "feat/r10-06-oauth-section": {
         "exists": true,
-        "head": "aca25b1",
+        "head": "203e8bc",
         "mergedIntoHead": true
       },
       "feat/r10-07-i18n": {
         "exists": true,
         "head": "f0801da",
-        "mergedIntoHead": false
+        "mergedIntoHead": true
       }
     }
   },
@@ -117,11 +117,11 @@
           "testid": "conversation-status-model-menu",
           "rect": {
             "left": 603.5,
-            "top": 915,
+            "top": 851,
             "right": 827.5,
             "bottom": 957,
             "width": 224,
-            "height": 42
+            "height": 106
           },
           "triggerRect": {
             "left": 603.5,
@@ -134,20 +134,54 @@
           "rightEdgeDeltaFromTrigger": 92,
           "rightGapToViewport": 772.5,
           "leftGapToViewport": 603.5,
-          "topGapToViewport": 915,
+          "topGapToViewport": 851,
           "bottomGapToViewport": 43,
           "withinViewport": true,
           "overflowsRight": false,
           "overflowsLeft": false,
           "overflowsBottom": false,
           "overlapsComposer": true,
-          "text": "Model claude-sonnet-4-5",
+          "text": "Model claude-sonnet-4-5 Effort Default Context 200K",
           "items": [
             {
               "tag": "button",
               "role": "menuitem",
               "testid": "conversation-status-menu-model",
               "text": "Model claude-sonnet-4-5",
+              "ariaHaspopup": "menu",
+              "ariaExpanded": "false",
+              "ariaChecked": null,
+              "rect": {
+                "left": 608.5,
+                "top": 856,
+                "right": 822.5,
+                "bottom": 888,
+                "width": 214,
+                "height": 32
+              }
+            },
+            {
+              "tag": "button",
+              "role": "menuitem",
+              "testid": "conversation-status-menu-effort",
+              "text": "Effort Default",
+              "ariaHaspopup": "menu",
+              "ariaExpanded": "false",
+              "ariaChecked": null,
+              "rect": {
+                "left": 608.5,
+                "top": 888,
+                "right": 822.5,
+                "bottom": 920,
+                "width": 214,
+                "height": 32
+              }
+            },
+            {
+              "tag": "button",
+              "role": "menuitem",
+              "testid": "conversation-status-menu-context",
+              "text": "Context 200K",
               "ariaHaspopup": "menu",
               "ariaExpanded": "false",
               "ariaChecked": null,
@@ -177,9 +211,9 @@
             "ariaHaspopup": "menu",
             "rect": {
               "left": 608.5,
-              "top": 920,
+              "top": 856,
               "right": 822.5,
-              "bottom": 952,
+              "bottom": 888,
               "width": 214,
               "height": 32
             }
@@ -192,9 +226,9 @@
                 "left": 603.5,
                 "top": 746,
                 "right": 827.5,
-                "bottom": 788,
+                "bottom": 852,
                 "width": 224,
-                "height": 42
+                "height": 106
               },
               "triggerRect": {
                 "left": 603.5,
@@ -208,13 +242,13 @@
               "rightGapToViewport": 772.5,
               "leftGapToViewport": 603.5,
               "topGapToViewport": 746,
-              "bottomGapToViewport": 212,
+              "bottomGapToViewport": 148,
               "withinViewport": true,
               "overflowsRight": false,
               "overflowsLeft": false,
               "overflowsBottom": false,
               "overlapsComposer": false,
-              "text": "Model claude-sonnet-4-5",
+              "text": "Model claude-sonnet-4-5 Effort Default Context 200K",
               "items": [
                 {
                   "tag": "button",
@@ -229,6 +263,40 @@
                     "top": 751,
                     "right": 822.5,
                     "bottom": 783,
+                    "width": 214,
+                    "height": 32
+                  }
+                },
+                {
+                  "tag": "button",
+                  "role": "menuitem",
+                  "testid": "conversation-status-menu-effort",
+                  "text": "Effort Default",
+                  "ariaHaspopup": "menu",
+                  "ariaExpanded": "false",
+                  "ariaChecked": null,
+                  "rect": {
+                    "left": 608.5,
+                    "top": 783,
+                    "right": 822.5,
+                    "bottom": 815,
+                    "width": 214,
+                    "height": 32
+                  }
+                },
+                {
+                  "tag": "button",
+                  "role": "menuitem",
+                  "testid": "conversation-status-menu-context",
+                  "text": "Context 200K",
+                  "ariaHaspopup": "menu",
+                  "ariaExpanded": "false",
+                  "ariaChecked": null,
+                  "rect": {
+                    "left": 608.5,
+                    "top": 815,
+                    "right": 822.5,
+                    "bottom": 847,
                     "width": 214,
                     "height": 32
                   }
@@ -407,26 +475,390 @@
         "effort": {
           "keyword": "Effort",
           "reopened": true,
-          "found": false,
+          "found": true,
           "trigger": {
-            "clicked": false,
-            "menuItemTexts": [
-              "Model claude-sonnet-4-5"
-            ]
+            "clicked": true,
+            "text": "Effort Default",
+            "testid": "conversation-status-menu-effort",
+            "role": "menuitem",
+            "ariaHaspopup": "menu",
+            "rect": {
+              "left": 608.5,
+              "top": 888,
+              "right": 822.5,
+              "bottom": 920,
+              "width": 214,
+              "height": 32
+            }
           },
-          "reason": "No level-1 menu item starting with \"Effort\" in captured build"
+          "surfaces": [
+            {
+              "role": "menu",
+              "testid": "conversation-status-model-menu",
+              "rect": {
+                "left": 603.5,
+                "top": 851,
+                "right": 827.5,
+                "bottom": 957,
+                "width": 224,
+                "height": 106
+              },
+              "triggerRect": {
+                "left": 603.5,
+                "top": 965,
+                "right": 735.5,
+                "bottom": 991,
+                "width": 132.1,
+                "height": 26
+              },
+              "rightEdgeDeltaFromTrigger": 92,
+              "rightGapToViewport": 772.5,
+              "leftGapToViewport": 603.5,
+              "topGapToViewport": 851,
+              "bottomGapToViewport": 43,
+              "withinViewport": true,
+              "overflowsRight": false,
+              "overflowsLeft": false,
+              "overflowsBottom": false,
+              "overlapsComposer": true,
+              "text": "Model claude-sonnet-4-5 Effort Default Context 200K",
+              "items": [
+                {
+                  "tag": "button",
+                  "role": "menuitem",
+                  "testid": "conversation-status-menu-model",
+                  "text": "Model claude-sonnet-4-5",
+                  "ariaHaspopup": "menu",
+                  "ariaExpanded": "false",
+                  "ariaChecked": null,
+                  "rect": {
+                    "left": 608.5,
+                    "top": 856,
+                    "right": 822.5,
+                    "bottom": 888,
+                    "width": 214,
+                    "height": 32
+                  }
+                },
+                {
+                  "tag": "button",
+                  "role": "menuitem",
+                  "testid": "conversation-status-menu-effort",
+                  "text": "Effort Default",
+                  "ariaHaspopup": "menu",
+                  "ariaExpanded": "true",
+                  "ariaChecked": null,
+                  "rect": {
+                    "left": 608.5,
+                    "top": 888,
+                    "right": 822.5,
+                    "bottom": 920,
+                    "width": 214,
+                    "height": 32
+                  }
+                },
+                {
+                  "tag": "button",
+                  "role": "menuitem",
+                  "testid": "conversation-status-menu-context",
+                  "text": "Context 200K",
+                  "ariaHaspopup": "menu",
+                  "ariaExpanded": "false",
+                  "ariaChecked": null,
+                  "rect": {
+                    "left": 608.5,
+                    "top": 920,
+                    "right": 822.5,
+                    "bottom": 952,
+                    "width": 214,
+                    "height": 32
+                  }
+                }
+              ],
+              "inputs": []
+            },
+            {
+              "role": "menu",
+              "testid": "conversation-status-effort-submenu",
+              "rect": {
+                "left": 831.5,
+                "top": 851,
+                "right": 1023.5,
+                "bottom": 957,
+                "width": 192,
+                "height": 106
+              },
+              "triggerRect": {
+                "left": 603.5,
+                "top": 965,
+                "right": 735.5,
+                "bottom": 991,
+                "width": 132.1,
+                "height": 26
+              },
+              "rightEdgeDeltaFromTrigger": 288,
+              "rightGapToViewport": 576.5,
+              "leftGapToViewport": 831.5,
+              "topGapToViewport": 851,
+              "bottomGapToViewport": 43,
+              "withinViewport": true,
+              "overflowsRight": false,
+              "overflowsLeft": false,
+              "overflowsBottom": false,
+              "overlapsComposer": true,
+              "text": "Low High Max",
+              "items": [
+                {
+                  "tag": "button",
+                  "role": "menuitemradio",
+                  "testid": "conversation-status-effort-option",
+                  "text": "Low",
+                  "ariaHaspopup": null,
+                  "ariaExpanded": null,
+                  "ariaChecked": "false",
+                  "rect": {
+                    "left": 836.5,
+                    "top": 856,
+                    "right": 1018.5,
+                    "bottom": 888,
+                    "width": 182,
+                    "height": 32
+                  }
+                },
+                {
+                  "tag": "button",
+                  "role": "menuitemradio",
+                  "testid": "conversation-status-effort-option",
+                  "text": "High",
+                  "ariaHaspopup": null,
+                  "ariaExpanded": null,
+                  "ariaChecked": "false",
+                  "rect": {
+                    "left": 836.5,
+                    "top": 888,
+                    "right": 1018.5,
+                    "bottom": 920,
+                    "width": 182,
+                    "height": 32
+                  }
+                },
+                {
+                  "tag": "button",
+                  "role": "menuitemradio",
+                  "testid": "conversation-status-effort-option",
+                  "text": "Max",
+                  "ariaHaspopup": null,
+                  "ariaExpanded": null,
+                  "ariaChecked": "false",
+                  "rect": {
+                    "left": 836.5,
+                    "top": 920,
+                    "right": 1018.5,
+                    "bottom": 952,
+                    "width": 182,
+                    "height": 32
+                  }
+                }
+              ],
+              "inputs": []
+            }
+          ],
+          "searchInputs": [],
+          "screenshot": "status-bar-effort-submenu.png"
         },
         "context": {
           "keyword": "Context",
           "reopened": true,
-          "found": false,
+          "found": true,
           "trigger": {
-            "clicked": false,
-            "menuItemTexts": [
-              "Model claude-sonnet-4-5"
-            ]
+            "clicked": true,
+            "text": "Context 200K",
+            "testid": "conversation-status-menu-context",
+            "role": "menuitem",
+            "ariaHaspopup": "menu",
+            "rect": {
+              "left": 608.5,
+              "top": 920,
+              "right": 822.5,
+              "bottom": 952,
+              "width": 214,
+              "height": 32
+            }
           },
-          "reason": "No level-1 menu item starting with \"Context\" in captured build"
+          "surfaces": [
+            {
+              "role": "menu",
+              "testid": "conversation-status-model-menu",
+              "rect": {
+                "left": 603.5,
+                "top": 851,
+                "right": 827.5,
+                "bottom": 957,
+                "width": 224,
+                "height": 106
+              },
+              "triggerRect": {
+                "left": 603.5,
+                "top": 965,
+                "right": 735.5,
+                "bottom": 991,
+                "width": 132.1,
+                "height": 26
+              },
+              "rightEdgeDeltaFromTrigger": 92,
+              "rightGapToViewport": 772.5,
+              "leftGapToViewport": 603.5,
+              "topGapToViewport": 851,
+              "bottomGapToViewport": 43,
+              "withinViewport": true,
+              "overflowsRight": false,
+              "overflowsLeft": false,
+              "overflowsBottom": false,
+              "overlapsComposer": true,
+              "text": "Model claude-sonnet-4-5 Effort Default Context 200K",
+              "items": [
+                {
+                  "tag": "button",
+                  "role": "menuitem",
+                  "testid": "conversation-status-menu-model",
+                  "text": "Model claude-sonnet-4-5",
+                  "ariaHaspopup": "menu",
+                  "ariaExpanded": "false",
+                  "ariaChecked": null,
+                  "rect": {
+                    "left": 608.5,
+                    "top": 856,
+                    "right": 822.5,
+                    "bottom": 888,
+                    "width": 214,
+                    "height": 32
+                  }
+                },
+                {
+                  "tag": "button",
+                  "role": "menuitem",
+                  "testid": "conversation-status-menu-effort",
+                  "text": "Effort Default",
+                  "ariaHaspopup": "menu",
+                  "ariaExpanded": "false",
+                  "ariaChecked": null,
+                  "rect": {
+                    "left": 608.5,
+                    "top": 888,
+                    "right": 822.5,
+                    "bottom": 920,
+                    "width": 214,
+                    "height": 32
+                  }
+                },
+                {
+                  "tag": "button",
+                  "role": "menuitem",
+                  "testid": "conversation-status-menu-context",
+                  "text": "Context 200K",
+                  "ariaHaspopup": "menu",
+                  "ariaExpanded": "true",
+                  "ariaChecked": null,
+                  "rect": {
+                    "left": 608.5,
+                    "top": 920,
+                    "right": 822.5,
+                    "bottom": 952,
+                    "width": 214,
+                    "height": 32
+                  }
+                }
+              ],
+              "inputs": []
+            },
+            {
+              "role": "menu",
+              "testid": "conversation-status-context-submenu",
+              "rect": {
+                "left": 831.5,
+                "top": 851,
+                "right": 1023.5,
+                "bottom": 957,
+                "width": 192,
+                "height": 106
+              },
+              "triggerRect": {
+                "left": 603.5,
+                "top": 965,
+                "right": 735.5,
+                "bottom": 991,
+                "width": 132.1,
+                "height": 26
+              },
+              "rightEdgeDeltaFromTrigger": 288,
+              "rightGapToViewport": 576.5,
+              "leftGapToViewport": 831.5,
+              "topGapToViewport": 851,
+              "bottomGapToViewport": 43,
+              "withinViewport": true,
+              "overflowsRight": false,
+              "overflowsLeft": false,
+              "overflowsBottom": false,
+              "overlapsComposer": true,
+              "text": "128K ✓ 200K 1M",
+              "items": [
+                {
+                  "tag": "button",
+                  "role": "menuitemradio",
+                  "testid": "conversation-status-context-option",
+                  "text": "128K",
+                  "ariaHaspopup": null,
+                  "ariaExpanded": null,
+                  "ariaChecked": "false",
+                  "rect": {
+                    "left": 836.5,
+                    "top": 856,
+                    "right": 1018.5,
+                    "bottom": 888,
+                    "width": 182,
+                    "height": 32
+                  }
+                },
+                {
+                  "tag": "button",
+                  "role": "menuitemradio",
+                  "testid": "conversation-status-context-option",
+                  "text": "✓ 200K",
+                  "ariaHaspopup": null,
+                  "ariaExpanded": null,
+                  "ariaChecked": "true",
+                  "rect": {
+                    "left": 836.5,
+                    "top": 888,
+                    "right": 1018.5,
+                    "bottom": 920,
+                    "width": 182,
+                    "height": 32
+                  }
+                },
+                {
+                  "tag": "button",
+                  "role": "menuitemradio",
+                  "testid": "conversation-status-context-option",
+                  "text": "1M",
+                  "ariaHaspopup": null,
+                  "ariaExpanded": null,
+                  "ariaChecked": "false",
+                  "rect": {
+                    "left": 836.5,
+                    "top": 920,
+                    "right": 1018.5,
+                    "bottom": 952,
+                    "width": 182,
+                    "height": 32
+                  }
+                }
+              ],
+              "inputs": []
+            }
+          ],
+          "searchInputs": [],
+          "screenshot": "status-bar-context-submenu.png"
         }
       },
       "contextPopoverOpen": true,
@@ -558,9 +990,9 @@
         "found": true,
         "sectionRect": {
           "left": 601,
-          "top": 343,
+          "top": 353,
           "right": 1239,
-          "bottom": 676.5,
+          "bottom": 686.5,
           "width": 638,
           "height": 333.5
         },
@@ -568,9 +1000,9 @@
         "headingText": "Use a custom GitHub OAuth App",
         "headingRect": {
           "left": 601,
-          "top": 343,
+          "top": 353,
           "right": 1239,
-          "bottom": 363,
+          "bottom": 373,
           "width": 638,
           "height": 20
         },
@@ -584,17 +1016,17 @@
         "inputRects": [
           {
             "left": 618,
-            "top": 455,
+            "top": 465,
             "right": 1222,
-            "bottom": 488.5,
+            "bottom": 498.5,
             "width": 604,
             "height": 33.5
           },
           {
             "left": 618,
-            "top": 544.5,
+            "top": 554.5,
             "right": 1222,
-            "bottom": 578,
+            "bottom": 588,
             "width": 604,
             "height": 33.5
           }
@@ -605,9 +1037,9 @@
         "text": "Use a custom GitHub OAuth App Override the OAuth App configured by the app with your own GitHub OAuth App on this device. Leave these empty to keep using the app configuration. Custom OAuth client ID Not a secret. Only enter a value to override the app configuration. Custom OAuth client secret Only used by the local backend to exchange GitHub OAuth codes for tokens. Stored locally on this device a",
         "containerRect": {
           "left": 601,
-          "top": 416,
+          "top": 426,
           "right": 1239,
-          "bottom": 676.5,
+          "bottom": 686.5,
           "width": 638,
           "height": 260.5
         }
@@ -627,14 +1059,12 @@
     "backend": true,
     "vite": true
   },
-  "notes": [
-    "Status bar level-1 menu is missing submenu rows for: effort, context; submenu checks for those are reported as not found in the captured build (not as pass). Captured level-1 items: [\"Model claude-sonnet-4-5\"]."
-  ],
+  "notes": [],
   "featureStatus": {
     "statusBarSubmenus": {
       "model": "present",
-      "effort": "not-found-in-captured-build",
-      "context": "not-found-in-captured-build"
+      "effort": "present",
+      "context": "present"
     },
     "contextTokensBlock": true,
     "composerAtClearsTextarea": true,
@@ -642,10 +1072,14 @@
   },
   "serverLogs": {
     "backend": [
-      "[backend] ws://127.0.0.1:7936?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-RmZdJ9\\qa.db modules=30 methods=510"
+      "[backend] ws://127.0.0.1:7936?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r10-visual-qa-L3Wego\\qa.db modules=30 methods=511"
     ],
     "vite": [
-      "\u001b[32m\u001b[1mVITE\u001b[22m v6.4.6\u001b[39m  \u001b[2mready in \u001b[0m\u001b[1m379\u001b[22m\u001b[2m\u001b[0m ms\u001b[22m\n\n  \u001b[32m➜\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://127.0.0.1:\u001b[1m5468\u001b[22m/\u001b[39m"
+      "\u001b[32m\u001b[1mVITE\u001b[22m v6.4.6\u001b[39m  \u001b[2mready in \u001b[0m\u001b[1m364\u001b[22m\u001b[2m\u001b[0m ms\u001b[22m",
+      "\u001b[32m➜\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://127.0.0.1:\u001b[1m5468\u001b[22m/\u001b[39m",
+      "\u001b[2m21:22:08\u001b[22m \u001b[36m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[90m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[32mhmr update \u001b[39m\u001b[2m/src/features/conversation/ConversationStatusBar.tsx\u001b[22m",
+      "\u001b[2m21:22:08\u001b[22m \u001b[36m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[90m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[33mhmr invalidate \u001b[39m\u001b[2m/src/features/conversation/ConversationStatusBar.tsx\u001b[22m Could not Fast Refresh (new export)",
+      "\u001b[2m21:22:08\u001b[22m \u001b[36m\u001b[1m[vite]\u001b[22m\u001b[39m \u001b[90m\u001b[2m(client)\u001b[22m\u001b[39m \u001b[32mhmr update \u001b[39m\u001b[2m/src/pages/ChatDetailPage.tsx\u001b[22m"
     ]
   }
 }
