@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { detectFileLanguage } from '@shared/domain/files';
-import { CheckIcon, ChevronRightIcon, ErrorIcon, FileIcon, ToolIcon } from './icons';
+import { CheckIcon, ChevronRightIcon, ErrorIcon, ToolIcon } from './icons';
+import { DirectoryTree, FolderIcon } from './DirectoryTree';
 import { formatStartedTimestamp } from './format';
 import { useClipboard } from './useClipboard';
 import { tokenizeLines } from '../viewers/highlight';
 import '../viewers/viewers.css';
 import type { ToolCardProps } from './types';
+
+export { buildDirectoryTree, DirectoryTree, FolderIcon, MAX_DIRECTORY_TREE_ROWS } from './DirectoryTree';
+export type { DirectoryTreeNode } from './DirectoryTree';
 
 export const VIEW_TOOLS = new Set([
   'view',
@@ -57,9 +61,10 @@ const KNOWN_DIR_NAMES = new Set([
   '.pnpm', '.npm', '.docusaurus', '.devcontainer', '.changeset', '.cargo', '.claude', '.codex', '.config', '.ssh',
 ]);
 
-interface DirectoryEntry {
+export interface DirectoryEntry {
   name: string;
   isDir: boolean;
+  children?: DirectoryEntry[];
 }
 
 interface ParsedArguments {
@@ -226,13 +231,15 @@ function entryFromValue(value: unknown): DirectoryEntry | null {
   if (!name) return null;
   const flag = record.isDirectory ?? record.isDir ?? record.directory;
   const type = record.type ?? record.kind;
+  const childrenValue = record.children ?? record.entries ?? record.items;
+  const children = Array.isArray(childrenValue) ? entriesFromArray(childrenValue) : undefined;
   const isDir =
     typeof flag === 'boolean'
       ? flag
       : typeof type === 'string'
         ? type.toLowerCase() === 'directory' || type.toLowerCase() === 'dir' || type.toLowerCase() === 'folder'
-        : /[\\/]$/.test(name);
-  return { name: name.replace(/[\\/]+$/, '') || name, isDir };
+        : /[\\/]$/.test(name) || Boolean(children && children.length > 0);
+  return { name: name.replace(/[\\/]+$/, '') || name, isDir, ...(children ? { children } : {}) };
 }
 
 function entriesFromArray(value: unknown[]): DirectoryEntry[] {
@@ -355,14 +362,6 @@ function openFile(path: string, messageId: string) {
   window.dispatchEvent(new CustomEvent('conversation:file-open', { detail: { path, messageId } }));
 }
 
-export function FolderIcon({ size = 12, className }: { size?: number; className?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
-    </svg>
-  );
-}
-
 export function ViewTool({ message, className }: ToolCardProps) {
   const args = useMemo(() => parseArguments(message), [message]);
   const status = message.status;
@@ -378,6 +377,8 @@ export function ViewTool({ message, className }: ToolCardProps) {
   const name = path ? baseName(path) : 'unknown';
   const lines = parsed.text ? parsed.text.replace(/\r\n/g, '\n').split('\n').length : 0;
   const range = args.range || rangeLabel(parseRecord(message.arguments), lines);
+  const listingTitle = `List dir: ${path || 'workspace root'}`;
+  const displayName = isListingTool ? listingTitle : `View ${name}`;
 
   const isDirectory = useMemo(() => {
     if (parsed.explicitDirectory !== null) return parsed.explicitDirectory;
@@ -416,8 +417,7 @@ export function ViewTool({ message, className }: ToolCardProps) {
         : 'No content';
 
   const outputText = isDirectory ? entries.map((entry) => `${entry.name}${entry.isDir ? '/' : ''}`).join('\n') : normalized;
-  const clamped = clampText(isDirectory ? entries.map((entry) => entry.name).join('\n') : normalized);
-  const visibleEntries = isDirectory && clamped.isClamped && !expanded ? entries.slice(0, MAX_LINES) : entries;
+  const clamped = isDirectory ? { text: '', isClamped: false } : clampText(normalized);
   const displayedText = clamped.isClamped && !expanded ? clamped.text : normalized;
   const fileLines = useMemo(() => displayedText.split('\n'), [displayedText]);
 
@@ -449,15 +449,15 @@ export function ViewTool({ message, className }: ToolCardProps) {
         type="button"
         data-disclosure-row-button=""
         aria-expanded={open}
-        aria-label={path ? `View ${displayPath}` : 'View file'}
+        aria-label={isListingTool ? listingTitle : path ? `View ${displayPath}` : 'View file'}
         onClick={() => setOpen((value) => !value)}
         className={TRIGGER_CLASS}
       >
         <span className={`shrink-0 ${failed ? 'text-danger' : isDirectory || !path ? 'text-muted' : 'text-attention'}`}>
           {failed ? <ErrorIcon size={12} /> : isDirectory ? <FolderIcon size={12} /> : path ? <CodeFileIcon size={12} /> : <ToolIcon size={12} />}
         </span>
-        <span className="min-w-0 truncate" title={displayPath}>
-          View {name}
+        <span className="min-w-0 truncate" title={isListingTool ? (path || 'workspace root') : displayPath}>
+          {displayName}
         </span>
         {running ? <span className="shrink-0 text-disabled">…</span> : null}
         <ChevronRightIcon size={12} className={`ml-auto shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
@@ -478,7 +478,7 @@ export function ViewTool({ message, className }: ToolCardProps) {
             ) : (
               <span className="flex min-w-0 max-w-full items-center gap-1.5 font-mono text-muted">
                 <HeaderIcon isDir={isDirectory} />
-                <HeaderLabel filename={name} range={range} />
+                <HeaderLabel filename={isListingTool ? 'workspace root' : name} range={range} />
               </span>
             )}
             {hasBody ? (
@@ -513,25 +513,7 @@ export function ViewTool({ message, className }: ToolCardProps) {
                 {error}
               </pre>
             ) : null}
-            {isDirectory && entries.length > 0 ? (
-              <div
-                data-testid="directory-listing"
-                data-selectable="true"
-                className={clamped.isClamped && !expanded ? 'max-h-44 overflow-auto py-1' : 'overflow-auto py-1'}
-              >
-                {visibleEntries.map((entry, index) => (
-                  <div
-                    key={`${entry.name}:${index}`}
-                    className="flex items-center gap-2 px-3 py-0.5 font-mono text-code-block leading-code-block"
-                  >
-                    <span aria-hidden="true" className="inline-flex shrink-0 text-muted">
-                      {entry.isDir ? <FolderIcon size={12} /> : <FileIcon size={12} />}
-                    </span>
-                    <span className="min-w-0 truncate text-default">{entry.name}{entry.isDir ? '/' : ''}</span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
+            {isDirectory && entries.length > 0 ? <DirectoryTree entries={entries} /> : null}
             {!isDirectory && normalized.trim().length > 0 ? (
               <div
                 data-selectable="true"

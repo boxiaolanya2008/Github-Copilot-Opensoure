@@ -4,6 +4,7 @@ import { tokenizeLines, type SyntaxToken } from '../viewers/highlight';
 import { formatStartedTimestamp } from './format';
 import { CheckIcon, ChevronRightIcon, CodeIcon, CopyIcon, FileIcon, ToolIcon } from './icons';
 import { useClipboard } from './useClipboard';
+import { DiffStat } from '../diff/DiffStat';
 import type { ToolCardProps } from './types';
 
 export const WRITE_FILE_TOOLS = new Set([
@@ -637,9 +638,7 @@ export function WriteFileTool({ message, className }: ToolCardProps) {
           Create {name}
         </span>
         {hasContent && !failed && !running && lines > 0 ? (
-          <span className="inline-flex items-center gap-1 whitespace-nowrap text-body-ui leading-body-ui shrink-0">
-            <span className="text-success">+{lines}</span>
-          </span>
+          <DiffStat insertions={lines} deletions={0} size="ui" className="shrink-0" />
         ) : null}
         {running ? <span className="shrink-0 text-disabled">…</span> : null}
       </button>
@@ -667,16 +666,12 @@ export function WriteFileTool({ message, className }: ToolCardProps) {
                           <FileIcon size={12} />
                         </span>
                         <span className="block min-w-0 truncate" title={displayPath}>
-                          {name}
+                          Create {name}
                         </span>
                       </span>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      {!running && rows.length > 0 ? (
-                        <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-body-ui leading-body-ui">
-                          <span className="text-success">+{rows.length}</span>
-                        </span>
-                      ) : null}
+                      {!running && rows.length > 0 ? <DiffStat insertions={rows.length} deletions={0} size="ui" /> : null}
                       <button
                         type="button"
                         data-testid="write-copy-button"
