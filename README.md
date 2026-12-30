@@ -115,6 +115,26 @@ The conversation timeline (`frontend/src/features/conversation/`) reproduces the
   usage, file previews, loading rows, and the empty-state carousel.
 - Backend `session_event` stream (delta / tool_call / tool_result / status / error) aligned with these parts.
 
+## Round 10 changes
+
+- **Status bar menu (Model / Effort / Context)**: the model button opens a first-level menu with `Model`, `Effort`
+  and `Context` rows; each opens a right-hand submenu (a `Search models` list with check marks, icons and
+  `role=menu` / `menuitemradio` / `aria-checked` keyboard navigation for Model, `Low / High / Max` for Effort,
+  context window sizes such as 128K / 200K / 1M for Context). The context usage popover is anchored on the right,
+  opens upward and no longer covers the composer.
+- **Context tokens and cache hit rate**: the usage popover adds a `Tokens` block (`↑ input (cached cached)` /
+  `↓ output (reasoning reasoning)`) and a cache hit rate derived from `cachedTokens / inputTokens`; the `Context`
+  label is left-aligned with no leading gap.
+- **Session preferences**: `reasoningEffort` (`low | high | max`) and `contextWindow` are stored per session
+  (`session_set_preferences` / `session_updated`), passed to the LLM request options, kept in `sessionStore` and
+  restored after reload.
+- **`@` is no longer pre-filled**: clicking the `@` button in the composer opens the Library picker directly without
+  writing `@` into the input; typing `@` manually still triggers mentions with query filtering.
+- **GitHub OAuth custom app section**: `Use a custom GitHub OAuth App` in GitHub settings is expanded by default,
+  the collapse toggle is removed and the spacing is unified.
+
+See `docs/research/98-round10.md` and `docs/INDEX.md` for the round-10 registry.
+
 ## Round 9 changes
 
 - **Sign-in defaults to the GitHub device code flow**: `/sign-in` uses the `AuthBrandShell` GitHub brand card

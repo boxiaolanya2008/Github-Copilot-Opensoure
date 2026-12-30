@@ -15,7 +15,7 @@
 | S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛 / S59–S65 第六轮收敛 / S66–S73 第七轮收敛 / S74–S89 第八轮收敛） |
 | S94 | [SPEC.md](SPEC.md) | present | v2 保真契约与线协议规格 |
 
-## 领域登记表（S01–S96）
+## 领域登记表（S01–S98）
 
 | ID | 成员 | 领域 | 状态 | research | subsystem |
 |---|---|---|---|---|---|
@@ -110,5 +110,6 @@
 | S94 | redo-94 | 第九轮 A 域：登录重设计 / 模型提供商 / 设置侧栏 / 状态栏 | complete | [research/94-auth-flow.md](research/94-auth-flow.md)<br>[research/94-login-redesign.md](research/94-login-redesign.md)<br>[research/94-login-review-1.md](research/94-login-review-1.md)<br>[research/94-login-review-2.md](research/94-login-review-2.md)<br>[research/94-model-providers.md](research/94-model-providers.md)<br>[research/94-oauth-device.md](research/94-oauth-device.md)<br>[research/94-session-status-bar.md](research/94-session-status-bar.md)<br>[research/94-settings-sidebar.md](research/94-settings-sidebar.md) | [subsystems/94-auth-flow.md](subsystems/94-auth-flow.md)<br>[subsystems/94-login-redesign.md](subsystems/94-login-redesign.md)<br>[subsystems/94-model-providers.md](subsystems/94-model-providers.md)<br>[subsystems/94-oauth-device.md](subsystems/94-oauth-device.md)<br>[subsystems/94-session-status-bar.md](subsystems/94-session-status-bar.md)<br>[subsystems/94-settings-sidebar.md](subsystems/94-settings-sidebar.md) |
 | S95 | redo-95 | 第九轮 B 域：对话与输入栏 | complete | [research/95-r9b-conversation-composer.md](research/95-r9b-conversation-composer.md)<br>[research/95-r9b-i18n-check.md](research/95-r9b-i18n-check.md) | [subsystems/95-r9b-conversation-composer.md](subsystems/95-r9b-conversation-composer.md) |
 | S96 | redo-96 | 第九轮 C 域：PR 页签与桌面标题栏 | complete | [research/96-r9c-pr-titlebar.md](research/96-r9c-pr-titlebar.md) | [subsystems/96-r9c-pr-titlebar.md](subsystems/96-r9c-pr-titlebar.md) |
+| S98 | redo-98 | 第十轮：状态栏菜单（Model/Effort/Context）/ Tokens 缓存命中率 / 会话偏好透传 / @ 不预置 / OAuth 自定义区块 | complete | [research/98-round10.md](research/98-round10.md) | [subsystems/98-round10.md](subsystems/98-round10.md) |
 
-汇总（生成日期 2026-12-30）：complete 90 / partial 1 / missing 0。
+汇总（生成日期 2026-12-30）：complete 91 / partial 1 / missing 0。

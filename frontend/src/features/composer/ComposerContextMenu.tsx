@@ -313,7 +313,7 @@ export function ComposerContextMenu({
           data-testid="composer-context-usage-popover"
           className={`${POPOVER_SURFACE} ${wide ? 'w-[21rem] max-w-[calc(100vw-2rem)]' : 'w-48 max-w-none'}`}
         >
-          <div className="mx-2 flex flex-col divide-y divide-subtle">
+          <div className="mx-1 flex flex-col divide-y divide-subtle">
             {hasData && normalized ? (
               <div>
                 <UsageSummary

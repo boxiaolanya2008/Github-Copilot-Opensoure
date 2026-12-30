@@ -81,11 +81,11 @@ describe('@ Library selection', () => {
   it('renders the box-start @ button with the original aria-label and keeps the + menu', () => {
     expect(composer).toContain('data-testid="composer-mention-button"');
     expect(composer).toContain('aria-label={MENTION_FILE_BUTTON_LABEL}');
-    expect(composer).toContain('onClick={insertMentionTrigger}');
+    expect(composer).toContain('onClick={toggleLibraryMenu}');
     expect(composer).toContain('aria-label={ADD_CONTEXT_LABEL}');
     expect(composer).toContain('ADD_MENU_FILES');
     expect(composer).toContain('ADD_MENU_FOLDER');
-    expect(composer).toMatch(/const inserted = `\$\{needsSpace \? ' ' : ''\}@`/);
+    expect(composer).not.toMatch(/const inserted = `\$\{needsSpace \? ' ' : ''\}@`/);
   });
 });
 

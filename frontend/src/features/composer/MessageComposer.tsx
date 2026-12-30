@@ -333,6 +333,8 @@ export function MessageComposer({
   const [environmentId, setEnvironmentId] = useState(selectedEnvironmentId ?? environmentOptions[0]?.id ?? '');
   const [internalWorkspaceId, setInternalWorkspaceId] = useState<string | null>(workspaceId ?? null);
   const [trigger, setTrigger] = useState<ComposerTriggerState | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryQuery, setLibraryQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [openMenu, setOpenMenu] = useState<'add' | 'model' | 'environment' | 'workspace' | null>(null);
   const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
@@ -341,6 +343,7 @@ export function MessageComposer({
   const [isDropTarget, setIsDropTarget] = useState(false);
 
   const dragDepthRef = useRef(0);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const modelTouchedRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
@@ -352,8 +355,9 @@ export function MessageComposer({
   const activeWorkspaceId = workspaceId !== undefined ? workspaceId : internalWorkspaceId;
   const usesCustomPicker = Boolean(workspacePicker);
   const fallbackWorkspaces = useWorkspaceOptions(showFooter && !footerStart && !usesCustomPicker);
-  const mentionMenuActive = trigger?.kind === 'mention' && trigger.trigger === '@';
   const libraryTrigger = trigger?.kind === 'mention' && trigger.trigger === '@' ? trigger : null;
+  const libraryActive = Boolean(libraryTrigger) || (libraryOpen && !trigger);
+  const mentionMenuActive = libraryActive;
   const mentionHookOptions = useMemo(
     () => ({ workspaceId: workspaceId ?? undefined, enabled: mentionMenuActive }),
     [workspaceId, mentionMenuActive],
@@ -366,8 +370,8 @@ export function MessageComposer({
   const libraryMentionState = sharedMentionState ?? fallbackMentionState;
   const mentionCandidates = useMemo<MentionCandidate[]>(() => {
     if (mentionItems) return mentionItems;
-    return trigger?.trigger === '@' ? libraryMentionState.items : [];
-  }, [mentionItems, trigger?.trigger, libraryMentionState.items]);
+    return libraryActive ? libraryMentionState.items : [];
+  }, [mentionItems, libraryActive, libraryMentionState.items]);
 
   useEffect(() => {
     setValue(initialValue);
@@ -485,27 +489,67 @@ export function MessageComposer({
     [trigger, value, textareaRef, resize],
   );
 
-  const insertMentionTrigger = useCallback(() => {
+  const closeLibrary = useCallback(() => {
+    setTrigger(null);
+    setLibraryOpen(false);
+    setLibraryQuery('');
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, [textareaRef]);
+
+  const toggleLibraryMenu = useCallback(() => {
     if (disabled) return;
-    const element = textareaRef.current;
-    const source = element?.value ?? value;
-    const start = element?.selectionStart ?? source.length;
-    const end = element?.selectionEnd ?? source.length;
-    const before = source.slice(0, start);
-    const needsSpace = before.length > 0 && !/\s$/.test(before);
-    const inserted = `${needsSpace ? ' ' : ''}@`;
-    const next = `${before}${inserted}${source.slice(end)}`;
-    const caret = start + inserted.length;
-    setValue(next);
-    setTrigger({ kind: 'mention', trigger: '@', query: '', start: caret - 1, end: caret });
-    requestAnimationFrame(() => {
-      const target = textareaRef.current;
-      if (!target) return;
-      target.focus();
-      target.setSelectionRange(caret, caret);
-      resize();
-    });
-  }, [disabled, textareaRef, value, resize]);
+    if (libraryActive) {
+      closeLibrary();
+      return;
+    }
+    setTrigger(null);
+    setLibraryQuery('');
+    setLibraryOpen(true);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }, [disabled, libraryActive, closeLibrary, textareaRef]);
+
+  const selectLibraryItem = useCallback(
+    (item: MentionCandidate) => {
+      const target = item.path ?? item.label;
+      const element = textareaRef.current;
+      const source = element?.value ?? value;
+      let next: { text: string; caret: number };
+      if (libraryTrigger) {
+        next = applyTriggerSelection(source, libraryTrigger, `@${target} `);
+      } else {
+        const start = Math.max(0, Math.min(element?.selectionStart ?? source.length, source.length));
+        const end = Math.max(start, Math.min(element?.selectionEnd ?? source.length, source.length));
+        const before = source.slice(0, start);
+        const needsSpace = before.length > 0 && !/\s$/.test(before);
+        const inserted = `${needsSpace ? ' ' : ''}@${target} `;
+        next = { text: `${before}${inserted}${source.slice(end)}`, caret: start + inserted.length };
+      }
+      setValue(next.text);
+      setTrigger(null);
+      setLibraryOpen(false);
+      setLibraryQuery('');
+      requestAnimationFrame(() => {
+        const targetElement = textareaRef.current;
+        if (!targetElement) return;
+        targetElement.focus();
+        targetElement.setSelectionRange(next.caret, next.caret);
+        resize();
+      });
+    },
+    [libraryTrigger, textareaRef, value, resize],
+  );
+
+  useEffect(() => {
+    if (!libraryActive) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target)) return;
+      if ((event.target as Element | null)?.closest?.('[data-composer-menu]')) return;
+      closeLibrary();
+    };
+    document.addEventListener('pointerdown', handlePointerDown, true);
+    return () => document.removeEventListener('pointerdown', handlePointerDown, true);
+  }, [libraryActive, closeLibrary]);
 
   const handleSendOrStop = useCallback(() => {
     if (busy && onStop) {
@@ -517,9 +561,33 @@ export function MessageComposer({
 
   const handleTextareaKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
-    if (SharedLibraryMenu && libraryTrigger) {
-      if (event.key === 'Enter' || event.key === 'Tab') event.preventDefault();
-      return;
+    if (libraryActive) {
+      if (SharedLibraryMenu) {
+        if (event.key === 'Enter' || event.key === 'Tab') event.preventDefault();
+        return;
+      }
+      if (libraryItems.length > 0) {
+        if (event.key === 'ArrowDown') {
+          event.preventDefault();
+          setActiveIndex((index) => (index + 1) % libraryItems.length);
+          return;
+        }
+        if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          setActiveIndex((index) => (index - 1 + libraryItems.length) % libraryItems.length);
+          return;
+        }
+        if (event.key === 'Enter' || event.key === 'Tab') {
+          event.preventDefault();
+          selectLibraryItem(libraryItems[activeIndex] ?? libraryItems[0]);
+          return;
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeLibrary();
+          return;
+        }
+      }
     }
     if (trigger && popupItems.length > 0) {
       if (event.key === 'ArrowDown') {
@@ -559,9 +627,19 @@ export function MessageComposer({
   };
 
   const handleValueChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
-    setValue(event.target.value);
     const element = event.target;
-    setTrigger(findComposerTrigger(element.value, element.selectionStart ?? element.value.length));
+    setValue(element.value);
+    const caret = element.selectionStart ?? element.value.length;
+    const nextTrigger = findComposerTrigger(element.value, caret);
+    setTrigger(nextTrigger);
+    if (nextTrigger) {
+      setLibraryOpen(false);
+      return;
+    }
+    if (libraryOpen) {
+      const token = /\S*$/.exec(element.value.slice(0, caret));
+      setLibraryQuery(token ? token[0] : '');
+    }
   };
 
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -709,12 +787,16 @@ export function MessageComposer({
   const TriggerIcon = trigger ? TRIGGER_ICON[trigger.trigger] : PlusIcon;
   const isHomeSurface = surface === 'home';
   const libraryItems = useMemo<MentionCandidate[]>(
-    () => (libraryTrigger ? (filterMentionItems(mentionCandidates, libraryTrigger.query) as MentionCandidate[]) : []),
-    [libraryTrigger, mentionCandidates],
+    () =>
+      libraryActive
+        ? (filterMentionItems(mentionCandidates, libraryTrigger ? libraryTrigger.query : libraryQuery) as MentionCandidate[])
+        : [],
+    [libraryActive, libraryTrigger, libraryQuery, mentionCandidates],
   );
 
   return (
     <div
+      ref={rootRef}
       className={joinClassNames(
         'relative',
         isHomeSurface && 'in-data-[home-background]:home-glass-composer',
@@ -794,6 +876,8 @@ export function MessageComposer({
               if ((event.relatedTarget as Element | null)?.closest?.('[data-composer-menu]')) return;
               setIsFocusWithin(false);
               setTrigger(null);
+              setLibraryOpen(false);
+              setLibraryQuery('');
               dragDepthRef.current = 0;
               setIsDropTarget(false);
             }}
@@ -820,18 +904,15 @@ export function MessageComposer({
                   requestAnimationFrame(() => textareaRef.current?.focus());
                 }}
               />
-            ) : libraryTrigger ? (
+            ) : libraryActive ? (
               SharedLibraryMenu ? (
                 <SharedLibraryMenu
                   open
                   items={libraryItems}
                   activeIndex={activeIndex}
                   onActiveIndexChange={setActiveIndex}
-                  onSelect={(item) => {
-                    const popup = popupItems.find((candidate) => candidate.key === item.id);
-                    if (popup) selectPopupItem(popup);
-                  }}
-                  onClose={() => setTrigger(null)}
+                  onSelect={(item) => selectLibraryItem(item)}
+                  onClose={closeLibrary}
                   loading={libraryMentionState.loading}
                   error={libraryMentionState.error}
                   onReload={libraryMentionState.reload}
@@ -839,7 +920,7 @@ export function MessageComposer({
               ) : (
                 <ComposerMenu
                   open
-                  onClose={() => setTrigger(null)}
+                  onClose={closeLibrary}
                   side="top"
                   align="start"
                   role="listbox"
@@ -865,21 +946,21 @@ export function MessageComposer({
                           {LIBRARY_RETRY}
                         </button>
                       </div>
-                    ) : popupItems.length === 0 ? (
+                    ) : libraryItems.length === 0 ? (
                       <MenuNote>{LIBRARY_EMPTY}</MenuNote>
                     ) : (
-                      popupItems.map((item, index) => (
+                      libraryItems.map((item, index) => (
                         <ComposerMenuItem
-                          key={item.key}
+                          key={item.id}
                           role="option"
                           active={index === activeIndex}
                           ariaChecked={index === activeIndex}
                           leadingVisual={index === 0 ? <FileIcon size={16} /> : <span className="inline-block size-4" />}
-                          description={item.description}
+                          description={item.description ?? mentionSectionTitle('@')}
                           onPointerEnter={() => setActiveIndex(index)}
-                          onSelect={() => selectPopupItem(item)}
+                          onSelect={() => selectLibraryItem(item)}
                         >
-                          <span className="truncate">{item.title}</span>
+                          <span className="truncate">{`@${item.path ?? item.label}`}</span>
                         </ComposerMenuItem>
                       ))
                     )}
@@ -959,10 +1040,10 @@ export function MessageComposer({
                   aria-label={MENTION_FILE_BUTTON_LABEL}
                   title={MENTION_FILE_BUTTON_LABEL}
                   aria-haspopup="listbox"
-                  aria-expanded={Boolean(libraryTrigger)}
+                  aria-expanded={libraryActive}
                   disabled={disabled}
                   onPointerDown={(event) => event.preventDefault()}
-                  onClick={insertMentionTrigger}
+                  onClick={toggleLibraryMenu}
                   className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-control-transparent-hover hover:text-default focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <span aria-hidden="true" className="font-mono text-body-ui leading-none">@</span>

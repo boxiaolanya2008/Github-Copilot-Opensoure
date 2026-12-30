@@ -110,6 +110,22 @@ npm test           # vitest 套件
 - 附件与资源芯片、消息操作（复制/重试/分支等）、错误行、状态栏与 usage、文件预览、加载行、空态轮播。
 - 后端 `session_event` 流（delta / tool_call / tool_result / status / error）与上述部件对齐。
 
+## 第十轮变更
+
+- **状态栏菜单（Model / Effort / Context）**：模型按钮一级菜单为 `Model` / `Effort` / `Context` 三行，各自向右展开子菜单；
+  `Model` 为 `Search models` 搜索列表（✓ + 图标 + 模型名，`role=menu/menuitemradio/aria-checked` 与键盘导航），
+  `Effort` 为 `Low / High / Max`，`Context` 为上下文长度选项（128K / 200K / 1M 等）；上下文用量弹层改为右侧
+  右对齐、向上展开，不再遮挡输入栏。
+- **上下文 Tokens 与缓存命中率**：用量弹层新增 `Tokens` 区块（`↑ input (cached cached)` / `↓ output (reasoning reasoning)`）
+  以及按 `cachedTokens / inputTokens` 计算的缓存命中率；修复 `Context` 标签前留空、标签左对齐。
+- **会话偏好**：`reasoningEffort`（`low | high | max`）与 `contextWindow` 按会话持久化（`session_set_preferences` /
+  `session_updated`），透传到 LLM 请求选项，`sessionStore` 保存并在重载后恢复。
+- **`@` 不再预置**：点击输入栏 `@` 按钮直接打开 Library 文件选择，不把 `@` 写入输入框；手动输入 `@` 仍触发 mention
+  并带 query 过滤。
+- **GitHub OAuth 自定义区块**：设置页 `Use a custom GitHub OAuth App` 默认展开、移除折叠开关并统一间距。
+
+详见 `docs/research/98-round10.md` 与 `docs/INDEX.md`。
+
 ## 第九轮变更
 
 - **登录页默认设备码 + GitHub 品牌**：`/sign-in` 使用 `AuthBrandShell` 品牌卡片（`AuthWaveBackdrop` 仅用
