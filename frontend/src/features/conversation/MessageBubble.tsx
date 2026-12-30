@@ -205,7 +205,10 @@ export function MessageBubble({
                 rows={Math.min(12, Math.max(2, draft.split('\n').length))}
                 onChange={(event) => setDraft(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter' && !event.shiftKey) {
+                  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                    event.preventDefault();
+                    commitEditing();
+                  } else if (event.key === 'Enter' && !event.shiftKey) {
                     event.preventDefault();
                     commitEditing();
                   } else if (event.key === 'Escape') {

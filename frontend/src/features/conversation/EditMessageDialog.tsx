@@ -49,7 +49,12 @@ export function EditMessageDialog({ open, onOpenChange, onConfirm, busy = false 
           </Button>
         </div>
       }
-    />
+    >
+      <p data-testid="edit-message-removes-after" className="mt-2 text-body-small text-muted">
+        Saving removes this message and everything after it. Choose whether the file changes made by the conversation
+        after this message are reverted along with it.
+      </p>
+    </ConfirmDialog>
   );
 }
 
