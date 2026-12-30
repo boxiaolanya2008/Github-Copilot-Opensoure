@@ -60,7 +60,7 @@ describe('R17-03 application icon assets', () => {
     expect(svg).toContain(`d="${match![1]}"`);
   });
 
-  it('paints a white Octocat mark on a green rounded tile', () => {
+  it('paints the Octocat mark as a dark cut-out on a white disc over a dark rounded tile', () => {
     const data = readFileSync(`${desktopDir}icon.png`);
     const idat: Buffer[] = [];
     let offset = 8;
@@ -79,13 +79,15 @@ describe('R17-03 application icon assets', () => {
     expect(corner[3]).toBe(0);
     const tile = pixel(60, 60);
     expect(tile[3]).toBe(255);
-    expect(tile[1]).toBeGreaterThan(tile[0]);
-    expect(tile[1]).toBeGreaterThan(tile[2]);
+    expect(tile[0]).toBeLessThan(80);
+    expect(tile[1]).toBeLessThan(80);
+    expect(tile[2]).toBeLessThan(80);
     const disc = pixel(120, 256);
     expect(disc).toEqual([255, 255, 255, 255]);
     const head = pixel(256, 220);
-    expect(head[1]).toBeGreaterThan(head[0]);
-    expect(head[1]).toBeGreaterThan(head[2]);
+    expect(head[0]).toBeLessThan(80);
+    expect(head[1]).toBeLessThan(80);
+    expect(head[2]).toBeLessThan(80);
   });
 
   it('exposes the app icon and favicon in frontend/public', () => {
