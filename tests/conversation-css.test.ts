@@ -98,6 +98,10 @@ function isClassCandidate(part: string): boolean {
   if (badTokenChars.test(part)) return false;
   if (!hasBalancedParens(part)) return false;
   if (part.endsWith(':')) return false;
+  // Template-literal prefixes ("language-${lang}") and comma-separated style value
+  // fragments ("opacity 150ms ease-out, transform ...") are not class tokens.
+  if (part.endsWith('-')) return false;
+  if (part.includes(',') && !part.includes('[')) return false;
   if (!/[:\-[\]]/.test(part)) return false;
   return true;
 }

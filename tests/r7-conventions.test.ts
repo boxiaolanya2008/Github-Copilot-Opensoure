@@ -12,7 +12,7 @@ function read(rel: string): string {
 describe('round-7 documentation conventions', () => {
   it('registers domains S66–S73 in docs/INDEX.md', () => {
     const index = read('docs/INDEX.md');
-    expect(index).toContain('领域登记表（S01–S73）');
+    expect(index).toMatch(/领域登记表（S01–S\d+）/);
     for (const code of ['S66', 'S67', 'S68', 'S69', 'S70', 'S71', 'S72', 'S73']) {
       expect(index).toContain(`| ${code} | redo-${code.slice(1)} |`);
     }

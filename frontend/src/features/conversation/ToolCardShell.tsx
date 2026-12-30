@@ -272,7 +272,7 @@ export function ToolCardShell({
                   data-testid="tool-card-streaming"
                   className="inline-flex shrink-0 items-center gap-1 text-caption text-accent"
                 >
-                  <span className="size-1.5 animate-pulse rounded-full bg-accent" aria-hidden="true" />
+                  <span className="size-1.5 animate-pulse rounded-full bg-accent-emphasis" aria-hidden="true" />
                   <span>Streaming</span>
                 </span>
               ) : null}
