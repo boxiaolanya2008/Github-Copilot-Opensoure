@@ -171,6 +171,16 @@ export const ArrowUpIcon = createIcon(['M8.7 4.22a.75.75 0 0 0-1.4 0l-5.25 10.5a
 
 export const ArrowLeftIcon = createIcon(['M7.78 12.53a.75.75 0 0 1-1.06 0L2.47 8.28a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L4.81 7h7.44a.75.75 0 0 1 0 1.5H4.81l2.97 2.97a.75.75 0 0 1 0 1.06Z'], 'ArrowLeftIcon');
 
+export const TokenArrowUpIcon = createIcon(
+  ['M8.53 1.22a.75.75 0 0 0-1.06 0L3.22 5.47a.75.75 0 0 0 1.06 1.06l2.97-2.97v10.69a.75.75 0 0 0 1.5 0V3.56l2.97 2.97a.75.75 0 1 0 1.06-1.06L8.53 1.22Z'],
+  'TokenArrowUpIcon',
+);
+
+export const TokenArrowDownIcon = createIcon(
+  ['M8.53 14.78a.75.75 0 0 1-1.06 0l-4.25-4.25a.75.75 0 1 1 1.06-1.06l2.97 2.97V1.75a.75.75 0 0 1 1.5 0v10.69l2.97-2.97a.75.75 0 1 1 1.06 1.06l-4.25 4.25Z'],
+  'TokenArrowDownIcon',
+);
+
 export const HistoryIcon = createIcon(
   [
     'M8 0a8 8 0 1 1-7.022 4.158.75.75 0 0 1 1.346.665A6.5 6.5 0 1 0 8 1.5a6.47 6.47 0 0 0-4.48 1.798L5.3 4.078A.75.75 0 0 1 4.77 5.4H1.25A.75.75 0 0 1 .5 4.65V1.13a.75.75 0 0 1 1.28-.53l.894.895A7.97 7.97 0 0 1 8 0Z',
