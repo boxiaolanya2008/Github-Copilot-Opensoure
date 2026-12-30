@@ -125,3 +125,25 @@ stay in `open` status until pushed.
 | #222 | feat: R4-22 restore question/ask-user tool card | closed | P1 | 2026-12-30 | ask_user 提问工具卡片。PR #223。 |
 | #224 | R4-11: restore diff and file changes tool cards | closed | P1 | 2026-12-30 | diff 与文件变更卡片，docs 54-conv-tool-diff。PR #225。 |
 | #232 | R5-20: 第五轮文档登记收尾（S56–S58、CHANGELOG 3.5.0、桌面端/对话工具说明） | closed | P2 | 2026-12-30 | audit-coverage DOMAINS 登记 S56/S57/S58，重生成 COVERAGE/INDEX；CHANGELOG [3.5.0]；README/README-ZH 更新默认桌面端启动、--web 网页模式与桌面构建说明；LICENSE/AGENTS.md/CLAUDE.md 核对。PR #233。 |
+| #234 | R5-16 桌面默认开发启动 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #236 | R5-09 会话布局 composer 不遮挡 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #237 | R5-15 桌面构建配置 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #240 | R5-10 斜杠命令数据还原 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #244 | R5-17 契约测试 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #246 | R5-06 搜索/Web 卡片 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #248 | R5-12 Markdown 视觉对齐 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #249 | R5-18 第五轮 i18n | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #251 | R5-02 工具卡片外壳 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #254 | R5-04 写/编辑/删除卡片 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #256 | R5-05 Bash 卡片 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #258 | R5-03 View/list_dir 渲染 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #260 | R5-01 斜杠菜单修复 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #262 | R5-11 消息/思考视觉 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #264 | R5-13 CSS 审计 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #266 | R5-08 MCP/计划/审批/提问卡片 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #268 | R5-14 Electron 桌面壳 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #271 | R5-21 测试对齐 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #273 | R5-19 第五轮视觉 QA | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #275 | R5-24 list_dir 修复 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #277 | R5-22 斜杠菜单 shrink 修复 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #279 | R5-23 滚动/遮挡修复 | closed | P1 | 2026-12-30 | 第五轮合并。 |

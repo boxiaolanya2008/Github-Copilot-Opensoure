@@ -125,3 +125,28 @@
 | #223 | feat: R4-22 restore question/ask-user tool card | feat/r4-22-conv-questions | merged | 2026-12-30 | — | Closes #222；ask_user 提问工具卡片。 |
 | #225 | feat: R4-11 restore diff and file changes tool cards | feat/r4-11-conv-tool-diff | merged | 2026-12-30 | — | Closes #224；diff 与文件变更卡片，docs 54-conv-tool-diff。 |
 | #233 | chore: R5-20 register desktop and conversation tool domains, update changelog | feat/r5-20-conventions5 | merged | 2026-12-30 | — | Closes #232；audit S56–S58 登记，CHANGELOG 3.5.0，README/README-ZH 桌面端默认运行说明。 |
+| #280 | fix: R5-23 keep conversation content above composer and auto-scroll | feat/r5-fix-chat-scroll | merged | 2026-12-30 | — | 第五轮合并。 |
+| #278 | fix: R5-22 prevent slash menu option rows from shrinking/overlapping | feat/r5-fix-slash | merged | 2026-12-30 | — | 第五轮合并。 |
+| #276 | fix: R5-24 list_dir falls back to generic List dir card | feat/r5-fix-view-alias | merged | 2026-12-30 | — | 第五轮合并。 |
+| #274 | docs: R5-19 add round-5 visual QA for slash menu, tool cards and desktop | feat/r5-19-visual-qa5 | merged | 2026-12-30 | — | 第五轮合并。 |
+| #272 | test: R5-21 reconcile round-5 tests with merged implementations | feat/r5-fix-tests | merged | 2026-12-30 | — | 第五轮合并。 |
+| #270 | fix: R5-14 delegate desktop.mjs --dev to scripts/dev.mjs (avoid recursive Electron launch) | feat/r5-14-desktop-electron | merged | 2026-12-30 | — | 第五轮合并。 |
+| #269 | feat: R5-14 add Electron desktop shell as default app runtime | feat/r5-14-desktop-electron | merged | 2026-12-30 | — | 第五轮合并。 |
+| #267 | fix: R5-08 restore MCP, plan, approval and question cards per bundle | feat/r5-08-mcp-plan-cards | merged | 2026-12-30 | — | 第五轮合并。 |
+| #265 | docs: R5-13 audit conversation CSS classes against original styles | feat/r5-13-conv-css-audit | merged | 2026-12-30 | — | 第五轮合并。 |
+| #263 | fix: R5-11 align message and thinking rows with original bundle styling | feat/r5-11-message-polish | merged | 2026-12-30 | — | 第五轮合并。 |
+| #261 | fix: R5-01 restore slash command menu layout per original bundle | feat/r5-01-slash-menu | merged | 2026-12-30 | — | 第五轮合并。 |
+| #259 | fix: R5-03 restore list_dir/view/read file tool rendering per bundle | feat/r5-03-view-tool | merged | 2026-12-30 | — | 第五轮合并。 |
+| #257 | fix: R5-05 restore bash tool card per original bundle | feat/r5-05-bash-card | merged | 2026-12-30 | — | 第五轮合并。 |
+| #255 | fix: R5-04 restore write/edit/delete file tool cards per bundle | feat/r5-04-write-tools | merged | 2026-12-30 | — | 第五轮合并。 |
+| #253 | fix: R5-02 restore tool card shell and generic row per original bundle | feat/r5-02-tool-card-shell | merged | 2026-12-30 | — | 第五轮合并。 |
+| #252 | fix: R5-12 align markdown code blocks and typography with original bundle | feat/r5-12-markdown-polish | merged | 2026-12-30 | — | 第五轮合并。 |
+| #250 | feat: R5-18 add round-5 slash menu, tool card and desktop strings | feat/r5-18-i18n-round5 | merged | 2026-12-30 | — | 第五轮合并。 |
+| #247 | fix: R5-06 restore search and web tool cards per original bundle | feat/r5-06-search-web | merged | 2026-12-30 | — | 第五轮合并。 |
+| #245 | test: R5-17 add slash menu, tool card and desktop shell contract tests | feat/r5-17-tests-round5 | merged | 2026-12-30 | — | 第五轮合并。 |
+| #243 | fix: R5-10 restore slash command definitions from original bundle | feat/r5-10-slash-data | merged | 2026-12-30 | — | 第五轮合并。 |
+| #242 | fix: R5-07 restore diff and file changes tool cards per bundle | feat/r5-07-diff-cards | merged | 2026-12-30 | — | 第五轮合并。 |
+| #239 | feat: R5-15 桌面端构建配置与资源路径校验 | feat/r5-15-desktop-build | merged | 2026-12-30 | — | 第五轮合并。 |
+| #238 | fix: R5-09 fix chat layout so composer never covers conversation content | feat/r5-09-chat-layout | merged | 2026-12-30 | — | 第五轮合并。 |
+| #235 | feat: R5-16 make desktop the default dev/start runtime | feat/r5-16-desktop-dev-scripts | merged | 2026-12-30 | — | 第五轮合并。 |
+| #231 | docs: R4-33 record round-4 issues, PRs and regenerate index | feat/r4-fix-docs | merged | 2026-12-30 | — | 第五轮合并。 |
