@@ -1,6 +1,80 @@
 import { useCallback, useEffect, useState } from 'react';
+import {
+  DEFAULT_CONTEXT_WINDOW,
+  REASONING_EFFORTS,
+  formatContextWindowLabel,
+  normalizeContextWindow,
+  normalizeReasoningEffort,
+  resolveContextWindowOptions,
+  resolveReasoningEffortOptions,
+  type LlmProviderKind,
+  type ReasoningEffort,
+} from '@shared/domain/llm';
 import { onServerEvent, wsInvoke } from '@/protocol/client';
 import type { ComposerModelOption } from './types';
+
+export interface ModelChoiceOption<T> {
+  value: T;
+  label: string;
+}
+
+interface ModelOptionCapabilities {
+  kind?: LlmProviderKind;
+  reasoningEfforts?: ReasoningEffort[];
+  contextWindow?: number;
+}
+
+export const MODEL_REASONING_EFFORT_OPTIONS: readonly ModelChoiceOption<ReasoningEffort>[] = REASONING_EFFORTS.map((effort) => ({
+  value: effort,
+  label: effort.charAt(0).toUpperCase() + effort.slice(1),
+}));
+
+export const MODEL_CONTEXT_WINDOW_OPTIONS: readonly ModelChoiceOption<number>[] = resolveContextWindowOptions().map((tokens) => ({
+  value: tokens,
+  label: formatContextWindowLabel(tokens),
+}));
+
+function modelNameFromId(model: ComposerModelOption | null | undefined): string {
+  const id = typeof model?.id === 'string' ? model.id : '';
+  const separator = id.indexOf('::');
+  return separator >= 0 ? id.slice(separator + 2) : id;
+}
+
+export function getModelReasoningEffortOptions(model?: ComposerModelOption | null): ModelChoiceOption<ReasoningEffort>[] {
+  const meta = (model ?? {}) as ModelOptionCapabilities;
+  const available = Array.isArray(meta.reasoningEfforts)
+    ? meta.reasoningEfforts
+    : resolveReasoningEffortOptions(meta.kind, modelNameFromId(model));
+  return MODEL_REASONING_EFFORT_OPTIONS.filter((option) => available.includes(option.value));
+}
+
+export function getModelContextWindowOptions(model?: ComposerModelOption | null): ModelChoiceOption<number>[] {
+  const meta = (model ?? {}) as ModelOptionCapabilities;
+  const tokens = resolveContextWindowOptions(meta.contextWindow);
+  const choices = tokens.length === MODEL_CONTEXT_WINDOW_OPTIONS.length ? MODEL_CONTEXT_WINDOW_OPTIONS : tokens.map((value) => ({
+    value,
+    label: formatContextWindowLabel(value),
+  }));
+  return [...choices];
+}
+
+export function resolveModelReasoningEffort(value: unknown): ReasoningEffort | null {
+  return normalizeReasoningEffort(value);
+}
+
+export function resolveModelContextWindow(value: unknown, fallback: number = DEFAULT_CONTEXT_WINDOW): number {
+  return normalizeContextWindow(value) ?? normalizeContextWindow(fallback) ?? DEFAULT_CONTEXT_WINDOW;
+}
+
+export function describeModelReasoningEffort(value: unknown): string {
+  const effort = normalizeReasoningEffort(value);
+  return effort ? MODEL_REASONING_EFFORT_OPTIONS.find((option) => option.value === effort)?.label ?? '' : '';
+}
+
+export function describeModelContextWindow(value: unknown): string {
+  const tokens = normalizeContextWindow(value);
+  return tokens === null ? '' : formatContextWindowLabel(tokens);
+}
 
 export const MODEL_CATALOG_CHANGE_EVENTS: ReadonlySet<string> = new Set([
   'active_model_changed',
@@ -70,6 +144,15 @@ export function normalizeModelOption(entry: unknown): ComposerModelOption | null
   if (providerName && providerName !== label) option.providerName = providerName;
   if (description && description !== label) option.description = description;
   if (entry.isDefault === true || entry.is_default === true || entry.default === true) option.isDefault = true;
+  const meta = option as ComposerModelOption & ModelOptionCapabilities;
+  if (entry.kind === 'openai' || entry.kind === 'anthropic') meta.kind = entry.kind;
+  if (Array.isArray(entry.reasoningEfforts)) {
+    meta.reasoningEfforts = entry.reasoningEfforts
+      .map((value) => normalizeReasoningEffort(value))
+      .filter((value): value is ReasoningEffort => value !== null);
+  }
+  const contextWindow = normalizeContextWindow(entry.contextWindow);
+  if (contextWindow !== null) meta.contextWindow = contextWindow;
   return option;
 }
 

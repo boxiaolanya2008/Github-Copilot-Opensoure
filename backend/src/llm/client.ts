@@ -2,7 +2,10 @@ import {
   LLM_ERROR_CODES,
   LlmRequestError,
   isLlmProviderKind,
+  modelSupportsReasoningEffort,
   normalizeBaseUrl,
+  normalizeContextWindow,
+  normalizeReasoningEffort,
   type LlmChatMessage,
   type LlmProviderKind,
   type LlmStreamResult,
@@ -398,18 +401,77 @@ function finalizeToolCalls(map: Map<number, PartialToolCall>): LlmToolCall[] {
     .filter((call) => call.name.length > 0);
 }
 
-async function streamOpenAiChat(options: StreamChatOptions): Promise<LlmStreamResult> {
-  const { provider, model, messages, tools, signal } = options;
-  const label = `${providerLabel(provider)} chat request failed`;
-  const base = normalizeBaseUrl('openai', provider.baseUrl);
+export const DEFAULT_ANTHROPIC_MAX_TOKENS = 4096;
+
+// contextWindow is a budget ceiling, not a provider field: it caps the output max_tokens budget
+// without ever being sent on the wire (providers reject unknown context budget fields).
+export function resolveEffectiveMaxTokens(
+  kind: LlmProviderKind,
+  maxTokens?: number,
+  contextWindow?: number | null,
+): number | undefined {
+  const ceiling = normalizeContextWindow(contextWindow);
+  const requested = typeof maxTokens === 'number' && Number.isFinite(maxTokens) && maxTokens > 0 ? Math.floor(maxTokens) : undefined;
+  const base = requested ?? (kind === 'anthropic' || ceiling !== null ? DEFAULT_ANTHROPIC_MAX_TOKENS : undefined);
+  if (base === undefined) return undefined;
+  return ceiling !== null ? Math.min(base, ceiling) : base;
+}
+
+function reasoningFields(
+  kind: LlmProviderKind,
+  model: string,
+  reasoningEffort: StreamChatOptions['reasoningEffort'],
+): Record<string, unknown> {
+  const effort = normalizeReasoningEffort(reasoningEffort);
+  if (!effort || !modelSupportsReasoningEffort(kind, model)) return {};
+  return kind === 'anthropic' ? { output_config: { effort } } : { reasoning_effort: effort };
+}
+
+export type ChatRequestBodyOptions = Pick<
+  StreamChatOptions,
+  'model' | 'messages' | 'tools' | 'maxTokens' | 'temperature' | 'reasoningEffort' | 'contextWindow'
+>;
+
+export function buildOpenAiChatBody(options: ChatRequestBodyOptions): Record<string, unknown> {
   const body: Record<string, unknown> = {
-    model,
-    messages: toOpenAiMessages(messages),
+    model: options.model,
+    messages: toOpenAiMessages(options.messages),
     stream: true,
   };
-  if (tools && tools.length > 0) body.tools = toOpenAiTools(tools);
-  if (options.maxTokens !== undefined) body.max_tokens = options.maxTokens;
+  if (options.tools && options.tools.length > 0) body.tools = toOpenAiTools(options.tools);
+  const maxTokens = resolveEffectiveMaxTokens('openai', options.maxTokens, options.contextWindow);
+  if (maxTokens !== undefined) body.max_tokens = maxTokens;
   if (options.temperature !== undefined) body.temperature = options.temperature;
+  Object.assign(body, reasoningFields('openai', options.model, options.reasoningEffort));
+  return body;
+}
+
+export function buildAnthropicChatBody(options: ChatRequestBodyOptions): Record<string, unknown> {
+  const converted = toAnthropicRequest(options.messages);
+  const body: Record<string, unknown> = {
+    model: options.model,
+    max_tokens: resolveEffectiveMaxTokens('anthropic', options.maxTokens, options.contextWindow) ?? DEFAULT_ANTHROPIC_MAX_TOKENS,
+    stream: true,
+    messages: converted.messages,
+  };
+  if (converted.system) body.system = converted.system;
+  if (options.temperature !== undefined) body.temperature = options.temperature;
+  if (options.tools && options.tools.length > 0) {
+    body.tools = options.tools.map((tool) => ({
+      name: tool.name,
+      description: tool.description ?? '',
+      input_schema: tool.parameters ?? { type: 'object', properties: {} },
+    }));
+  }
+  Object.assign(body, reasoningFields('anthropic', options.model, options.reasoningEffort));
+  return body;
+}
+
+async function streamOpenAiChat(options: StreamChatOptions): Promise<LlmStreamResult> {
+  const { provider, signal } = options;
+  const label = `${providerLabel(provider)} chat request failed`;
+  const base = normalizeBaseUrl('openai', provider.baseUrl);
+  const body = buildOpenAiChatBody(options);
 
   const response = await requestWithErrors(
     joinUrl(base, '/chat/completions'),
@@ -574,25 +636,10 @@ function toAnthropicRequest(messages: LlmChatMessage[]): {
 }
 
 async function streamAnthropicChat(options: StreamChatOptions): Promise<LlmStreamResult> {
-  const { provider, model, messages, tools, signal } = options;
+  const { provider, signal } = options;
   const label = 'Anthropic chat request failed';
   const base = normalizeBaseUrl('anthropic', provider.baseUrl);
-  const converted = toAnthropicRequest(messages);
-  const body: Record<string, unknown> = {
-    model,
-    max_tokens: options.maxTokens ?? 4096,
-    stream: true,
-    messages: converted.messages,
-  };
-  if (converted.system) body.system = converted.system;
-  if (options.temperature !== undefined) body.temperature = options.temperature;
-  if (tools && tools.length > 0) {
-    body.tools = tools.map((tool) => ({
-      name: tool.name,
-      description: tool.description ?? '',
-      input_schema: tool.parameters ?? { type: 'object', properties: {} },
-    }));
-  }
+  const body = buildAnthropicChatBody(options);
 
   const response = await requestWithErrors(
     anthropicUrl(base, '/messages'),
@@ -752,6 +799,8 @@ export interface StreamChatOptions {
   signal?: AbortSignal;
   maxTokens?: number;
   temperature?: number;
+  reasoningEffort?: string | null;
+  contextWindow?: number | null;
   onDelta?: (text: string) => void;
   onToolCallDelta?: (delta: ToolCallStreamDelta) => void;
   onToolCall?: (toolCall: LlmToolCall) => void;

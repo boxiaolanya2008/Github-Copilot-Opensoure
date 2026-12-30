@@ -1,6 +1,18 @@
 import type { DatabaseSync } from 'node:sqlite';
+import {
+  modelSupportsReasoningEffort,
+  normalizeContextWindow,
+  normalizeReasoningEffort,
+} from '../../../shared/src/domain/llm';
 import { listRecords, readKv } from '../db';
 import { advanceToolArgumentText, type ToolArgumentTextState, type ToolCallStreamDelta } from '../llm/client';
+
+const ENGINE_DEFAULT_MAX_TOKENS = 8192;
+
+type EffortAndContextOptions = {
+  reasoningEffort?: string | null;
+  contextWindow?: number | null;
+};
 
 export const MODEL_PROVIDER_COLLECTION = 'model_providers';
 export const ACTIVE_MODEL_KV_KEY = 'active_model';
@@ -452,6 +464,11 @@ async function streamOpenAiCompatible(options: StreamChatOptions): Promise<Strea
       function: { name: tool.name, description: tool.description, parameters: tool.parameters },
     }));
   }
+  const extra = options as StreamChatOptions & EffortAndContextOptions;
+  const contextWindow = normalizeContextWindow(extra.contextWindow);
+  if (contextWindow !== null) body.max_tokens = Math.min(ENGINE_DEFAULT_MAX_TOKENS, contextWindow);
+  const effort = normalizeReasoningEffort(extra.reasoningEffort);
+  if (effort && modelSupportsReasoningEffort('openai', model)) body.reasoning_effort = effort;
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -647,9 +664,12 @@ async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatRe
   const base = provider.baseUrl.endsWith('/v1') ? provider.baseUrl : `${provider.baseUrl}/v1`;
   const url = `${base}/messages`;
   const converted = toAnthropicMessages(messages);
+  const extra = options as StreamChatOptions & EffortAndContextOptions;
+  const contextWindow = normalizeContextWindow(extra.contextWindow);
+  const maxTokens = contextWindow !== null ? Math.min(ENGINE_DEFAULT_MAX_TOKENS, contextWindow) : ENGINE_DEFAULT_MAX_TOKENS;
   const body: Record<string, unknown> = {
     model,
-    max_tokens: 8192,
+    max_tokens: maxTokens,
     stream: true,
     messages: converted.messages,
   };
@@ -661,6 +681,8 @@ async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatRe
       input_schema: tool.parameters,
     }));
   }
+  const effort = normalizeReasoningEffort(extra.reasoningEffort);
+  if (effort && modelSupportsReasoningEffort('anthropic', model)) body.output_config = { effort };
   const response = await fetch(url, {
     method: 'POST',
     headers: {

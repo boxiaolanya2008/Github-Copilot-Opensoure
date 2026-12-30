@@ -8,6 +8,7 @@ import {
   encodeModelId,
   isLlmProviderKind,
   normalizeBaseUrl,
+  normalizeContextWindow,
   normalizeModelName,
   parseModelId,
   parseModelListInput,
@@ -144,6 +145,14 @@ export function registerCommands(registry: CommandRegistry, deps: ProviderComman
 
     const models = input.models !== undefined ? parseModelListInput(input.models) : existing?.models ?? [];
     const enabled = typeof input.enabled === 'boolean' ? input.enabled : existing?.enabled ?? true;
+    const rawContextWindow = input.contextWindow !== undefined ? input.contextWindow : input.context_window;
+    let contextWindow = existing?.contextWindow;
+    if (rawContextWindow === null || rawContextWindow === '') contextWindow = undefined;
+    else if (rawContextWindow !== undefined) {
+      const parsedContextWindow = normalizeContextWindow(rawContextWindow);
+      if (parsedContextWindow === null) throw badRequest(`Invalid contextWindow: ${String(rawContextWindow)}`);
+      contextWindow = parsedContextWindow;
+    }
     const now = new Date().toISOString();
     const record: ModelProviderRecord = {
       id,
@@ -156,6 +165,7 @@ export function registerCommands(registry: CommandRegistry, deps: ProviderComman
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     };
+    if (contextWindow !== undefined) record.contextWindow = contextWindow;
     saveModelProvider(db, record);
     const summary = toModelProviderSummary(record);
     broadcast({ type: MODEL_PROVIDER_EVENTS.providerUpserted, provider: summary });

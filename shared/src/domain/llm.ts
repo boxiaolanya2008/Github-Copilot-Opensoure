@@ -26,6 +26,61 @@ export const ACTIVE_MODEL_KV_KEY = 'active_model';
 export const MODEL_ID_SEPARATOR = '::';
 export const AUTO_MODEL_ID = 'auto';
 
+export const REASONING_EFFORTS = ['low', 'high', 'max'] as const;
+
+export type ReasoningEffort = (typeof REASONING_EFFORTS)[number];
+
+export const CONTEXT_WINDOW_OPTIONS = [128_000, 200_000, 1_000_000] as const;
+
+export const DEFAULT_CONTEXT_WINDOW = 200_000;
+
+export function normalizeReasoningEffort(value: unknown): ReasoningEffort | null {
+  if (typeof value !== 'string') return null;
+  const normalized = value.trim().toLowerCase();
+  return (REASONING_EFFORTS as readonly string[]).includes(normalized) ? (normalized as ReasoningEffort) : null;
+}
+
+export function normalizeContextWindow(value: unknown): number | null {
+  const numeric = typeof value === 'number' ? value : typeof value === 'string' && value.trim().length > 0 ? Number(value) : Number.NaN;
+  if (!Number.isFinite(numeric) || numeric < 1024) return null;
+  return Math.floor(numeric);
+}
+
+export function formatContextWindowLabel(tokens: number): string {
+  if (!Number.isFinite(tokens) || tokens <= 0) return '';
+  if (tokens >= 1_000_000) {
+    const millions = tokens / 1_000_000;
+    return `${Number.isInteger(millions) ? millions : millions.toFixed(1)}M`;
+  }
+  if (tokens >= 1_000) {
+    const thousands = tokens / 1_000;
+    return `${Number.isInteger(thousands) ? thousands : thousands.toFixed(1)}K`;
+  }
+  return String(Math.round(tokens));
+}
+
+export function resolveContextWindowOptions(providerContextWindow?: number | null): number[] {
+  const options = new Set<number>(CONTEXT_WINDOW_OPTIONS);
+  const custom = normalizeContextWindow(providerContextWindow);
+  if (custom !== null) options.add(custom);
+  return [...options].sort((a, b) => a - b);
+}
+
+export function modelSupportsReasoningEffort(kind: LlmProviderKind, model: string): boolean {
+  const name = typeof model === 'string' ? model.trim().toLowerCase() : '';
+  if (!name) return false;
+  if (kind === 'anthropic') return name.startsWith('claude');
+  return /^(o[1-9]|gpt-5|gpt-oss|codex)/.test(name) || /reasoning|thinking/.test(name);
+}
+
+export function resolveReasoningEffortOptions(
+  kind: LlmProviderKind | null | undefined,
+  model: string | null | undefined,
+): ReasoningEffort[] {
+  if (!kind || !model) return [...REASONING_EFFORTS];
+  return modelSupportsReasoningEffort(kind, model) ? [...REASONING_EFFORTS] : [];
+}
+
 export const NO_MODEL_PROVIDER_MESSAGE = 'No model provider configured. Add an API key in Settings → Model providers.';
 
 export const MODEL_PROVIDER_COMMANDS = {
@@ -63,6 +118,7 @@ export interface ModelProviderRecord {
   apiKey: string;
   models: string[];
   enabled: boolean;
+  contextWindow?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -74,6 +130,7 @@ export interface ModelProviderSummary {
   baseUrl: string;
   models: string[];
   enabled: boolean;
+  contextWindow?: number;
   hasApiKey: boolean;
   apiKeyMasked: string;
   createdAt: string;
@@ -88,6 +145,7 @@ export interface UpsertModelProviderInput {
   apiKey?: string;
   models?: string[];
   enabled?: boolean;
+  contextWindow?: number;
 }
 
 export interface ModelProviderListResult {
@@ -117,6 +175,8 @@ export interface LlmModelInfo {
   providerName: string;
   kind: LlmProviderKind;
   displayName: string;
+  reasoningEfforts?: ReasoningEffort[];
+  contextWindow?: number;
 }
 
 export interface ModelListResult {
