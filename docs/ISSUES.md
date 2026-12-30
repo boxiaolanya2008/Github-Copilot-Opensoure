@@ -94,3 +94,4 @@ stay in `open` status until pushed.
 | #158 | R3-15 add round-3 UI regression tests | closed | P2 | 2026-12-30 | composer-menu-v3/workspace-picker 23 tests。PR #160。 |
 | #148 | R3-13 add round-3 auth gate, OAuth and folder picker i18n strings | closed | P2 | 2026-12-30 | 第三轮英文文案键。PR #150。 |
 | #164 | R3-18 round-3 visual QA checklist and screenshots | closed | P2 | 2026-12-30 | 12 张截图；未登录 / /new /settings 均跳转 /sign-in、设置无硬编码 ID、/pulls 无重叠、New session 菜单可见、Open folder 调 pick_local_folder；console 0 错误。PR #165。 |
+| #168 | R4-30: 仓库约定与文档登记（CHANGELOG 3.4.0、OAuth 默认凭据说明、S54/S55 登记） | closed | P2 | 2026-12-30 | audit-coverage DOMAINS 登记 S54 conversation-ui / S55 visual-qa-round4，兼容 53-conversation-ui.md 与 54-conv-*.md；CHANGELOG [3.4.0]；README/README-ZH 更新内置默认 GitHub OAuth App 说明与安全提示、对话区组件清单；package.json 3.4.0；重生成 COVERAGE/INDEX；LICENSE/AGENTS.md/CLAUDE.md 核对。PR #171。 |
