@@ -41,8 +41,10 @@ describe('R9-A-04 auth brand shell', () => {
     expect(shellSource).toMatch(/footer\?:\s*ReactNode/);
     expect(shellSource).toMatch(/className\?:\s*string/);
     expect(shellSource).toMatch(/testId\?:\s*string/);
+    expect(shellSource).toMatch(/pageTestId\?:\s*string/);
     expect(shellSource).toMatch(/title\?:\s*ReactNode/);
     expect(shellSource).toContain("testId = 'auth-shell'");
+    expect(shellSource).toContain('data-testid={pageTestId}');
     expect(shellSource).toContain("title = 'Sign in to GitHub'");
   });
 

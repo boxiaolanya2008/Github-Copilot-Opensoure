@@ -7,6 +7,7 @@ export interface AuthBrandShellProps {
   footer?: ReactNode;
   className?: string;
   testId?: string;
+  pageTestId?: string;
   title?: ReactNode;
 }
 
@@ -15,10 +16,12 @@ export function AuthBrandShell({
   footer,
   className,
   testId = 'auth-shell',
+  pageTestId,
   title = 'Sign in to GitHub',
 }: AuthBrandShellProps) {
   return (
     <div
+      data-testid={pageTestId}
       className={`relative isolate flex min-h-full w-full items-center justify-center overflow-y-auto overflow-x-hidden bg-default px-4 py-8 text-default ${className ?? ''}`}
     >
       <AuthWaveBackdrop />
