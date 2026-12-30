@@ -55,26 +55,35 @@ function basename(value: string | undefined): string {
   return segments[segments.length - 1] ?? '';
 }
 
+function firstFolderLabel(...candidates: Array<string | null | undefined>): string | null {
+  for (const candidate of candidates) {
+    if (candidate && candidate !== NEW_SESSION_TITLE) return candidate;
+  }
+  return null;
+}
+
 function workspaceFolderOf(
   session: SessionRecord,
   workspaceNames: Record<string, string>,
   repositoryNames: Record<string, string>,
 ): { id: string; name: string; workspaceId: string | null } {
   if (session.workspaceId) {
-    const workspaceName = workspaceNames[session.workspaceId];
     const repositoryName = session.repositoryId ? repositoryNames[session.repositoryId] : undefined;
-    const label =
-      workspaceName && workspaceName !== NEW_SESSION_TITLE
-        ? workspaceName
-        : repositoryName ?? workspaceName ?? session.workspaceId;
+    const label = firstFolderLabel(
+      session.workspaceName,
+      workspaceNames[session.workspaceId],
+      repositoryName,
+      basename(session.workspacePath ?? undefined),
+    ) ?? session.workspaceId;
     return { id: `workspace:${session.workspaceId}`, name: label, workspaceId: session.workspaceId };
   }
   if (session.repositoryId) {
-    const label = workspaceNames[session.repositoryId] ?? repositoryNames[session.repositoryId] ?? session.repositoryId;
+    const label =
+      firstFolderLabel(workspaceNames[session.repositoryId], repositoryNames[session.repositoryId]) ?? session.repositoryId;
     return { id: `repository:${session.repositoryId}`, name: label, workspaceId: null };
   }
-  const folder = basename(session.cwd);
-  if (folder) return { id: `folder:${session.cwd}`, name: folder, workspaceId: null };
+  const folder = basename(session.workspacePath ?? undefined) || basename(session.cwd);
+  if (folder) return { id: `folder:${session.cwd || session.workspacePath}`, name: folder, workspaceId: null };
   return { id: 'none', name: NO_REPOSITORY_LABEL, workspaceId: null };
 }
 

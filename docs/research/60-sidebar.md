@@ -22,7 +22,7 @@
 
 - 原版侧栏是“文件夹（仓库/工作区）→ 会话”两层树：文件夹行显示文件夹图标 + 名称，展开后会话行缩进显示，行内为状态圆点、当前会话高亮（`data-selected`）、标题截断。
 - 截图 #14 中的 `chinese-ghapp`、`1t-code` 是本地工作区文件夹名。重建项目 `list_workspaces` 的 `WorkspaceSummary.name` 在 backend `normalizeRecord` 中默认取 `basename(path)`，因此 `workspace.id → workspace.name` 即文件夹名；`useSidebarData.workspaceTitles` 已通过 `Sidebar → SessionWorkspaceTree` 的 `workspaceNames` 传入。
-- 会话记录 `SessionRecord`（`shared/src/domain/sessions.ts`）含 `workspaceId?`、`repositoryId?`、`cwd`。按 `workspaceId` 优先归组到工作区文件夹；无 `workspaceId` 时退回 `repositoryId` 分组（名称取 `repositoryNames`/`workspaceNames`）；再退回 `cwd` 的 basename；最后归入 `No repository`。
+- 会话记录 `SessionRecord`（`shared/src/domain/sessions.ts`）含 `workspaceId?`、`repositoryId?`、`cwd`；R6-08（PR #292，`feat/r6-08-sidebar-data`）追加 `workspaceName?` / `workspacePath?`，`list_general_chat_sessions`/`list_sessions` 已补全这两个字段并兼容历史 `workspace_id`。按 `workspaceId` 优先归组到工作区文件夹；名称按 `session.workspaceName` → `workspaceNames[workspaceId]` → `repositoryNames[repositoryId]` → `basename(session.workspacePath)` 回退（排除占位 `New session`）；无 `workspaceId` 时退回 `repositoryId` 分组（名称取 `repositoryNames`/`workspaceNames`）；再退回 `workspacePath`/`cwd` 的 basename；最后归入 `No repository`。侧栏未直接消费 `workspaceStore.sessionsByWorkspace`：该映射是 `WorkspaceSessionSummary` 摘要，缺少会话行的读状态/重命名/右键菜单所需的完整 `SessionRecordState`，继续以 `sessionStore.sessions`（含 `hasUnread`/`pinned`/`status` 等）为渲染数据源。
 
 ## 上下文/用量（context/usage）
 
