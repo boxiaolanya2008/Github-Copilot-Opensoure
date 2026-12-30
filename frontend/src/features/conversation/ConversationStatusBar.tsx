@@ -189,6 +189,13 @@ const INDICATOR_STATUSES: Record<string, StreamingIndicatorStatus> = {
 };
 
 const ROOT_CLASS = 'relative flex w-full min-w-0 items-center gap-2 text-body-small leading-body-small text-muted';
+export const STATUS_BAR_SURFACE_STYLE: CSSProperties = {
+  backgroundColor: 'color-mix(in srgb, var(--background-color-default, #ffffff) 78%, transparent)',
+  backdropFilter: 'blur(var(--blur-xl, 24px)) saturate(150%)',
+  WebkitBackdropFilter: 'blur(var(--blur-xl, 24px)) saturate(150%)',
+  borderRadius: 12,
+  padding: '4px 10px',
+};
 const BUTTON_CLASS =
   'inline-flex shrink-0 items-center gap-1 rounded-medium border border-muted bg-default px-2 py-0.5 text-body-small text-default transition-colors hover:bg-control-transparent-hover disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
 // Model and mode triggers stay borderless and transparent so they blend into the status bar.
@@ -215,20 +222,21 @@ const MODE_PANEL_STYLE: CSSProperties = { maxWidth: 'calc(100vw - 16px)', border
 const MODE_PANEL_INSET_STYLE: CSSProperties = { padding: '8px 6px' };
 const SUBMENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };
 const POPOVER_STYLE: CSSProperties = { borderRadius: 16 };
-const PRIMARY_LIST_STYLE: CSSProperties = { padding: '6px', gap: 2 };
-const SUBMENU_LIST_STYLE: CSSProperties = { padding: '4px' };
+const PRIMARY_LIST_STYLE: CSSProperties = { padding: '4px', gap: 2 };
+const SUBMENU_LIST_STYLE: CSSProperties = { padding: '2px' };
 const MENU_ROW_STYLE: CSSProperties = {
-  minHeight: 32,
-  padding: '6px 8px',
+  minHeight: 26,
+  padding: '4px 8px',
   gap: 6,
   borderRadius: 6,
-  fontSize: 13,
-  lineHeight: '18px',
+  fontSize: 12,
+  lineHeight: '16px',
 };
+const MENU_ICON_SIZE = 14;
 const SUBMENU_HOVER_CLOSE_DELAY_MS = 150;
 const DOT_CLASS = 'size-2 shrink-0 rounded-full';
 const SEARCH_INPUT_CLASS =
-  'h-8 w-full rounded-medium border border-control-rest bg-default px-3 text-body-medium text-default placeholder:text-control-placeholder focus:outline-borderColor-accent-emphasis focus:outline-2 focus:-outline-offset-1';
+  'h-7 w-full rounded-medium border border-control-rest bg-default px-2.5 text-body-small text-default placeholder:text-control-placeholder focus:outline-borderColor-accent-emphasis focus:outline-2 focus:-outline-offset-1';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const STATUS_DOT_TONES: Record<string, string> = {
@@ -374,7 +382,14 @@ function ChevronRightGlyph() {
 
 function ModelGlyph() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" className="shrink-0 text-muted" fill="currentColor">
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 16 16"
+      width={MENU_ICON_SIZE}
+      height={MENU_ICON_SIZE}
+      className="shrink-0 text-muted"
+      fill="currentColor"
+    >
       <path d="M8 1.5 9.9 6.1 14.5 8 9.9 9.9 8 14.5 6.1 9.9 1.5 8l4.6-1.9L8 1.5Z" />
     </svg>
   );
@@ -807,6 +822,7 @@ export function ConversationStatusBar({
       aria-busy={busy || undefined}
       data-testid="conversation-status-bar"
       data-status={status}
+      style={STATUS_BAR_SURFACE_STYLE}
       className={`${ROOT_CLASS} ${className ?? ''}`.trim()}
     >
       <span className="flex min-w-0 items-center gap-2">
@@ -933,7 +949,7 @@ export function ConversationStatusBar({
                   className={`${MENU_PANEL_CLASS} ${SUBMENU_POSITION_CLASS}`}
                   style={SUBMENU_PANEL_STYLE}
                 >
-                  <div className="border-b border-muted" style={{ padding: '8px' }}>
+                  <div className="border-b border-muted" style={{ padding: '6px' }}>
                     <input
                       ref={searchInputRef}
                       type="search"
@@ -965,7 +981,7 @@ export function ConversationStatusBar({
                               className={MENU_ROW_CLASS}
                               style={MENU_ROW_STYLE}
                             >
-                              <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                              <span aria-hidden="true" className="w-3.5 shrink-0 text-default">
                                 {checked ? '✓' : ''}
                               </span>
                               <ModelGlyph />
@@ -1021,7 +1037,7 @@ export function ConversationStatusBar({
                       className={MENU_ROW_CLASS}
                       style={MENU_ROW_STYLE}
                     >
-                      <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                      <span aria-hidden="true" className="w-3.5 shrink-0 text-default">
                         {activeEffort === null ? '✓' : ''}
                       </span>
                       <span className="min-w-0 flex-1 truncate">Default</span>
@@ -1040,7 +1056,7 @@ export function ConversationStatusBar({
                           className={MENU_ROW_CLASS}
                           style={MENU_ROW_STYLE}
                         >
-                          <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                          <span aria-hidden="true" className="w-3.5 shrink-0 text-default">
                             {checked ? '✓' : ''}
                           </span>
                           <span className="min-w-0 flex-1 truncate">{formatEffortLabel(option)}</span>
@@ -1070,7 +1086,7 @@ export function ConversationStatusBar({
                       className={MENU_ROW_CLASS}
                       style={MENU_ROW_STYLE}
                     >
-                      <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                      <span aria-hidden="true" className="w-3.5 shrink-0 text-default">
                         {selectedContextWindow === null ? '✓' : ''}
                       </span>
                       <span className="min-w-0 flex-1 truncate">Default</span>
@@ -1089,7 +1105,7 @@ export function ConversationStatusBar({
                           className={MENU_ROW_CLASS}
                           style={MENU_ROW_STYLE}
                         >
-                          <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                          <span aria-hidden="true" className="w-3.5 shrink-0 text-default">
                             {checked ? '✓' : ''}
                           </span>
                           <span className="min-w-0 flex-1 truncate">{formatContextWindowLabel(option)}</span>
