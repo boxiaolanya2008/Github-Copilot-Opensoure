@@ -1,0 +1,191 @@
+import { useEffect, useState } from 'react';
+import { ChevronRightIcon, FileIcon, ToolIcon } from './icons';
+import { formatFullTimestamp } from './format';
+import type { ToolCardProps } from './types';
+
+export const DELETE_FILE_TOOLS = new Set(['delete', 'delete_file', 'deletefile', 'remove', 'remove_file', 'removefile', 'rm', 'unlink']);
+
+const TRIGGER_CLASS =
+  'flex w-full cursor-pointer items-center gap-2 text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
+
+function parseRecord(value: unknown): Record<string, unknown> | null {
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>;
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('{')) return null;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function parseArguments(message: ToolCardProps['message']): Record<string, unknown> | null {
+  return parseRecord(message.arguments) ?? (message.arguments === undefined ? parseRecord(message.content) : null);
+}
+
+function readPath(args: Record<string, unknown> | null): string {
+  if (!args) return '';
+  for (const key of ['file_path', 'filePath', 'path', 'file', 'filename', 'target']) {
+    const value = args[key];
+    if (typeof value === 'string' && value.trim().length > 0) return value.trim();
+  }
+  return '';
+}
+
+function readRemovedContent(args: Record<string, unknown> | null): string {
+  if (!args) return '';
+  for (const key of ['old_content', 'content', 'contents', 'text']) {
+    const value = args[key];
+    if (typeof value === 'string') return value;
+  }
+  return '';
+}
+
+function baseName(path: string): string {
+  const normalized = path.replace(/\\/g, '/');
+  const index = normalized.lastIndexOf('/');
+  return index === -1 ? normalized : normalized.slice(index + 1) || normalized;
+}
+
+function splitLines(text: string): string[] {
+  if (text.length === 0) return [];
+  const normalized = text.replace(/\r\n/g, '\n');
+  const lines = normalized.split('\n');
+  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
+  return lines;
+}
+
+function extractOutput(result: unknown, failed: boolean, message: ToolCardProps['message']): { output: string; error: string } {
+  if (failed && typeof message.content === 'string' && message.content.trim().length > 0 && (result === undefined || result === null)) {
+    return { output: '', error: message.content };
+  }
+  if (result === null || result === undefined) return { output: '', error: failed ? 'No error details' : '' };
+  if (typeof result === 'string') return failed ? { output: '', error: result } : { output: result, error: '' };
+  if (typeof result === 'number' || typeof result === 'boolean') return { output: String(result), error: '' };
+  if (typeof result === 'object' && !Array.isArray(result)) {
+    const record = result as Record<string, unknown>;
+    const error = typeof record.error === 'string' ? record.error : '';
+    for (const key of ['output', 'content', 'text', 'message']) {
+      if (typeof record[key] === 'string' && (record[key] as string).length > 0) {
+        return { output: record[key] as string, error: failed ? error || (record[key] as string) : error };
+      }
+    }
+    if (record.result !== undefined && record.result !== result) {
+      const nested = extractOutput(record.result, failed, message);
+      return { output: nested.output, error: error || nested.error };
+    }
+    if (error) return { output: '', error };
+  }
+  try {
+    return { output: JSON.stringify(result, null, 2), error: '' };
+  } catch {
+    return { output: '', error: '' };
+  }
+}
+
+export function DeleteFileTool({ message, className }: ToolCardProps) {
+  const args = parseArguments(message);
+  const path = readPath(args);
+  const displayPath = path || 'unknown file';
+  const name = path ? baseName(path) : 'unknown file';
+  const status = message.status;
+  const running = status === 'running' || status === 'streaming';
+  const failed = status === 'failed' || status === 'error' || message.success === false;
+  const removed = readRemovedContent(args);
+  const lines = splitLines(removed);
+  const { output, error } = extractOutput(message.result, failed, message);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (failed) setOpen(true);
+  }, [failed]);
+
+  const meta: string[] = [];
+  if (message.startedAt ?? message.createdAt) meta.push(`Started ${formatFullTimestamp(message.startedAt ?? message.createdAt)}`);
+  if (message.durationMs !== undefined && Number.isFinite(message.durationMs) && message.durationMs > 0) {
+    meta.push(`Duration ${Math.max(1, Math.round(message.durationMs / 1000))}s`);
+  }
+  if (output) meta.push(`Output ${output.length} chars`);
+
+  return (
+    <div className={className} data-testid="delete-tool-call" data-a11y-chat-announcement="file-delete" data-status={running ? 'running' : failed ? 'failed' : 'completed'}>
+      <button
+        type="button"
+        data-disclosure-row-button=""
+        aria-expanded={open}
+        aria-label={path ? `Delete ${displayPath}` : 'Delete file'}
+        onClick={() => setOpen((value) => !value)}
+        className={TRIGGER_CLASS}
+      >
+        <span className={`shrink-0 ${failed ? 'text-danger' : 'text-muted'}`}>
+          {failed ? <ToolIcon size={12} /> : <FileIcon size={12} />}
+        </span>
+        <span className="min-w-0 truncate" title={displayPath}>
+          Delete {name}
+        </span>
+        {running ? <span className="shrink-0 text-disabled">…</span> : null}
+        <ChevronRightIcon size={12} className={`ml-auto shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
+      </button>
+      {open ? (
+        <div className="mt-1 w-full overflow-hidden rounded-medium border border-muted bg-default">
+          <div className="flex items-center justify-between gap-2 border-b border-muted px-3 py-1.5 text-body-small text-muted">
+            <span className="min-w-0 truncate font-mono" title={displayPath}>
+              {displayPath}
+            </span>
+            {lines.length > 0 && !failed ? <span className="shrink-0 tabular-nums text-danger">-{lines.length}</span> : null}
+          </div>
+          {error ? (
+            <pre
+              data-testid="tool-call-error"
+              className="select-text whitespace-pre-wrap break-all px-3 py-2 font-mono text-code-block leading-code-block text-danger"
+              data-selectable="true"
+            >
+              {error}
+            </pre>
+          ) : null}
+          {removed && !failed ? (
+            <div className="max-h-80 overflow-auto py-1" data-testid="tool-call-arguments" data-selectable="true">
+              {lines.map((line, index) => (
+                <pre
+                  key={index}
+                  className="flex min-w-0 whitespace-pre-wrap break-all px-3 font-mono text-code-block leading-code-block text-danger"
+                >
+                  <span className="shrink-0 select-none pr-2">-</span>
+                  <span className="min-w-0">{line || ' '}</span>
+                </pre>
+              ))}
+            </div>
+          ) : null}
+          {!failed && !removed ? (
+            <p className="px-3 py-2 text-body-ui leading-body-ui text-muted">{running ? 'Loading…' : 'Deleted file'}</p>
+          ) : null}
+          {output && !failed ? (
+            <div className="border-t border-muted px-3 py-2" data-testid="tool-call-result">
+              <div className="mb-1 text-caption text-muted">Output</div>
+              <pre className="select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-muted" data-selectable="true">
+                {output}
+              </pre>
+            </div>
+          ) : null}
+          {meta.length > 0 ? (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-muted px-3 py-1.5 text-caption text-muted" data-testid="tool-call-meta">
+              {meta.map((item) => {
+                const split = item.indexOf(' ');
+                return (
+                  <div key={item} className="contents">
+                    <dt>{item.slice(0, split)}</dt>
+                    <dd className="min-w-0 truncate tabular-nums">{item.slice(split + 1)}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export default DeleteFileTool;
