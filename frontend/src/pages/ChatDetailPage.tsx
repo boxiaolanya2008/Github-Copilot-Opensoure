@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ConversationTimeline } from '@/features/conversation';
 import type { ConversationMessage } from '@/features/conversation';
@@ -22,6 +22,8 @@ const MODEL_SETTINGS_TAB = 'model-providers';
 const SETTINGS_TAB_STORAGE_KEY = 'copilot:settings:active-tab';
 const EMPTY_MESSAGES: ConversationMessage[] = [];
 const sentInitialPrompts = new Set<string>();
+const COMPOSER_BOTTOM_GAP = 64;
+const COMPOSER_BUTTON_GAP = 16;
 
 function mapAttachments(attachments: ComposerAttachment[] | undefined): unknown[] | undefined {
   if (!attachments || attachments.length === 0) return undefined;
@@ -94,8 +96,10 @@ export default function ChatDetailPage() {
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [mode, setMode] = useState<ComposerMode>('interactive');
   const [sessionMissing, setSessionMissing] = useState(false);
+  const [composerHeight, setComposerHeight] = useState(0);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const composerAreaRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
   const initialPromptRef = useRef<string | null>(null);
 
@@ -165,7 +169,7 @@ export default function ChatDetailPage() {
     const element = scrollRef.current;
     if (!element) return;
     element.scrollTop = element.scrollHeight;
-  }, [messages]);
+  }, [messages, composerHeight]);
 
   const handleScroll = useCallback(() => {
     const element = scrollRef.current;
@@ -219,6 +223,23 @@ export default function ChatDetailPage() {
   const modelLabel = selectedModelId ?? session?.modelId ?? session?.model ?? (showNoModelNotice ? 'No model' : 'Auto');
   const sessionNotFound = !session && sessionMissing && messages.length === 0 && !messagesLoading;
   const showEmptyState = messages.length === 0 && !messagesLoading && !messagesError;
+
+  useLayoutEffect(() => {
+    const element = composerAreaRef.current;
+    if (!element) return;
+    const update = () => {
+      const next = element.offsetHeight;
+      setComposerHeight((previous) => (Math.abs(previous - next) < 0.5 ? previous : next));
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update);
+      return () => window.removeEventListener('resize', update);
+    }
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [sessionId, sessionNotFound]);
 
   if (!sessionId) {
     return (
@@ -299,6 +320,7 @@ export default function ChatDetailPage() {
               className="peer relative min-h-0 flex-1 overflow-y-auto focus-visible:outline-none"
               data-testid="conversation-body"
               data-viewport-at-bottom={showScrollToBottom ? 'false' : 'true'}
+              style={{ scrollPaddingBottom: composerHeight + COMPOSER_BOTTOM_GAP }}
             >
               {showEmptyState ? (
                 <div className="w-full pt-[10px] pb-6" data-conversation-empty-state="">
@@ -318,7 +340,11 @@ export default function ChatDetailPage() {
                   onRetry={handleRetryLoad}
                 />
               )}
-              <div aria-hidden="true" data-testid="conversation-bottom-spacer" style={{ height: 184 }} />
+              <div
+                aria-hidden="true"
+                data-testid="conversation-bottom-spacer"
+                style={{ height: composerHeight + COMPOSER_BOTTOM_GAP }}
+              />
             </div>
             {showScrollToBottom ? (
               <button
@@ -326,14 +352,14 @@ export default function ChatDetailPage() {
                 aria-label="Scroll to bottom"
                 title="Scroll to bottom"
                 onClick={() => scrollToBottom('smooth')}
-                style={{ right: 24, bottom: 196 }}
-                className="absolute z-30 flex size-8 items-center justify-center rounded-full border border-muted bg-default text-muted shadow-small hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                style={{ bottom: composerHeight + COMPOSER_BUTTON_GAP }}
+                className="absolute left-1/2 z-30 flex size-8 -translate-x-1/2 items-center justify-center rounded-full border border-muted bg-default text-muted shadow-small transition-[opacity,transform] duration-200 ease-out hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
               >
                 <ArrowDownIcon size={16} />
               </button>
             ) : null}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20">
-              <div data-testid="conversation-composer-area" className="pointer-events-none">
+              <div ref={composerAreaRef} data-testid="conversation-composer-area" className="pointer-events-none">
                 <div className="conversation-status-area pointer-events-auto mx-auto w-full max-w-[800px] pr-6 pb-2 pl-5">
                   {showNoModelNotice ? <ModelProviderNotice onOpenSettings={handleOpenModelSettings} /> : null}
                   {sendError ? (
