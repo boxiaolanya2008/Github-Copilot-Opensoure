@@ -59,7 +59,13 @@ wired to real `session_event` streaming through `features/chats/chatEvents.ts`.
 - `ResourceChips.tsx` (`ResourceChips`) — resource reference chips.
 - `MessageActions.tsx` (`MessageActions`) — per-message action row (copy, timestamps).
 - `ConversationFilePreview.tsx` (`ConversationFilePreview`) — inline file preview.
-- `ConversationStatusBar.tsx` (`ConversationStatusBar`) — session status bar.
+- `ConversationStatusBar.tsx` (`ConversationStatusBar`) — session status bar: status dot, mode label
+  (`Interactive`/`Plan`/`Autopilot`), model button with `role="menu"` radio options
+  (`useComposerModels` + `describeModelLabel`, empty state opens model settings), and a clickable
+  context ring (`status-context-ring`, `useContextUsage` + `UsageSummary`) opening
+  `status-context-popover` with loading / `Context usage unavailable` + Retry states; Escape and
+  outside click close the popovers. Never renders the raw `sessionId` or `/No model`. See
+  `docs/research/94-session-status-bar.md` and `docs/subsystems/94-session-status-bar.md`.
 - `UsageSummary.tsx` (`UsageSummary`) — token/usage summary.
 - `ConversationErrorRow.tsx` (`ConversationErrorRow`) — error/retry row.
 - `ConversationEmptyState.tsx` (`ConversationEmptyState`) — empty transcript state.

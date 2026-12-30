@@ -1,6 +1,42 @@
 import { useCallback, useEffect, useState } from 'react';
-import { wsInvoke } from '@/protocol/client';
+import { onServerEvent, wsInvoke } from '@/protocol/client';
 import type { ComposerModelOption } from './types';
+
+export const MODEL_CATALOG_CHANGE_EVENTS: ReadonlySet<string> = new Set([
+  'active_model_changed',
+  'model_provider_upserted',
+  'model_provider_deleted',
+  'provider_upserted',
+  'provider_deleted',
+]);
+
+export interface ComposerModelLabelState {
+  models: ComposerModelOption[];
+  loading?: boolean;
+  error?: string | null;
+  defaultModelId?: string | null;
+}
+
+export function resolveModelOption(
+  models: ComposerModelOption[],
+  modelId: string | null | undefined,
+): ComposerModelOption | null {
+  const id = typeof modelId === 'string' ? modelId.trim() : '';
+  if (!id || !Array.isArray(models)) return null;
+  return models.find((option) => option !== null && typeof option === 'object' && option.id === id) ?? null;
+}
+
+export function describeModelLabel(state: ComposerModelLabelState, selectedModelId?: string | null): string {
+  const models = Array.isArray(state?.models) ? state.models : [];
+  if (models.length === 0) {
+    return state?.loading ? 'Loading models…' : 'No models configured';
+  }
+  const selected = resolveModelOption(models, selectedModelId);
+  if (selected) return selected.label?.trim() || selected.id;
+  const fallback = resolveModelOption(models, state?.defaultModelId);
+  if (fallback) return fallback.label?.trim() || fallback.id;
+  return 'Auto';
+}
 
 interface ModelCatalogState {
   models: ComposerModelOption[];
@@ -158,6 +194,14 @@ export function useComposerModels(options: {
   }, [usesProvided, sessionId, reloadToken]);
 
   const reload = useCallback(() => setReloadToken((token) => token + 1), []);
+
+  useEffect(
+    () =>
+      onServerEvent((event) => {
+        if (MODEL_CATALOG_CHANGE_EVENTS.has(event.type)) reload();
+      }),
+    [reload],
+  );
 
   if (usesProvided) {
     const models = providedModels ?? [];
