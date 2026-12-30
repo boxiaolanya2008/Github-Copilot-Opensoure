@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ChangeEvent,
   type ClipboardEvent,
   type ComponentType,
@@ -109,6 +110,14 @@ function slashCommandBadge(entry: unknown): string | undefined {
 }
 
 const TRIGGER_ICON = { '/': SlashIcon, '@': FileIcon, '#': CommentIcon, '&': CommentIcon } as const;
+
+export const COMPOSER_SURFACE_STYLE: CSSProperties = {
+  backgroundColor: 'var(--background-color-default, #ffffff)',
+  backdropFilter: 'blur(var(--blur-xl, 24px)) saturate(150%)',
+  WebkitBackdropFilter: 'blur(var(--blur-xl, 24px)) saturate(150%)',
+  borderRadius: 'var(--radius-large, 0.75rem)',
+  boxShadow: 'var(--elevation-composer, 0 1px 3px rgba(0, 0, 0, 0.12))',
+};
 
 interface PickedWorkspace {
   id: string;
@@ -821,15 +830,14 @@ export function MessageComposer({
   return (
     <div
       ref={rootRef}
+      data-composer-surface=""
+      style={COMPOSER_SURFACE_STYLE}
       className={joinClassNames(
         'relative',
         isHomeSurface && 'in-data-[home-background]:home-glass-composer',
         className,
       )}
     >
-      {isHomeSurface ? (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-large bg-muted in-data-[home-background]:home-glass-surface" />
-      ) : null}
       <div className="relative z-raised has-[[data-rich-composer-typeahead-menu]]:z-popup">
         <div className="w-full pt-0" data-command-context="prompt-composer">
           <input ref={fileInputRef} type="file" multiple className="hidden" onChange={handleFileInputChange} tabIndex={-1} aria-hidden="true" />
