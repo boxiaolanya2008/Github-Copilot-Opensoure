@@ -19,8 +19,10 @@
 
 ```
 scripts/desktop.mjs
-  ├─ 非 --dev：检查 frontend/dist/index.html（缺失则 npm run build）
-  ├─ --dev：启动 scripts/dev.mjs（Vite :5173 + 后端 :7801），等待 Vite 就绪
+  ├─ 非 --dev：检查 frontend/dist/index.html（缺失则 npm run build），FRONTEND_URL 存在时跳过构建
+  ├─ --dev：仅 spawn scripts/dev.mjs 并透传退出码，不再自行等待/拉起 Electron
+  │    （R5-16 后 dev.mjs 默认桌面模式：dev.mjs → dev-desktop.mjs → node scripts/desktop.mjs + FRONTEND_URL=http://localhost:5173；
+  │     窗口由后者这次不带 --dev 的调用打开，避免递归启动与双窗口）
   └─ spawn electron .（cwd=仓库根）
         │
         ▼
@@ -53,7 +55,7 @@ desktop/main.cjs（Electron 主进程）
 | 命令 | 行为 |
 |---|---|
 | `npm start` / `npm run desktop` | 默认桌面端：缺失 `frontend/dist` 时自动 `npm run build`，再启动 Electron（主进程自动拉起后端） |
-| `npm run desktop:dev` | 启动 `scripts/dev.mjs`（Vite + 后端），等 `http://localhost:5173` 就绪后开 Electron 窗口 |
+| `npm run desktop:dev` | 等价 `node scripts/desktop.mjs --dev`：委托 `scripts/dev.mjs`（Vite + 后端 + 经 `dev-desktop.mjs` 启动 Electron），`desktop.mjs` 自身不再另开窗口 |
 | `npm run start:backend` | 仅启动后端（原 `npm start` 行为，供网页/服务模式） |
 | `node scripts/desktop.mjs --help` | 打印用法与环境变量 |
 
