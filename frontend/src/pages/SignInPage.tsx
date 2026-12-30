@@ -15,6 +15,7 @@ import { AccountDeviceCodeView } from '@/features/auth/AccountDeviceCodeView';
 import { Button } from '@/features/auth/Button';
 import { EnterpriseAccountForm } from '@/features/auth/EnterpriseAccountForm';
 import { onboardingStore } from '@/features/onboarding/onboardingStore';
+import { writePersistedAuth } from '@/lib/authPersistence';
 
 type SignInPhase = 'idle' | 'enterprise' | 'login' | 'success';
 
@@ -48,6 +49,8 @@ export default function SignInPage() {
   returnTargetRef.current = returnTarget;
 
   const finishSignIn = useCallback(() => {
+    const account = pickDefaultGitHubAccount(accountStore.getState().accounts);
+    if (account) writePersistedAuth(account);
     const destination = onboardingStore.getState().hasCompletedOnboarding ? returnTargetRef.current : '/onboarding';
     navigate(destination, { replace: true });
   }, [navigate]);

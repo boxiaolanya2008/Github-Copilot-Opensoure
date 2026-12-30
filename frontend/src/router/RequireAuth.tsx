@@ -6,6 +6,7 @@ import {
   requestAccountsList,
   useAccountStore,
 } from '@/stores/accountStore';
+import { hasPersistedAuthSession } from '@/lib/authPersistence';
 import { PATHS } from './paths';
 
 function returnPathFromState(state: unknown): string | null {
@@ -77,6 +78,18 @@ export function SignInGate({ children }: RequireAuthProps) {
 
   if (accountsLoaded && hasSignedInAccount(isAuthenticated, accounts)) {
     return <Navigate to={returnPathFromState(location.state) ?? PATHS.home} replace />;
+  }
+
+  if (!accountsLoaded && hasPersistedAuthSession()) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-screen items-center justify-center text-body-ui text-muted"
+      >
+        Loading…
+      </div>
+    );
   }
 
   return <>{children}</>;

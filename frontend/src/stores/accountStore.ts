@@ -1,4 +1,5 @@
 import { createStore, useStore } from '@/lib/store';
+import { clearPersistedAuth, readPersistedAuth, writePersistedAuth } from '@/lib/authPersistence';
 import { onServerEvent, onSocketStatus, wsInvoke } from '@/protocol/client';
 import {
   ACCOUNT_COMMANDS,
@@ -118,6 +119,7 @@ export interface AccountStoreState {
   staffAggregateResolved: boolean;
   gistSharingUnavailableReason: string | null | undefined;
   defaultAccountId: string | null;
+  persistedAccountId: string | null;
   viewerVerifiedEmails: string[];
   startAuthenticating: () => void;
   startAccountAuthenticating: (accountId?: string | null, requestId?: string | null) => void;
@@ -140,9 +142,12 @@ export interface AccountStoreState {
   applyAccountsPayload: (accounts: Account[], gistSharingUnavailableReason?: string | null) => void;
 }
 
-function githubUserFromAccounts(accounts: Account[]): AccountUser | null {
+function githubUserFromAccounts(accounts: Account[], preferredAccountId?: string | null): AccountUser | null {
   const githubAccounts = accounts.filter((account) => account.kind === 'github');
-  const account = githubAccounts.find((item) => item.isDefault) ?? githubAccounts[0];
+  const account =
+    githubAccounts.find((item) => item.isDefault) ??
+    (preferredAccountId ? githubAccounts.find((item) => item.id === preferredAccountId) : undefined) ??
+    githubAccounts[0];
   if (!account) return null;
   return { login: account.login, name: account.name, avatarUrl: account.avatarUrl };
 }
@@ -242,6 +247,7 @@ const INITIAL_ACCOUNT_STATE: Omit<AccountStoreState, keyof AccountStoreActions> 
   staffAggregateResolved: false,
   gistSharingUnavailableReason: undefined,
   defaultAccountId: null,
+  persistedAccountId: null,
   viewerVerifiedEmails: [],
 };
 
@@ -269,8 +275,10 @@ type AccountStoreActions = Pick<
 >;
 
 function createInitialState(): AccountStoreState {
+  const persisted = readPersistedAuth();
   return {
     ...INITIAL_ACCOUNT_STATE,
+    persistedAccountId: persisted?.accountId ?? null,
     startAuthenticating: () =>
       accountStore.setState({
         isAuthenticating: true,
@@ -379,7 +387,7 @@ function createInitialState(): AccountStoreState {
           lastReauthorizedRequestId: state.authenticatingAccountId === null ? null : state.lastReauthorizedRequestId,
           authenticatingAccountId: pendingAuth ? state.authenticatingAccountId : null,
           authenticatingRequestId: pendingAuth ? state.authenticatingRequestId : null,
-          user: user ?? githubUserFromAccounts(state.accounts),
+          user: user ?? githubUserFromAccounts(state.accounts, state.persistedAccountId),
         };
       }),
     setPermissionAuthIssue: (issue) =>
@@ -438,7 +446,7 @@ function createInitialState(): AccountStoreState {
         return {
           isAuthenticated: true,
           authIssue: null,
-          ...(keepIssue ? { user: githubUserFromAccounts(state.accounts), viewerVerifiedEmails: [] } : {}),
+          ...(keepIssue ? { user: githubUserFromAccounts(state.accounts, state.persistedAccountId), viewerVerifiedEmails: [] } : {}),
           isReauthDialogOpen: !closeDialog && state.isReauthDialogOpen,
           reauthDialogIssue: closeDialog ? null : state.reauthDialogIssue,
           ...(resetFlow
@@ -560,10 +568,23 @@ function createInitialState(): AccountStoreState {
         authenticatingAccountId: null,
         authenticatingRequestId: null,
       }),
-    reset: () => accountStore.setState({ ...INITIAL_ACCOUNT_STATE, isLoadingAuth: false }),
+    reset: () => {
+      clearPersistedAuth();
+      accountStore.setState({ ...INITIAL_ACCOUNT_STATE, isLoadingAuth: false });
+    },
     setAccounts: (accounts, gistSharingUnavailableReason = null) =>
       accountStore.setState((state) => {
-        const user = githubUserFromAccounts(accounts);
+        const preferredAccount = state.persistedAccountId
+          ? accounts.find((account) => account.id === state.persistedAccountId)
+          : undefined;
+        const defaultAccount = pickDefaultGitHubAccount(accounts);
+        const persistedAccount = defaultAccount ?? preferredAccount ?? null;
+        if (persistedAccount) {
+          writePersistedAuth(persistedAccount);
+        } else if (accounts.length === 0) {
+          clearPersistedAuth();
+        }
+        const user = githubUserFromAccounts(accounts, state.persistedAccountId);
         const ids = new Set(accounts.map((account) => account.id));
         const reauthAccountId = state.reauthDialogIssue?.accountId ?? latestReauthSource(state)?.accountId;
         const dropDialog = reauthAccountId != null && !ids.has(reauthAccountId);
@@ -575,7 +596,8 @@ function createInitialState(): AccountStoreState {
           accounts,
           accountsLoaded: true,
           gistSharingUnavailableReason,
-          defaultAccountId: accounts.find((account) => account.isDefault)?.id ?? null,
+          defaultAccountId: defaultAccount?.id ?? preferredAccount?.id ?? null,
+          persistedAccountId: persistedAccount?.id ?? null,
           copilotAppPolicyByAccountId:
             keptPolicies.length !== Object.keys(state.copilotAppPolicyByAccountId).length
               ? Object.fromEntries(keptPolicies)
