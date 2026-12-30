@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from 'react';
 import { StreamingIndicator, type StreamingIndicatorStatus } from './StreamingIndicator';
 import { capitalizeFirst, formatModelName } from './format';
 import UsageSummary, {
@@ -8,7 +15,8 @@ import UsageSummary, {
   type ConversationUsage,
 } from './UsageSummary';
 import { useContextUsage, type ContextUsageLike, type ContextTokenUsage, type ContextUsageWindow } from '@/features/composer/ComposerContextMenu';
-import { MODE_LABELS } from '@/features/composer/composerStrings';
+import { MODE_DESCRIPTIONS, MODE_LABELS, MODE_MENU_TITLE, MODE_ORDER } from '@/features/composer/composerStrings';
+import { persistSessionMode } from '@/features/composer/ComposerModeMenu';
 import type { ComposerMode, ComposerModelOption } from '@/features/composer/types';
 import {
   describeModelLabel,
@@ -59,6 +67,10 @@ export interface ConversationStatusBarProps {
   onSelectModel?: (modelId: string) => void;
   onSelectEffort?: (effort: ConversationEffort | null) => void;
   onSelectContextWindow?: (contextWindow: number | null) => void;
+  onModeChange?: (mode: ComposerMode) => void;
+  modes?: ComposerMode[];
+  persistMode?: boolean;
+  onOpenToolPermissions?: () => void;
   onOpenModelSettings?: () => void;
   onStop?: () => void;
   onRetry?: () => void;
@@ -176,18 +188,38 @@ const INDICATOR_STATUSES: Record<string, StreamingIndicatorStatus> = {
   stopping: 'tool',
 };
 
-const ROOT_CLASS = 'relative flex min-w-0 items-center gap-2 text-body-small leading-body-small text-muted';
+const ROOT_CLASS = 'relative flex w-full min-w-0 items-center gap-2 text-body-small leading-body-small text-muted';
 const BUTTON_CLASS =
   'inline-flex shrink-0 items-center gap-1 rounded-medium border border-muted bg-default px-2 py-0.5 text-body-small text-default transition-colors hover:bg-control-transparent-hover disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
 const TRIGGER_CLASS =
   'inline-flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default data-popup-open:bg-control-transparent-hover';
-const MENU_CONTAINER_CLASS = 'absolute bottom-full left-0 z-overlay mb-2 flex items-start gap-1';
+const MENU_CONTAINER_CLASS = 'absolute bottom-full right-0 z-overlay mb-2 flex items-start gap-1';
+const MODE_MENU_CONTAINER_CLASS = 'absolute bottom-full right-0 z-overlay mb-2 flex items-start';
 const MENU_PANEL_CLASS =
   'flex max-h-[calc(100vh-2rem)] flex-col overflow-y-auto rounded-large surface-floating !p-0 shadow-[var(--shadow-floating-border-medium)]';
+const MENU_ROW_CLASS =
+  'flex w-full shrink-0 cursor-pointer items-center rounded-medium text-left text-body-ui leading-body-ui text-default transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
 const CONTEXT_POPOVER_CLASS =
   'absolute bottom-full right-0 z-overlay mb-2 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-large surface-floating !gap-0 !p-0 shadow-[var(--shadow-floating-border-medium)]';
 const POPOVER_WIDE_CLASS = 'w-80 max-w-none';
 const POPOVER_NARROW_CLASS = 'w-48 max-w-none';
+const MENU_PANEL_STYLE: CSSProperties = { width: 430, maxWidth: 'calc(100vw - 16px)', borderRadius: 16 };
+const MODE_PANEL_STYLE: CSSProperties = { width: 430, maxWidth: 'calc(100vw - 16px)', borderRadius: 16 };
+const SUBMENU_PANEL_STYLE: CSSProperties = { width: 360, maxWidth: 'calc(100vw - 16px)', borderRadius: 16 };
+const POPOVER_STYLE: CSSProperties = { borderRadius: 16 };
+const PRIMARY_LIST_STYLE: CSSProperties = { padding: '12px 12px', gap: 4 };
+const SUBMENU_LIST_STYLE: CSSProperties = { padding: '8px 4px' };
+const MENU_ROW_STYLE: CSSProperties = { minHeight: 44, padding: '10px 8px', gap: 8, borderRadius: 8 };
+const MODE_TITLE_STYLE: CSSProperties = { display: 'flex', height: 36, alignItems: 'center', padding: '0 20px' };
+const MODE_OPTIONS_STYLE: CSSProperties = { display: 'flex', flexDirection: 'column', padding: '0 12px', gap: 2 };
+const MODE_ROW_STYLE: CSSProperties = { minHeight: 74, padding: '12px 8px', gap: 10, borderRadius: 10 };
+const MODE_FOOTER_STYLE: CSSProperties = {
+  height: 52,
+  padding: '0 20px',
+  borderTop: '1px solid var(--border-color-muted, #d1d9e0)',
+  borderRadius: '0 0 16px 16px',
+};
+const SUBMENU_HOVER_CLOSE_DELAY_MS = 150;
 const DOT_CLASS = 'size-2 shrink-0 rounded-full';
 const SEARCH_INPUT_CLASS =
   'h-8 w-full rounded-medium border border-control-rest bg-default px-3 text-body-medium text-default placeholder:text-control-placeholder focus:outline-borderColor-accent-emphasis focus:outline-2 focus:-outline-offset-1';
@@ -302,6 +334,18 @@ function resolveModeLabel(mode: ConversationStatusBarProps['mode'], modeLabel?: 
   return MODE_LABELS.interactive;
 }
 
+function resolveActiveComposerMode(
+  mode: ConversationStatusBarProps['mode'],
+  allowed: readonly ComposerMode[],
+): ComposerMode {
+  if (typeof mode === 'string') {
+    const normalized = mode.trim().toLowerCase();
+    const match = allowed.find((option) => option === normalized);
+    if (match) return match;
+  }
+  return allowed[0] ?? 'interactive';
+}
+
 function StopGlyph() {
   return <span aria-hidden="true" className="size-2 shrink-0 rounded-[1.5px] bg-current" />;
 }
@@ -374,6 +418,10 @@ export function ConversationStatusBar({
   onSelectModel,
   onSelectEffort,
   onSelectContextWindow,
+  onModeChange,
+  modes,
+  persistMode,
+  onOpenToolPermissions,
   onOpenModelSettings,
   onStop,
   onRetry,
@@ -385,8 +433,8 @@ export function ConversationStatusBar({
   const elapsedLabel = formatElapsedMs(elapsedMs);
   const showStop = busy && typeof onStop === 'function';
   const showRetry = !busy && RETRYABLE_STATUSES.has(status) && typeof onRetry === 'function';
-  const resolvedModeLabel = resolveModeLabel(mode, modeLabel);
   const modelMenuId = useId();
+  const modeMenuId = useId();
   const contextPopoverId = useId();
 
   // Stop is one-shot until the status changes, mirroring the original composer's `stopButtonDisabled` guard.
@@ -405,16 +453,26 @@ export function ConversationStatusBar({
 
   const rootRef = useRef<HTMLDivElement>(null);
   const modelButtonRef = useRef<HTMLButtonElement>(null);
+  const modeButtonRef = useRef<HTMLButtonElement>(null);
   const ringRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const submenuRef = useRef<HTMLDivElement>(null);
+  const primaryMenuRef = useRef<HTMLDivElement>(null);
+  const modeMenuRef = useRef<HTMLDivElement>(null);
+  const submenuCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
   const [submenu, setSubmenu] = useState<StatusSubmenu>(null);
   const [modelQuery, setModelQuery] = useState('');
   const [optimisticModelId, setOptimisticModelId] = useState<string | null>(null);
   const [optimisticEffort, setOptimisticEffort] = useState<ConversationEffort | null | undefined>(undefined);
   const [optimisticContextWindow, setOptimisticContextWindow] = useState<number | null | undefined>(undefined);
+  const [optimisticMode, setOptimisticMode] = useState<ComposerMode | null>(null);
+
+  const modeOptions = modes && modes.length > 0 ? modes : MODE_ORDER;
+  const activeMode = resolveActiveComposerMode(optimisticMode ?? mode, modeOptions);
+  const resolvedModeLabel = optimisticMode ? MODE_LABELS[optimisticMode] : resolveModeLabel(mode, modeLabel);
 
   useEffect(() => {
     setOptimisticEffort(undefined);
@@ -422,6 +480,12 @@ export function ConversationStatusBar({
   useEffect(() => {
     setOptimisticContextWindow(undefined);
   }, [contextWindow]);
+  useEffect(() => {
+    setOptimisticMode(null);
+  }, [mode]);
+  useEffect(() => () => {
+    if (submenuCloseTimerRef.current !== null) clearTimeout(submenuCloseTimerRef.current);
+  }, []);
 
   const catalog = useComposerModels({ models, sessionId: sessionId || undefined });
   const catalogState: ComposerModelLabelState = {
@@ -488,25 +552,52 @@ export function ConversationStatusBar({
     contextWindowOptions && contextWindowOptions.length > 0 ? contextWindowOptions : modelContextChoices,
   );
   const filteredModels = filterModelOptions(catalog.models, modelQuery);
+
+  const cancelSubmenuClose = () => {
+    if (submenuCloseTimerRef.current !== null) {
+      clearTimeout(submenuCloseTimerRef.current);
+      submenuCloseTimerRef.current = null;
+    }
+  };
+
+  const scheduleSubmenuClose = () => {
+    cancelSubmenuClose();
+    submenuCloseTimerRef.current = setTimeout(() => {
+      submenuCloseTimerRef.current = null;
+      setSubmenu(null);
+    }, SUBMENU_HOVER_CLOSE_DELAY_MS);
+  };
+
+  const openSubmenuOnHover = (next: Exclude<StatusSubmenu, null>) => {
+    cancelSubmenuClose();
+    setSubmenu((current) => (current === next ? current : next));
+  };
+
   useEffect(() => {
-    if (!modelMenuOpen && !contextOpen) return;
+    if (!modelMenuOpen && !modeMenuOpen && !contextOpen) return;
     const handlePointerDown = (event: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
         setModelMenuOpen(false);
+        setModeMenuOpen(false);
         setContextOpen(false);
         setSubmenu(null);
         setModelQuery('');
+        cancelSubmenuClose();
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         const wasMenuOpen = modelMenuOpen;
+        const wasModeMenuOpen = modeMenuOpen;
         const wasContextOpen = contextOpen;
         setModelMenuOpen(false);
+        setModeMenuOpen(false);
         setContextOpen(false);
         setSubmenu(null);
         setModelQuery('');
+        cancelSubmenuClose();
         if (wasMenuOpen) modelButtonRef.current?.focus();
+        else if (wasModeMenuOpen) modeButtonRef.current?.focus();
         else if (wasContextOpen) ringRef.current?.focus();
       }
     };
@@ -516,7 +607,7 @@ export function ConversationStatusBar({
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [modelMenuOpen, contextOpen]);
+  }, [modelMenuOpen, modeMenuOpen, contextOpen]);
 
   useEffect(() => {
     if (!modelMenuOpen || !submenu) return;
@@ -531,12 +622,25 @@ export function ConversationStatusBar({
     target?.focus();
   }, [modelMenuOpen, submenu]);
 
+  useEffect(() => {
+    if (!modeMenuOpen) return;
+    const container = modeMenuRef.current;
+    const target =
+      container?.querySelector<HTMLElement>('[role="menuitemradio"][aria-checked="true"]') ??
+      container?.querySelector<HTMLElement>('[role="menuitemradio"]');
+    target?.focus();
+  }, [modeMenuOpen]);
+
   const toggleModelMenu = () => {
     const next = !modelMenuOpen;
     setModelMenuOpen(next);
     setSubmenu(null);
     setModelQuery('');
-    if (next) setContextOpen(false);
+    cancelSubmenuClose();
+    if (next) {
+      setModeMenuOpen(false);
+      setContextOpen(false);
+    }
   };
 
   const toggleContextPopover = () => {
@@ -544,8 +648,10 @@ export function ConversationStatusBar({
     setContextOpen(next);
     if (next) {
       setModelMenuOpen(false);
+      setModeMenuOpen(false);
       setSubmenu(null);
       setModelQuery('');
+      cancelSubmenuClose();
       void context.refresh();
     }
   };
@@ -554,6 +660,42 @@ export function ConversationStatusBar({
     setModelMenuOpen(false);
     setSubmenu(null);
     setModelQuery('');
+    cancelSubmenuClose();
+  };
+
+  const closeModeMenu = () => {
+    setModeMenuOpen(false);
+  };
+
+  const toggleModeMenu = () => {
+    const next = !modeMenuOpen;
+    setModeMenuOpen(next);
+    if (next) {
+      setModelMenuOpen(false);
+      setContextOpen(false);
+      setSubmenu(null);
+      setModelQuery('');
+      cancelSubmenuClose();
+    }
+  };
+
+  const handleSelectMode = (nextMode: ComposerMode) => {
+    closeModeMenu();
+    modeButtonRef.current?.focus();
+    if (nextMode === activeMode) return;
+    const previousMode = activeMode;
+    setOptimisticMode(nextMode);
+    onModeChange?.(nextMode);
+    if (!sessionId || persistMode === false) return;
+    void persistSessionMode(sessionId, nextMode).catch(() => {
+      setOptimisticMode(previousMode);
+      onModeChange?.(previousMode);
+    });
+  };
+
+  const handleOpenToolPermissions = () => {
+    closeModeMenu();
+    onOpenToolPermissions?.();
   };
 
   const handleSelectModel = (modelId: string) => {
@@ -584,9 +726,13 @@ export function ConversationStatusBar({
     onOpenModelSettings?.();
   };
 
-  const moveSubmenuFocus = (event: ReactKeyboardEvent<HTMLElement>, direction: 1 | -1) => {
+  const moveMenuFocus = (
+    container: HTMLElement | null,
+    event: ReactKeyboardEvent<HTMLElement>,
+    direction: 1 | -1,
+  ) => {
     const items = Array.from(
-      submenuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]') ?? [],
+      container?.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]') ?? [],
     );
     if (items.length === 0) return;
     const currentIndex = items.indexOf(document.activeElement as HTMLElement);
@@ -601,8 +747,25 @@ export function ConversationStatusBar({
   };
 
   const handleSubmenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowDown') moveSubmenuFocus(event, 1);
-    else if (event.key === 'ArrowUp') moveSubmenuFocus(event, -1);
+    if (event.key === 'ArrowDown') moveMenuFocus(submenuRef.current, event, 1);
+    else if (event.key === 'ArrowUp') moveMenuFocus(submenuRef.current, event, -1);
+  };
+
+  const handlePrimaryMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowDown') moveMenuFocus(primaryMenuRef.current, event, 1);
+    else if (event.key === 'ArrowUp') moveMenuFocus(primaryMenuRef.current, event, -1);
+  };
+
+  const handleModeMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowDown') moveMenuFocus(modeMenuRef.current, event, 1);
+    else if (event.key === 'ArrowUp') moveMenuFocus(modeMenuRef.current, event, -1);
+  };
+
+  const handleModeButtonKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'ArrowDown' && !modeMenuOpen) {
+      event.preventDefault();
+      toggleModeMenu();
+    }
   };
 
   const handleSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
@@ -640,17 +803,20 @@ export function ConversationStatusBar({
       data-status={status}
       className={`${ROOT_CLASS} ${className ?? ''}`.trim()}
     >
-      <span data-testid="conversation-status-dot" aria-hidden="true" className={`${DOT_CLASS} ${dotTone}`} />
-      {indicatorStatus !== 'idle' ? (
-        <StreamingIndicator status={indicatorStatus} label={indicatorLabel} className="shrink-0" />
-      ) : null}
-      <span
-        data-testid="conversation-status-label"
-        title={sessionTitle || undefined}
-        className={busy ? 'sr-only' : 'min-w-0 truncate text-muted'}
-      >
-        {label}
+      <span className="flex min-w-0 items-center gap-2">
+        <span data-testid="conversation-status-dot" aria-hidden="true" className={`${DOT_CLASS} ${dotTone}`} />
+        {indicatorStatus !== 'idle' ? (
+          <StreamingIndicator status={indicatorStatus} label={indicatorLabel} className="shrink-0" />
+        ) : null}
+        <span
+          data-testid="conversation-status-label"
+          title={sessionTitle || undefined}
+          className={busy ? 'sr-only' : 'min-w-0 truncate text-muted'}
+        >
+          {label}
+        </span>
       </span>
+      <span data-testid="conversation-status-controls" className="ml-auto flex shrink-0 items-center gap-2">
       <span className="relative inline-flex min-w-0">
         <button
           type="button"
@@ -670,23 +836,34 @@ export function ConversationStatusBar({
           <ChevronGlyph />
         </button>
         {modelMenuOpen ? (
-          <div data-testid="conversation-status-menu" className={MENU_CONTAINER_CLASS}>
+          <div
+            data-testid="conversation-status-menu"
+            className={MENU_CONTAINER_CLASS}
+            style={{ flexDirection: 'row-reverse' }}
+            onMouseEnter={cancelSubmenuClose}
+            onMouseLeave={scheduleSubmenuClose}
+          >
             <div
+              ref={primaryMenuRef}
               id={modelMenuId}
               role="menu"
               aria-label="Model"
               data-testid="conversation-status-model-menu"
-              className={`${MENU_PANEL_CLASS} w-56`}
+              className={MENU_PANEL_CLASS}
+              style={MENU_PANEL_STYLE}
+              onKeyDown={handlePrimaryMenuKeyDown}
             >
-              <div className="mx-1 flex flex-col py-1">
+              <div className="flex flex-col" style={PRIMARY_LIST_STYLE}>
                 <button
                   type="button"
                   role="menuitem"
                   aria-haspopup="menu"
                   aria-expanded={submenu === 'model'}
                   data-testid="conversation-status-menu-model"
+                  onMouseEnter={() => openSubmenuOnHover('model')}
                   onClick={() => setSubmenu((current) => (current === 'model' ? null : 'model'))}
-                  className={USAGE_ACTION_ROW_CLASS}
+                  className={MENU_ROW_CLASS}
+                  style={MENU_ROW_STYLE}
                 >
                   <span className="shrink-0">Model</span>
                   <span className="ml-auto min-w-0 truncate pl-2 text-muted">{modelLabel}</span>
@@ -699,8 +876,10 @@ export function ConversationStatusBar({
                     aria-haspopup="menu"
                     aria-expanded={submenu === 'effort'}
                     data-testid="conversation-status-menu-effort"
+                    onMouseEnter={() => openSubmenuOnHover('effort')}
                     onClick={() => setSubmenu((current) => (current === 'effort' ? null : 'effort'))}
-                    className={USAGE_ACTION_ROW_CLASS}
+                    className={MENU_ROW_CLASS}
+                    style={MENU_ROW_STYLE}
                   >
                     <span className="shrink-0">Effort</span>
                     <span className="ml-auto min-w-0 truncate pl-2 text-muted">{effortLabel}</span>
@@ -714,8 +893,10 @@ export function ConversationStatusBar({
                     aria-haspopup="menu"
                     aria-expanded={submenu === 'context'}
                     data-testid="conversation-status-menu-context"
+                    onMouseEnter={() => openSubmenuOnHover('context')}
                     onClick={() => setSubmenu((current) => (current === 'context' ? null : 'context'))}
-                    className={USAGE_ACTION_ROW_CLASS}
+                    className={MENU_ROW_CLASS}
+                    style={MENU_ROW_STYLE}
                   >
                     <span className="shrink-0">Context</span>
                     <span className="ml-auto min-w-0 truncate pl-2 text-muted">{contextWindowLabel}</span>
@@ -728,7 +909,8 @@ export function ConversationStatusBar({
                     role="menuitem"
                     data-testid="conversation-status-menu-retry"
                     onClick={() => catalog.reload()}
-                    className={USAGE_ACTION_ROW_CLASS}
+                    className={MENU_ROW_CLASS}
+                    style={MENU_ROW_STYLE}
                   >
                     <span className="min-w-0 flex-1 truncate">Retry</span>
                   </button>
@@ -742,9 +924,10 @@ export function ConversationStatusBar({
                 aria-label="Model"
                 data-testid="conversation-status-model-submenu"
                 onKeyDown={handleSubmenuKeyDown}
-                className={`${MENU_PANEL_CLASS} w-72`}
+                className={MENU_PANEL_CLASS}
+                style={SUBMENU_PANEL_STYLE}
               >
-                <div className="border-b border-muted px-2 py-1">
+                <div className="border-b border-muted" style={{ padding: '10px 12px' }}>
                   <input
                     ref={searchInputRef}
                     type="search"
@@ -758,7 +941,7 @@ export function ConversationStatusBar({
                     className={SEARCH_INPUT_CLASS}
                   />
                 </div>
-                <div className="mx-1 flex flex-col py-1">
+                <div className="mx-1 flex flex-col" style={SUBMENU_LIST_STYLE}>
                   {hasModels ? (
                     filteredModels.length > 0 ? (
                       filteredModels.map((option) => {
@@ -773,7 +956,8 @@ export function ConversationStatusBar({
                             data-model-id={option.id}
                             title={option.description ?? option.label}
                             onClick={() => handleSelectModel(option.id)}
-                            className={USAGE_ACTION_ROW_CLASS}
+                            className={MENU_ROW_CLASS}
+                            style={MENU_ROW_STYLE}
                           >
                             <span aria-hidden="true" className="w-4 shrink-0 text-default">
                               {checked ? '✓' : ''}
@@ -802,7 +986,8 @@ export function ConversationStatusBar({
                       role="menuitem"
                       data-testid="conversation-status-open-model-settings"
                       onClick={handleOpenModelSettings}
-                      className={USAGE_ACTION_ROW_CLASS}
+                      className={MENU_ROW_CLASS}
+                      style={MENU_ROW_STYLE}
                     >
                       <span className="min-w-0 flex-1 truncate">Open Settings → Model providers</span>
                     </button>
@@ -817,16 +1002,18 @@ export function ConversationStatusBar({
                 aria-label="Effort"
                 data-testid="conversation-status-effort-submenu"
                 onKeyDown={handleSubmenuKeyDown}
-                className={`${MENU_PANEL_CLASS} w-48`}
+                className={MENU_PANEL_CLASS}
+                style={SUBMENU_PANEL_STYLE}
               >
-                <div className="mx-1 flex flex-col py-1">
+                <div className="mx-1 flex flex-col" style={SUBMENU_LIST_STYLE}>
                   <button
                     type="button"
                     role="menuitemradio"
                     aria-checked={activeEffort === null}
                     data-testid="conversation-status-effort-default"
                     onClick={() => handleSelectEffort(null)}
-                    className={USAGE_ACTION_ROW_CLASS}
+                    className={MENU_ROW_CLASS}
+                    style={MENU_ROW_STYLE}
                   >
                     <span aria-hidden="true" className="w-4 shrink-0 text-default">
                       {activeEffort === null ? '✓' : ''}
@@ -844,7 +1031,8 @@ export function ConversationStatusBar({
                         data-testid="conversation-status-effort-option"
                         data-effort={option}
                         onClick={() => handleSelectEffort(option)}
-                        className={USAGE_ACTION_ROW_CLASS}
+                        className={MENU_ROW_CLASS}
+                        style={MENU_ROW_STYLE}
                       >
                         <span aria-hidden="true" className="w-4 shrink-0 text-default">
                           {checked ? '✓' : ''}
@@ -863,16 +1051,18 @@ export function ConversationStatusBar({
                 aria-label="Context"
                 data-testid="conversation-status-context-submenu"
                 onKeyDown={handleSubmenuKeyDown}
-                className={`${MENU_PANEL_CLASS} w-48`}
+                className={MENU_PANEL_CLASS}
+                style={SUBMENU_PANEL_STYLE}
               >
-                <div className="mx-1 flex flex-col py-1">
+                <div className="mx-1 flex flex-col" style={SUBMENU_LIST_STYLE}>
                   <button
                     type="button"
                     role="menuitemradio"
                     aria-checked={selectedContextWindow === null}
                     data-testid="conversation-status-context-default"
                     onClick={() => handleSelectContextWindow(null)}
-                    className={USAGE_ACTION_ROW_CLASS}
+                    className={MENU_ROW_CLASS}
+                    style={MENU_ROW_STYLE}
                   >
                     <span aria-hidden="true" className="w-4 shrink-0 text-default">
                       {selectedContextWindow === null ? '✓' : ''}
@@ -890,7 +1080,8 @@ export function ConversationStatusBar({
                         data-testid="conversation-status-context-option"
                         data-context-window={option}
                         onClick={() => handleSelectContextWindow(option)}
-                        className={USAGE_ACTION_ROW_CLASS}
+                        className={MENU_ROW_CLASS}
+                        style={MENU_ROW_STYLE}
                       >
                         <span aria-hidden="true" className="w-4 shrink-0 text-default">
                           {checked ? '✓' : ''}
@@ -905,8 +1096,81 @@ export function ConversationStatusBar({
           </div>
         ) : null}
       </span>
-      <span data-testid="conversation-status-mode" className="shrink-0 text-muted">
-        {resolvedModeLabel}
+      <span className="relative inline-flex">
+        <button
+          type="button"
+          ref={modeButtonRef}
+          data-testid="conversation-status-mode"
+          data-mode={activeMode}
+          aria-haspopup="menu"
+          aria-expanded={modeMenuOpen}
+          aria-controls={modeMenuOpen ? modeMenuId : undefined}
+          aria-label={`${MODE_MENU_TITLE}: ${resolvedModeLabel}`}
+          title={resolvedModeLabel}
+          onClick={toggleModeMenu}
+          onKeyDown={handleModeButtonKeyDown}
+          className={BUTTON_CLASS}
+        >
+          <span className="min-w-0 truncate">{resolvedModeLabel}</span>
+          <ChevronGlyph />
+        </button>
+        {modeMenuOpen ? (
+          <div data-testid="conversation-status-mode-menu-container" className={MODE_MENU_CONTAINER_CLASS}>
+            <div
+              ref={modeMenuRef}
+              id={modeMenuId}
+              role="menu"
+              aria-label={MODE_MENU_TITLE}
+              data-testid="conversation-status-mode-menu"
+              className={MENU_PANEL_CLASS}
+              style={MODE_PANEL_STYLE}
+              onKeyDown={handleModeMenuKeyDown}
+            >
+              <div aria-hidden="true" className="text-body-ui leading-body-ui font-medium text-muted" style={MODE_TITLE_STYLE}>
+                {MODE_MENU_TITLE}
+              </div>
+              <div role="group" aria-label={MODE_MENU_TITLE} style={MODE_OPTIONS_STYLE}>
+                {modeOptions.map((modeOption) => {
+                  const checked = modeOption === activeMode;
+                  return (
+                    <button
+                      key={modeOption}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={checked}
+                      data-testid="conversation-status-mode-option"
+                      data-mode={modeOption}
+                      onClick={() => handleSelectMode(modeOption)}
+                      className={MENU_ROW_CLASS}
+                      style={MODE_ROW_STYLE}
+                    >
+                      <span aria-hidden="true" className="shrink-0 text-default" style={{ width: 16, textAlign: 'center' }}>
+                        {checked ? '✓' : ''}
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col" style={{ gap: 2 }}>
+                        <span className="truncate text-body-medium text-default">{MODE_LABELS[modeOption]}</span>
+                        <span className="truncate text-body-small text-muted">{MODE_DESCRIPTIONS[modeOption]}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                data-testid="conversation-status-mode-permissions"
+                onClick={handleOpenToolPermissions}
+                className="flex w-full cursor-pointer items-center justify-between text-body-ui leading-body-ui text-default transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                style={MODE_FOOTER_STYLE}
+              >
+                <span>Tool permissions</span>
+                <span className="inline-flex items-center gap-1 text-muted">
+                  <span>Approve all</span>
+                  <span aria-hidden="true">›</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        ) : null}
       </span>
       {sessionId ? (
         <span className="relative inline-flex">
@@ -933,6 +1197,7 @@ export function ConversationStatusBar({
               tabIndex={-1}
               data-testid="status-context-popover"
               className={`${CONTEXT_POPOVER_CLASS} ${contextHasData ? POPOVER_WIDE_CLASS : POPOVER_NARROW_CLASS}`}
+              style={POPOVER_STYLE}
             >
               <div className="mx-1 flex flex-col divide-y divide-subtle">
                 {context.error ? (
@@ -985,7 +1250,7 @@ export function ConversationStatusBar({
         </span>
       ) : null}
       {showStop || showRetry ? (
-        <span className="ml-auto flex shrink-0 items-center gap-2">
+        <span className="flex shrink-0 items-center gap-2">
           {showStop ? (
             <button
               type="button"
@@ -1015,6 +1280,7 @@ export function ConversationStatusBar({
           ) : null}
         </span>
       ) : null}
+      </span>
     </div>
   );
 }
