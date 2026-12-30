@@ -115,6 +115,9 @@ const DOMAINS = [
   [87, ['tool-disclosure', 'disclosure-state'], '工具卡片折叠状态管理'],
   [88, 'line-diff', '行 diff 算法（lineDiff）'],
   [89, ['streaming-ui', 'stream-tests'], '流式 UI 与第八轮流式测试'],
+  [94, ['auth-ui-redesign', 'login-redesign', 'model-providers-ui', 'settings-sidebar', 'session-status-bar'], '第九轮 A 域：登录重设计 / 模型提供商 / 设置侧栏 / 状态栏'],
+  [95, 'r9b-conversation-composer', '第九轮 B 域：对话与输入栏'],
+  [96, 'r9c-pr-titlebar', '第九轮 C 域：PR 页签与桌面标题栏'],
 ].map(([id, slug, title]) => ({
   id,
   code: String(id).padStart(2, '0'),
