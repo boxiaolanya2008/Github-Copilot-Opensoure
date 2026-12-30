@@ -55,3 +55,4 @@
   - 动态 `## Environment` 块：`Workspace root`（缺省时说明工具不可用）、`Mode`、`Model`、`Platform`、`Date`、`Tools`。
 - 原版提示词中引用的工具名（`create_pull_request`、`annotate_diff_line`、`list_repositories`、`create_session` 等）与重建后端现有 7 个工具（`read_file`、`write_file`、`list_dir`、`search_files`、`run_command`、`git_status`、`git_diff`）不同；按要求原文逐字保留，未改写工具名。
 - 模式映射：`promptModeForSessionType` 将 `general_chat`/`chat`/`side_chat`/`agent`/`project` 映射为 `default`，`issue*` → `issue`，`work_item*` → `work-item`，`pull_request*`/`pr` → `pr`，`review`/`code_review` → `review`。
+- 接入方式：`backend/src/engine/index.ts` 在 `executeRun` 构造 `turnMessages` 前调用 `buildSystemPrompt`，并把 `workspace.sessionType` 经 `promptModeForSessionType` 映射为模式；每轮 `streamChat` 请求都复用同一份 `turnMessages`（1 条 system + 历史消息），后续工具调用只追加 assistant/tool 消息，不会重复叠加 system 消息。

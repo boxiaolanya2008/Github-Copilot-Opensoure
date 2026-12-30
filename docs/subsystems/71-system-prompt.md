@@ -38,7 +38,7 @@
 - 引擎接入：`backend/src/engine/index.ts` 的 `executeRun` 在 `resolveTooling()` 之后调用
   `buildSystemPrompt({ cwd: workspace.workspacePath, tools: tooling.definitions.map(d => d.name), mode: promptModeForSessionType(workspace.sessionType), model: resolved.model, platform: process.platform })`，
   并交给 `buildTurnMessages(history, systemPrompt)` 作为首条 system 消息；工具循环内 `turnMessages` 只追加 assistant/tool 消息。
-- 归属说明：`backend/src/engine/**` 在本轮由 `w7-thinking` 持有文件锁，故该 3 处接入由其分支 `feat/r7-04-thinking` 同步提交；`shared/src/domain/prompts.ts` 与其保持同一 blob。
+- 归属说明：`backend/src/engine/**` 原由 `w7-thinking` 持有文件锁，经 `@指挥官` 批准释放后，本轮在 `feat/r7-07-system-prompt` 完成上述 3 处最小接入（`loadWorkspaceContext` 增加 `sessionType` 透传、删除本地 `buildSystemPrompt`、导入 `shared/src/domain/prompts.ts`）。
 
 ## 4. 原版与重建差异
 
@@ -49,4 +49,4 @@
 ## 5. 验证
 
 - `npx tsc --noEmit -p shared/tsconfig.json && npx tsc --noEmit -p backend/tsconfig.json`：通过。
-- `npx vitest run backend/test/system-prompt.test.ts tests/llm-stream.test.ts backend/test/llm-client.test.ts`：27 项通过（system-prompt 9 项：来源元数据、原文关键片段、环境变量替换、模式别名、幂等性、OpenAI 唯一 system 消息、Anthropic `system` 字段且 messages 不含 system）。
+- `npx vitest run backend/test/system-prompt.test.ts tests/llm-stream.test.ts backend/test/llm-client.test.ts`：28 项通过（system-prompt 10 项：来源元数据、原文关键片段、环境变量替换、模式别名、幂等性、OpenAI 唯一 system 消息、Anthropic `system` 字段且 messages 不含 system，以及 mock db 驱动 `createAgentEngine().startRun` 两轮会话确认每轮仅 1 条 system 消息且包含原版 `# Issue Session` 与工作区/模式/工具环境信息）。

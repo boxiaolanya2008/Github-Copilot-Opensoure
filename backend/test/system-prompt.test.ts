@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BASE_SYSTEM_PROMPT,
   CONTINUE_FROM_WHERE_YOU_LEFT_OFF,
@@ -19,6 +19,45 @@ import {
   promptModeForSessionType,
 } from '../../shared/src/domain/prompts';
 import { streamChat } from '../src/llm/client';
+
+const fakeDb = vi.hoisted(() => ({
+  records: new Map<string, Map<string, Record<string, unknown>>>(),
+  kv: new Map<string, unknown>(),
+  reset() {
+    this.records.clear();
+    this.kv.clear();
+  },
+  put(collection: string, id: string, record: Record<string, unknown>) {
+    let bucket = this.records.get(collection);
+    if (!bucket) {
+      bucket = new Map();
+      this.records.set(collection, bucket);
+    }
+    bucket.set(id, record);
+  },
+}));
+
+vi.mock('../src/db', () => ({
+  DEFAULT_DB_PATH: '',
+  openDatabase: () => {
+    throw new Error('openDatabase is not used by system prompt tests');
+  },
+  readKv: (_db: unknown, key: string, fallback: unknown) => (fakeDb.kv.has(key) ? fakeDb.kv.get(key) : fallback),
+  writeKv: (_db: unknown, key: string, value: unknown) => {
+    fakeDb.kv.set(key, value);
+  },
+  deleteKv: (_db: unknown, key: string) => fakeDb.kv.delete(key),
+  listRecords: (_db: unknown, collection: string) => [...(fakeDb.records.get(collection)?.values() ?? [])],
+  getRecord: (_db: unknown, collection: string, id: string) => fakeDb.records.get(collection)?.get(id),
+  upsertRecord: (_db: unknown, collection: string, id: string, record: Record<string, unknown>) => {
+    fakeDb.put(collection, id, record);
+  },
+  deleteRecord: (_db: unknown, collection: string, id: string) => fakeDb.records.get(collection)?.delete(id) ?? false,
+  countRecords: (_db: unknown, collection: string) => fakeDb.records.get(collection)?.size ?? 0,
+  listCollections: () => [...fakeDb.records.keys()],
+}));
+
+const { createAgentEngine } = await import('../src/engine/index');
 
 interface RecordedRequest {
   url: string;
@@ -203,5 +242,61 @@ describe('system prompt reaches the LLM request', () => {
     const messages = server.requests[0].body.messages as Array<{ role: string; content: unknown }>;
     expect(messages).toHaveLength(3);
     expect(messages.every((message) => message.role !== 'system')).toBe(true);
+  });
+
+  it('sends one system prompt per turn from the agent engine and keeps it across turns', async () => {
+    const server = await startFakeServer();
+    fakeDb.reset();
+    fakeDb.put('sessions', 'session-1', { id: 'session-1', sessionType: 'issue', cwd: process.cwd() });
+    fakeDb.put('model_providers', 'prov-1', {
+      id: 'prov-1',
+      name: 'Fake',
+      kind: 'openai',
+      baseUrl: server.url,
+      apiKey: 'sk-test',
+      models: ['fake-gpt'],
+      enabled: true,
+    });
+
+    const events: unknown[] = [];
+    const engine = createAgentEngine({
+      db: {} as never,
+      broadcast: (payload) => events.push(payload),
+      onRunStateChange: () => undefined,
+    });
+
+    const waitForIdle = async (count: number) => {
+      const deadline = Date.now() + 3_000;
+      while (Date.now() < deadline) {
+        const idle = events.filter(
+          (event) => (event as { event?: { source_type?: string } }).event?.source_type === 'session.idle',
+        ).length;
+        if (idle >= count && server.requests.length >= count) return;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      throw new Error('engine turn did not finish in time');
+    };
+
+    engine.startRun('session-1', 'first question');
+    await waitForIdle(1);
+    engine.startRun('session-1', 'second question');
+    await waitForIdle(2);
+    engine.dispose();
+
+    expect(server.requests).toHaveLength(2);
+    for (const request of server.requests) {
+      const messages = request.body.messages as Array<{ role: string; content: string }>;
+      const systemMessages = messages.filter((message) => message.role === 'system');
+      expect(systemMessages).toHaveLength(1);
+      expect(systemMessages[0].content).toContain(ISSUE_SESSION_PROMPT);
+      expect(systemMessages[0].content).toContain(`Workspace root: ${process.cwd()}`);
+      expect(systemMessages[0].content).toContain('Mode: issue');
+      expect(systemMessages[0].content).toContain('Tools: read_file');
+    }
+    const secondMessages = server.requests[1].body.messages as Array<{ role: string; content: string }>;
+    expect(secondMessages.filter((message) => message.role === 'user').map((message) => message.content)).toEqual([
+      'first question',
+      'second question',
+    ]);
   });
 });
