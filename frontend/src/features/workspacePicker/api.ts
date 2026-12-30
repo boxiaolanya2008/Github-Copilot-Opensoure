@@ -84,10 +84,26 @@ export async function listPickerWorkspaces(): Promise<PickerWorkspace[]> {
   return workspaces;
 }
 
-export async function openPickerWorkspaceByPath(path: string): Promise<PickerWorkspace> {
+export function repositoryFullNameFromUrl(raw: string): string | null {
+  const value = raw.trim();
+  if (value.length === 0) return null;
+  const scp = /^[^@/\s]+@[^:/\s]+:(.+)$/.exec(value);
+  const candidate = scp
+    ? scp[1]
+    : value.replace(/^(?:https?|ssh|git):\/\//i, '').replace(/^[^@/]+@/, '').replace(/^github\.com\//i, '');
+  const parts = candidate.replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '').split('/');
+  if (parts.length < 2) return null;
+  const [owner, repo] = parts;
+  if (!/^[A-Za-z0-9_.-]+$/.test(owner) || !/^[A-Za-z0-9_.-]+$/.test(repo)) return null;
+  return `${owner}/${repo}`;
+}
+
+export async function openPickerWorkspaceByPath(path: string, name?: string): Promise<PickerWorkspace> {
   const trimmed = path.trim();
   if (trimmed.length === 0) throw new Error('Enter a folder path.');
-  const result = await wsInvoke<unknown>('workspaces.open', { path: trimmed }, { timeoutMs: OPEN_TIMEOUT_MS });
+  const workspaceName = typeof name === 'string' ? name.trim() : '';
+  const request = workspaceName.length > 0 ? { path: trimmed, name: workspaceName } : { path: trimmed };
+  const result = await wsInvoke<unknown>('workspaces.open', request, { timeoutMs: OPEN_TIMEOUT_MS });
   const workspace = extractWorkspace(result);
   if (!workspace) throw new Error('Opening the folder returned no workspace.');
   return workspace;
