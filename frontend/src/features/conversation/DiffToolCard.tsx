@@ -103,11 +103,7 @@ export function readToolResult(result: unknown, depth = 0): ToolResultParts {
   if (typeof result === 'string') return { text: result, error: '', value: null };
   if (typeof result === 'number' || typeof result === 'boolean') return { text: String(result), error: '', value: null };
   if (Array.isArray(result)) {
-    try {
-      return { text: JSON.stringify(result, null, 2), error: '', value: result };
-    } catch {
-      return { text: '', error: '', value: result };
-    }
+    return { text: '', error: '', value: result };
   }
   if (typeof result === 'object' && depth < 3) {
     const record = result as Record<string, unknown>;
@@ -120,13 +116,14 @@ export function readToolResult(result: unknown, depth = 0): ToolResultParts {
       const nested = readToolResult(record.result, depth + 1);
       return { text: nested.text, error: error || nested.error, value: nested.value ?? record };
     }
-    try {
-      return { text: JSON.stringify(result, null, 2), error, value: record };
-    } catch {
-      return { text: '', error, value: record };
-    }
+    return { text: '', error, value: record };
   }
   return { text: '', error: '', value: result };
+}
+
+export function isJsonText(text: string): boolean {
+  const trimmed = text.trim();
+  return (trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'));
 }
 
 export function looksLikePatch(text: string): boolean {
@@ -630,9 +627,10 @@ function MultiFileSection({ file }: { file: DiffFileModel }) {
 
 function diffErrorMessage(message: ToolCardProps['message'], result: ToolResultParts): string {
   if (result.error) return result.error;
-  if (result.text) return result.text;
-  if (typeof message.content === 'string' && message.content.trim().length > 0 && !looksLikePatch(message.content)) {
-    return message.content;
+  if (result.text && !isJsonText(result.text) && !looksLikePatch(result.text)) return result.text;
+  if (typeof message.content === 'string') {
+    const content = message.content.trim();
+    if (content.length > 0 && !isJsonText(content) && !looksLikePatch(content)) return content;
   }
   return 'No error details';
 }
