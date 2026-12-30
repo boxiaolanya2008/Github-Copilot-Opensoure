@@ -12,7 +12,7 @@
 | 图18 模型菜单加入可调思考强度 Effort（Low/High/Max 子菜单） | 通过 | 一级菜单 `conversation-status-menu` 含 Model/Effort/Context 三行；`conversation-status-effort-submenu` 含 Default + Low/High/Max，`role=menuitemradio`/`aria-checked`，选后 `onSelectEffort(option/null)` 持久化；`report.json` 采集到 Effort 子菜单 rect (831.5,851)-(1023.5,957) 在视口内 |
 | 图19 选择模型也用子菜单（Model ▸ Search models） | 通过 | `conversation-status-model-submenu` w-72，含 `Search models` 搜索框（`data-testid=conversation-status-model-search`）+ ✓/图标/模型名+provider，↑↓/Enter/Esc 键盘；`report.json` 采集到 5 个模型项、rect 在视口内 |
 | 图20 上下文弹层加入 Tokens 与缓存命中率 | 通过（端到端已修） | `UsageSummary`：`↑ 19.0M (18.3M cached)` / `↓ 95.5K (49.0K reasoning)`，`Cache hit 96.3%`（`formatCacheHitRate(inputTokens, cachedTokens)`，input/cached ≤ 0 返回 null 不渲染）。端到端：见 §3 |
-| 图21 Context 行前留空 / 标签前对齐 | 通过（有遗留分叉） | R10-02 把 Tokens 与 Context 行统一为原版 bundle 的 `grid grid-cols-[6.5rem_1fr] items-start gap-x-3`，去掉失效的 `@min-[20rem]` 容器查询；`report.json` 中 Tokens 区块与 Context 行左缘同为 523.7，Context 标签左内边距 13px（`mx-1` 4px + `px-1` 4px + 边框），两个入口（Composer/状态栏）一致 |
+| 图21 Context 行前留空 / 标签前对齐 | 通过 | R10-02 把 Tokens 与 Context 行统一为原版 bundle 的 `grid grid-cols-[6.5rem_1fr] items-start gap-x-3`，去掉失效的 `@min-[20rem]` 容器查询；状态栏弹层已在 affebe6（PR #476）改为单个 `UsageSummary usage={normalizedUsage}`，两行共用同一标签列与数值列，并恢复 breakdown 百分比/hover/键盘交互；`report.json` 中 Tokens 区块与 Context 行左缘同为 523.7，Context 标签左内边距 13px（`mx-1` 4px + `px-1` 4px + 边框），两个入口（Composer/状态栏）一致 |
 | 与 Effort 同位置加入上下文长度选择 | 通过 | 一级菜单 Context 行 + `conversation-status-context-submenu`（Default + 128K/200K/1M，来自 `getModelContextWindowOptions(model)`），选后 `onSelectContextWindow(value/null)` 持久化；会话 `contextWindow` 决定 `get_session_usage` 的 `limit`（实测 128000 → `limit: 128000`） |
 
 ## 2. 审查过程记录（发现 → 发给谁 → 复验）
@@ -40,7 +40,7 @@
 
 ### 2.5 R10-01 状态栏菜单（PR #452 → #460，88ff245 / 5ea55a5 / 7d673be）
 - 通过项（#265）：一级 3 行 + 3 个子菜单、搜索框、键盘、焦点归还、Default 行、`CONTEXT_POPOVER_CLASS` right-0、上下文优先级 `resolveEffectiveContextWindow`（会话 → 模型/provider → 模型选项首项）、`mx-1`；类名均在 original CSS 存在。`report.json`（75ffffe）实测：一级菜单 (603.5,851)-(827.5,957) 三行，Model/Effort/Context 子菜单紧贴右侧 4px，全部 withinViewport。
-- 遗留（#265 / #293，未修复）：上下文弹层仍由 `ConversationStatusBar.tsx` 自写 `ContextSegment/buildContextSegments/ContextUsageSection`（行 369/411/1091-1092）与 `<UsageSummary usage={tokensOnlyUsage ?? {}} />` 拼接，并保留 `tests/round10-status-menu.test.ts` 中 `not.toContain('grid-cols-[6.5rem_1fr]')`、`flex items-start gap-x-3` 等旧断言。后果：Tokens 行走 6.5rem 标签列（数值列 ~116px 起），Context 行走自适应标签 flex 行（数值列 ~60px 起），两行数值列不对齐；Context 明细缺 R10-02 的百分比列、hover 高亮与键盘 roving focus。已两次发 r10-status-menu/@指挥官（#265、#293），r10-status-menu 回“无剩余改动”，截至 master `b49e1a7` 未改。修复指令见 §4。
+- 遗留（#265 / #293）→ **已修复并复验**（分支 feat/r10-01-status-menu，commit b4943e1/affebe6，PR #476）：删除 `ContextSegment/buildContextSegments/ContextUsageSection/tokensOnlyUsage`，弹层数据分支改为单个 `<UsageSummary usage={normalizedUsage} className="!gap-y-0 [&>div]:px-1 [&>div]:py-2" />`；`tests/round10-status-menu.test.ts` 去掉旧断言，改为断言含 `<UsageSummary usage={normalizedUsage}`、不含 `ContextUsageSection/buildContextSegments/ContextSegment/tokensOnlyUsage`，保留 `right-0` 与菜单/键盘/Default 行断言。复验：将 affebe6 的 `ConversationStatusBar.tsx` + `tests/round10-status-menu.test.ts` 覆盖到 master `b49e1a7` 后实跑 `round10-status-menu`(13)+`r9a-status-bar`(13)+`conversation-css`(6)+`round10-context-tokens`(10)+`round10-integration`(11)+`round10-session-prefs`(15) = 6 files / 68 passed；待 PR #476 合并入 master。修复前的问题记录如下：上下文弹层曾由 `ConversationStatusBar.tsx` 自写 `ContextSegment/buildContextSegments/ContextUsageSection`（行 369/411/1091-1092）与 `<UsageSummary usage={tokensOnlyUsage ?? {}} />` 拼接，并保留 `tests/round10-status-menu.test.ts` 中 `not.toContain('grid-cols-[6.5rem_1fr]')`、`flex items-start gap-x-3` 等旧断言。后果：Tokens 行走 6.5rem 标签列（数值列 ~116px 起），Context 行走自适应标签 flex 行（数值列 ~60px 起），两行数值列不对齐；Context 明细缺 R10-02 的百分比列、hover 高亮与键盘 roving focus。已两次发 r10-status-menu/@指挥官（#265、#293），r10-status-menu 回“无剩余改动”，截至 master `b49e1a7` 未改。（原修复指令已按 §4 落地）。
 
 ### 2.6 R10-10 视觉采集（PR #459 → #463，75ffffe）
 - 旧报告（9837030，基于 23a6d6e）为合并前旧状态栏，已废弃。
@@ -58,7 +58,7 @@
 
 ## 4. 遗留项与修复指令
 
-1. 状态栏上下文弹层重复实现 Context 行（未修复，owner r10-status-menu / 协调者指派）：
+1. 状态栏上下文弹层重复实现 Context 行（**已修复**，PR #476 / affebe6，待合并；见 §2.5 复验）：
    - 删除 `ConversationStatusBar.tsx` 的 `ContextSegment`、`buildContextSegments`、`ContextUsageSection`、`tokensOnlyUsage`；
    - 弹层数据分支改单个 `<UsageSummary usage={normalizedUsage} className="!gap-y-0 [&>div]:px-1 [&>div]:py-2" />`；
    - 更新 `tests/round10-status-menu.test.ts`：断言含 `<UsageSummary usage={normalizedUsage}`、不含 `ContextUsageSection`/`buildContextSegments`，保留 `right-0`、菜单/键盘/Default 行断言。
