@@ -212,7 +212,7 @@ const MENU_ROW_CLASS =
   'flex w-full shrink-0 cursor-pointer items-center rounded-medium text-left text-body-ui leading-body-ui text-default transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
 const CONTEXT_POPOVER_CLASS =
   'absolute bottom-full right-0 z-overlay mb-2 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-large surface-floating !gap-0 !p-0 shadow-[var(--shadow-floating-border-medium)]';
-const POPOVER_WIDE_CLASS = 'w-80 max-w-none';
+const POPOVER_WIDE_CLASS = '!w-[336px] !max-w-[calc(100vw-2rem)]';
 const POPOVER_NARROW_CLASS = 'w-48 max-w-none';
 const MENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };
 // Width and radius are owned by ModeMenuPanel; only the viewport cap stays here.
