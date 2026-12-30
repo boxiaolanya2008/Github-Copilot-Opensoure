@@ -16,7 +16,7 @@ import { DEFAULT_SMALL_BUTTON_CLASS, GHOST_ICON_BUTTON_CLASS } from '@/shell/cla
 import { PlayIcon } from '@/shell/icons';
 import { RightPanel, RightPanelToggle } from '@/features/rightPanel';
 import { sessionActions, useSessionStore } from '@/stores/sessionStore';
-import { Button, ConfirmDialog } from '@/components/feedback';
+import { EditMessageDialog } from '@/features/conversation/EditMessageDialog';
 
 const STEER_PLACEHOLDER = 'Steer this session…';
 const MODEL_SETTINGS_TAB = 'model-providers';
@@ -100,7 +100,7 @@ export default function ChatDetailPage() {
   const [composerHeight, setComposerHeight] = useState(0);
   const [headerActionsWidth, setHeaderActionsWidth] = useState(0);
   const [pendingEdit, setPendingEdit] = useState<{ messageId: string; text: string } | null>(null);
-  const [unrevertableFiles, setUnrevertableFiles] = useState<string[]>([]);
+  const [revertWarnings, setRevertWarnings] = useState<string[]>([]);
 
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerAreaRef = useRef<HTMLDivElement>(null);
@@ -233,7 +233,7 @@ export default function ChatDetailPage() {
   }, [sessionId]);
 
   const handleRequestEditMessage = useCallback((messageId: string, nextText: string) => {
-    setUnrevertableFiles([]);
+    setRevertWarnings([]);
     setPendingEdit({ messageId, text: nextText });
   }, []);
 
@@ -246,8 +246,7 @@ export default function ChatDetailPage() {
         revertCode,
         modelId: selectedModelId,
       });
-      const unrevertable = (result.unrevertableFiles ?? []).map((entry) => entry.path).filter(Boolean);
-      setUnrevertableFiles(unrevertable);
+      setRevertWarnings(result.warnings ?? []);
       if (result.ok) requestAnimationFrame(() => scrollToBottom('auto'));
     },
     [sessionId, pendingEdit, selectedModelId, scrollToBottom],
@@ -438,19 +437,19 @@ export default function ChatDetailPage() {
                   className="conversation-status-area @container pointer-events-auto mx-auto w-full max-w-[800px] pr-[max(0px,calc(1.5rem-var(--conversation-composer-scrollbar-inset,var(--conversation-scrollbar-overlay-inset,0px))))] pb-2 pl-5"
                 >
                   {showNoModelNotice ? <ModelProviderNotice onOpenSettings={handleOpenModelSettings} /> : null}
-                  {unrevertableFiles.length > 0 ? (
+                  {revertWarnings.length > 0 ? (
                     <div
                       role="status"
-                      data-testid="edit-message-unrevertable-notice"
+                      data-testid="edit-message-revert-warnings"
                       className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-large border border-muted bg-default px-3 py-2 text-body-small text-muted"
                     >
                       <span className="min-w-0 break-words">
-                        Some files could not be reverted: {unrevertableFiles.join(', ')}
+                        Some files could not be reverted: {revertWarnings.join('; ')}
                       </span>
                       <button
                         type="button"
-                        data-testid="edit-message-unrevertable-dismiss"
-                        onClick={() => setUnrevertableFiles([])}
+                        data-testid="edit-message-revert-warnings-dismiss"
+                        onClick={() => setRevertWarnings([])}
                         className="shrink-0 rounded-medium border border-muted bg-default px-2.5 py-1 text-body-small text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
                       >
                         Dismiss
@@ -525,27 +524,12 @@ export default function ChatDetailPage() {
         )}
       </div>
       <RightPanel sessionId={sessionId} />
-      <ConfirmDialog
+      <EditMessageDialog
         open={pendingEdit !== null}
         onOpenChange={(open) => {
           if (!open) setPendingEdit(null);
         }}
-        title="Edit message"
-        description="Changes to files made by the conversation after this message can be reverted."
-        size="medium"
-        footer={
-          <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <Button variant="default" size="medium" data-testid="edit-message-cancel" onClick={() => setPendingEdit(null)}>
-              Cancel
-            </Button>
-            <Button variant="default" size="medium" data-testid="edit-message-save" onClick={() => void commitEditMessage(false)}>
-              Edit without reverting
-            </Button>
-            <Button variant="primary" size="medium" data-testid="edit-message-revert" onClick={() => void commitEditMessage(true)}>
-              Revert code changes &amp; edit
-            </Button>
-          </div>
-        }
+        onConfirm={(revertCode) => void commitEditMessage(revertCode)}
       />
     </div>
   );

@@ -10,9 +10,9 @@ import {
   type CreateSessionParams,
   type CreateSessionResponse,
   type DeleteSessionResponse,
-  type EditMessageResponse,
+  type EditSessionMessageResponse,
   type ForkSessionResponse,
-  type RevertedFileChange,
+  type RevertedFile,
   type GetSessionResponse,
   type RenameSessionResponse,
   type SendMessageResponse,
@@ -753,14 +753,18 @@ async function retryLastMessage(sessionId: string): Promise<{ ok: boolean; error
 
 export interface EditChatMessageOptions {
   revertCode?: boolean;
+  restart?: boolean;
   modelId?: string;
 }
 
 export interface EditChatMessageResult {
   ok: boolean;
   error?: string;
-  revertedFiles?: RevertedFileChange[];
-  unrevertableFiles?: RevertedFileChange[];
+  revertedFiles?: RevertedFile[];
+  warnings?: string[];
+  restarted?: boolean;
+  removedMessageIds?: string[];
+  session?: SessionRecord | null;
 }
 
 async function editMessage(
@@ -772,6 +776,9 @@ async function editMessage(
   const trimmed = text.trim();
   if (!sessionId || !messageId || !trimmed) return { ok: false, error: 'Message text is required' };
   const state = sessionStore.getState();
+  const previousMessages = state.messagesBySession.get(sessionId);
+  const previousSession = state.sessions.get(sessionId);
+  const previousRunning = state.runningSessions[sessionId] === true;
   sessionStore.setState({
     sendErrors: { ...state.sendErrors, [sessionId]: null },
     lastUserMessage: {
@@ -779,7 +786,7 @@ async function editMessage(
       [sessionId]: { text: trimmed, ...(options.modelId ? { modelId: options.modelId } : {}) },
     },
   });
-  const currentMessages = state.messagesBySession.get(sessionId) ?? [];
+  const currentMessages = previousMessages ?? [];
   const targetIndex = currentMessages.findIndex((message) => message.id === messageId);
   if (targetIndex >= 0) {
     const nextMessages = currentMessages.slice(0, targetIndex + 1);
@@ -791,7 +798,7 @@ async function editMessage(
   updateSessionLocal(sessionId, { status: 'working', isRunning: true, hasUnread: false });
   setSessionRunning(sessionId, true);
   try {
-    const response = await wsInvoke<EditMessageResponse>(
+    const response = await wsInvoke<EditSessionMessageResponse>(
       SESSION_COMMANDS.editMessage,
       {
         session_id: sessionId,
@@ -799,20 +806,56 @@ async function editMessage(
         text: trimmed,
         content: trimmed,
         revertCode: options.revertCode === true,
+        ...(options.restart === false ? { restart: false } : {}),
         ...(options.modelId ? { model_id: options.modelId, model: options.modelId } : {}),
       },
       { timeoutMs: 20000 },
     );
+    const restarted = response?.restarted === true;
+    const removedIds = new Set(Array.isArray(response?.removed_message_ids) ? response.removed_message_ids : []);
+    const latest = sessionStore.getState();
+    const restartedMessages = latest.messagesBySession.get(sessionId) ?? [];
+    const trimmedMessages =
+      targetIndex >= 0
+        ? restartedMessages.slice(0, targetIndex + 1)
+        : restartedMessages.filter((message) => !removedIds.has(message.id));
+    if (targetIndex >= 0) {
+      const edited = trimmedMessages[targetIndex];
+      trimmedMessages[targetIndex] = {
+        ...edited,
+        content: typeof response?.text === 'string' && response.text.length > 0 ? response.text : trimmed,
+      };
+    }
+    const messagesBySession = new Map(latest.messagesBySession);
+    messagesBySession.set(sessionId, trimmedMessages);
+    sessionStore.setState({ messagesBySession });
+    if (response?.session) upsertSession(response.session);
+    const status = restarted ? 'working' : 'idle';
+    updateSessionLocal(sessionId, { status, isRunning: restarted, hasUnread: false });
+    setSessionRunning(sessionId, restarted);
     return {
       ok: true,
-      revertedFiles: response?.reverted_files ?? [],
-      unrevertableFiles: response?.unrevertable_files ?? [],
+      revertedFiles: Array.isArray(response?.reverted_files) ? response.reverted_files : [],
+      warnings: Array.isArray(response?.warnings) ? response.warnings : [],
+      restarted,
+      removedMessageIds: Array.isArray(response?.removed_message_ids) ? response.removed_message_ids : [],
+      session: response?.session ?? null,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    sessionStore.setState({ sendErrors: { ...sessionStore.getState().sendErrors, [sessionId]: message } });
-    setSessionRunning(sessionId, false);
-    updateSessionLocal(sessionId, { status: 'failed', isRunning: false });
+    const rollback = new Map(sessionStore.getState().messagesBySession);
+    if (previousMessages === undefined) rollback.delete(sessionId);
+    else rollback.set(sessionId, previousMessages);
+    sessionStore.setState({
+      messagesBySession: rollback,
+      sendErrors: { ...sessionStore.getState().sendErrors, [sessionId]: message },
+    });
+    if (previousSession) {
+      updateSessionLocal(sessionId, { status: previousSession.status, isRunning: previousSession.isRunning });
+    } else {
+      updateSessionLocal(sessionId, { status: 'failed', isRunning: false });
+    }
+    setSessionRunning(sessionId, previousRunning);
     return { ok: false, error: message };
   }
 }
