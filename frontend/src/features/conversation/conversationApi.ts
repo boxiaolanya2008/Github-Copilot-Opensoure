@@ -883,7 +883,14 @@ export function applySessionEvent(
       const delta = readString(data, ['deltaContent', 'delta', 'text', 'content']) ?? '';
       if (delta.length === 0) return { messages: next, streaming: true };
       next = upsertMessage(next, messageId, (existing) => {
-        if (existing && existing.status && existing.status !== 'streaming') return existing;
+        if (
+          existing &&
+          existing.status &&
+          existing.status !== 'streaming' &&
+          (existing.role !== 'assistant' || existing.kind !== 'text')
+        ) {
+          return existing;
+        }
         return {
           ...(existing ?? { id: messageId, role: 'assistant', content: '', kind: 'text' }),
           role: 'assistant',
