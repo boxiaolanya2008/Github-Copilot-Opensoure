@@ -17,6 +17,7 @@ import {
   type WorkspacePickDirectoryResult,
   type WorkspaceReadFileResult,
   type WorkspaceSearchResult,
+  type WorkspaceSessionSummary,
   type WorkspaceSummary,
   type WorkspaceTab,
   type WorkspaceTabKind,
@@ -41,6 +42,7 @@ export interface WorkspaceState {
   searchQuery: string;
   lifecycleFilter: WorkspaceLifecycleFilter;
   agentViewByWorkspace: Record<string, 'conversation' | 'changes'>;
+  sessionsByWorkspace: Record<string, WorkspaceSessionSummary[]>;
 }
 
 const initialState: WorkspaceState = {
@@ -60,6 +62,7 @@ const initialState: WorkspaceState = {
   searchQuery: '',
   lifecycleFilter: 'all',
   agentViewByWorkspace: {},
+  sessionsByWorkspace: {},
 };
 
 export const workspaceStore = createStore<WorkspaceState>(initialState, 'workspaceStore');
@@ -103,12 +106,14 @@ function removeWorkspace(state: WorkspaceState, workspaceId: string): Partial<Wo
   delete workspacesById[workspaceId];
   const { [workspaceId]: _activeTab, ...restTabs } = state.activeTabByWorkspace;
   const { [workspaceId]: _changes, ...restChanges } = state.changesByWorkspace;
+  const { [workspaceId]: _sessions, ...restSessions } = state.sessionsByWorkspace;
   return {
     workspacesById,
     workspaceOrder: state.workspaceOrder.filter((id) => id !== workspaceId),
     activeWorkspaceId: state.activeWorkspaceId === workspaceId ? null : state.activeWorkspaceId,
     activeTabByWorkspace: restTabs,
     changesByWorkspace: restChanges,
+    sessionsByWorkspace: restSessions,
   };
 }
 
@@ -139,17 +144,72 @@ function persistLayout(workspaceId: string): void {
   });
 }
 
+function groupSessionsByWorkspace(
+  sessions: unknown,
+  workspaces: WorkspaceSummary[],
+): Record<string, WorkspaceSessionSummary[]> {
+  const grouped: Record<string, WorkspaceSessionSummary[]> = {};
+  for (const workspace of workspaces) {
+    if (Array.isArray(workspace.sessionIds) || workspace.sessionCount !== undefined) {
+      grouped[workspace.id] = [];
+    }
+  }
+  const list = Array.isArray(sessions) ? sessions : [];
+  for (const entry of list) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const raw = entry as Record<string, unknown>;
+    const id = typeof raw.id === 'string' ? raw.id : '';
+    const workspaceId =
+      typeof raw.workspaceId === 'string' ? raw.workspaceId : typeof raw.workspace_id === 'string' ? raw.workspace_id : '';
+    if (!id || !workspaceId) continue;
+    const summary: WorkspaceSessionSummary = {
+      id,
+      ...(typeof raw.title === 'string' ? { title: raw.title } : {}),
+      workspaceId,
+      ...(typeof raw.workspaceName === 'string' ? { workspaceName: raw.workspaceName } : {}),
+      ...(typeof raw.workspacePath === 'string' || raw.workspacePath === null ? { workspacePath: raw.workspacePath as string | null } : {}),
+      ...(typeof raw.cwd === 'string' ? { cwd: raw.cwd } : {}),
+      ...(typeof raw.status === 'string' ? { status: raw.status } : {}),
+      isRunning: raw.isRunning === true,
+      hasUnread: raw.hasUnread === true || raw.unread === true,
+      pinned: raw.pinned === true,
+      archivedAt: typeof raw.archivedAt === 'string' ? raw.archivedAt : null,
+      ...(typeof raw.model === 'string' ? { model: raw.model } : {}),
+      createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : '',
+      updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
+    };
+    const current = grouped[workspaceId] ?? [];
+    current.push(summary);
+    grouped[workspaceId] = current;
+  }
+  for (const workspace of workspaces) {
+    const latest = workspace.latestSession;
+    if (latest && !(grouped[workspace.id] ?? []).some((session) => session.id === latest.id)) {
+      grouped[workspace.id] = [latest, ...(grouped[workspace.id] ?? [])];
+    }
+    (grouped[workspace.id] ?? []).sort((left, right) => {
+      if (Boolean(left.pinned) !== Boolean(right.pinned)) return left.pinned ? -1 : 1;
+      return right.updatedAt.localeCompare(left.updatedAt);
+    });
+  }
+  return grouped;
+}
+
 export async function loadWorkspaces(): Promise<void> {
   if (workspaceStore.getState().isLoading) return;
   workspaceStore.setState({ isLoading: true, error: null });
   try {
-    const result = await wsInvoke<{ workspaces?: WorkspaceSummary[] }>(WORKSPACE_COMMANDS.listWorkspacesAndChats, {});
+    const result = await wsInvoke<{ workspaces?: WorkspaceSummary[]; sessions?: unknown[]; chats?: unknown[] }>(
+      WORKSPACE_COMMANDS.listWorkspacesAndChats,
+      {},
+    );
     const workspaces = Array.isArray(result?.workspaces) ? result.workspaces : [];
     const workspacesById: Record<string, WorkspaceSummary> = {};
     for (const workspace of workspaces) workspacesById[workspace.id] = workspace;
     workspaceStore.setState({
       workspacesById,
       workspaceOrder: workspaces.map((workspace) => workspace.id),
+      sessionsByWorkspace: groupSessionsByWorkspace(result?.sessions ?? result?.chats, workspaces),
       hasLoaded: true,
       isLoading: false,
       error: null,
@@ -546,6 +606,14 @@ export function applyWorkspaceEvent(event: { type: string; [key: string]: unknow
 
 export function subscribeWorkspaceEvents(): () => void {
   return onServerEvent((event) => applyWorkspaceEvent(event));
+}
+
+export function sessionsForWorkspace(workspaceId: string): WorkspaceSessionSummary[] {
+  return workspaceStore.getState().sessionsByWorkspace[workspaceId] ?? [];
+}
+
+export function selectSessionsByWorkspace(state: WorkspaceState): Record<string, WorkspaceSessionSummary[]> {
+  return state.sessionsByWorkspace;
 }
 
 export function selectWorkspaceList(state: WorkspaceState): WorkspaceSummary[] {

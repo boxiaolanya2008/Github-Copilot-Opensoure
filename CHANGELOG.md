@@ -2,6 +2,28 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.6.0] - 2026-12-30 — 第六轮收敛：工具卡片去冗余、SSE 事件流、侧栏工作区分组与上下文用量
+
+### Added
+- **SSE 事件流（S59）**：后端新增 `/events` SSE 端点，前端新增 `sseClient` 与 WebSocket 传输合并，会话事件可经 SSE 流式接收并与 WS 通道共享同一事件分发。
+- **侧栏 Sessions 按工作区分组（S60）**：侧栏会话列表按工作区分组展示，支持工作区切换与展开/折叠。
+- **指定工作区新建会话（S65）**：New session 可选择目标工作区/文件夹新建会话，工作区切换逻辑与工作区选择器（`WorkspacePickerDialog` / `WorkspacePickerPanel`）打通。
+- **会话中切换模式（S61）**：对话内可切换模式（Autopilot / Interactive 等），模式状态随会话同步。
+- **上下文用量底栏与弹层（S62）**：上下文用量从侧栏移到输入栏底栏，点击展开用量弹层；新增上下文相关命令与 UI。
+- **第六轮全量审计（S63）与视觉 QA（S64）**：`docs/research/63-full-audit.md`、`64-visual-qa-round6.md` 及相关 subsystem 文档（随对应分支合并登记）。
+
+### Fixed
+- **工具卡片去冗余**：写/创建/编辑/删除文件卡片只显示 diff，不再附带原始 JSON 与参数；通用工具卡片仅显示原版输出内容，去除原始 JSON/参数噪声。
+
+### Changed
+- `tools/audit-coverage.mjs`：`DOMAINS` 登记 S59 `sse`（`59-sse` / `59-sse-client`）、S60 `sidebar-workspaces`（`60-sidebar` / `60-sidebar-data`）、S61 `mode`（`61-mode`）、S62 `context`（`62-context` / `62-context-ui`）、S63 `full-audit`（`63-full-audit`）、S64 `visual-qa-round6`（`64-visual-qa-round6`）、S65 `composer-controls`（`65-composer-footer` / `65-workspace-picker` 等按编号归入，`56-*` 多文件仍归 S56）；重生成 `docs/COVERAGE.md` 与 `docs/INDEX.md`（尚未合并的文档如实保留 `missing`）。
+- `README.md` / `README-ZH.md`：补充第六轮说明（SSE、侧栏工作区分组、模式切换、上下文用量底栏、工具卡片输出清理），保留默认桌面端（Electron）与 `--web` 网页模式启动说明。
+- `docs/ISSUES.md` / `docs/PR.md` 追加第六轮记录（本任务先行登记，其余由协调者合并后统一登记）。
+- `package.json` 版本升至 3.6.0。
+
+### Notes
+- 本轮各任务的 Issue / PR 编号由协调者合并后统一登记至 `docs/ISSUES.md` 与 `docs/PR.md`；S59–S65 的 research/subsystem 文档随对应分支合并后，重跑 `node tools/audit-coverage.mjs --write --write-index` 即转为 `complete`。
+
 ## [3.5.0] - 2026-12-30 — 第五轮收敛：默认桌面端（Electron）、斜杠命令菜单与对话工具卡片按原版重做
 
 ### Added

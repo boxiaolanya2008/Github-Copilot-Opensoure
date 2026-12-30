@@ -12,10 +12,10 @@
 | S90 | [COVERAGE.md](COVERAGE.md) | present | 资产到领域覆盖矩阵、类别统计、哈希 chunk 解析、未归类清单（`tools/audit-coverage.mjs`） |
 | S91 | [ISSUES.md](ISSUES.md) | present | Issue 记录 |
 | S92 | [PR.md](PR.md) | present | Pull Request 记录 |
-| S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛） |
+| S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛 / S59–S65 第六轮收敛） |
 | S94 | [SPEC.md](SPEC.md) | present | v2 保真契约与线协议规格 |
 
-## 领域登记表（S01–S58）
+## 领域登记表（S01–S65）
 
 | ID | 成员 | 领域 | 状态 | research | subsystem |
 |---|---|---|---|---|---|
@@ -76,5 +76,12 @@
 | S56 | redo-56 | 对话工具卡片与斜杠菜单还原（第五轮） | complete | [research/56-bash-card.md](research/56-bash-card.md)<br>[research/56-chat-layout.md](research/56-chat-layout.md)<br>[research/56-conversation-css.md](research/56-conversation-css.md)<br>[research/56-diff-cards.md](research/56-diff-cards.md)<br>[research/56-markdown-polish.md](research/56-markdown-polish.md)<br>[research/56-mcp-plan-cards.md](research/56-mcp-plan-cards.md)<br>[research/56-message-polish.md](research/56-message-polish.md)<br>[research/56-search-web.md](research/56-search-web.md)<br>[research/56-slash-commands.md](research/56-slash-commands.md)<br>[research/56-slash-menu.md](research/56-slash-menu.md)<br>[research/56-tool-card-shell.md](research/56-tool-card-shell.md)<br>[research/56-view-tool.md](research/56-view-tool.md)<br>[research/56-write-tools.md](research/56-write-tools.md) | [subsystems/56-bash-card.md](subsystems/56-bash-card.md)<br>[subsystems/56-chat-layout.md](subsystems/56-chat-layout.md)<br>[subsystems/56-conversation-css.md](subsystems/56-conversation-css.md)<br>[subsystems/56-diff-cards.md](subsystems/56-diff-cards.md)<br>[subsystems/56-markdown-polish.md](subsystems/56-markdown-polish.md)<br>[subsystems/56-mcp-plan-cards.md](subsystems/56-mcp-plan-cards.md)<br>[subsystems/56-message-polish.md](subsystems/56-message-polish.md)<br>[subsystems/56-search-web.md](subsystems/56-search-web.md)<br>[subsystems/56-slash-commands.md](subsystems/56-slash-commands.md)<br>[subsystems/56-slash-menu.md](subsystems/56-slash-menu.md)<br>[subsystems/56-tool-card-shell.md](subsystems/56-tool-card-shell.md)<br>[subsystems/56-view-tool.md](subsystems/56-view-tool.md)<br>[subsystems/56-write-tools.md](subsystems/56-write-tools.md) |
 | S57 | redo-57 | Electron 桌面壳与桌面构建/启动（第五轮） | complete | [research/57-desktop-runtime.md](research/57-desktop-runtime.md)<br>[research/57-desktop-shell.md](research/57-desktop-shell.md) | [subsystems/57-desktop-shell.md](subsystems/57-desktop-shell.md) |
 | S58 | redo-58 | 第五轮视觉 QA | complete | [research/58-visual-qa-round5.md](research/58-visual-qa-round5.md) | [subsystems/58-visual-qa-round5.md](subsystems/58-visual-qa-round5.md) |
+| S59 | redo-59 | SSE 事件流（后端 /events + 前端 sseClient，与 WS 合并） | missing | — | — |
+| S60 | redo-60 | 侧栏 Sessions 按工作区分组与工作区切换 | missing | — | — |
+| S61 | redo-61 | 会话中切换模式（Autopilot / Interactive 等） | missing | — | — |
+| S62 | redo-62 | 上下文用量底栏与弹层 | missing | — | — |
+| S63 | redo-63 | 第六轮全量审计报告 | missing | — | — |
+| S64 | redo-64 | 第六轮视觉 QA | missing | — | — |
+| S65 | redo-65 | 第六轮 Composer 控件与指定工作区新建会话（多文件按编号归入） | missing | — | — |
 
-汇总（生成日期 2026-12-30）：complete 56 / partial 1 / missing 0。
+汇总（生成日期 2026-12-30）：complete 56 / partial 1 / missing 7。

@@ -147,3 +147,4 @@ stay in `open` status until pushed.
 | #275 | R5-24 list_dir 修复 | closed | P1 | 2026-12-30 | 第五轮合并。 |
 | #277 | R5-22 斜杠菜单 shrink 修复 | closed | P1 | 2026-12-30 | 第五轮合并。 |
 | #279 | R5-23 滚动/遮挡修复 | closed | P1 | 2026-12-30 | 第五轮合并。 |
+| #281 | R6-19: 第六轮仓库约定与文档登记（S59–S65、CHANGELOG 3.6.0、README、ISSUES/PR） | open | P2 | 2026-12-30 | audit-coverage DOMAINS 登记 S59 sse / S60 sidebar-workspaces / S61 mode / S62 context / S63 full-audit / S64 visual-qa-round6 / S65 composer-controls（多文件按编号归入），重生成 COVERAGE/INDEX（S59–S65 未合并文档保留 missing）；CHANGELOG [3.6.0]；README/README-ZH 第六轮说明与默认桌面端/`--web` 启动；package.json 3.6.0；LICENSE/AGENTS.md/CLAUDE.md 核对。PR #282。 |
