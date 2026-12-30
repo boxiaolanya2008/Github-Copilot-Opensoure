@@ -38,15 +38,17 @@
 | ③ 会话菜单图标 | 存在 `chats/icons.tsx` 且含 `viewBox`，或 `SessionContextMenu.tsx` 引用图标组件且 ≥3 个 `<svg>` |
 | ④ 上下文间距 | `UsageSummary.tsx` 不再含 `grid-cols-[6.5rem_1fr]` 与 `min-w-0 flex-1 truncate`，且含 `System tools` |
 | ⑤ Pulse token 箭头 | `RepositoryHeader.tsx` 含 `repo-token-usage`/`Uploaded tokens`/`Downloaded tokens`，且 `repositories.ts` 含 `repo_token_usage` |
-| ⑥ 消息操作行 | `MessageBubble.tsx` 不再含 `USER_ACTION_GUTTER_CLASS = '...right-full...'`，且 `<MessageTimestamp ... <CopyButton` |
+| ⑥ 消息操作行 | `MessageBubble.tsx` 不再含 `USER_ACTION_GUTTER_CLASS = '...right-full...'`，且 `user-message-actions` 到 `assistant-message-actions` 之间 `<MessageTimestamp` 出现在 `<CopyButton` 之前（R18-06 合并后中间多了编辑按钮，不再用固定 400 字符窗口） |
 | ⑦ 编辑消息 | `sessions.ts` 含 `session_edit_message`、`commands/sessions.ts` 注册 `editMessage`、`sessionStore.ts` 有 `editMessage(`、且有 `EditMessageDialog.tsx` 或 `MessageBubble` 含 `onEdit`/`message-edit-button` |
 | ⑧ 状态栏去 Retry | `ConversationStatusBar.tsx` 不含 `conversation-status-retry` 与 `showRetry` |
 
 实测结果（如实记录）：
 
-- 在 `feat/r18-10-integration` 合并最新 master `bd46e79` 后运行 `npx vitest run tests/round18-integration.test.ts`：**15 passed / 3 skipped / 0 failed**。仅 ⑦ 编辑消息整组跳过，原因是 `feat/r18-07-edit-message`（含 `EditMessageDialog.tsx` 与 store `editMessage`）尚在 PR 中未合并到 master。
-- 临时 worktree 额外合并 `origin/feat/r18-07-edit-message` 后复跑：**17 passed / 1 skipped**；跳过的 ⑥ 组是因为该分支尚未 rebase 到含 R18-06 的最新 master（其 `MessageBubble.tsx` 仍是旧版）、并非测试故障；该 worktree 已删除。R18-07 合并到最新 master 后预期 18/18 通过；如命名再变按实际契约同步本套件并更新本节。
-- 初版基线 `1bb0fe4` 的记录（历史）：1 passed / 17 skipped；临时合并 `fef8754` + `6d6944b` + `54490a7` + `78a667b` 探测 7 passed / 11 skipped。
+- `feat/r18-10-integration` 合并最新 master（含 R18-07 编辑消息前端 `a717358` 等）后运行
+  `npx vitest run tests/round18-integration.test.ts tests/round18-token-arrows.test.ts tests/round18-token-backend.test.ts`：
+  **3 files / 40 passed / 0 skipped / 0 failed**（integration 18/18 全通过；token-arrows 9；token-backend 13）。
+- 合并后 ⑥ 组曾因 R18-06 的编辑按钮插入导致 `<MessageTimestamp` 与 `<CopyButton` 间距超过 400 字符而跳过，已改为按 `user-message-actions` 区块内顺序判断，不再依赖固定窗口。
+- 历史记录：初版基线 `1bb0fe4` 上 1 passed / 17 skipped；合并 `bd46e79` 时 15 passed / 3 skipped（仅 ⑦ 待合并）；更早的临时探测合并 `fef8754` + `6d6944b` + `54490a7` + `78a667b` 为 7 passed / 11 skipped。
 
 ## 逐项人工验收步骤
 

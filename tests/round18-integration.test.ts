@@ -74,9 +74,19 @@ const contextSpacingReady =
 const tokenArrowsReady =
   matches(REPO_HEADER, /repo-token-usage|Uploaded tokens|Downloaded tokens/) &&
   matches(REPO_DOMAIN, /repo_token_usage/);
+const userActionsBlock = (() => {
+  const source = read(MESSAGE_BUBBLE);
+  const start = source.indexOf('data-testid="user-message-actions"');
+  if (start < 0) return '';
+  const end = source.indexOf('data-testid="assistant-message-actions"', start);
+  return source.slice(start, end < 0 ? undefined : end);
+})();
 const messageDetailsReady =
   !/USER_ACTION_GUTTER_CLASS\s*=\s*'[^']*right-full/.test(read(MESSAGE_BUBBLE)) &&
-  /<MessageTimestamp[\s\S]{0,400}<CopyButton/.test(read(MESSAGE_BUBBLE));
+  userActionsBlock.length > 0 &&
+  userActionsBlock.includes('<MessageTimestamp') &&
+  userActionsBlock.includes('<CopyButton') &&
+  userActionsBlock.indexOf('<MessageTimestamp') < userActionsBlock.indexOf('<CopyButton');
 const editMessageReady =
   matches(SESSION_DOMAIN, /session_edit_message/) &&
   matches(SESSION_COMMANDS, /SESSION_COMMANDS\.editMessage|session_edit_message/) &&
