@@ -188,7 +188,7 @@ function OAuthStatusSection() {
   const statusLabel = configStatusLabel(configStatus, configFailed);
 
   return (
-    <div className="flex max-w-[520px] flex-col gap-3" data-subsetting-id="oauth-status">
+    <div className="mt-5 flex max-w-[520px] flex-col gap-3" data-subsetting-id="oauth-status">
       <div className="flex items-center justify-between gap-3 rounded-medium border border-muted p-3">
         <div className="min-w-0 flex-1">
           <p className="text-body-ui font-medium text-default">{statusLabel}</p>
