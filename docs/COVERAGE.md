@@ -92,7 +92,7 @@
 | R55 | redo-55 | 第四轮视觉 QA | `docs/research/55-visual-qa-round4.md` | `docs/subsystems/55-visual-qa-round4.md` | complete | 0 | — |
 | R56 | redo-56 | 对话工具卡片与斜杠菜单还原（第五轮） | `docs/research/56-bash-card.md`<br>`docs/research/56-chat-layout.md`<br>`docs/research/56-conversation-css.md`<br>`docs/research/56-diff-cards.md`<br>`docs/research/56-markdown-polish.md`<br>`docs/research/56-mcp-plan-cards.md`<br>`docs/research/56-message-polish.md`<br>`docs/research/56-search-web.md`<br>`docs/research/56-slash-commands.md`<br>`docs/research/56-slash-menu.md`<br>`docs/research/56-tool-card-shell.md`<br>`docs/research/56-view-tool.md`<br>`docs/research/56-write-tools.md` | `docs/subsystems/56-bash-card.md`<br>`docs/subsystems/56-chat-layout.md`<br>`docs/subsystems/56-conversation-css.md`<br>`docs/subsystems/56-diff-cards.md`<br>`docs/subsystems/56-markdown-polish.md`<br>`docs/subsystems/56-mcp-plan-cards.md`<br>`docs/subsystems/56-message-polish.md`<br>`docs/subsystems/56-search-web.md`<br>`docs/subsystems/56-slash-commands.md`<br>`docs/subsystems/56-slash-menu.md`<br>`docs/subsystems/56-tool-card-shell.md`<br>`docs/subsystems/56-view-tool.md`<br>`docs/subsystems/56-write-tools.md` | complete | 0 | — |
 | R57 | redo-57 | Electron 桌面壳与桌面构建/启动（第五轮） | `docs/research/57-desktop-runtime.md`<br>`docs/research/57-desktop-shell.md` | `docs/subsystems/57-desktop-shell.md` | complete | 0 | — |
-| R58 | redo-58 | 第五轮视觉 QA | — | — | missing | 0 | — |
+| R58 | redo-58 | 第五轮视觉 QA | `docs/research/58-visual-qa-round5.md` | `docs/subsystems/58-visual-qa-round5.md` | complete | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -168,8 +168,8 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 55 / partial 1 / missing 1（共 57）
-- docs/research 编号文件数：55；docs/subsystems 编号文件数：56
+- 领域文档：complete 56 / partial 1 / missing 0（共 57）
+- docs/research 编号文件数：56；docs/subsystems 编号文件数：57
 
 ## 归类规则摘要
 
