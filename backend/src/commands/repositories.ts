@@ -1,9 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { CommandContext, CommandRegistry } from '../registry';
+import { listRecords } from '../db';
 import { getGithubClient, type GithubClient, type GithubRequestOptions } from '../github/client';
 import { GITHUB_SIGN_IN_REQUIRED_MESSAGE, GithubApiError, normalizeGithubHost } from '../../../shared/src/domain/github';
 import {
   REPOSITORY_COMMANDS,
+  aggregateRepositoryTokenUsage,
+  normalizeRepositoryFullName,
   type RepositoryActivityWeek,
   type RepositoryAddResult,
   type RepositoryCodeBase,
@@ -31,6 +34,8 @@ import {
   type RepositorySubscription,
   type RepositorySubscriptionResult,
   type RepositorySummary,
+  type RepositoryTokenUsageResponse,
+  type RepositoryTokenUsageSession,
   type RepositoryTreeEntry,
   type RepositoryTreeResult,
   type RepositoryVisibility,
@@ -41,6 +46,8 @@ type Handler = (params: Params, ctx: CommandContext) => unknown;
 type Json = Record<string, unknown>;
 
 const REPOSITORIES_COLLECTION = 'repositories';
+const SESSIONS_COLLECTION = 'sessions';
+const WORKSPACES_COLLECTION = 'workspaces';
 const DAY_SECONDS = 86400;
 const WEEK_SECONDS = 7 * DAY_SECONDS;
 const COMMITS_PER_PAGE = 20;
@@ -1177,6 +1184,36 @@ export function registerCommands(registry: CommandRegistry, deps: { db: Database
     return { status: 'accessible' };
   };
 
+  const tokenUsage: Handler = (params): RepositoryTokenUsageResponse => {
+    const workspaceId = firstString(params.workspace_id, params.workspaceId);
+    const explicitRepo = firstString(
+      params.repository_full_name,
+      params.repositoryFullName,
+      params.full_name,
+      params.fullName,
+      params.repository_id,
+      params.repo_full_name,
+    );
+    const owner = firstString(params.github_owner, params.owner, params.owner_login);
+    const repo = firstString(params.github_repo, params.repo, params.repo_name);
+    const combinedRepo = explicitRepo ?? (owner && repo ? `${owner}/${repo}` : undefined);
+    const repositoryFullName = combinedRepo ? normalizeRepositoryFullName(combinedRepo) : null;
+    if (combinedRepo && !repositoryFullName) {
+      throw repoError('Repository owner and name are required.', 'invalid_params');
+    }
+    if (!workspaceId && !repositoryFullName) {
+      throw repoError('Provide workspace_id or repository owner and name.', 'invalid_params');
+    }
+    const workspaceRepositories: Record<string, string | null> = {};
+    for (const workspace of listRecords<Json>(db, WORKSPACES_COLLECTION)) {
+      if (typeof workspace.id !== 'string') continue;
+      const name = normalizeRepositoryFullName(workspace.repositoryFullName ?? workspace.repository_full_name);
+      workspaceRepositories[workspace.id] = name;
+    }
+    const sessions = listRecords<RepositoryTokenUsageSession>(db, SESSIONS_COLLECTION);
+    return aggregateRepositoryTokenUsage(sessions, { workspaceId, repositoryFullName, workspaceRepositories });
+  };
+
   registerIfAbsent(REPOSITORY_COMMANDS.list, list);
   registerIfAbsent(REPOSITORY_COMMANDS.get, get);
   registerIfAbsent(REPOSITORY_COMMANDS.tree, tree);
@@ -1203,6 +1240,7 @@ export function registerCommands(registry: CommandRegistry, deps: { db: Database
   registerIfAbsent('create_repository_from_clone', create);
   registerIfAbsent(REPOSITORY_COMMANDS.delete, remove);
   registerIfAbsent(REPOSITORY_COMMANDS.access, access);
+  registerIfAbsent(REPOSITORY_COMMANDS.tokenUsage, tokenUsage);
 
   registerIfAbsent('repos_list', list);
   registerIfAbsent('repos_get', get);
