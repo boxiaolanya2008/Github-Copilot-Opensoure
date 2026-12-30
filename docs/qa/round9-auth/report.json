@@ -1,0 +1,1400 @@
+{
+  "baseUrl": "http://localhost:5458",
+  "backendPort": 7926,
+  "providerPort": 7931,
+  "checks": {
+    "app": {
+      "settingsLoaded": true,
+      "sidebar": {
+        "itemCount": 22,
+        "items": [
+          {
+            "label": "General",
+            "selected": true,
+            "buttonRect": {
+              "left": 349,
+              "top": 230.5,
+              "right": 572,
+              "bottom": 262.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 238.5,
+              "right": 373,
+              "bottom": 254.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 236.8,
+              "right": 564,
+              "bottom": 256.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors bg-control-transparent-selected text-default focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Notifications",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 264.5,
+              "right": 572,
+              "bottom": 296.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 272.5,
+              "right": 373,
+              "bottom": 288.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 270.8,
+              "right": 564,
+              "bottom": 290.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Accounts",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 298.5,
+              "right": 572,
+              "bottom": 330.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 306.5,
+              "right": 373,
+              "bottom": 322.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 304.8,
+              "right": 564,
+              "bottom": 324.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "GitHub",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 332.5,
+              "right": 572,
+              "bottom": 364.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 340.5,
+              "right": 373,
+              "bottom": 356.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 338.8,
+              "right": 564,
+              "bottom": 358.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Managed settings",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 366.5,
+              "right": 572,
+              "bottom": 398.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 374.5,
+              "right": 373,
+              "bottom": 390.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 372.8,
+              "right": 564,
+              "bottom": 392.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Sessions",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 400.5,
+              "right": 572,
+              "bottom": 432.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 408.5,
+              "right": 373,
+              "bottom": 424.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 406.8,
+              "right": 564,
+              "bottom": 426.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Themes",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 434.5,
+              "right": 572,
+              "bottom": 466.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 442.5,
+              "right": 373,
+              "bottom": 458.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 440.8,
+              "right": 564,
+              "bottom": 460.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Accessibility",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 468.5,
+              "right": 572,
+              "bottom": 500.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 476.5,
+              "right": 373,
+              "bottom": 492.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 474.8,
+              "right": 564,
+              "bottom": 494.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Voice dictation",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 502.5,
+              "right": 572,
+              "bottom": 534.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 510.5,
+              "right": 373,
+              "bottom": 526.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 508.8,
+              "right": 564,
+              "bottom": 528.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Computer Use",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 536.5,
+              "right": 572,
+              "bottom": 568.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 544.5,
+              "right": 373,
+              "bottom": 560.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 542.8,
+              "right": 503.2,
+              "bottom": 562.3,
+              "width": 122.2,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Network",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 570.5,
+              "right": 572,
+              "bottom": 602.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 578.5,
+              "right": 373,
+              "bottom": 594.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 576.8,
+              "right": 564,
+              "bottom": 596.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Companion devices",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 604.5,
+              "right": 572,
+              "bottom": 636.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 612.5,
+              "right": 373,
+              "bottom": 628.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 610.8,
+              "right": 564,
+              "bottom": 630.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Model providers",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 638.5,
+              "right": 572,
+              "bottom": 670.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 646.5,
+              "right": 373,
+              "bottom": 662.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 644.8,
+              "right": 564,
+              "bottom": 664.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Cloud Projects",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 672.5,
+              "right": 572,
+              "bottom": 704.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 680.5,
+              "right": 373,
+              "bottom": 696.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 678.8,
+              "right": 503.2,
+              "bottom": 698.3,
+              "width": 122.2,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Experimental",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 712.5,
+              "right": 572,
+              "bottom": 744.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 720.5,
+              "right": 373,
+              "bottom": 736.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 718.8,
+              "right": 564,
+              "bottom": 738.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0 mt-2",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "ExP & settings",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 746.5,
+              "right": 572,
+              "bottom": 778.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 754.5,
+              "right": 373,
+              "bottom": 770.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 752.8,
+              "right": 523.6,
+              "bottom": 772.3,
+              "width": 142.6,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Environments",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 780.5,
+              "right": 572,
+              "bottom": 812.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 788.5,
+              "right": 373,
+              "bottom": 804.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 786.8,
+              "right": 564,
+              "bottom": 806.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Agency",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 814.5,
+              "right": 572,
+              "bottom": 846.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 822.5,
+              "right": 373,
+              "bottom": 838.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 820.8,
+              "right": 520.3,
+              "bottom": 840.3,
+              "width": 139.3,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "Debug tools",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 848.5,
+              "right": 572,
+              "bottom": 880.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 856.5,
+              "right": 373,
+              "bottom": 872.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 854.8,
+              "right": 523.6,
+              "bottom": 874.3,
+              "width": 142.6,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          },
+          {
+            "label": "MCP servers",
+            "selected": false,
+            "buttonRect": {
+              "left": 349,
+              "top": 888.5,
+              "right": 572,
+              "bottom": 920.5,
+              "width": 223,
+              "height": 32
+            },
+            "iconRect": {
+              "left": 357,
+              "top": 896.5,
+              "right": 373,
+              "bottom": 912.5,
+              "width": 16,
+              "height": 16
+            },
+            "labelRect": {
+              "left": 381,
+              "top": 894.8,
+              "right": 564,
+              "bottom": 914.3,
+              "width": 183,
+              "height": 19.5
+            },
+            "iconToLabelGap": 8,
+            "liClass": "first:mt-0 mt-2",
+            "buttonClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          }
+        ],
+        "distinctButtonHeights": [
+          32
+        ],
+        "distinctIconSizes": [
+          16
+        ],
+        "distinctIconToLabelGaps": [
+          8
+        ],
+        "rowGaps": [
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          8,
+          2,
+          2,
+          2,
+          2,
+          8,
+          2
+        ],
+        "distinctRowGaps": [
+          2,
+          8
+        ],
+        "navRect": {
+          "left": 341,
+          "top": 121,
+          "right": 581,
+          "bottom": 879,
+          "width": 240,
+          "height": 758
+        }
+      },
+      "clickedModelProvidersTab": true,
+      "addProviderClicked": true,
+      "form": {
+        "opened": true,
+        "formText": "Add model provider Display name Add model provider OpenAI Hosted models over the Chat Completions API. Base URL Include the OpenAI-compatible root, e.g. \"https://api.openai.com/v1\" or \"https://api.together.xyz/v1\". API key Stored locally in SQLite and never shown again in full. Models Sync from the endpoint or add one by ID. Refresh catalog Enabled Enabled Add provider Cancel",
+        "nameInput": {
+          "left": 614,
+          "top": 311,
+          "right": 912,
+          "bottom": 343,
+          "width": 298,
+          "height": 32
+        },
+        "kindTrigger": {
+          "rect": {
+            "left": 928,
+            "top": 311,
+            "right": 1226,
+            "bottom": 343,
+            "width": 298,
+            "height": 32
+          },
+          "tag": "BUTTON",
+          "id": "model-provider-kind",
+          "role": "combobox",
+          "testid": null
+        },
+        "nameLabel": {
+          "rect": {
+            "left": 614,
+            "top": 287,
+            "right": 912,
+            "bottom": 307,
+            "width": 298,
+            "height": 20
+          },
+          "text": "Display name"
+        },
+        "kindLabel": {
+          "rect": {
+            "left": 928,
+            "top": 287,
+            "right": 1226,
+            "bottom": 307,
+            "width": 298,
+            "height": 20
+          },
+          "text": "Add model provider"
+        },
+        "nameFieldRect": {
+          "left": 614,
+          "top": 287,
+          "right": 912,
+          "bottom": 343,
+          "width": 298,
+          "height": 56
+        },
+        "kindFieldRect": {
+          "left": 928,
+          "top": 287,
+          "right": 1226,
+          "bottom": 343,
+          "width": 298,
+          "height": 56
+        },
+        "topDiff": 0,
+        "heightDiff": 0,
+        "horizontalGap": 16,
+        "description": {
+          "rect": {
+            "left": 614,
+            "top": 355,
+            "right": 1226,
+            "bottom": 373,
+            "width": 612,
+            "height": 18
+          },
+          "text": "Hosted models over the Chat Completions API.",
+          "inGrid": false
+        },
+        "baseUrlInput": true,
+        "fields": [
+          {
+            "tag": "label",
+            "text": "Display name",
+            "rect": {
+              "left": 614,
+              "top": 287,
+              "right": 912,
+              "bottom": 307,
+              "width": 298,
+              "height": 20
+            }
+          },
+          {
+            "tag": "input",
+            "text": "",
+            "rect": {
+              "left": 614,
+              "top": 311,
+              "right": 912,
+              "bottom": 343,
+              "width": 298,
+              "height": 32
+            }
+          },
+          {
+            "tag": "label",
+            "text": "Add model provider",
+            "rect": {
+              "left": 928,
+              "top": 287,
+              "right": 1226,
+              "bottom": 307,
+              "width": 298,
+              "height": 20
+            }
+          },
+          {
+            "tag": "button",
+            "text": "Add model provider",
+            "rect": {
+              "left": 928,
+              "top": 311,
+              "right": 1226,
+              "bottom": 343,
+              "width": 298,
+              "height": 32
+            }
+          },
+          {
+            "tag": "label",
+            "text": "Base URL",
+            "rect": {
+              "left": 614,
+              "top": 385,
+              "right": 1226,
+              "bottom": 403,
+              "width": 612,
+              "height": 18
+            }
+          },
+          {
+            "tag": "input",
+            "text": "",
+            "rect": {
+              "left": 614,
+              "top": 407,
+              "right": 1226,
+              "bottom": 440.5,
+              "width": 612,
+              "height": 33.5
+            }
+          },
+          {
+            "tag": "label",
+            "text": "API key",
+            "rect": {
+              "left": 614,
+              "top": 474.5,
+              "right": 1226,
+              "bottom": 492.5,
+              "width": 612,
+              "height": 18
+            }
+          },
+          {
+            "tag": "input",
+            "text": "",
+            "rect": {
+              "left": 614,
+              "top": 496.5,
+              "right": 1226,
+              "bottom": 530,
+              "width": 612,
+              "height": 33.5
+            }
+          },
+          {
+            "tag": "label",
+            "text": "Models",
+            "rect": {
+              "left": 614,
+              "top": 564,
+              "right": 1226,
+              "bottom": 582,
+              "width": 612,
+              "height": 18
+            }
+          },
+          {
+            "tag": "textarea",
+            "text": "",
+            "rect": {
+              "left": 614,
+              "top": 594,
+              "right": 1226,
+              "bottom": 684,
+              "width": 612,
+              "height": 90
+            }
+          }
+        ]
+      },
+      "catalog": {
+        "openResult": {
+          "ok": true
+        },
+        "dialogOpened": true,
+        "defaultState": {
+          "open": true,
+          "dialogText": "5 of 5 selected Select all Clear all claude-sonnet-4-5 gpt-4o gpt-4o-mini o3-mini text-embedding-3-small",
+          "totalItems": 5,
+          "checkedItems": 5,
+          "labels": [
+            "claude-sonnet-4-5",
+            "gpt-4o",
+            "gpt-4o-mini",
+            "o3-mini",
+            "text-embedding-3-small"
+          ],
+          "countText": "5 of 5 selected",
+          "searchPlaceholder": "Search models…",
+          "confirmDisabled": false,
+          "clearAllDisabled": false,
+          "selectAllDisabled": true,
+          "buttonTestIds": [
+            "model-catalog-select-all",
+            "model-catalog-clear-all"
+          ]
+        },
+        "afterClearAll": {
+          "open": true,
+          "dialogText": "0 of 5 selected Select all Clear all claude-sonnet-4-5 gpt-4o gpt-4o-mini o3-mini text-embedding-3-small",
+          "totalItems": 5,
+          "checkedItems": 0,
+          "labels": [
+            "claude-sonnet-4-5",
+            "gpt-4o",
+            "gpt-4o-mini",
+            "o3-mini",
+            "text-embedding-3-small"
+          ],
+          "countText": "0 of 5 selected",
+          "searchPlaceholder": "Search models…",
+          "confirmDisabled": false,
+          "clearAllDisabled": true,
+          "selectAllDisabled": false,
+          "buttonTestIds": [
+            "model-catalog-select-all",
+            "model-catalog-clear-all"
+          ]
+        },
+        "afterSearchGpt": {
+          "open": true,
+          "dialogText": "0 of 5 selected Select all Clear all gpt-4o gpt-4o-mini",
+          "totalItems": 2,
+          "checkedItems": 0,
+          "labels": [
+            "gpt-4o",
+            "gpt-4o-mini"
+          ],
+          "countText": "0 of 5 selected",
+          "searchPlaceholder": "Search models…",
+          "confirmDisabled": false,
+          "clearAllDisabled": true,
+          "selectAllDisabled": false,
+          "buttonTestIds": [
+            "model-catalog-select-all",
+            "model-catalog-clear-all"
+          ]
+        },
+        "afterSelectAllFiltered": {
+          "open": true,
+          "dialogText": "2 of 5 selected Select all Clear all gpt-4o gpt-4o-mini",
+          "totalItems": 2,
+          "checkedItems": 2,
+          "labels": [
+            "gpt-4o",
+            "gpt-4o-mini"
+          ],
+          "countText": "2 of 5 selected",
+          "searchPlaceholder": "Search models…",
+          "confirmDisabled": false,
+          "clearAllDisabled": false,
+          "selectAllDisabled": true,
+          "buttonTestIds": [
+            "model-catalog-select-all",
+            "model-catalog-clear-all"
+          ]
+        },
+        "afterClearSearch": {
+          "open": true,
+          "dialogText": "2 of 5 selected Select all Clear all claude-sonnet-4-5 gpt-4o gpt-4o-mini o3-mini text-embedding-3-small",
+          "totalItems": 5,
+          "checkedItems": 2,
+          "labels": [
+            "claude-sonnet-4-5",
+            "gpt-4o",
+            "gpt-4o-mini",
+            "o3-mini",
+            "text-embedding-3-small"
+          ],
+          "countText": "2 of 5 selected",
+          "searchPlaceholder": "Search models…",
+          "confirmDisabled": false,
+          "clearAllDisabled": false,
+          "selectAllDisabled": false,
+          "buttonTestIds": [
+            "model-catalog-select-all",
+            "model-catalog-clear-all"
+          ]
+        },
+        "confirmText": "Add selected models",
+        "afterConfirm": {
+          "dialogOpen": false,
+          "modelsTextValue": "gpt-4o\ngpt-4o-mini",
+          "formInfo": [
+            "Hosted models over the Chat Completions API."
+          ]
+        },
+        "reopenResult": {
+          "ok": true
+        },
+        "reopenedState": {
+          "open": true,
+          "dialogText": "5 of 5 selected Select all Clear all claude-sonnet-4-5 gpt-4o gpt-4o-mini o3-mini text-embedding-3-small",
+          "totalItems": 5,
+          "checkedItems": 5,
+          "labels": [
+            "claude-sonnet-4-5",
+            "gpt-4o",
+            "gpt-4o-mini",
+            "o3-mini",
+            "text-embedding-3-small"
+          ],
+          "countText": "5 of 5 selected",
+          "searchPlaceholder": "Search models…",
+          "confirmDisabled": false,
+          "clearAllDisabled": false,
+          "selectAllDisabled": true,
+          "buttonTestIds": [
+            "model-catalog-select-all",
+            "model-catalog-clear-all"
+          ]
+        },
+        "afterCancel": {
+          "dialogOpen": false,
+          "modelsTextValue": "gpt-4o\ngpt-4o-mini"
+        },
+        "afterSave": {
+          "formClosed": true,
+          "providers": [
+            "QA Provider OpenAI http://127.0.0.1:7936/v1 2 models · None Enable QA Provider Test connection Edit Delete"
+          ],
+          "submitFound": true
+        }
+      },
+      "statusBar": {
+        "chatLoaded": true,
+        "mounted": true,
+        "barText": "Idle gpt-4o Interactive",
+        "hasRing": true,
+        "hasModelButton": true,
+        "ringRect": {
+          "left": 745.1,
+          "top": 964,
+          "right": 773.1,
+          "bottom": 992,
+          "width": 28,
+          "height": 28
+        },
+        "modelButtonRect": {
+          "left": 603.5,
+          "top": 965,
+          "right": 674,
+          "bottom": 991,
+          "width": 70.5,
+          "height": 26
+        },
+        "barRect": {
+          "left": 560,
+          "top": 964,
+          "right": 1316,
+          "bottom": 992,
+          "width": 756,
+          "height": 28
+        },
+        "showsRawSessionId": false,
+        "showsNoModelLiteral": false,
+        "composerTailText": "No model provider configured. Add an API key in Settings → Model providers. Open Settings → Model providers @ Steer this session… Enter to send · Shift+Enter for new line Idle gpt-4o Interactive",
+        "statusTestIds": [
+          "chat-open-model-settings",
+          "conversation-status-bar",
+          "conversation-status-dot",
+          "conversation-status-label",
+          "conversation-status-model-button",
+          "conversation-status-model",
+          "conversation-status-mode",
+          "status-context-ring"
+        ],
+        "domTestIds": [
+          "chat-open-model-settings",
+          "conversation-status-bar",
+          "conversation-status-dot",
+          "conversation-status-label",
+          "conversation-status-model-button",
+          "conversation-status-model",
+          "conversation-status-mode",
+          "status-context-ring"
+        ],
+        "ringClicked": true,
+        "contextPopover": {
+          "open": true,
+          "text": "Context 0% 200K",
+          "rect": {
+            "left": 745.1,
+            "top": 890.3,
+            "right": 1065.1,
+            "bottom": 956,
+            "width": 320,
+            "height": 65.7
+          }
+        },
+        "contextPopoverOpen": true,
+        "menuClicked": true,
+        "modelMenu": {
+          "open": true,
+          "text": "✓ gpt-4o QA Provider gpt-4o-mini QA Provider",
+          "options": [
+            {
+              "testid": "conversation-status-model-option",
+              "role": "menuitemradio",
+              "text": "✓ gpt-4o QA Provider",
+              "checked": "true",
+              "rect": {
+                "left": 608.5,
+                "top": 892,
+                "right": 748.8,
+                "bottom": 924,
+                "width": 140.3,
+                "height": 32
+              }
+            },
+            {
+              "testid": "conversation-status-model-option",
+              "role": "menuitemradio",
+              "text": "gpt-4o-mini QA Provider",
+              "checked": "false",
+              "rect": {
+                "left": 608.5,
+                "top": 924,
+                "right": 748.8,
+                "bottom": 956,
+                "width": 140.3,
+                "height": 32
+              }
+            }
+          ],
+          "rect": {
+            "left": 603.5,
+            "top": 891,
+            "right": 753.8,
+            "bottom": 957,
+            "width": 150.3,
+            "height": 66
+          }
+        },
+        "modelMenuOpen": true,
+        "modelSelect": {
+          "before": "gpt-4o",
+          "clicked": "gpt-4o-mini\nQA Provider",
+          "after": "gpt-4o-mini",
+          "menuOpenAfter": false
+        }
+      },
+      "chatReady": true
+    },
+    "signin": {
+      "signInPageLoaded": true,
+      "light": {
+        "url": "/sign-in",
+        "themeTone": "light",
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "rootBg": "rgb(255, 255, 255)",
+        "cardBg": "rgb(255, 255, 255)",
+        "cardRect": {
+          "left": 580,
+          "top": 337.8,
+          "right": 1020,
+          "bottom": 662.3,
+          "width": 440,
+          "height": 324.5
+        },
+        "bodyText": "Sign in to GitHub GitHub, the fastest way from idea to done. Run sessions in parallel, track your progress, and keep your work moving. Sign in with device code Sign-in opens your default browser. Authorize the app there, then return here to continue. Other sign-in options",
+        "primaryDevice": true,
+        "primaryDeviceText": "Sign in with device code",
+        "continueAs": false,
+        "continueAsText": null,
+        "moreOptions": true,
+        "moreOptionsOpen": false,
+        "githubBrowserLogin": true,
+        "githubMark": true,
+        "waveBackdrop": true,
+        "authShell": true,
+        "svgCount": 5,
+        "brandTestIds": [
+          "auth-wave-backdrop",
+          "auth-shell",
+          "auth-octocat-mark",
+          "sign-in-primary-device",
+          "sign-in-more-options",
+          "github-browser-login",
+          "sign-in-enterprise",
+          "cloud-browser-login"
+        ],
+        "buttons": [
+          {
+            "testid": "sign-in-primary-device",
+            "text": "Sign in with device code",
+            "rect": {
+              "left": 613,
+              "top": 481.8,
+              "right": 801,
+              "bottom": 521.8,
+              "width": 188,
+              "height": 40
+            }
+          },
+          {
+            "testid": null,
+            "text": "",
+            "rect": {
+              "left": 613,
+              "top": 645.3,
+              "right": 863.7,
+              "bottom": 685.3,
+              "width": 250.7,
+              "height": 40
+            }
+          },
+          {
+            "testid": "sign-in-enterprise",
+            "text": "",
+            "rect": {
+              "left": 613,
+              "top": 722.3,
+              "right": 913.9,
+              "bottom": 754.3,
+              "width": 300.9,
+              "height": 32
+            }
+          },
+          {
+            "testid": null,
+            "text": "",
+            "rect": {
+              "left": 613,
+              "top": 907.3,
+              "right": 737.4,
+              "bottom": 935.3,
+              "width": 124.4,
+              "height": 28
+            }
+          },
+          {
+            "testid": null,
+            "text": "",
+            "rect": {
+              "left": 613,
+              "top": 947.3,
+              "right": 840,
+              "bottom": 975.3,
+              "width": 227,
+              "height": 28
+            }
+          }
+        ]
+      },
+      "dark": {
+        "url": "/sign-in",
+        "themeTone": "dark",
+        "bodyBg": "rgba(0, 0, 0, 0)",
+        "rootBg": "rgb(16, 17, 18)",
+        "cardBg": "rgb(25, 26, 28)",
+        "cardRect": {
+          "left": 580,
+          "top": 337.8,
+          "right": 1020,
+          "bottom": 662.3,
+          "width": 440,
+          "height": 324.5
+        },
+        "bodyText": "Sign in to GitHub GitHub, the fastest way from idea to done. Run sessions in parallel, track your progress, and keep your work moving. Sign in with device code Sign-in opens your default browser. Authorize the app there, then return here to continue. Other sign-in options",
+        "primaryDevice": true,
+        "primaryDeviceText": "Sign in with device code",
+        "continueAs": false,
+        "continueAsText": null,
+        "moreOptions": true,
+        "moreOptionsOpen": false,
+        "githubBrowserLogin": true,
+        "githubMark": true,
+        "waveBackdrop": true,
+        "authShell": true,
+        "svgCount": 5,
+        "brandTestIds": [
+          "auth-wave-backdrop",
+          "auth-shell",
+          "auth-octocat-mark",
+          "sign-in-primary-device",
+          "sign-in-more-options",
+          "github-browser-login",
+          "sign-in-enterprise",
+          "cloud-browser-login"
+        ],
+        "buttons": [
+          {
+            "testid": "sign-in-primary-device",
+            "text": "Sign in with device code",
+            "rect": {
+              "left": 613,
+              "top": 481.8,
+              "right": 801,
+              "bottom": 521.8,
+              "width": 188,
+              "height": 40
+            }
+          },
+          {
+            "testid": null,
+            "text": "",
+            "rect": {
+              "left": 613,
+              "top": 645.3,
+              "right": 863.7,
+              "bottom": 685.3,
+              "width": 250.7,
+              "height": 40
+            }
+          },
+          {
+            "testid": "sign-in-enterprise",
+            "text": "",
+            "rect": {
+              "left": 613,
+              "top": 722.3,
+              "right": 913.9,
+              "bottom": 754.3,
+              "width": 300.9,
+              "height": 32
+            }
+          },
+          {
+            "testid": null,
+            "text": "",
+            "rect": {
+              "left": 613,
+              "top": 907.3,
+              "right": 737.4,
+              "bottom": 935.3,
+              "width": 124.4,
+              "height": 28
+            }
+          },
+          {
+            "testid": null,
+            "text": "",
+            "rect": {
+              "left": 613,
+              "top": 947.3,
+              "right": 840,
+              "bottom": 975.3,
+              "width": 227,
+              "height": 28
+            }
+          }
+        ]
+      },
+      "deviceClick": "primary-device",
+      "deviceCodeAppeared": true,
+      "deviceCode": {
+        "url": "/sign-in",
+        "error": null,
+        "code": "E5DF-1B58",
+        "mono": [
+          "E5DF-1B58"
+        ],
+        "deviceView": true,
+        "deviceTestIds": [
+          "auth-wave-backdrop",
+          "auth-shell",
+          "auth-octocat-mark",
+          "sign-in-device-region",
+          "account-device-code-view",
+          "account-device-code-live-region",
+          "device-code-step-1",
+          "device-code-card",
+          "device-code-step-2",
+          "device-code-step-3",
+          "device-code-status",
+          "device-code-copy-status"
+        ],
+        "bodyText": "Sign in to GitHub Authorize with GitHub.com in your browser using a device code. Couldn't copy the code automatically Your default browser opens automatically. Enter this code to authorize the app, then return here to continue. Copy code E5DF-1B58 Open GitHub 3 Authorize Couldn't copy the code automatically Opening GitHub.com in your browser… Cancel",
+        "stepTexts": [
+          "Your default browser opens automatically. Enter this code to authorize the app, then return here to continue.",
+          "Copy code E5DF-1B58",
+          "E5DF-1B58",
+          "Open GitHub",
+          "3 Authorize",
+          "3",
+          "Couldn't copy the code automatically",
+          "Opening GitHub.com in your browser…"
+        ],
+        "verificationLink": []
+      }
+    }
+  },
+  "consoleErrors": {
+    "app-form": [],
+    "app-status": [],
+    "signin": []
+  },
+  "updatedAt": "2026-12-30T12:49:55.361Z",
+  "finishedAt": "2026-12-30T12:50:03.631Z"
+}
