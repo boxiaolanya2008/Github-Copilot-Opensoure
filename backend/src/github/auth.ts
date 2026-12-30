@@ -2,9 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { deleteKv, deleteRecord, listRecords, readKv, upsertRecord, writeKv } from '../db';
 import { DEFAULT_ACCOUNT_HOST, accountAvatarUrl, type Account } from '../../../shared/src/domain/accounts';
-import { getGithubOAuthStatus, resolveGithubOAuthConfig } from './oauthConfig';
+import {
+  GithubOAuthRedirectUriError,
+  OAUTH_REDIRECT_URI_INVALID_CODE,
+  resolveGithubOAuthConfig,
+  resolveGithubOAuthRedirectConfig,
+} from './oauthConfig';
 
-export { getGithubOAuthStatus };
+export { getGithubOAuthStatus, getGithubOAuthConfigStatus, resolveGithubOAuthRedirectConfig, GithubOAuthRedirectUriError } from './oauthConfig';
 
 export const ACCOUNTS_COLLECTION = 'accounts';
 export const LAST_ACCOUNT_KV_KEY = 'auth.last_account_id';
@@ -93,9 +98,29 @@ export function getOAuthClientSecret(db: DatabaseSync): string | null {
   return resolveGithubOAuthConfig(db).clientSecret;
 }
 
+function resolveRedirectUri(explicit: string | undefined): string {
+  if (explicit && explicit.trim().length > 0) return explicit;
+  try {
+    return resolveGithubOAuthRedirectConfig().redirectUri;
+  } catch (caught) {
+    if (caught instanceof GithubOAuthRedirectUriError) {
+      throw new GithubAuthError(caught.message, OAUTH_REDIRECT_URI_INVALID_CODE);
+    }
+    throw caught;
+  }
+}
+
+function redirectUriInvalidMessage(redirectUri: string, detail: string): string {
+  return (
+    `GitHub rejected the OAuth redirect URI (${redirectUri})${detail ? `: ${detail}` : ''}. ` +
+    `Register ${redirectUri} as the Authorization callback URL of your GitHub OAuth App, or set GITHUB_OAUTH_REDIRECT_URI / GITHUB_OAUTH_CALLBACK_PORT to match the registered callback. ` +
+    'Alternatively, sign in with the device code flow, which does not use a redirect URI.'
+  );
+}
+
 export function buildGithubOAuthAuthorizeUrl(
   db: DatabaseSync,
-  options: { redirectUri: string; state: string; host?: string },
+  options: { redirectUri?: string; state: string; host?: string },
 ): string {
   const { clientId } = resolveGithubOAuthConfig(db);
   if (!clientId) {
@@ -107,7 +132,7 @@ export function buildGithubOAuthAuthorizeUrl(
   const host = normalizeGithubHost(options.host);
   const params = new URLSearchParams({
     client_id: clientId,
-    redirect_uri: options.redirectUri,
+    redirect_uri: resolveRedirectUri(options.redirectUri),
     state: options.state,
     scope: DEVICE_FLOW_SCOPES,
     allow_signup: 'true',
@@ -117,7 +142,7 @@ export function buildGithubOAuthAuthorizeUrl(
 
 export async function exchangeGithubOAuthCode(
   db: DatabaseSync,
-  options: { code: string; redirectUri: string; host?: string },
+  options: { code: string; redirectUri?: string; host?: string },
 ): Promise<string> {
   const { clientId, clientSecret } = resolveGithubOAuthConfig(db);
   if (!clientId || !clientSecret) {
@@ -126,12 +151,13 @@ export async function exchangeGithubOAuthCode(
       'github_oauth_not_configured',
     );
   }
+  const redirectUri = resolveRedirectUri(options.redirectUri);
   const host = normalizeGithubHost(options.host);
   const body = new URLSearchParams({
     client_id: clientId,
     client_secret: clientSecret,
     code: options.code,
-    redirect_uri: options.redirectUri,
+    redirect_uri: redirectUri,
   });
   let response: Response;
   try {
@@ -151,6 +177,18 @@ export async function exchangeGithubOAuthCode(
   if (accessToken) return accessToken;
   const error = typeof payload.error === 'string' ? payload.error : '';
   const description = typeof payload.error_description === 'string' ? payload.error_description : '';
+  if (
+    error === 'redirect_uri_mismatch' ||
+    error === 'invalid_redirect_uri' ||
+    /redirect_uri/i.test(description) ||
+    /redirect_uri/i.test(error)
+  ) {
+    throw new GithubAuthError(
+      redirectUriInvalidMessage(redirectUri, description || error),
+      OAUTH_REDIRECT_URI_INVALID_CODE,
+      response.status,
+    );
+  }
   if (error === 'bad_verification_code') {
     throw new GithubAuthError('The GitHub authorization code is invalid or has expired. Start sign-in again.', 'github_oauth_bad_code');
   }

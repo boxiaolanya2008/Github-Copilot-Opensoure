@@ -89,6 +89,73 @@ export function parseToolArguments(content: string | undefined, rawArguments: un
   }
 }
 
+function decodePartialString(raw: string, start: number): { value: string; next: number } {
+  let value = '';
+  let index = start + 1;
+  while (index < raw.length) {
+    const char = raw[index]!;
+    if (char === '"') return { value, next: index + 1 };
+    if (char === '\\') {
+      const escape = raw[index + 1];
+      if (escape === undefined) break;
+      if (escape === 'n') value += '\n';
+      else if (escape === 'r') value += '\r';
+      else if (escape === 't') value += '\t';
+      else if (escape === 'b') value += '\b';
+      else if (escape === 'f') value += '\f';
+      else if (escape === 'u') {
+        const hex = raw.slice(index + 2, index + 6);
+        if (!/^[0-9a-fA-F]{4}$/.test(hex)) return { value, next: raw.length };
+        value += String.fromCharCode(Number.parseInt(hex, 16));
+        index += 6;
+        continue;
+      } else value += escape;
+      index += 2;
+      continue;
+    }
+    value += char;
+    index += 1;
+  }
+  return { value, next: raw.length };
+}
+
+export function parsePartialArguments(raw: string | undefined): Record<string, unknown> | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('{')) return null;
+  const record: Record<string, unknown> = {};
+  const keyPattern = /"((?:[^"\\]|\\.)*)"\s*:\s*/g;
+  let match: RegExpExecArray | null;
+  while ((match = keyPattern.exec(trimmed)) !== null) {
+    let key = match[1]!;
+    try {
+      key = JSON.parse(`"${key}"`) as string;
+    } catch {
+      key = match[1]!;
+    }
+    const valueStart = keyPattern.lastIndex;
+    const lead = trimmed[valueStart];
+    if (lead === '"') {
+      const decoded = decodePartialString(trimmed, valueStart);
+      record[key] = decoded.value;
+      keyPattern.lastIndex = decoded.next;
+      continue;
+    }
+    if (lead === '{' || lead === '[') continue;
+    const literal = /^(?:-?\d+(?:\.\d+)?|true|false|null)/.exec(trimmed.slice(valueStart));
+    if (literal) record[key] = JSON.parse(literal[0]);
+  }
+  return Object.keys(record).length > 0 ? record : null;
+}
+
+export function readDiffArguments(message: ToolCardProps['message']): Record<string, unknown> | null {
+  return (
+    parseToolArguments(message.content, message.arguments) ??
+    parseToolArguments('', message.partialArguments) ??
+    parsePartialArguments(message.partialArguments)
+  );
+}
+
 function readString(record: Record<string, unknown> | null, keys: string[]): string {
   if (!record) return '';
   for (const key of keys) {
@@ -477,7 +544,7 @@ function diffTextFromResult(result: unknown, depth = 0): string {
 }
 
 function resolveDiff(message: ToolCardProps['message']): { files: DiffFileModel[]; mode: 'patch' | 'edit' | 'unified' } {
-  const args = parseToolArguments(message.content, message.arguments);
+  const args = readDiffArguments(message);
   const toolKey = normalizeToolName(message.toolName ?? '');
   const fallback = fallbackPath(args);
 
@@ -513,6 +580,16 @@ function resolveDiff(message: ToolCardProps['message']): { files: DiffFileModel[
 
 function displayPath(file: DiffFileModel): string {
   return file.oldPath ? `${file.oldPath} → ${file.path}` : file.path;
+}
+
+export function summarizeDiffFiles(files: DiffFileModel[]): { insertions: number; deletions: number } {
+  let insertions = 0;
+  let deletions = 0;
+  for (const file of files) {
+    insertions += file.additions;
+    deletions += file.deletions;
+  }
+  return { insertions, deletions };
 }
 
 export function DiffHunkBlocks({
@@ -586,12 +663,14 @@ export function DiffHunkBlocks({
 function SingleFileDiff({ file }: { file: DiffFileModel }) {
   return (
     <div data-testid="diff-tool-file" data-file-path={file.path} data-status={file.status}>
-      <div className="flex items-center gap-2 border-b border-muted bg-muted px-3 py-1.5 text-body-small text-muted">
+      <div
+        data-testid="diff-tool-file-header"
+        className="flex items-center gap-2 border-b border-muted bg-muted px-3 py-1.5 text-body-small text-muted"
+      >
         <FileIcon size={12} className="shrink-0" />
         <span className="min-w-0 flex-1 truncate font-mono" title={displayPath(file)}>
           {displayPath(file)}
         </span>
-        <DiffStat insertions={file.additions} deletions={file.deletions} size="small" />
       </div>
       <DiffHunkBlocks hunks={file.hunks} filePath={file.path} emptyMessage={file.emptyMessage} />
     </div>
@@ -666,7 +745,7 @@ export function DiffToolCard({ message, className }: ToolCardProps) {
     if (files.length >= 1) {
       label = `${files[0]!.verb} ${displayPath(files[0]!)}`;
     } else {
-      const args = parseToolArguments(message.content, message.arguments);
+      const args = readDiffArguments(message);
       const path = fallbackPath(args);
       const verb = toolKey === 'create' || toolKey === 'write' || toolKey === 'write_file' || toolKey === 'create_file' ? 'Create' : 'Edit';
       label = `${verb} ${path}`;
@@ -675,12 +754,8 @@ export function DiffToolCard({ message, className }: ToolCardProps) {
     label = 'View changes';
   }
 
-  let totalAdditions = 0;
-  let totalDeletions = 0;
-  for (const file of files) {
-    totalAdditions += file.additions;
-    totalDeletions += file.deletions;
-  }
+  const { insertions: totalAdditions, deletions: totalDeletions } = summarizeDiffFiles(files);
+  const showStat = !failed && !running && (totalAdditions > 0 || totalDeletions > 0);
 
   return (
     <div
@@ -692,6 +767,7 @@ export function DiffToolCard({ message, className }: ToolCardProps) {
     >
       <button
         type="button"
+        data-testid="diff-tool-header"
         data-disclosure-row-button=""
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
@@ -703,9 +779,7 @@ export function DiffToolCard({ message, className }: ToolCardProps) {
         <span className="min-w-0 truncate" title={files.length === 1 ? displayPath(files[0]!) : undefined}>
           {label}
         </span>
-        {!failed && !running && (totalAdditions > 0 || totalDeletions > 0) ? (
-          <DiffStat insertions={totalAdditions} deletions={totalDeletions} size="ui" />
-        ) : null}
+        {showStat ? <DiffStat insertions={totalAdditions} deletions={totalDeletions} size="ui" /> : null}
         {running ? <span className="shrink-0 text-disabled">…</span> : null}
         <ChevronRightIcon size={12} className={`ml-auto shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
       </button>

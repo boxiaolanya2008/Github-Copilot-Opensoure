@@ -119,3 +119,31 @@ SPEC v2
 - tools/**：css-verify.mjs 归 T03、audit-coverage.mjs 归 T30；package.json/vitest.config.ts 归 T30，T01 测试不修改测试环境配置。
 - 新文档 41/42 必须由 T27/T04 创建并在 T30 更新 audit-coverage DOMAINS 后进入 docs/INDEX.md。
 - 30 个 worker 不修改 docs/ISSUES.md、docs/PR.md（T30 独占并统一登记）。
+
+§7 第九轮（R9）规格（完整 SPEC 以 orchestrator_plan v1/v2/v3 为准，要点如下）
+
+A 域（S94）：
+- 登录页 /sign-in：AuthBrandShell + AuthWaveBackdrop（仅用 --true-color-* 变量）+ OctocatMark；主 CTA 设备码登录（data-testid=sign-in-primary-device），GitHubBrowserLogin/Enterprise/Cloud 收进 details[data-testid=sign-in-more-options]；保留 sign-in-page / github-browser-login / account-device-code-view 既有 testid 与 bundle 文案；AccountDeviceCodeView 三步视觉（Copy code / Open GitHub / Authorize），状态机时序不变。
+- 后端：设备码 start/poll 不发送 redirect_uri/client_secret；新增 GITHUB_OAUTH_REDIRECT_URI、GITHUB_OAUTH_CALLBACK_PORT；redirect_uri 错误映射 github_oauth_redirect_uri_invalid 并提示 Use device code instead；保留内置默认 client id/secret。
+- 模型提供商：Display name 与 provider Select 同 top/height（≤1px 差、≥12px 间距），描述移出网格；Refresh catalog 打开 ModelCatalogDialog（data-testid=model-catalog-*，搜索 Search models…，默认全选，Select all / Clear all，Add selected models 按原顺序写回，Cancel 不改）；纯函数 catalogSelection.ts。
+- 设置侧栏：行 h-8 gap-2、图标槽 size-4 shrink-0、分组 mt-2 first:mt-0。
+- 会话状态栏 ConversationStatusBar：props 见 v2 SPEC §5；status-context-ring 点击开 status-context-popover（UsageSummary/useContextUsage），模型按钮菜单 conversation-status-model-menu（onSelectModel / onOpenModelSettings），模式标签，不显示原始 sessionId 与 "/No model"；useComposerModels 新增 resolveModelOption/describeModelLabel 并监听模型事件刷新。
+
+B 域（S95）：
+- 滚动：useConversationScroll（computeConversationScrollState/canAutoFollow，阈值 48px），仅 atBottom 自动跟随，sessionId 切换重置一次；ChatDetailPage 用 ConversationStatusBar 替换手写 {sessionId}/{modelLabel} 底栏，并加 selectedModelId 状态/onSelectModel/onOpenModelSettings。
+- 对话行：每 assistant 消息仅一个 copy+时间；MarkdownLite 空行归一；Thought for Ns；icons.tsx 尺寸常量 ≥14。
+- DirectoryTree：buildDirectoryTree(entries) 支持扁平/路径/嵌套，递归渲染（data-testid=directory-tree/directory-listing，文件夹折叠，18 行 clamp），ViewTool/ToolCallRow 列表结果用目录树；WriteFileTool 头 `Create <basename>` + `+N`。
+- 折叠动画：grid transition-[grid-template-rows] duration-200 ease-out + 0fr↔1fr + min-h-0；chevron transition-transform duration-150。
+- Mentions/Library：findComposerTrigger 行首/换行后/选区 @ 触发；useMentionItems（只读 listWorkspaceDirectory）；LibraryMenu（Library 标题、16px 文件类型图标、role=option/aria-selected、键盘导航、自定义滚动条）；fileTypeIcons 覆盖 image/json/html/css/js/ts/md/py/rs/go/java/c/cpp/cs/rb/php/sh/yml/toml/xml/sql/txt/csv/lock/env/dat/exe/zip/pdf/folder。
+- 输入栏：@ 集成 Library、+ 菜单、Background / Artifacts <count> chips、placeholder 仅空值、Steer this session…、麦克风按钮、黑色圆形发送按钮、ComposerFooter 模型·模式；不改 ComposerContextMenu/useComposerModels/ConversationStatusBar。
+- 全部 frontend/src/styles/original/** 禁止修改；新增非原版 class 登记 tests/conversation-css.test.ts KNOWN_MISSING_CLASSES 与 docs/research/56-conversation-css.md。
+- i18n：catalog.ts + en/zh-CN 登记本轮文案；docs 95 + DOMAINS 95 + README + CHANGELOG 3.9.0 + tests/r9b-conventions。
+
+C 域（S96）：
+- Pull requests 列表页：Open/Closed/Merged/All 分段页签与搜索框/顶部 + 按钮不重叠，按原版布局分区；测试 r9c-pr-tabs。
+- 标题栏：Windows custom titlebar 拖拽区双击调用 copilot:window-toggle-maximize（最大化/还原切换）；拖拽区不吞按钮点击；macOS 保持系统默认；测试 r9c-titlebar。
+- docs 96-r9c-pr-titlebar（research+subsystems）、DOMAINS 96、ISSUES/PR 登记。
+
+通用：
+- 每个 worker 只改自己 files_owned；分支 feat/r9*；commit 结尾 `Co-Authored-By: 1t-code <noreply@1t-code.dev>`；PR 描述结尾 `🤖 Generated with [1t-code](https://github.com/1Titan/1t-code)`；gh issue + PR；完成后 board_post "[done] ... @指挥官"。
+- 禁止垃圾注释；禁止改 github-app-no-soure/**；只以 AGENTS.md/CLAUDE.md 为约定。

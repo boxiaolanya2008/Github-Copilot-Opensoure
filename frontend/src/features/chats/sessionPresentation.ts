@@ -340,6 +340,22 @@ export function buildSessionRowAriaLabel(
   return parts.filter(Boolean).join('. ');
 }
 
+export function resolveSessionDetailDescription(
+  session: SessionRecord,
+  detailFields: string[],
+  repositoryNames: Record<string, string> = {},
+  workspaceNames: Record<string, string> = {},
+): string | undefined {
+  if (!detailFields.includes('project')) return undefined;
+  if (session.repositoryId) {
+    return repositoryNames[session.repositoryId] ?? session.repositoryId;
+  }
+  if (session.workspaceId) {
+    return workspaceNames[session.workspaceId] ?? session.workspaceId;
+  }
+  return undefined;
+}
+
 export function sessionRowDescription(session: SessionRecord): string | undefined {
   if (session.lastMessagePreview && session.lastMessagePreview.trim().length > 0) return session.lastMessagePreview.trim();
   if (session.workspaceId) return session.workspaceId;

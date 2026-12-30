@@ -8,7 +8,7 @@
 | 指标 | 数值 |
 |---|---|
 | 提取资产条目 | 1854（ok 1854 / fail 0） |
-| 已归类到 R01–R89 | 1852 |
+| 已归类到 R01–R96 | 1852 |
 | 非代码元数据 | 2 |
 | 未归类 | 0 |
 | 原始大小（raw / comp） | 81580824 / 23489296 字节 |
@@ -32,7 +32,7 @@
 | `metadata` | 非代码元数据 | 2 |
 | `html` | HTML 入口 | 2 |
 
-## 领域矩阵（R01–R89）
+## 领域矩阵（R01–R96）
 
 | ID | 成员 | 领域 | research | subsystem | 文档状态 | 资产数 | 类别分布 |
 |---|---|---|---|---|---|---|---|
@@ -124,6 +124,9 @@
 | R87 | redo-87 | 工具卡片折叠状态管理 | `docs/research/87-tool-disclosure.md` | `docs/subsystems/87-tool-disclosure.md` | complete | 0 | — |
 | R88 | redo-88 | 行 diff 算法（lineDiff） | `docs/research/88-line-diff.md` | `docs/subsystems/88-line-diff.md` | complete | 0 | — |
 | R89 | redo-89 | 流式 UI 与第八轮流式测试 | `docs/research/89-streaming-ui.md` | `docs/subsystems/89-streaming-ui.md` | complete | 0 | — |
+| R94 | redo-94 | 第九轮 A 域：登录重设计 / 模型提供商 / 设置侧栏 / 状态栏 | — | — | missing | 0 | — |
+| R95 | redo-95 | 第九轮 B 域：对话与输入栏 | — | — | missing | 0 | — |
+| R96 | redo-96 | 第九轮 C 域：PR 页签与桌面标题栏 | — | — | missing | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -199,7 +202,7 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 87 / partial 1 / missing 0（共 88）
+- 领域文档：complete 87 / partial 1 / missing 3（共 91）
 - docs/research 编号文件数：91；docs/subsystems 编号文件数：92
 
 ## 归类规则摘要

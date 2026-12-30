@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 import type { WorkspaceFileEntry, WorkspaceSearchMatch, WorkspaceSummary } from '@shared/domain/workspaces';
 import { CodeFileViewer } from '@/features/viewers';
 import {
@@ -17,6 +17,27 @@ export interface WorkspaceFilesPaneProps {
   isActive?: boolean;
 }
 
+export interface WorkspaceFilesViewMemory {
+  path: string;
+  scrollTop: number;
+}
+
+const viewMemoryByWorkspace = new Map<string, WorkspaceFilesViewMemory>();
+
+export function readFilesViewMemory(workspaceId: string): WorkspaceFilesViewMemory | undefined {
+  const memory = viewMemoryByWorkspace.get(workspaceId);
+  return memory ? { ...memory } : undefined;
+}
+
+export function rememberFilesViewMemory(workspaceId: string, memory: WorkspaceFilesViewMemory): void {
+  viewMemoryByWorkspace.set(workspaceId, { ...memory });
+}
+
+export function clearFilesViewMemory(workspaceId?: string): void {
+  if (workspaceId === undefined) viewMemoryByWorkspace.clear();
+  else viewMemoryByWorkspace.delete(workspaceId);
+}
+
 function joinRelative(base: string, name: string): string {
   return base ? `${base}/${name}` : name;
 }
@@ -29,7 +50,7 @@ function formatSize(bytes: number | undefined): string {
 }
 
 export function WorkspaceFilesPane({ workspace, isActive = true }: WorkspaceFilesPaneProps) {
-  const [currentPath, setCurrentPath] = useState('');
+  const [currentPath, setCurrentPath] = useState(() => readFilesViewMemory(workspace.id)?.path ?? '');
   const [entries, setEntries] = useState<WorkspaceFileEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,33 +60,73 @@ export function WorkspaceFilesPane({ workspace, isActive = true }: WorkspaceFile
   const [searchMatches, setSearchMatches] = useState<WorkspaceSearchMatch[] | null>(null);
   const [newEntryKind, setNewEntryKind] = useState<'file' | 'folder' | null>(null);
   const [newEntryName, setNewEntryName] = useState('');
+  const treeRef = useRef<HTMLDivElement>(null);
+  const scrollByPathRef = useRef<Map<string, number>>(new Map());
+  const appliedScrollPathRef = useRef<string | null>(null);
+  const loadSeqRef = useRef(0);
+  const searchSeqRef = useRef(0);
 
   const loadDirectory = useCallback(
     async (target: string) => {
+      const seq = ++loadSeqRef.current;
       setIsLoading(true);
       setError(null);
       try {
         const result = await listWorkspaceDirectory(workspace.id, target);
+        if (seq !== loadSeqRef.current) return;
+        const nextPath = result.path ?? target;
         setEntries(result.entries ?? []);
-        setCurrentPath(result.path ?? target);
+        setCurrentPath(nextPath);
+        rememberFilesViewMemory(workspace.id, {
+          path: nextPath,
+          scrollTop: scrollByPathRef.current.get(nextPath) ?? 0,
+        });
       } catch (err) {
+        if (seq !== loadSeqRef.current) return;
         setError(workspaceErrorMessage(err));
         setEntries([]);
       } finally {
-        setIsLoading(false);
+        if (seq === loadSeqRef.current) setIsLoading(false);
       }
     },
     [workspace.id],
   );
 
   useEffect(() => {
+    searchSeqRef.current += 1;
+    const memory = readFilesViewMemory(workspace.id);
+    scrollByPathRef.current = new Map();
+    appliedScrollPathRef.current = null;
+    if (memory) scrollByPathRef.current.set(memory.path, memory.scrollTop);
+    const startPath = memory?.path ?? '';
     setSelectedFile(null);
     setSearchMatches(null);
     setSearchQuery('');
     setFilter('');
     setNewEntryKind(null);
-    void loadDirectory('');
+    setCurrentPath(startPath);
+    void loadDirectory(startPath);
   }, [workspace.id, loadDirectory]);
+
+  useLayoutEffect(() => {
+    const node = treeRef.current;
+    if (!node || isLoading || appliedScrollPathRef.current === currentPath) return;
+    node.scrollTop = scrollByPathRef.current.get(currentPath) ?? 0;
+    appliedScrollPathRef.current = currentPath;
+  }, [currentPath, isLoading, entries]);
+
+  const handleTreeScroll = (event: UIEvent<HTMLDivElement>) => {
+    const scrollTop = event.currentTarget.scrollTop;
+    scrollByPathRef.current.set(currentPath, scrollTop);
+    rememberFilesViewMemory(workspace.id, { path: currentPath, scrollTop });
+  };
+
+  const openDirectory = (target: string) => {
+    searchSeqRef.current += 1;
+    setSelectedFile(null);
+    setSearchMatches(null);
+    void loadDirectory(target);
+  };
 
   const visibleEntries = useMemo(() => {
     const query = filter.trim().toLowerCase();
@@ -75,34 +136,31 @@ export function WorkspaceFilesPane({ workspace, isActive = true }: WorkspaceFile
 
   const goUp = () => {
     const index = currentPath.lastIndexOf('/');
-    const parent = index === -1 ? '' : currentPath.slice(0, index);
-    setSelectedFile(null);
-    void loadDirectory(parent);
+    openDirectory(index === -1 ? '' : currentPath.slice(0, index));
   };
 
   const runSearch = async () => {
     const query = searchQuery.trim();
     if (!query) {
+      searchSeqRef.current += 1;
       setSearchMatches(null);
       return;
     }
+    const seq = ++searchSeqRef.current;
     setError(null);
     try {
       const result = await searchWorkspaceFiles(workspace.id, query);
+      if (seq !== searchSeqRef.current) return;
       setSearchMatches(result.matches ?? []);
     } catch (err) {
+      if (seq !== searchSeqRef.current) return;
       setError(workspaceErrorMessage(err));
     }
   };
 
   const openMatch = (match: WorkspaceSearchMatch) => {
-    if (match.kind === 'directory') {
-      setSearchMatches(null);
-      setSelectedFile(null);
-      void loadDirectory(match.path);
-    } else {
-      setSelectedFile(match.path);
-    }
+    if (match.kind === 'directory') openDirectory(match.path);
+    else setSelectedFile(match.path);
   };
 
   const submitNewEntry = async () => {
@@ -119,6 +177,8 @@ export function WorkspaceFilesPane({ workspace, isActive = true }: WorkspaceFile
       else await writeWorkspaceFile(workspace.id, target, '');
       setNewEntryKind(null);
       setNewEntryName('');
+      searchSeqRef.current += 1;
+      setSearchMatches(null);
       await loadDirectory(currentPath);
       if (newEntryKind === 'file') setSelectedFile(target);
       if (workspace.isGit) void loadWorkspaceChanges(workspace.id);
@@ -133,6 +193,8 @@ export function WorkspaceFilesPane({ workspace, isActive = true }: WorkspaceFile
     try {
       await deleteWorkspaceFile(workspace.id, selectedFile);
       setSelectedFile(null);
+      searchSeqRef.current += 1;
+      setSearchMatches(null);
       await loadDirectory(currentPath);
       if (workspace.isGit) void loadWorkspaceChanges(workspace.id);
     } catch (err) {
@@ -226,11 +288,7 @@ export function WorkspaceFilesPane({ workspace, isActive = true }: WorkspaceFile
       <div className="flex h-8 shrink-0 items-center gap-1 border-b border-muted px-2 text-body-small text-muted">
         <button
           type="button"
-          onClick={() => {
-            setSelectedFile(null);
-            setSearchMatches(null);
-            void loadDirectory('');
-          }}
+          onClick={() => openDirectory('')}
           className="inline-flex h-6 shrink-0 items-center rounded-small px-1.5 font-mono hover:bg-control-transparent-hover hover:text-default"
           title={workspace.path ?? workspace.displayPath}
         >
@@ -247,10 +305,7 @@ export function WorkspaceFilesPane({ workspace, isActive = true }: WorkspaceFile
                   <WorkspaceIcon name="chevron-right" size={10} className="shrink-0" />
                   <button
                     type="button"
-                    onClick={() => {
-                      setSelectedFile(null);
-                      void loadDirectory(partial);
-                    }}
+                    onClick={() => openDirectory(partial)}
                     className="inline-flex h-6 min-w-0 items-center rounded-small px-1 font-mono hover:bg-control-transparent-hover hover:text-default"
                   >
                     <span className="truncate">{segment}</span>
@@ -316,10 +371,15 @@ export function WorkspaceFilesPane({ workspace, isActive = true }: WorkspaceFile
       ) : null}
 
       <div className="flex min-h-0 flex-1">
-        <div className="flex w-[300px] shrink-0 flex-col overflow-y-auto border-r border-muted p-1" role="tree" aria-label="Workspace files">
-          {isLoading ? (
-            <div className="px-2 py-4 text-center text-body-small text-muted">Loading files…</div>
-          ) : searchMatches ? (
+        <div className="relative flex w-[300px] shrink-0 flex-col border-r border-muted">
+          <div
+            ref={treeRef}
+            onScroll={handleTreeScroll}
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto p-1"
+            role="tree"
+            aria-label="Workspace files"
+          >
+          {searchMatches ? (
             <>
               <div className="flex items-center justify-between px-2 py-1 text-caption text-muted">
                 <span>Search results</span>
@@ -361,10 +421,7 @@ export function WorkspaceFilesPane({ workspace, isActive = true }: WorkspaceFile
                   key={entry.path}
                   type="button"
                   role="treeitem"
-                  onClick={() => {
-                    setSelectedFile(null);
-                    void loadDirectory(entry.path);
-                  }}
+                  onClick={() => openDirectory(entry.path)}
                   className="flex w-full min-w-0 items-center gap-2 rounded-small px-2 py-1 text-left text-body-ui text-default hover:bg-control-transparent-hover"
                 >
                   <WorkspaceIcon name="files" size={14} className="shrink-0 text-muted" />
@@ -388,6 +445,12 @@ export function WorkspaceFilesPane({ workspace, isActive = true }: WorkspaceFile
               ),
             )
           )}
+          </div>
+          {isLoading ? (
+            <div className="absolute inset-0 bg-default px-3 py-4">
+              <div className="px-2 py-4 text-center text-body-small text-muted">Loading files…</div>
+            </div>
+          ) : null}
         </div>
 
         <section className="flex min-w-0 flex-1 flex-col overflow-hidden">

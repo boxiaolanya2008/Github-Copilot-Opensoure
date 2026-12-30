@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import { useSetting } from '@/stores/settingsStore';
 import { ConversationTreeLine } from './ConversationTreeLine';
-import { ChevronRightIcon, ThoughtBalloonIcon } from './icons';
+import { CONVERSATION_ICON_SIZE, ChevronRightIcon, ThoughtBalloonIcon } from './icons';
 import { MarkdownLite } from './MarkdownLite';
 import { formatThoughtDuration, formatDurationMs } from './format';
 import {
@@ -291,7 +291,7 @@ export function ReasoningActivityRow({
 
   const label = isActive
     ? 'Thinking'
-    : (formatDurationMs(durationMs ?? thoughtMs) ?? formatThoughtDuration(startedAt, completedAt));
+    : (formatDurationMs(durationMs) ?? formatDurationMs(thoughtMs) ?? formatThoughtDuration(startedAt, completedAt));
   const expanded = !collapsed;
 
   const handleToggle = () => {
@@ -320,10 +320,10 @@ export function ReasoningActivityRow({
       >
         <span className={DISCLOSURE_ICON_CLASS} aria-hidden="true">
           <span data-disclosure-visual="default" className={DISCLOSURE_ICON_DEFAULT_CLASS}>
-            <ThoughtBalloonIcon size={12} className="text-muted" />
+            <ThoughtBalloonIcon size={CONVERSATION_ICON_SIZE.thought} className="text-muted" />
           </span>
           <span data-disclosure-visual="chevron" className={DISCLOSURE_ICON_CHEVRON_CLASS}>
-            <ChevronRightIcon size={12} />
+            <ChevronRightIcon size={CONVERSATION_ICON_SIZE.thought} />
           </span>
         </span>
         {isActive ? <ShimmerLabel text={label} /> : <span className="min-w-0 truncate">{label}</span>}

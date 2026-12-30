@@ -35,14 +35,67 @@ function isExternalHref(href: string): boolean {
   return /^(?:https?:)?\/\//i.test(href) || /^mailto:/i.test(href);
 }
 
+const FENCE_LINE_RE = /^\s{0,3}(`{3,}|~{3,})/;
+const FENCE_CLOSE_RE = /^\s{0,3}(`{3,}|~{3,})\s*$/;
+
+export function normalizeMarkdownSource(raw: string): string {
+  const lines = raw.replace(/\r\n?/g, '\n').split('\n');
+  const output: string[] = [];
+  let fence: { char: string; length: number } | null = null;
+  let pendingBlank = false;
+  for (const line of lines) {
+    if (fence) {
+      output.push(line);
+      const close = FENCE_CLOSE_RE.exec(line);
+      if (close && close[1][0] === fence.char && close[1].length >= fence.length) fence = null;
+      continue;
+    }
+    const open = FENCE_LINE_RE.exec(line);
+    if (open) {
+      if (pendingBlank && output.length > 0) output.push('');
+      pendingBlank = false;
+      output.push(line);
+      fence = { char: open[1][0], length: open[1].length };
+      continue;
+    }
+    if (line.trim() === '') {
+      pendingBlank = true;
+      continue;
+    }
+    if (pendingBlank && output.length > 0) output.push('');
+    pendingBlank = false;
+    output.push(line.replace(/[ \t]+$/, ''));
+  }
+  return output.join('\n');
+}
+
 function renderTextWithBreaks(text: string, keyPrefix: string): ReactNode[] {
-  const lines = text.split('\n');
+  const lines = text.replace(/\n{2,}/g, '\n').replace(/\n+$/, '').split('\n');
   const nodes: ReactNode[] = [];
   lines.forEach((line, lineIndex) => {
     if (lineIndex > 0) nodes.push(<br key={`${keyPrefix}-br-${lineIndex}`} />);
     if (line.length > 0) nodes.push(<Fragment key={`${keyPrefix}-t-${lineIndex}`}>{line}</Fragment>);
   });
   return nodes;
+}
+
+function hasRenderableInline(nodes: InlineNode[]): boolean {
+  return nodes.some((node) => {
+    switch (node.type) {
+      case 'text':
+        return node.text.trim().length > 0;
+      case 'image':
+      case 'math':
+      case 'code':
+      case 'link':
+      case 'break':
+        return true;
+      case 'strong':
+      case 'emphasis':
+      case 'delete':
+        return hasRenderableInline(node.children);
+    }
+  });
 }
 
 function renderInline(nodes: InlineNode[], keyPrefix: string): ReactNode[] {
@@ -346,6 +399,7 @@ function renderListItems(items: ListItemNode[], blockKey: string, options: Rende
     const content = item.tight
       ? item.children.flatMap((child, childIndex) => {
           if (child.type === 'paragraph') {
+            if (!hasRenderableInline(child.children)) return [];
             return renderInline(child.children, `${key}-p${childIndex}-`);
           }
           return [renderBlock(child, `${key}-b${childIndex}`, options)];
@@ -439,6 +493,7 @@ function renderBlock(block: BlockNode, key: string, options: RenderOptions): Rea
       return <Tag key={key}>{renderInline(block.children, `${key}-`)}</Tag>;
     }
     case 'paragraph':
+      if (!hasRenderableInline(block.children)) return null;
       return <p key={key}>{renderInline(block.children, `${key}-`)}</p>;
     case 'code':
       return (
@@ -513,7 +568,7 @@ export function MarkdownLite({
   showLineNumbers = false,
   collapsibleCode = false,
 }: MarkdownLiteProps) {
-  const source = useMemo(() => text.replace(/\r\n?/g, '\n'), [text]);
+  const source = useMemo(() => normalizeMarkdownSource(text), [text]);
   const blocks = useMemo(() => parseMarkdown(source), [source]);
   const options = useMemo<RenderOptions>(
     () => ({ showLineNumbers, collapsibleCode }),

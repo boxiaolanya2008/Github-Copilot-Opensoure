@@ -31,4 +31,6 @@
 - 敏感键（含 `apiKey`/`token`/`secret`/`password`/`credential`/`authorization`）不得写入设置：共享层 `coerceSettingValue` 拒绝，后端返回 `sensitive_setting_key`；API key 由 Model providers 的专用命令管理，GitHub token 由账户命令管理。
 - 页面不保留任何演示/模拟数据；无数据时显示真实空态或配置引导。
 - 弹窗滚动：滚轮与键盘按事件目标的可滚动祖先分发（左列列表、右列内容、Skills/MCP/Plugins 的嵌套列表各自滚动），非滚动区域回退到当前内容滚动容器；滚动条在弹窗作用域内为按需显示的 4px 细滑块（悬停或滚动时出现，静止透明），不沿用全局常驻轨道。
-- 详细契约、弹窗/滚轮实现与验证记录见 `docs/subsystems/06-settings.md`。
+- 侧栏行节奏：每个标签按钮统一 `flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors`，图标槽固定 `flex size-4 shrink-0 items-center justify-center` 并渲染 `<Icon size={16} />`，标签 `min-w-0 flex-1 truncate`；列表 `space-y-0.5`，分组间距 `mt-2 first:mt-0`。
+- 图标统一 16×16 网格：`createIcon` 固定 `viewBox="0 0 16 16"`、`strokeWidth={1.4}`、`className="block shrink-0"`，`SettingsTabIcon` 覆盖全部 `SETTINGS_TABS`，tab 图标 path 坐标归一化到 1–15（最长边 13）。
+- 详细契约、弹窗/滚轮实现与验证记录见 `docs/subsystems/06-settings.md`；侧栏图标与行节奏见 `docs/subsystems/94-settings-sidebar.md`。

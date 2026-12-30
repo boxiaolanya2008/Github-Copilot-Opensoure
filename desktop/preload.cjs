@@ -73,10 +73,20 @@ function openExternal(url) {
   return ipcRenderer.invoke('copilot:open-external', url);
 }
 
+function toggleMaximize() {
+  ipcRenderer.send('copilot:window-toggle-maximize');
+}
+
+function startDragging() {
+  ipcRenderer.send('copilot:window-drag');
+}
+
 contextBridge.exposeInMainWorld('copilotDesktop', {
   isDesktop: true,
   platform: process.platform,
   openExternal,
+  toggleMaximize,
+  startDragging,
   onDeepLink,
 });
 
@@ -85,6 +95,38 @@ contextBridge.exposeInMainWorld('__COPILOT_DESKTOP_SIM__', true);
 ipcRenderer.on('copilot:deep-link', (_event, url) => {
   receiveDeepLink(url);
 });
+
+const TITLEBAR_STYLE_ID = 'copilot-desktop-titlebar-regions';
+const TITLEBAR_DRAG_CSS = [
+  '[data-tauri-drag-region]:not([data-tauri-drag-region="false"]){-webkit-app-region:drag}',
+  '[data-tauri-drag-region="false"],',
+  '[data-tauri-drag-region]:not([data-tauri-drag-region="false"]) button,',
+  '[data-tauri-drag-region]:not([data-tauri-drag-region="false"]) a,',
+  '[data-tauri-drag-region]:not([data-tauri-drag-region="false"]) input,',
+  '[data-tauri-drag-region]:not([data-tauri-drag-region="false"]) textarea,',
+  '[data-tauri-drag-region]:not([data-tauri-drag-region="false"]) select,',
+  '[data-tauri-drag-region]:not([data-tauri-drag-region="false"]) label,',
+  '[data-tauri-drag-region]:not([data-tauri-drag-region="false"]) [contenteditable="true"],',
+  '[data-tauri-drag-region]:not([data-tauri-drag-region="false"]) [role="button"],',
+  '[data-tauri-drag-region]:not([data-tauri-drag-region="false"]) [role="link"]{-webkit-app-region:no-drag}',
+].join('\n');
+
+function installNativeTitlebarRegions() {
+  // Windows uses titleBarStyle:hidden with titleBarOverlay; Chromium moves and double-click-maximizes draggable regions natively.
+  if (process.platform !== 'win32') return;
+  if (typeof document === 'undefined' || !document.head) return;
+  if (document.getElementById(TITLEBAR_STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = TITLEBAR_STYLE_ID;
+  style.textContent = TITLEBAR_DRAG_CSS;
+  document.head.appendChild(style);
+}
+
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', installNativeTitlebarRegions, { once: true });
+} else {
+  installNativeTitlebarRegions();
+}
 
 function isInteractiveTarget(target) {
   if (!(target instanceof Element)) return true;
@@ -107,20 +149,10 @@ window.addEventListener(
   'mousedown',
   (event) => {
     if (event.button !== 0 || event.defaultPrevented) return;
+    if (event.detail >= 2) return;
     if (isInteractiveTarget(event.target)) return;
     if (!findDragRegion(event.target)) return;
     ipcRenderer.send('copilot:window-drag');
-  },
-  true,
-);
-
-window.addEventListener(
-  'dblclick',
-  (event) => {
-    if (event.button !== 0 || event.defaultPrevented) return;
-    if (isInteractiveTarget(event.target)) return;
-    if (!findDragRegion(event.target)) return;
-    ipcRenderer.send('copilot:window-toggle-maximize');
   },
   true,
 );

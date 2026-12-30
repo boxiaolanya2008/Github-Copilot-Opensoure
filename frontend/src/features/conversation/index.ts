@@ -26,7 +26,12 @@ export { MessageAttachments } from './Attachments';
 export { ResourceChips } from './ResourceChips';
 export { MessageActions } from './MessageActions';
 export { ConversationFilePreview } from './ConversationFilePreview';
-export { ConversationStatusBar } from './ConversationStatusBar';
+export {
+  ConversationStatusBar,
+  formatElapsedMs,
+  type ConversationStatus,
+  type ConversationStatusBarProps,
+} from './ConversationStatusBar';
 export { UsageSummary } from './UsageSummary';
 export { ConversationErrorRow } from './ConversationErrorRow';
 export { ConversationEmptyState } from './ConversationEmptyState';

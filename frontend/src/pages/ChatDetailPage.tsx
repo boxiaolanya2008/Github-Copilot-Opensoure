@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ConversationTimeline } from '@/features/conversation';
+import { ConversationStatusBar, ConversationTimeline } from '@/features/conversation';
 import type { ConversationMessage } from '@/features/conversation';
 import { ConversationEmptyState } from '@/features/conversation/ConversationEmptyState';
 import { ArrowDownIcon } from '@/features/conversation/icons';
+import { useConversationScroll } from '@/features/conversation/useConversationScroll';
 import { formatSessionTitle } from '@/features/chats/sessionPresentation';
 import {
   MessageComposer,
-  MODE_LABELS,
   type ComposerAttachment,
   type ComposerMode,
   type ComposerModelOption,
@@ -93,24 +93,33 @@ export default function ChatDetailPage() {
   const activeModelId = useSessionStore((state) => state.activeModelId);
   const modelsLoaded = useSessionStore((state) => state.modelsLoaded);
 
-  const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [mode, setMode] = useState<ComposerMode>('interactive');
   const [sessionMissing, setSessionMissing] = useState(false);
   const [composerHeight, setComposerHeight] = useState(0);
   const [headerActionsWidth, setHeaderActionsWidth] = useState(0);
 
-  const scrollRef = useRef<HTMLDivElement>(null);
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerAreaRef = useRef<HTMLDivElement>(null);
   const headerActionsRef = useRef<HTMLDivElement>(null);
-  const atBottomRef = useRef(true);
   const initialPromptRef = useRef<string | null>(null);
 
-  const selectedModelId = useMemo(() => {
+  const { scrollRef, atBottomRef, showScrollToBottom, scrollToBottom, handleScroll, handleWheel, autoFollow } =
+    useConversationScroll({ sessionId, contentRef: transcriptRef });
+
+  const derivedModelId = useMemo(() => {
     if (session?.modelId && models.some((model) => model.id === session.modelId)) return session.modelId;
     if (activeModelId && models.some((model) => model.id === activeModelId)) return activeModelId;
     return models[0]?.id;
   }, [session?.modelId, models, activeModelId]);
+
+  const [selectedModelId, setSelectedModelId] = useState<string | undefined>(derivedModelId);
+
+  useEffect(() => {
+    setSelectedModelId((current) => {
+      if (current && models.some((model) => model.id === current)) return current;
+      return derivedModelId;
+    });
+  }, [derivedModelId, models]);
 
   const composerModels = useMemo<ComposerModelOption[] | undefined>(() => {
     if (models.length === 0) return undefined;
@@ -122,20 +131,10 @@ export default function ChatDetailPage() {
     }));
   }, [models, selectedModelId]);
 
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
-    const element = scrollRef.current;
-    if (!element) return;
-    element.scrollTo({ top: element.scrollHeight, behavior });
-    atBottomRef.current = true;
-    setShowScrollToBottom(false);
-  }, []);
-
   useEffect(() => {
     if (!sessionId) return;
     let cancelled = false;
     setSessionMissing(false);
-    atBottomRef.current = true;
-    setShowScrollToBottom(false);
     sessionActions.setActiveSession(sessionId);
     void sessionActions.loadSession(sessionId).then((result) => {
       if (!cancelled) setSessionMissing(result === null);
@@ -168,25 +167,12 @@ export default function ChatDetailPage() {
   }, [sessionId, messagesLoaded, initialPrompt, running, messages, location.pathname, locationState, navigate, selectedModelId, mode]);
 
   useEffect(() => {
-    if (!atBottomRef.current) return;
-    const element = scrollRef.current;
-    if (!element) return;
-    element.scrollTop = element.scrollHeight;
-  }, [messages, composerHeight]);
-
-  const handleScroll = useCallback(() => {
-    const element = scrollRef.current;
-    if (!element) return;
-    const distanceFromBottom = element.scrollHeight - element.scrollTop - element.clientHeight;
-    const atBottom = distanceFromBottom < 48;
-    atBottomRef.current = atBottom;
-    setShowScrollToBottom(!atBottom);
-  }, []);
+    autoFollow();
+  }, [messages, composerHeight, autoFollow]);
 
   const handleSend = useCallback(
     async (text: string, attachments?: ComposerAttachment[]) => {
       if (!sessionId) return;
-      atBottomRef.current = true;
       await sessionActions.sendMessage(sessionId, text, {
         modelId: selectedModelId,
         mode,
@@ -223,32 +209,9 @@ export default function ChatDetailPage() {
 
   const title = formatSessionTitle(session?.title);
   const showNoModelNotice = modelsLoaded && models.length === 0;
-  const modelLabel = selectedModelId ?? session?.modelId ?? session?.model ?? (showNoModelNotice ? 'No model' : 'Auto');
+  const statusBarStatus = session?.status ?? (running ? 'running' : 'idle');
   const sessionNotFound = !session && sessionMissing && messages.length === 0 && !messagesLoading;
   const showEmptyState = messages.length === 0 && !messagesLoading && !messagesError;
-
-  useLayoutEffect(() => {
-    const element = transcriptRef.current;
-    if (!element) return;
-    const pinIfAtBottom = () => {
-      if (!atBottomRef.current) return;
-      const scroller = scrollRef.current;
-      if (!scroller) return;
-      scroller.scrollTop = scroller.scrollHeight;
-    };
-    const resizeObserver =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(pinIfAtBottom);
-    resizeObserver?.observe(element);
-    const mutationObserver =
-      typeof MutationObserver === 'undefined'
-        ? null
-        : new MutationObserver(pinIfAtBottom);
-    mutationObserver?.observe(element, { childList: true, subtree: true, characterData: true });
-    return () => {
-      resizeObserver?.disconnect();
-      mutationObserver?.disconnect();
-    };
-  }, [sessionId, sessionNotFound, showEmptyState]);
 
   useLayoutEffect(() => {
     const element = composerAreaRef.current;
@@ -361,6 +324,7 @@ export default function ChatDetailPage() {
             <div
               ref={scrollRef}
               onScroll={handleScroll}
+              onWheel={handleWheel}
               tabIndex={-1}
               className="peer relative min-h-0 flex-1 overflow-y-auto bg-[var(--conversation-surface,var(--background-color-default))] focus-visible:outline-none"
               data-testid="conversation-body"
@@ -445,21 +409,25 @@ export default function ChatDetailPage() {
                     mode={mode}
                     onModeChange={setMode}
                     models={composerModels}
+                    onModelChange={setSelectedModelId}
                     busy={running}
                     onStop={handleStop}
                     onSend={(text, attachments) => void handleSend(text, attachments)}
                     className="pointer-events-auto"
                   />
-                  <div className="mt-1 flex items-center justify-end gap-3 text-caption text-muted">
-                    <span className="min-w-0 truncate">
-                      {sessionId}/{modelLabel}
-                    </span>
-                    <span className="shrink-0">{MODE_LABELS[mode]}</span>
-                    <span
-                      className={`size-2.5 shrink-0 rounded-full border ${running ? 'border-success-emphasis' : 'border-muted'}`}
-                      aria-hidden="true"
-                    />
-                  </div>
+                  <ConversationStatusBar
+                    status={statusBarStatus}
+                    sessionId={sessionId}
+                    sessionTitle={session?.title}
+                    mode={mode}
+                    selectedModelId={selectedModelId}
+                    running={running}
+                    onSelectModel={setSelectedModelId}
+                    onOpenModelSettings={handleOpenModelSettings}
+                    onStop={handleStop}
+                    onRetry={handleRetry}
+                    className="mt-1"
+                  />
                 </div>
               </div>
             </div>

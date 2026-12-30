@@ -21,6 +21,8 @@ import { Select } from '@/components/ui/Select';
 import { SettingsSection } from '../settings/SettingsSection';
 import { SettingsButton, InlineBanner, SettingsSelect, SettingsSwitch, SettingsTextArea, SettingsTextInput } from '../settings/SettingsControls';
 import { sectionMeta } from '../settings/meta';
+import { ModelCatalogDialog } from './ModelCatalogDialog';
+import { applyCatalogSelection } from './catalogSelection';
 
 interface ProviderTestState {
   pending: boolean;
@@ -117,6 +119,7 @@ function ProvidersPane({ controller }: { controller: Controller }) {
   const [formInfo, setFormInfo] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [fetching, setFetching] = useState(false);
+  const [catalogModels, setCatalogModels] = useState<string[] | null>(null);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerInfo, setBannerInfo] = useState<string | null>(null);
   const [testResults, setTestResults] = useState<Record<string, ProviderTestState>>({});
@@ -178,17 +181,24 @@ function ProvidersPane({ controller }: { controller: Controller }) {
       if (form.id) params.id = form.id;
       if (form.apiKey.trim()) params.apiKey = form.apiKey.trim();
       const result = await wsInvoke<ProviderModelsResult>(MODEL_PROVIDER_COMMANDS.listProviderModels, params, { timeoutMs: 30_000 });
-      updateForm({ modelsText: (result.models ?? []).join('\n') });
       if (result.error) {
         setFormError(result.error);
       } else {
-        setFormInfo(`Fetched ${result.models.length} model${result.models.length === 1 ? '' : 's'}.`);
+        setFormError(null);
+        setCatalogModels(result.models ?? []);
       }
     } catch (err) {
       setFormError(errorText(err));
     } finally {
       setFetching(false);
     }
+  };
+
+  const handleCatalogConfirm = (selected: string[]) => {
+    if (!catalogModels) return;
+    updateForm({ modelsText: applyCatalogSelection(catalogModels, selected) });
+    setFormInfo(`Fetched ${catalogModels.length} model${catalogModels.length === 1 ? '' : 's'}.`);
+    setCatalogModels(null);
   };
 
   const handleSave = async () => {
@@ -390,21 +400,39 @@ function ProvidersPane({ controller }: { controller: Controller }) {
           </h3>
           {formError && <InlineBanner tone="error">{formError}</InlineBanner>}
           {formInfo && <InlineBanner tone="info">{formInfo}</InlineBanner>}
-          <div className="grid gap-3 @md:grid-cols-2">
-            <SettingsTextInput label="Display name" value={form.name} onValueChange={(value) => updateForm({ name: value })} placeholder="OpenAI" />
-            <div className="flex flex-col gap-1">
+          <div className="grid grid-cols-1 gap-x-4 gap-y-3 @md:grid-cols-2 @md:items-start">
+            <div className="flex min-w-0 flex-col gap-1" data-testid="model-provider-field-name">
+              <label htmlFor="model-provider-name" className="flex h-5 items-center text-body-small font-medium text-default">
+                Display name
+              </label>
+              <input
+                id="model-provider-name"
+                value={form.name}
+                onChange={(event) => updateForm({ name: event.target.value })}
+                placeholder="OpenAI"
+                data-testid="model-provider-name-input"
+                className="h-8 w-full rounded-medium border border-control-rest bg-default px-3 text-body-medium text-default placeholder:text-control-placeholder focus:outline-borderColor-accent-emphasis focus:outline-2 focus:-outline-offset-1"
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1" data-testid="model-provider-field-kind">
+              <label htmlFor="model-provider-kind" className="flex h-5 items-center text-body-small font-medium text-default">
+                Add model provider
+              </label>
               <SettingsSelect
                 id="model-provider-kind"
                 label="Add model provider"
+                className="w-full"
                 value={form.kind}
                 options={LLM_PROVIDER_KINDS.map((kind) => ({ value: kind, label: LLM_PROVIDER_LABELS[kind] }))}
                 onChange={(value) => {
                   if (value === 'openai' || value === 'anthropic') changeKind(value);
                 }}
               />
-              <span className="text-body-small text-muted">{LLM_PROVIDER_DESCRIPTIONS[form.kind]}</span>
             </div>
           </div>
+          <p className="text-body-small text-muted" data-testid="model-provider-kind-description">
+            {LLM_PROVIDER_DESCRIPTIONS[form.kind]}
+          </p>
           <SettingsTextInput
             label="Base URL"
             value={form.baseUrl}
@@ -467,6 +495,7 @@ function ProvidersPane({ controller }: { controller: Controller }) {
                 setForm(null);
                 setFormError(null);
                 setFormInfo(null);
+                setCatalogModels(null);
               }}
             >
               Cancel
@@ -478,6 +507,12 @@ function ProvidersPane({ controller }: { controller: Controller }) {
           <SettingsButton onClick={openCreate}>Add provider</SettingsButton>
         </div>
       )}
+      <ModelCatalogDialog
+        open={catalogModels !== null}
+        models={catalogModels ?? []}
+        onCancel={() => setCatalogModels(null)}
+        onConfirm={handleCatalogConfirm}
+      />
     </div>
   );
 }

@@ -13,6 +13,12 @@ Workspace view backed by real local folders and `git` (see `docs/subsystems/11-w
 - `WorkspaceDiffViewMenu.tsx`, `WorkspaceHeader.tsx`, `WorkspaceRightDrawer.tsx`, `WorkspacePrOverviewContent.tsx`,
   `WorkspaceHoverPreviewCard.tsx`, `WorkspaceAgentConversationTab.tsx`, `WorkspaceIcon.tsx` — supporting UI.
 
+## Round 9 (S95)
+
+- `WorkspaceAgentConversationTab.tsx` and `WorkspaceFilesPane.tsx` scroll containers keep wheel position and render
+  the session/file lists without duplicated copy controls; covered by `tests/r9b-chats-workspaces.test.ts`.
+- See `docs/research/95-r9b-conversation-composer.md` and `docs/subsystems/95-r9b-conversation-composer.md`.
+
 Store: `frontend/src/stores/workspaceStore.ts`.
 Protocol: `shared/src/domain/workspaces.ts`, backend `backend/src/commands/workspaces.ts` +
 `backend/src/workspace/{fs,git}.ts`.

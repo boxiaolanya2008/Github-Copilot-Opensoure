@@ -1,8 +1,67 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useReducer, useSyncExternalStore, type CSSProperties } from 'react';
 
 export const TOOL_DISCLOSURE_STORAGE_KEY = 'tool-disclosure';
 export const TOOL_DISCLOSURE_VERSION = 1;
 export const GLOBAL_SESSION_KEY = '';
+
+export const DISCLOSURE_PANEL_DURATION_MS = 200;
+export const DISCLOSURE_PANEL_CLASS =
+  'grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none';
+export const DISCLOSURE_PANEL_INNER_CLASS = 'min-h-0 overflow-hidden';
+export const DISCLOSURE_CHEVRON_CLASS =
+  'transition-transform duration-150 ease-out motion-reduce:transition-none';
+
+export interface DisclosurePanelState {
+  mounted: boolean;
+  expanded: boolean;
+}
+
+export type DisclosurePanelAction = 'expand-start' | 'expand-finish' | 'collapse-start' | 'collapse-finish';
+
+export function initialDisclosurePanelState(open: boolean): DisclosurePanelState {
+  return { mounted: open, expanded: open };
+}
+
+export function reduceDisclosurePanel(
+  state: DisclosurePanelState,
+  action: DisclosurePanelAction,
+): DisclosurePanelState {
+  switch (action) {
+    case 'expand-start':
+      return state.mounted ? state : { mounted: true, expanded: false };
+    case 'expand-finish':
+      return state.expanded ? state : { ...state, expanded: true };
+    case 'collapse-start':
+      return state.expanded ? { ...state, expanded: false } : state;
+    case 'collapse-finish':
+      return state.mounted ? { mounted: false, expanded: false } : state;
+  }
+}
+
+export function disclosurePanelRows(open: boolean): '1fr' | '0fr' {
+  return open ? '1fr' : '0fr';
+}
+
+export function disclosurePanelStyle(open: boolean): CSSProperties {
+  return { gridTemplateRows: disclosurePanelRows(open) };
+}
+
+export function useDisclosurePanel(open: boolean): DisclosurePanelState {
+  const [state, dispatch] = useReducer(reduceDisclosurePanel, open, initialDisclosurePanelState);
+
+  useEffect(() => {
+    if (open) {
+      dispatch('expand-start');
+      const frame = window.requestAnimationFrame(() => dispatch('expand-finish'));
+      return () => window.cancelAnimationFrame(frame);
+    }
+    dispatch('collapse-start');
+    const timer = window.setTimeout(() => dispatch('collapse-finish'), DISCLOSURE_PANEL_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  return state;
+}
 
 export interface ToolDisclosureState {
   sessions: Record<string, Record<string, boolean>>;

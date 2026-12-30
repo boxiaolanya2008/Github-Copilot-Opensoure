@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import type { SessionRecord } from '@shared/domain/sessions';
 import { cx } from '@/lib/utils';
 import {
   sessionActions,
@@ -29,6 +30,7 @@ import {
   SESSIONS_RETRY_LABEL,
   hasActiveSessionFilters,
   projectSessions,
+  resolveSessionDetailDescription,
   type SessionFilterState,
   type SessionSection,
 } from './sessionPresentation';
@@ -396,7 +398,7 @@ function renderFlatRows(
     onArchive?: (sessionId: string) => void;
     onDelete?: (sessionId: string) => void;
   },
-  detailFields: string[],
+  describeSession: (session: SessionRecord) => string | undefined,
   repositoryGroup = false,
 ) {
   const rows: JSX.Element[] = [];
@@ -459,7 +461,7 @@ function renderFlatRows(
                   onSelect={sharedProps.onSelect}
                   onArchive={sharedProps.onArchive}
                   onDelete={sharedProps.onDelete}
-                  description={detailFields.includes('project') ? session.repositoryId ?? session.workspaceId : undefined}
+                  description={describeSession(session)}
                 />
               ))}
             </ul>
@@ -546,6 +548,8 @@ export function SessionsSection({
     onArchive: onArchiveSession,
     onDelete: onDeleteSession,
   };
+  const describeSession = (session: SessionRecord) =>
+    resolveSessionDetailDescription(session, detailFields, repositoryNames, workspaceNames);
 
   const stopHeaderPointer = (event: MouseEvent) => {
     event.stopPropagation();
@@ -626,9 +630,7 @@ export function SessionsSection({
                       onSelect={rowShared.onSelect}
                       onArchive={rowShared.onArchive}
                       onDelete={rowShared.onDelete}
-                      description={
-                        detailFields.includes('project') ? session.repositoryId ?? session.workspaceId : undefined
-                      }
+                      description={describeSession(session)}
                     />
                   ))}
                 </ul>
@@ -646,9 +648,7 @@ export function SessionsSection({
                   onSelect={rowShared.onSelect}
                   onArchive={rowShared.onArchive}
                   onDelete={rowShared.onDelete}
-                  description={
-                    detailFields.includes('project') ? session.repositoryId ?? session.workspaceId : undefined
-                  }
+                  description={describeSession(session)}
                 />
               )),
             )
@@ -656,7 +656,7 @@ export function SessionsSection({
               projection.sections,
               collapsedSectionIds,
               rowShared,
-              detailFields,
+              describeSession,
               viewMode === 'grouped',
             )}
 

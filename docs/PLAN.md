@@ -253,3 +253,53 @@ PLAN v2（30 tasks，全部并行/按依赖执行，每任务独占 files_owned�
 4. /get-started 可访问且渲染原版 Get started 界面，入口可点击到达。
 5. 40+2 份 research/subsystem 文档存在，docs/INDEX.md 登记 01–42 无 missing，子模块 README 齐全，无垃圾注释，无自创文案/主题色。
 6. 每个 worker 已 commit、push 分支并创建 issue 与 PR；T30 汇总到 docs/ISSUES.md、docs/PR.md。
+
+## 第九轮（R9，2026-12-30，30 编排）
+
+目标：按用户图1–16 与文字完成 UI 保真修复，分 A/B/C 三域 26 个任务 + 4 个补齐/QA 编排，共 30 个编码 worker。
+
+### A 域（S94，12 任务，docs/research|subsystems/94-*）
+- R9-A-01 登录/设备码重做设计规范（1 个设计：docs 94-login-redesign，SPEC §1）
+- R9-A-02 登录设计商讨 1（视觉/资产/布局评审，docs 94-login-review-1）
+- R9-A-03 登录设计商讨 2（交互/流程/无障碍定稿，docs 94-login-review-2）
+- R9-A-04 登录与设备码视觉实现 A：AuthBrandShell / AuthWaveBackdrop / authBrandIcons（Octocat）/ AccountDeviceCodeView（三步视觉）
+- R9-A-05 登录页流程与次要路径实现 B：SignInPage 默认设备码主 CTA，浏览器 OAuth/企业/云端登录收进 Other sign-in options，GitHubBrowserLogin redirect_uri 失败提示
+- R9-A-06 后端设备码默认流程 + 浏览器 OAuth redirect_uri 配置（GITHUB_OAUTH_REDIRECT_URI / GITHUB_OAUTH_CALLBACK_PORT）与错误码 github_oauth_redirect_uri_invalid
+- R9-A-07 Add model provider 表单对齐（图2）+ Refresh catalog 选模型对话框（图9：默认全选/全不选/搜索/确认写回）
+- R9-A-08 设置侧栏图标间距与行节奏统一（图6：h-8、size-4、gap-2、mt-2 first:mt-0）
+- R9-A-09 会话状态栏重做（图8：圆环可点看上下文、模型切换菜单、去除 UUID 与 /No model）
+- R9-A-10 i18n catalog 同步（R9-A 文案）
+- R9-A-11 S94 登记：tools/audit-coverage.mjs DOMAINS、INDEX/COVERAGE、tests/r9a-conventions.test.ts
+- R9-A-12 A 域视觉 QA（docs/qa/round9-auth/**、94-visual-qa）
+
+### B 域（S95，12 任务，docs/research|subsystems/95-*）
+- R9-B-01 修复会话消息列表滚轮回顶（图7）+ ChatDetailPage 底部状态栏（按 A SPEC §5 挂载 ConversationStatusBar）与回到最新按钮
+- R9-B-02 对话行保真（图11）：唯一复制按钮+时间位置、换行/空行归一、Thought for Ns、图标尺寸（图10）
+- R9-B-03 List dir/文件列表改为目录树（图11）+ Create +N 卡片
+- R9-B-04 工具卡片与分组展开/收起 grid-template-rows 动画（图13）
+- R9-B-05 mentions 触发修复、Library 文件选择弹层、按语言文件类型图标（图12）
+- R9-B-06 输入栏视觉完美还原与 @ Library 集成（图12/14/15：chips、+ 与 @、麦克风、黑色发送按钮、placeholder/steered、底部状态）
+- R9-B-07 CSS/class 合规审计与 56-conversation-css 文档同步
+- R9-B-08 工具 diff 卡片与 DiffStat 还原（+93 统计、单一复制控件）
+- R9-B-09 会话列表与工作区会话树/文件面板滚动与展示核对
+- R9-B-10 i18n catalog 登记（对话/输入栏/工具卡片文案）
+- R9-B-11 B 域文档 95、DOMAINS 95、模块 README、CHANGELOG 3.9.0、tests/r9b-conventions.test.ts
+- R9-B-12 B 域集成契约测试与 docs/qa/round9/README.md
+
+### C 域（S96，2 任务，docs/research|subsystems/96-*）
+- R9-C-01 修复 Pull requests 页签（Open/Closed/Merged/All）与搜索框/顶部按钮重叠（图16）
+- R9-C-02 修复桌面标题栏双击最大化/还原
+
+### 补齐编排（30 个编码 worker 中的 4 个）
+- R9-D-01 MCP/模型提供商相关回归核对与补齐（读 bundle 核对）；并在 A-07 完成后验收对话框默认勾选/搜索/取消行为
+- R9-D-02 round9 全局回归测试：typecheck、目标 vitest、build、docs 审计（audit-coverage --write-index）、css-verify
+- R9-D-03 ISSUES.md / PR.md / README / README-ZH / CHANGELOG 汇总与 issue 收集
+- R9-D-04 视觉终验：收集截图证据并列残余差异（只读）
+
+流程：规划（planner-auth / planner-conv / 指挥官 C 域）→ 协调者代行 QA 评审（pass 78，用户要求跳过独立 QA）→ approve(merge) → 30 worker（分支 feat/r9*，只改 files_owned，commit+push+gh issue/PR，board @指挥官 汇报）→ 协调者合并、全量验证、登记 ISSUES/PR。
+
+验收总则：
+1. 图1/5 登录与设备码页有 GitHub 品牌元素且默认设备码登录；图2 表单对齐；图9 模型对话框；图6 侧栏节奏；图8 状态栏可看上下文/切模型；后端认证测试通过。
+2. 图7 滚动不回顶；图10 图标尺寸；图11 唯一复制/无多余空行/目录树；图12 Library+@+语言图标；图13 折叠动画；图14/15 输入栏一致。
+3. 图16 PR 页签不重叠；标题栏双击最大化/还原。
+4. npm run typecheck && npm run build && npm test 通过；docs 94/95/96 登记且 INDEX 无 missing；ISSUES/PR 记录。
