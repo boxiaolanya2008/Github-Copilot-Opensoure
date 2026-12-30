@@ -118,6 +118,22 @@ describe('login gate: sign-in page and browser login', () => {
     expect(signInSource).toMatch(/<GitHubBrowserLogin\b/);
   });
 
+  it('SignInPage leads with the device code CTA instead of browser OAuth', () => {
+    expect(signInSource).toContain('data-testid="sign-in-primary-device"');
+    expect(signInSource).toMatch(/onClick=\{\(\) => startLogin\(\)\}[\s\S]{0,120}data-testid="sign-in-primary-device"/);
+    const detailsIndex = signInSource.indexOf('data-testid="sign-in-more-options"');
+    const browserMountIndex = signInSource.indexOf('<GitHubBrowserLogin');
+    expect(detailsIndex).toBeGreaterThan(-1);
+    expect(browserMountIndex).toBeGreaterThan(detailsIndex);
+  });
+
+  it('GitHubBrowserLogin explains redirect_uri failures and offers device code fallback', () => {
+    expect(githubBrowserLoginSource).toContain('github_oauth_redirect_uri_invalid');
+    expect(githubBrowserLoginSource).toContain('GitHub rejected the redirect URI');
+    expect(githubBrowserLoginSource).toContain('Use device code instead');
+    expect(githubBrowserLoginSource).toContain('onUseDeviceCode');
+  });
+
   it('GitHubBrowserLogin drives the OAuth start/status/cancel commands', () => {
     expect(githubBrowserLoginSource).toMatch(/export\s+function\s+GitHubBrowserLogin\b/);
     expect(githubBrowserLoginSource).toMatch(/wsInvoke<[^>]*>\(\s*ACCOUNT_COMMANDS\.githubOAuthStart/);

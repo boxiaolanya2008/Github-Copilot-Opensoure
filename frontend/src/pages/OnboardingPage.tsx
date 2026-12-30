@@ -458,40 +458,40 @@ function WelcomeStep({
               {note} Authorize the app there, then return here to continue.
             </p>
             <div className="border-t border-muted pt-4 flex flex-col gap-4">
-              <GitHubBrowserLogin onSignedIn={onSignedIn} />
+              <GitHubBrowserLogin onSignedIn={onSignedIn} onUseDeviceCode={onSignIn} />
               <CloudBrowserLogin onSignedIn={onSignedIn} />
             </div>
           </>
         ) : (
           <>
-            <GitHubBrowserLogin onSignedIn={onSignedIn} />
+            <div className="flex items-center gap-3 max-md:flex-col max-md:items-stretch">
+              <Button
+                variant="primary"
+                size="large"
+                onClick={onSignIn}
+                className={BUTTON_MOBILE_CLASS}
+                aria-label="Sign in with device code, Mod + d."
+                aria-describedby={descriptionId}
+                data-testid="onboarding-primary-device"
+              >
+                Sign in with device code
+              </Button>
+              <Button
+                variant="default"
+                size="large"
+                onClick={onEnterpriseSignIn}
+                className={BUTTON_MOBILE_CLASS}
+                aria-label={`Sign in to GitHub Enterprise Cloud (*.ghe.com), ${MOD_KEY_LABEL} + e`}
+                data-shortcut={enterpriseShortcut}
+              >
+                Sign in to GitHub Enterprise Cloud (*.ghe.com)
+              </Button>
+            </div>
             <p id={descriptionId} className="text-body-ui text-muted">
               {note} Authorize the app there, then return here to continue.
             </p>
             <div className="border-t border-muted pt-4 flex flex-col gap-4">
-              <div className="flex items-center gap-3 max-md:flex-col max-md:items-stretch">
-                <Button
-                  variant="default"
-                  size="large"
-                  onClick={onSignIn}
-                  className={BUTTON_MOBILE_CLASS}
-                  aria-label="Sign in to GitHub, Mod + d. Opens in a new browser tab."
-                  aria-describedby={descriptionId}
-                  trailingVisual={<ArrowUpRightIcon size={16} />}
-                >
-                  Sign in to GitHub
-                </Button>
-                <Button
-                  variant="default"
-                  size="large"
-                  onClick={onEnterpriseSignIn}
-                  className={BUTTON_MOBILE_CLASS}
-                  aria-label={`Sign in to GitHub Enterprise Cloud (*.ghe.com), ${MOD_KEY_LABEL} + e`}
-                  data-shortcut={enterpriseShortcut}
-                >
-                  Sign in to GitHub Enterprise Cloud (*.ghe.com)
-                </Button>
-              </div>
+              <GitHubBrowserLogin onSignedIn={onSignedIn} onUseDeviceCode={onSignIn} />
               <CloudBrowserLogin onSignedIn={onSignedIn} />
             </div>
           </>
