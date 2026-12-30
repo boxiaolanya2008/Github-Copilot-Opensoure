@@ -18,7 +18,6 @@ const OUTPUT_CLAMP = { maxChars: 1200, maxLines: 18 };
 
 interface BashArguments {
   command: string;
-  cwd: string;
   description: string;
 }
 
@@ -59,7 +58,6 @@ function parseArguments(message: ToolCardProps['message']): BashArguments {
       : '';
   return {
     command: (command || fallbackCommand).trim(),
-    cwd: readString(args, ['cwd', 'working_directory', 'workingDirectory', 'workdir', 'directory']).trim(),
     description: readString(args, ['description', 'title']).trim(),
   };
 }
@@ -327,7 +325,7 @@ function CollapsiblePanel({ open, children }: { open: boolean; children: ReactNo
 }
 
 export function BashTool({ message, className }: ToolCardProps) {
-  const { command, cwd, description } = useMemo(() => parseArguments(message), [message]);
+  const { command, description } = useMemo(() => parseArguments(message), [message]);
   const parsedResult = useMemo(() => extractResult(message.result), [message.result]);
   const exitCode =
     parsedResult.exitCode ??
@@ -384,9 +382,7 @@ export function BashTool({ message, className }: ToolCardProps) {
   ) {
     metaItems.push({ label: 'Duration', value: formatRunDuration(message.durationMs) });
   }
-  if (cwd) metaItems.push({ label: 'Working directory', value: cwd });
   if (hasOutput) metaItems.push({ label: 'Output', value: formatBytes(new TextEncoder().encode(rawOutput).length) });
-  if (exitCode !== undefined && (failed || exitCode !== 0)) metaItems.push({ label: 'Exit code', value: String(exitCode) });
 
   const body = (
     <div className="w-full overflow-hidden rounded-medium border border-muted bg-default">

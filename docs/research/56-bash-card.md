@@ -174,3 +174,14 @@ w5-tool-card-shell 负责新建 `ToolCardShell.tsx`（`import { ToolCardShell } 
   `No output`、`(no command provided)`、`$ `、`Raw command output`、`Copy raw output`。
 - 验证：`npx tsc --noEmit -p frontend/tsconfig.json` —— `BashTool.tsx` 0 错误；
   仅有分支基线已有的 `toolRegistry.tsx` 6 处 `McpElicitationDialogProps` 类型错误（R4-31 / PR #227 修复，未在本分支基线内，与本次改动无关）。
+
+## 5. R6-03 干净的 Bash 卡片收敛
+
+原版复核文件（只读）：`useConversationTaskOpener-Bff7rtj7.js`（`iO`/`oO`/`sO`/`qie`/`JD`/`UD`）、
+`useWebSocketTransport-B_zITPWP.js`（`Rve` 夹紧 `maxChars:1200,maxLines:18`）、`launch-CI2b2JVZ.js`（`shell` 描述符）、
+`Conversation-DTjFx5aJ.js`（时间线壳层与分派，无 bash 渲染代码）、`StartupPermissionPrompt-B3VSX06M.js`
+（`un`/`mn` 共享折叠行与详情面板）、`mcpElicitation-DL28TcbS.js`（仅 MCP elicitation 表单，与 bash 卡片无关）。
+
+原版 `qie` 页脚项只有 `Started`、`Duration`、`Stored output`/`Output`、`Sandbox`，没有 `Working directory` 与
+`Exit code`。本次移除此前重建版新增的这两项（以及只为它们服务的 `cwd` 参数解析），页脚只保留
+`Started` / `Duration` / `Output`；命令区与输出区、Raw 弹窗、空态均保持原版逐字不变。

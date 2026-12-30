@@ -83,3 +83,21 @@ npx tsc --noEmit -p frontend/tsconfig.json
 ```
 
 本任务四个文件的类型检查无错误（仓库中 `toolRegistry.tsx` 对 `McpElicitationDialogProps` 的既有报错不属于本任务范围，且该文件不在本任务 `files_owned` 内）。
+
+## 4. R6-03 干净的 MCP 卡片收敛
+
+原版复核文件（只读）：`useConversationTaskOpener-Bff7rtj7.js`（`Az` 通用/MCP 卡、`jz` 展开面板、`Dz` 错误清理、
+`dw` 进度解析、`un` 折叠行）、`useWebSocketTransport-B_zITPWP.js`（`Fve`/`pa` 标签解析、`Rve` 输出夹紧）、
+`launch-CI2b2JVZ.js`（工具描述符文案）、`Conversation-DTjFx5aJ.js`（时间线壳层分派，无卡片渲染）、
+`StartupPermissionPrompt-B3VSX06M.js`（`mn` 详情面板、`un` 折叠行）、`mcpElicitation-DL28TcbS.js`
+（MCP elicitation 表单，与工具卡片无关）。
+
+`McpToolCard` 本次改动：
+
+- 折叠行只保留图标、`server · tool` 标签与参数/错误上下文（`text-disabled`，`max-w-[250px] truncate`）；
+  删除重建版新增的 `tool-call-status` 状态胶囊、`formatTimestamp` 时间戳与 `ChevronRightIcon`。
+- 展开面板删除 `Arguments` 原始 JSON 参数块（`tool-call-arguments`），只保留运行中 `Progress` 与结果输出 /
+  空态（`Running...` / `No error details` / `No output`）。
+- 删除失败自动展开的 `useEffect`、`statusLabel`/`statusClass`/`cancelled` 以及只为参数块服务的 `argsText`。
+- `mcp-tool-call`、`data-mcp-server`、`data-mcp-tool`、`data-tool-status`、`tool-call-output`、`tool-call-progress`、
+  `tool-call-result`、`tool-call-error`、`tool-call-error-preview`、`tool-call-argument-preview` 等 testid 保留。
