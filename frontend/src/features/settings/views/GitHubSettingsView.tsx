@@ -97,7 +97,7 @@ function OAuthOverrideForm({ savedClientId, savedSecret, onConfigChanged }: OAut
   };
 
   return (
-    <div className="mt-4 max-w-[520px]" data-subsetting-id="oauth-custom-override">
+    <div data-subsetting-id="oauth-custom-override">
       <h3 className="text-body-ui leading-body-ui font-semibold text-default">Use a custom GitHub OAuth App</h3>
       <p className="mt-0.5 text-body-ui text-muted">
         Override the OAuth App configured by the app with your own GitHub OAuth App on this device. Leave these empty to
