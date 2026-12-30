@@ -16,6 +16,8 @@ or an app:// protocol root.
 
 Options:
   --skip-build      Do not run vite build; only verify the existing dist.
+  --if-stale        Only build when dist/index.html is missing or older than a
+                    frontend/shared source file; otherwise verify the existing dist.
   --out <dir>       Write the build to <dir> instead of frontend/dist.
   --rewrite-css     Rewrite absolute url(/x) in dist CSS to relative ../x
                     (only when dist/x exists). Opt-in; does not touch sources.
@@ -35,12 +37,14 @@ if (args.includes('--help')) {
 }
 
 let skipBuild = false;
+let ifStale = false;
 let outDir = path.join(FRONTEND, 'dist');
 let rewriteCss = false;
 let strict = false;
 for (let i = 0; i < args.length; i += 1) {
   const arg = args[i];
   if (arg === '--skip-build') skipBuild = true;
+  else if (arg === '--if-stale') ifStale = true;
   else if (arg === '--rewrite-css') rewriteCss = true;
   else if (arg === '--strict') strict = true;
   else if (arg === '--out') {
@@ -68,6 +72,67 @@ function runBuild() {
   if (result.status !== 0) {
     console.error(`[desktop-build] vite build failed with exit code ${result.status}`);
     process.exit(result.status ?? 1);
+  }
+}
+
+const SOURCE_DIRS = [
+  path.join(FRONTEND, 'src'),
+  path.join(FRONTEND, 'public'),
+  path.join(ROOT, 'shared', 'src'),
+];
+const SOURCE_FILES = [
+  path.join(FRONTEND, 'index.html'),
+  path.join(FRONTEND, 'vite.config.ts'),
+  path.join(FRONTEND, 'package.json'),
+  path.join(ROOT, 'shared', 'package.json'),
+  path.join(ROOT, 'package.json'),
+];
+
+function newestSource() {
+  let newest = { mtime: 0, file: null };
+  const consider = (file) => {
+    try {
+      const mtime = fs.statSync(file).mtimeMs;
+      if (mtime > newest.mtime) newest = { mtime, file };
+    } catch {
+      // Optional source entries may be absent.
+    }
+  };
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile()) consider(full);
+    }
+  };
+  for (const dir of SOURCE_DIRS) walk(dir);
+  for (const file of SOURCE_FILES) consider(file);
+  return newest;
+}
+
+function distStaleReason() {
+  const indexHtml = path.join(outDir, 'index.html');
+  if (!fs.existsSync(indexHtml)) return `${rel(indexHtml)} is missing`;
+  const newest = newestSource();
+  if (newest.file && newest.mtime > fs.statSync(indexHtml).mtimeMs) {
+    return `${rel(newest.file)} is newer than ${rel(indexHtml)}`;
+  }
+  return null;
+}
+
+if (!skipBuild && ifStale) {
+  const reason = distStaleReason();
+  if (reason) {
+    console.log(`[desktop-build] rebuild needed: ${reason}`);
+  } else {
+    console.log(`[desktop-build] ${rel(path.join(outDir, 'index.html'))} is up to date; skipping build`);
+    skipBuild = true;
   }
 }
 

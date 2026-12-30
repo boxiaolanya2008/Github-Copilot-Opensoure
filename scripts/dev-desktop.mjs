@@ -20,7 +20,8 @@ const USAGE = `Usage: node scripts/dev-desktop.mjs [options]
 
 Starts the backend (${BACKEND_PORT}) and the Vite dev server (${FRONTEND_PORT}),
 waits until both are ready, then launches the Electron shell with
-FRONTEND_URL=${FRONTEND_URL}.
+FRONTEND_URL=${FRONTEND_URL}. No system browser is opened; if a backend or dev
+server is already listening on those ports it is reused.
 
 Options:
   --frontend-only   Do not start the backend (expect it to be running already)
@@ -189,7 +190,7 @@ function launchElectron() {
     console.warn(
       [
         '[desktop] Electron shell is not available.',
-        '[desktop] Expected scripts/desktop.mjs (node scripts/desktop.mjs --dev) or an installed electron dependency with a main entry.',
+        '[desktop] Expected scripts/desktop.mjs (node scripts/desktop.mjs with FRONTEND_URL) or an installed electron dependency with a main entry.',
         '[desktop] Install the desktop dependencies (npm install) and ensure scripts/desktop.mjs exists.',
         `[desktop] Frontend (${FRONTEND_URL}) and backend (http://localhost:${BACKEND_PORT}) stay running; press Ctrl+C to stop.`,
       ].join('\n'),
@@ -218,8 +219,16 @@ function launchElectron() {
   return child;
 }
 
-if (runBackend) spawnNpm('backend', 'dev:backend');
-spawnNpm('frontend', 'dev:frontend');
+if (runBackend) {
+  const backendUp =
+    !skipWait && ((await probeTcp('127.0.0.1', BACKEND_PORT)) || (await probeTcp('localhost', BACKEND_PORT)));
+  if (backendUp) console.log(`[desktop] reusing backend already listening on ${BACKEND_PORT}`);
+  else spawnNpm('backend', 'dev:backend');
+}
+
+const frontendUp = !skipWait && (await probeHttp(FRONTEND_URL));
+if (frontendUp) console.log(`[desktop] reusing frontend already running at ${FRONTEND_URL}`);
+else spawnNpm('frontend', 'dev:frontend');
 
 const ready = await (async () => {
   if (skipWait) return true;
