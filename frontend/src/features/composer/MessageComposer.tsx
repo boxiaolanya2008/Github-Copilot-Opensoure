@@ -40,7 +40,6 @@ import {
   LIBRARY_LOADING,
   LIBRARY_RETRY,
   LIBRARY_TITLE,
-  MENTION_FILE_BUTTON_LABEL,
   MODE_LABELS,
   SEND_LABEL,
   SHOW_ARTIFACT_FILES_LABEL,
@@ -283,23 +282,6 @@ interface MessageComposerExtraProps {
   backgroundExpanded?: boolean;
 }
 
-function replaceQueryTokenAtCaret(
-  source: string,
-  start: number,
-  end: number,
-  query: string,
-  replacement: string,
-): { text: string; caret: number } | null {
-  if (!query) return null;
-  const tokenStart = end - query.length;
-  if (tokenStart < 0 || source.slice(tokenStart, end) !== query) return null;
-  if (tokenStart > 0 && !/\s/.test(source[tokenStart - 1])) return null;
-  const before = source.slice(0, tokenStart);
-  const needsSpace = before.length > 0 && !/\s$/.test(before);
-  const inserted = `${needsSpace ? ' ' : ''}${replacement}`;
-  return { text: `${before}${inserted}${source.slice(end)}`, caret: tokenStart + inserted.length };
-}
-
 function MenuNote({ children, tone }: { children: ReactNode; tone?: 'danger' }) {
   return (
     <div className={joinClassNames('px-2 py-1.5 text-body-small', tone === 'danger' ? 'text-danger' : 'text-muted')}>
@@ -357,8 +339,6 @@ export function MessageComposer({
   const [environmentId, setEnvironmentId] = useState(selectedEnvironmentId ?? environmentOptions[0]?.id ?? '');
   const [internalWorkspaceId, setInternalWorkspaceId] = useState<string | null>(workspaceId ?? null);
   const [trigger, setTrigger] = useState<ComposerTriggerState | null>(null);
-  const [libraryOpen, setLibraryOpen] = useState(false);
-  const [libraryQuery, setLibraryQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const [openMenu, setOpenMenu] = useState<'add' | 'model' | 'environment' | 'workspace' | null>(null);
   const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
@@ -380,7 +360,7 @@ export function MessageComposer({
   const usesCustomPicker = Boolean(workspacePicker);
   const fallbackWorkspaces = useWorkspaceOptions(showFooter && !footerStart && !usesCustomPicker);
   const libraryTrigger = trigger?.kind === 'mention' && trigger.trigger === '@' ? trigger : null;
-  const libraryActive = Boolean(libraryTrigger) || (libraryOpen && !trigger);
+  const libraryActive = Boolean(libraryTrigger);
   const mentionMenuActive = libraryActive;
   const mentionHookOptions = useMemo(
     () => ({ workspaceId: workspaceId ?? undefined, enabled: mentionMenuActive }),
@@ -515,50 +495,18 @@ export function MessageComposer({
 
   const closeLibrary = useCallback(() => {
     setTrigger(null);
-    setLibraryOpen(false);
-    setLibraryQuery('');
     requestAnimationFrame(() => textareaRef.current?.focus());
   }, [textareaRef]);
 
-  const toggleLibraryMenu = useCallback(() => {
-    if (disabled) return;
-    if (libraryActive) {
-      closeLibrary();
-      return;
-    }
-    setTrigger(null);
-    setLibraryQuery('');
-    setLibraryOpen(true);
-    requestAnimationFrame(() => textareaRef.current?.focus());
-  }, [disabled, libraryActive, closeLibrary, textareaRef]);
-
   const selectLibraryItem = useCallback(
     (item: MentionCandidate) => {
+      if (!libraryTrigger) return;
       const target = item.path ?? item.label;
       const element = textareaRef.current;
       const source = element?.value ?? value;
-      let next: { text: string; caret: number };
-      if (libraryTrigger) {
-        next = applyTriggerSelection(source, libraryTrigger, `@${target} `);
-      } else {
-        const start = Math.max(0, Math.min(element?.selectionStart ?? source.length, source.length));
-        const end = Math.max(start, Math.min(element?.selectionEnd ?? source.length, source.length));
-        const replaced = libraryQuery
-          ? replaceQueryTokenAtCaret(source, start, end, libraryQuery, `@${target} `)
-          : null;
-        if (replaced) {
-          next = replaced;
-        } else {
-          const before = source.slice(0, start);
-          const needsSpace = before.length > 0 && !/\s$/.test(before);
-          const inserted = `${needsSpace ? ' ' : ''}@${target} `;
-          next = { text: `${before}${inserted}${source.slice(end)}`, caret: start + inserted.length };
-        }
-      }
+      const next = applyTriggerSelection(source, libraryTrigger, `@${target} `);
       setValue(next.text);
       setTrigger(null);
-      setLibraryOpen(false);
-      setLibraryQuery('');
       requestAnimationFrame(() => {
         const targetElement = textareaRef.current;
         if (!targetElement) return;
@@ -567,7 +515,7 @@ export function MessageComposer({
         resize();
       });
     },
-    [libraryTrigger, libraryQuery, textareaRef, value, resize],
+    [libraryTrigger, textareaRef, value, resize],
   );
 
   useEffect(() => {
@@ -661,16 +609,7 @@ export function MessageComposer({
     const element = event.target;
     setValue(element.value);
     const caret = element.selectionStart ?? element.value.length;
-    const nextTrigger = findComposerTrigger(element.value, caret);
-    setTrigger(nextTrigger);
-    if (nextTrigger) {
-      setLibraryOpen(false);
-      return;
-    }
-    if (libraryOpen) {
-      const token = /\S*$/.exec(element.value.slice(0, caret));
-      setLibraryQuery(token ? token[0] : '');
-    }
+    setTrigger(findComposerTrigger(element.value, caret));
   };
 
   const handlePaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -820,9 +759,9 @@ export function MessageComposer({
   const libraryItems = useMemo<MentionCandidate[]>(
     () =>
       libraryActive
-        ? (filterMentionItems(mentionCandidates, libraryTrigger ? libraryTrigger.query : libraryQuery) as MentionCandidate[])
+        ? (filterMentionItems(mentionCandidates, libraryTrigger ? libraryTrigger.query : '') as MentionCandidate[])
         : [],
-    [libraryActive, libraryTrigger, libraryQuery, mentionCandidates],
+    [libraryActive, libraryTrigger, mentionCandidates],
   );
 
   return (
@@ -905,8 +844,6 @@ export function MessageComposer({
               if ((event.relatedTarget as Element | null)?.closest?.('[data-composer-menu]')) return;
               setIsFocusWithin(false);
               setTrigger(null);
-              setLibraryOpen(false);
-              setLibraryQuery('');
               dragDepthRef.current = 0;
               setIsDropTarget(false);
             }}
@@ -1062,20 +999,6 @@ export function MessageComposer({
                   className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-control-transparent-hover hover:text-default focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <PlusIcon size={16} />
-                </button>
-                <button
-                  type="button"
-                  data-testid="composer-mention-button"
-                  aria-label={MENTION_FILE_BUTTON_LABEL}
-                  title={MENTION_FILE_BUTTON_LABEL}
-                  aria-haspopup="listbox"
-                  aria-expanded={libraryActive}
-                  disabled={disabled}
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={toggleLibraryMenu}
-                  className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-control-transparent-hover hover:text-default focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <span aria-hidden="true" className="font-mono text-body-ui leading-none">@</span>
                 </button>
                 <ComposerMenu open={openMenu === 'add'} onClose={() => setOpenMenu(null)} side="top" align="start" ariaLabel={ADD_CONTEXT_LABEL} className="w-48">
                   <ComposerMenuItem leadingVisual={<FileIcon size={16} />} onSelect={() => {

@@ -78,10 +78,11 @@ describe('@ Library selection', () => {
     expect(composer).toMatch(/insertText:\s*`\$\{trigger\.trigger\}\$\{target\} `/);
   });
 
-  it('renders the box-start @ button with the original aria-label and keeps the + menu', () => {
-    expect(composer).toContain('data-testid="composer-mention-button"');
-    expect(composer).toContain('aria-label={MENTION_FILE_BUTTON_LABEL}');
-    expect(composer).toContain('onClick={toggleLibraryMenu}');
+  it('omits the preset @ button from box-start while keeping the + menu', () => {
+    expect(composer).not.toContain('data-testid="composer-mention-button"');
+    expect(composer).not.toContain('MENTION_FILE_BUTTON_LABEL');
+    expect(composer).not.toContain('toggleLibraryMenu');
+    expect(composer).not.toContain('libraryOpen');
     expect(composer).toContain('aria-label={ADD_CONTEXT_LABEL}');
     expect(composer).toContain('ADD_MENU_FILES');
     expect(composer).toContain('ADD_MENU_FOLDER');
