@@ -101,7 +101,8 @@ export const MENTION_FILE_BUTTON_LABEL = 'Repository file or folder…';
 
 export const LIBRARY_TITLE = 'Library';
 export const LIBRARY_LOADING = 'Loading Library…';
-export const LIBRARY_EMPTY = 'No files found';
+export const LIBRARY_EMPTY = 'No results found.';
+export const LIBRARY_RETRY = 'Try again.';
 export const LIBRARY_ERROR = "Couldn't load Library files. Retry.";
 
 export const BACKGROUND_CHIP_LABEL = 'Background';
