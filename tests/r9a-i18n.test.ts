@@ -24,6 +24,7 @@ const A_STRING_CHECKS: Array<{ label: string; expected: string }> = [
   { label: 'Browser sign-in', expected: 'Browser sign-in' },
   { label: 'Enterprise', expected: 'Enterprise' },
   { label: 'Device code sign-in', expected: 'Device code sign-in' },
+  { label: 'Device code sign-in steps', expected: 'Device code sign-in steps' },
   { label: 'Sign in with GitHub in browser', expected: 'Sign in with GitHub in browser' },
   { label: 'Use device code instead', expected: 'Use device code instead' },
   { label: 'Copy code', expected: 'Copy code' },
@@ -68,6 +69,7 @@ describe('R9-A i18n: catalog entries', () => {
     expect(catalog.auth.signInWithDeviceCode).toBe('Sign in with device code');
     expect(catalog.auth.otherSignInOptions).toBe('Other sign-in options');
     expect(catalog.auth.openGitHub).toBe('Open GitHub');
+    expect(catalog.auth.deviceCodeSignInSteps).toBe('Device code sign-in steps');
     expect(catalog.auth.redirectUriRejected).toContain('GitHub rejected the redirect URI');
     expect(catalog.auth.copyCode).toBe('Copy code');
     expect(catalog.auth.authorize).toBe('Authorize');
@@ -161,6 +163,20 @@ describe('R9-A i18n: catalog values match UI source verbatim', () => {
       }
     }
 
+    if (exists('frontend/src/features/auth/AccountDeviceCodeView.tsx')) {
+      const deviceView = read('frontend/src/features/auth/AccountDeviceCodeView.tsx');
+      if (deviceView.includes('Device code sign-in steps')) {
+        for (const value of [
+          catalog.auth.copyCode,
+          catalog.auth.openGitHub,
+          catalog.auth.authorize,
+          catalog.auth.deviceCodeSignInSteps,
+        ]) {
+          expect(deviceView, `AccountDeviceCodeView should contain ${value}`).toContain(value);
+        }
+      }
+    }
+
     const modelsPath = 'frontend/src/features/composer/useComposerModels.ts';
     if (exists(modelsPath)) {
       const models = read(modelsPath);
@@ -234,6 +250,7 @@ describe('R9-A i18n: catalog integrity', () => {
       ['auth', 'browserSignIn'],
       ['auth', 'enterprise'],
       ['auth', 'deviceCodeSignIn'],
+      ['auth', 'deviceCodeSignInSteps'],
       ['auth', 'openGitHub'],
       ['auth', 'redirectUriRejected'],
       ['modelProviders', 'browseCatalog'],

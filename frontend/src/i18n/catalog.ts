@@ -504,6 +504,7 @@ export const catalog = {
     browserSignIn: "Browser sign-in",
     enterprise: "Enterprise",
     deviceCodeSignIn: "Device code sign-in",
+    deviceCodeSignInSteps: "Device code sign-in steps",
     openGitHub: "Open GitHub",
     redirectUriRejected:
       "GitHub rejected the redirect URI for this app. Register the callback URL in your GitHub OAuth App settings, or use device code instead.",
