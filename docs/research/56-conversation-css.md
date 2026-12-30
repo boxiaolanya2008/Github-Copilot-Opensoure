@@ -149,4 +149,39 @@ npx vitest run tests/conversation-css.test.ts
 ```
 
 测试内容：原版关键工具类存在性；扫描对话/斜杠菜单/会话页源码中全部 class 字面量，断言缺失集合等于
-`KNOWN_MISSING_CLASSES`（11 项）；断言每个失效类都在本文件有记录；断言子系统文档存在。
+`KNOWN_MISSING_CLASSES`（11 项）；断言每个失效类都在本文件有记录；断言本文件与子系统文档记录本轮（R9-B-07）审计。
+
+## 9. 第九轮（R9-B-07）class 合规审计与同步（2026-12-30）
+
+审计基线：`origin/master` `42286d3`（首次审计基线 `8dbc5de`；两者在扫描范围内无差异，已合入第九轮 B 域 R9-B-01/02/03/04/05/06/08/09 与 A 域 R9-A-09 的实现）。
+扫描范围：`tests/conversation-css.test.ts` 覆盖的 `frontend/src/features/conversation/*.tsx`、
+`frontend/src/features/composer/*.tsx`、`frontend/src/pages/ChatDetailPage.tsx`；本轮新增的 `DirectoryTree.tsx`、
+`LibraryMenu.tsx`、`fileTypeIcons.tsx` 由目录全量枚举自动纳入扫描。`frontend/src/styles/original/**` 未被修改。
+
+### 9.1 校验结果
+
+| 命令 | 结果 |
+|---|---|
+| `node tools/css-verify.mjs` | PASS — 23/23 identical, 0 different（`frontend/src/styles/original/**` 与 git `css-baseline` 语义一致，未改动任何 CSS 文件） |
+| `npx vitest run tests/conversation-css.test.ts` | 6 passed（原版关键类存在性、缺失集合等于白名单、白名单无过期项、失效类文档化、子系统文档登记） |
+| `KNOWN_MISSING_CLASSES` | 仍为 11 项，本轮未新增、未删除；原 11 项仍全部被源码引用（stale 断言通过），§4 的替代方案继续有效 |
+
+结论：本轮新增的 class 全部命中原版预编译 CSS，没有需要登记到 `KNOWN_MISSING_CLASSES` 的新失效类，也没有因修复旧类而需要收缩白名单。测试文件补充了对本文件与子系统文档出现 `R9-B-07` 标记的断言，保证后续文档同步。
+
+### 9.2 本轮新增 class 清单（均存在于 `frontend/src/styles/original/**`）
+
+按本轮引入这些 class 的组件分组；每个 token 都按 §1 的转义选择器规则在原版 CSS 中匹配成功。
+
+| 组件 / 文件 | 本轮新增 class |
+|---|---|
+| `ConversationStatusBar.tsx`（R9-A-09） | `!gap-0` `!gap-y-0` `!p-0` `[&>div]:px-1` `[&>div]:py-2` `bg-attention-emphasis` `bg-danger-emphasis` `bg-neutral-emphasis` `bg-success-emphasis` `bottom-full` `cursor-pointer` `data-popup-open:bg-control-transparent-hover` `divide-subtle` `divide-y` `focus-visible:-outline-offset-1` `left-0` `max-h-[calc(100vh-2rem)]` `max-w-none` `mb-2` `mx-2` `overflow-y-auto` `w-48` `w-80` `z-overlay` `surface-floating` `shadow-[var(--shadow-floating-border-medium)]` `rounded-large` `rounded-full` `size-7` |
+| `LibraryMenu.tsx`（R9-B-05） | `after:-left-0.5` `after:-translate-y-1/2` `after:absolute` `after:bg-accent-emphasis` `after:content-[""]` `after:h-5` `after:rounded-full` `after:top-1/2` `after:w-1` `bg-clip-padding` `bg-control-transparent-hover` `bg-transparent` `border-0` `cursor-pointer` `fixed` `focus-visible:outline-2` `focus-visible:outline-focus-default` `focus-visible:outline-offset-1` `font-medium` `gap-2` `hidden` `hover:underline` `inset-0` `items-baseline` `items-center` `justify-between` `leading-body-small` `min-h-0` `min-h-8` `min-w-0` `min-w-48` `outline-none` `overflow-y-auto` `overscroll-contain` `p-0` `p-2` `pb-1` `pointer-events-none` `px-2.5` `py-1.5` `relative` `right-0.5` `rounded-full` `rounded-large` `rounded-medium` `rounded-small` `select-none` `shrink-0` `surface-floating` `text-accent` `text-body-small` `text-caption` `text-default` `text-left` `text-muted` `top-0` `transition-colors` `truncate` `w-2` `w-full` `z-context-menu` |
+| `MessageComposer.tsx`（R9-B-06） | `gap-1.5` `hover:underline` `justify-between` `leading-none` `max-w-40` `mb-1` `right-14` `rounded-small` `text-accent` `text-body-ui` |
+| `DirectoryTree.tsx`（R9-B-03） | `border-muted` `border-t` `cursor-pointer` `duration-150` `ease-out` `flex` `flex-1` `flex-col` `focus-visible:outline-2` `focus-visible:outline-focus-default` `font-mono` `gap-2` `hover:text-default` `inline-flex` `items-center` `leading-code-block` `min-w-0` `overflow-auto` `pr-0.5` `px-3` `py-0.5` `py-1.5` `relative` `shrink-0` `text-body-small` `text-code-block` `text-default` `text-muted` `transition-transform` `truncate` |
+| `DiffToolCard.tsx` / `FileChangesTool.tsx`（R9-B-08） | `bg-default` `bg-muted` `border` `border-b` `border-l` `border-muted` `break-all` `flex-1` `flex-col` `font-mono` `leading-code-block` `max-h-96` `min-w-0` `ml-[6.5px]` `ml-auto` `mt-1` `overflow-auto` `overflow-hidden` `pl-4` `pr-3` `px-3` `py-1.5` `py-2` `rounded-medium` `select-text` `text-body-small` `text-code-block` `text-danger` `text-disabled` `truncate` `whitespace-pre-wrap` |
+| `ToolCardShell.tsx` / `ToolCallGroup.tsx`（R9-B-04） | `grid` `transition-[grid-template-rows]` `duration-200` `ease-out` `motion-reduce:transition-none` `min-h-0` `overflow-hidden` `transition-transform` `duration-150` `rotate-90`（均已随原版 CSS 存在，与 `toolDisclosureStore` 的展开时序配合） |
+| 其它 | R9-B-01（`ChatDetailPage.tsx`、`useConversationScroll.ts`）与 R9-B-02（时间线/消息行组件）未引入原版 CSS 之外的新 class；原有滚动圆按钮与图标尺寸类均在原版 CSS 命中 |
+
+说明：本轮新增的 `data-testid` / `data-*` 语义钩子（如 `directory-listing`、`directory-tree`、`diff-tool-header`、`diff-tool-surface`、`status-context-ring`、`status-context-popover`、`composer-chips`、`background-activity-pill`、`artifact-files-pill`、`library-menu`、`custom-scrollbar-thumb` 等）不是 CSS 类，不参与 class 校验、也没有对应样式规则；符合 §2「原版用 data 属性驱动样式」的约定。
+
+后续维护：若组件 owner 修复 §4 中任一失效类，需同步从 `KNOWN_MISSING_CLASSES` 删除该 token 并更新 §4 表格与本节结果；新增任何不在原版 CSS 中的工具类会使 `tests/conversation-css.test.ts` 失败，必须先在此处登记替代方案/原因再加入白名单。不得通过修改 `frontend/src/styles/original/**` 解决。

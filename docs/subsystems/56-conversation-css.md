@@ -37,3 +37,13 @@
 - 只覆盖 `features/conversation/*.tsx`、`features/composer/*.tsx`、`pages/ChatDetailPage.tsx` 的 string 字面量 class；
   由 `shell/classes.ts` 等外部常量注入的 class 未在本测试扫描范围（已在原版 CSS 人工核对，所引用类均存在）。
 - 未修改组件源码；修复由对应组件 owner 按调研文档 §7 执行，修复后同步收缩 `KNOWN_MISSING_CLASSES`。
+
+## 5. 第九轮（R9-B-07）同步结果
+
+- 审计基线 `origin/master` `42286d3`（与首次基线 `8dbc5de` 相比扫描范围内无变化），覆盖本轮 B 域 R9-B-01/02/03/04/05/06/08/09 与 A 域 R9-A-09 合并后的
+  `features/conversation/*.tsx`、`features/composer/*.tsx`、`pages/ChatDetailPage.tsx`；新增 `DirectoryTree.tsx`、
+  `LibraryMenu.tsx`、`fileTypeIcons.tsx` 自动纳入扫描。
+- `node tools/css-verify.mjs`：PASS，23/23 identical，`frontend/src/styles/original/**` 与 `css-baseline` 语义一致（未修改 CSS 文件）。
+- `npx vitest run tests/conversation-css.test.ts`：6 passed；`KNOWN_MISSING_CLASSES` 仍为 11 项，本轮新增 class 全部命中
+  原版预编译 CSS，无新增失效类，无需登记新白名单项；详细新增 class 清单见 `docs/research/56-conversation-css.md` §9。
+- 测试新增断言：本文件与调研文档必须出现 `R9-B-07` 标记，防止后续文档与白名单脱节。
