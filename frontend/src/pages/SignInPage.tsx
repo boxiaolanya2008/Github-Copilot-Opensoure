@@ -292,10 +292,8 @@ export default function SignInPage() {
   }
 
   return (
-    <div className="min-h-full" data-testid="sign-in-page">
-      <AuthBrandShell title={shellTitle}>
-        {content}
-      </AuthBrandShell>
-    </div>
+    <AuthBrandShell pageTestId="sign-in-page" title={shellTitle}>
+      {content}
+    </AuthBrandShell>
   );
 }

@@ -14,8 +14,8 @@
 
 ### SignInPage
 
-- 卡片：使用 R9-A-04 的 `AuthBrandShell`（440px 卡片 + OctocatMark + AuthWaveBackdrop + 可见 h1），SignInPage 不再自渲染 h1；页面根 `[data-testid="sign-in-page"]` 包裹 `<AuthBrandShell title={shellTitle}>`。
-  `shellTitle` 按态传：idle `Sign in to GitHub`、login `Sign in to GitHub` / 失败 `Authorization failed`、enterprise `Sign in to GitHub Enterprise Cloud (*.ghe.com)`、success `Authorization complete`；idle 内容顶部渲染 GitHub 品牌句（不依赖 AuthBrandShell 的 `subtitle` prop，兼容 04 更新后无 subtitle 的接口）。
+- 卡片：使用 R9-A-04 的 `AuthBrandShell`（440px 卡片 + OctocatMark + AuthWaveBackdrop + 可见 h1），SignInPage 不再自渲染 h1、也不再加外层包裹 div；直接渲染 `<AuthBrandShell pageTestId="sign-in-page" title={shellTitle}>`，由壳的根 div 承载 `data-testid="sign-in-page"`（`min-h-full` 视口高度基准由壳根提供）。
+  `shellTitle` 按态传：idle `Sign in to GitHub`、login `Sign in to GitHub` / 失败 `Authorization failed`、enterprise `Sign in to GitHub Enterprise Cloud (*.ghe.com)`、success `Authorization complete`；idle 内容顶部渲染 GitHub 品牌句（不依赖可选的 `subtitle` prop）。
 - idle 无账户：唯一 primary 主 CTA `Sign in with device code`（`data-testid="sign-in-primary-device"`）→ `startLogin()`（`requestAccountLogin('github', undefined)` 设备码），
   下方提示 `Sign-in opens your default browser. Authorize the app there, then return here to continue.`。
 - idle 已有默认账户：primary `Continue as @<login>`（`sign-in-continue-as`）→ `finishSignIn()`；次按钮 `Use a different account`（`sign-in-use-different-account`）→ `startLogin()` 设备码；
