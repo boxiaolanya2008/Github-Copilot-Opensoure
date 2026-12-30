@@ -10,6 +10,7 @@ import {
   normalizeBaseUrl,
   normalizeContextWindow,
   normalizeModelName,
+  parseCustomHeadersInput,
   parseModelId,
   parseModelListInput,
   type LlmProviderKind,
@@ -153,6 +154,17 @@ export function registerCommands(registry: CommandRegistry, deps: ProviderComman
       if (parsedContextWindow === null) throw badRequest(`Invalid contextWindow: ${String(rawContextWindow)}`);
       contextWindow = parsedContextWindow;
     }
+    const rawHeaders = input.headers !== undefined ? input.headers : input.customHeaders !== undefined ? input.customHeaders : input.custom_headers;
+    let headers = existing?.headers;
+    if (rawHeaders === null) headers = undefined;
+    else if (rawHeaders !== undefined) {
+      try {
+        const parsedHeaders = parseCustomHeadersInput(rawHeaders);
+        headers = Object.keys(parsedHeaders).length > 0 ? parsedHeaders : undefined;
+      } catch (err) {
+        throw badRequest(err instanceof Error ? err.message : String(err));
+      }
+    }
     const now = new Date().toISOString();
     const record: ModelProviderRecord = {
       id,
@@ -166,6 +178,7 @@ export function registerCommands(registry: CommandRegistry, deps: ProviderComman
       updatedAt: now,
     };
     if (contextWindow !== undefined) record.contextWindow = contextWindow;
+    if (headers !== undefined) record.headers = headers;
     saveModelProvider(db, record);
     const summary = toModelProviderSummary(record);
     broadcast({ type: MODEL_PROVIDER_EVENTS.providerUpserted, provider: summary });
@@ -210,7 +223,16 @@ export function registerCommands(registry: CommandRegistry, deps: ProviderComman
     const kind: LlmProviderKind = kindRaw;
     const baseUrl = validateBaseUrl(kind, baseUrlOverride ?? stored?.baseUrl ?? DEFAULT_PROVIDER_BASE_URLS[kind]);
     const apiKey = optionalString(params.apiKey) ?? optionalString(params.api_key) ?? stored?.apiKey ?? '';
-    const config = { kind, baseUrl, apiKey };
+    const rawHeaders = params.headers !== undefined ? params.headers : params.customHeaders !== undefined ? params.customHeaders : params.custom_headers;
+    let headers = stored?.headers;
+    if (rawHeaders !== undefined && rawHeaders !== null) {
+      try {
+        headers = parseCustomHeadersInput(rawHeaders);
+      } catch (err) {
+        throw badRequest(err instanceof Error ? err.message : String(err));
+      }
+    }
+    const config = { kind, baseUrl, apiKey, ...(headers ? { headers } : {}) };
 
     let result: ProviderModelsResult;
     try {
