@@ -235,12 +235,77 @@ export interface LlmToolCall {
   arguments: string;
 }
 
+export interface LlmImageAttachment {
+  dataUrl: string;
+  mimeType?: string;
+  name?: string;
+}
+
 export interface LlmChatMessage {
   role: LlmMessageRole;
   content?: string | null;
+  images?: LlmImageAttachment[];
   toolCalls?: LlmToolCall[];
   toolCallId?: string;
   name?: string;
+}
+
+export interface LlmAttachmentCollection {
+  images: LlmImageAttachment[];
+  fallbackText: string;
+}
+
+const BASE64_DATA_URL_PATTERN = /^data:([^;,]+)((?:;[^,]*)?),([\s\S]*)$/i;
+
+export function parseImageDataUrl(dataUrl: unknown): { mimeType: string; base64: string } | null {
+  if (typeof dataUrl !== 'string') return null;
+  const match = BASE64_DATA_URL_PATTERN.exec(dataUrl);
+  if (!match) return null;
+  const [, mimeType, params, payload] = match;
+  if (!/^image\/[a-z0-9.+-]+$/i.test(mimeType)) return null;
+  if (!/;base64(?:;|$)/i.test(params)) return null;
+  const trimmedPayload = payload.endsWith('\n') ? payload.slice(0, -1) : payload;
+  if (!trimmedPayload || !/^[A-Za-z0-9+/=\r\n]+$/.test(trimmedPayload)) return null;
+  return { mimeType, base64: payload };
+}
+
+// Only attachments explicitly staged as images are sent as image blocks; everything else degrades to a text note.
+export function collectModelAttachments(attachments: unknown): LlmAttachmentCollection {
+  if (!Array.isArray(attachments)) return { images: [], fallbackText: '' };
+  const images: LlmImageAttachment[] = [];
+  const notes: string[] = [];
+  for (const entry of attachments) {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) continue;
+    const record = entry as Record<string, unknown>;
+    const kindRaw = record.kind ?? record.type;
+    const kind = typeof kindRaw === 'string' ? kindRaw.toLowerCase() : undefined;
+    const mimeRaw = record.mimeType ?? record.mime_type;
+    const mimeType = typeof mimeRaw === 'string' && /^image\/[a-z0-9.+-]+$/i.test(mimeRaw) ? mimeRaw : undefined;
+    const nameRaw = record.name ?? record.path;
+    const name = typeof nameRaw === 'string' && nameRaw.trim().length > 0 ? nameRaw.trim() : '';
+    const dataUrl = record.dataUrl ?? record.data_url ?? record.data;
+    const declaredImage = kind === 'image' || (kind === undefined && mimeType !== undefined);
+    const parsed = parseImageDataUrl(dataUrl);
+    if (declaredImage && parsed) {
+      images.push({
+        dataUrl: dataUrl as string,
+        mimeType: mimeType ?? parsed.mimeType,
+        ...(name ? { name } : {}),
+      });
+      continue;
+    }
+    const label = name || 'attachment';
+    notes.push(declaredImage ? `Attached image: ${label} (image data unavailable)` : `Attached ${kind === 'folder' ? 'folder' : 'file'}: ${label}`);
+  }
+  return { images, fallbackText: notes.join('\n') };
+}
+
+export function imageMimeType(image: LlmImageAttachment): string {
+  return image.mimeType ?? parseImageDataUrl(image.dataUrl)?.mimeType ?? 'image/png';
+}
+
+export function imageBase64Data(image: LlmImageAttachment): string {
+  return parseImageDataUrl(image.dataUrl)?.base64 ?? image.dataUrl;
 }
 
 export interface LlmToolDefinition {

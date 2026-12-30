@@ -1,8 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite';
 import {
+  imageBase64Data,
+  imageMimeType,
   modelSupportsReasoningEffort,
   normalizeContextWindow,
   normalizeReasoningEffort,
+  type LlmImageAttachment,
 } from '../../../shared/src/domain/llm';
 import { listRecords, readKv } from '../db';
 import { advanceToolArgumentText, type ToolArgumentTextState, type ToolCallStreamDelta } from '../llm/client';
@@ -48,6 +51,7 @@ export interface ToolCallSpec {
 export interface ChatTurnMessage {
   role: 'system' | 'user' | 'assistant' | 'tool';
   content: string;
+  images?: LlmImageAttachment[];
   toolCalls?: ToolCallSpec[];
   toolCallId?: string;
   name?: string;
@@ -427,6 +431,15 @@ function mergeUsage(base: ChatUsage | undefined, next: ChatUsage | undefined): C
 
 function toOpenAiMessages(messages: ChatTurnMessage[]): Array<Record<string, unknown>> {
   return messages.map((message) => {
+    if (message.role === 'user' && message.images && message.images.length > 0) {
+      return {
+        role: 'user',
+        content: [
+          { type: 'text', text: message.content },
+          ...message.images.map((image) => ({ type: 'image_url', image_url: { url: image.dataUrl } })),
+        ],
+      };
+    }
     if (message.role === 'assistant' && message.toolCalls && message.toolCalls.length > 0) {
       return {
         role: 'assistant',
@@ -632,7 +645,17 @@ function toAnthropicMessages(messages: ChatTurnMessage[]): { system: string; mes
       continue;
     }
     if (message.role === 'user') {
-      pushAnthropicMessage(converted, 'user', [{ type: 'text', text: message.content }]);
+      const blocks: AnthropicBlock[] = [];
+      if (message.content.length > 0 || !message.images || message.images.length === 0) {
+        blocks.push({ type: 'text', text: message.content });
+      }
+      for (const image of message.images ?? []) {
+        blocks.push({
+          type: 'image',
+          source: { type: 'base64', media_type: imageMimeType(image), data: imageBase64Data(image) },
+        });
+      }
+      pushAnthropicMessage(converted, 'user', blocks);
       continue;
     }
     if (message.role === 'assistant') {

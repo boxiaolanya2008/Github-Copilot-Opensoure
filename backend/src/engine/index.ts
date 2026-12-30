@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { buildSystemPrompt, promptModeForSessionType } from '../../../shared/src/domain/prompts';
+import { collectModelAttachments } from '../../../shared/src/domain/llm';
 import { NO_MODEL_PROVIDER_MESSAGE, isRecord } from '../../../shared/src/domain/sessions';
 import { getRecord, listRecords, upsertRecord } from '../db';
 import {
@@ -236,11 +237,19 @@ function loadHistory(db: DatabaseSync, sessionId: string): StoredMessage[] {
   });
 }
 
-function buildTurnMessages(history: StoredMessage[], systemPrompt: string): ChatTurnMessage[] {
+export function buildTurnMessages(history: StoredMessage[], systemPrompt: string): ChatTurnMessage[] {
   const turns: ChatTurnMessage[] = [];
   for (const message of history) {
-    if (message.role === 'user' && message.content.trim().length > 0) {
-      turns.push({ role: 'user', content: message.content });
+    if (message.role === 'user') {
+      const { images, fallbackText } = collectModelAttachments(message.attachments);
+      const content = fallbackText
+        ? message.content.trim().length > 0
+          ? `${message.content}\n\n${fallbackText}`
+          : fallbackText
+        : message.content;
+      if (content.trim().length > 0 || images.length > 0) {
+        turns.push({ role: 'user', content, ...(images.length > 0 ? { images } : {}) });
+      }
     } else if (
       message.role === 'assistant' &&
       message.kind === 'text' &&
