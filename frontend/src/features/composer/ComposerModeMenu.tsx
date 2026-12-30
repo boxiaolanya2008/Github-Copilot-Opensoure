@@ -1,7 +1,7 @@
 import { useState, type ComponentType, type CSSProperties, type SVGProps } from 'react';
 import { SESSION_COMMANDS, type SetSessionModeResponse } from '@shared/domain/sessions';
 import { wsInvoke } from '@/protocol/client';
-import { ComposerMenu, ComposerMenuItem } from './ComposerMenu';
+import { ComposerMenu } from './ComposerMenu';
 import { CheckIcon } from './composerIcons';
 import {
   APPROVE_ALL_LABEL,
@@ -87,12 +87,18 @@ const PANEL_PADDING: CSSProperties = {
 const TITLE_ROW_STYLE: CSSProperties = { height: MODE_MENU_TITLE_HEIGHT };
 const OPTION_ROW_STYLE: CSSProperties = {
   minHeight: MODE_MENU_ITEM_MIN_HEIGHT,
-  paddingTop: 12,
-  paddingBottom: 12,
+  paddingTop: 6,
+  paddingBottom: 6,
 };
+const OPTION_TITLE_STYLE: CSSProperties = { fontSize: 13, lineHeight: '17px' };
+const OPTION_DESCRIPTION_STYLE: CSSProperties = { fontSize: 12, lineHeight: '16px' };
+const OPTION_ROW_CLASS =
+  'group group/item flex w-full shrink-0 cursor-default items-center rounded-medium px-2 py-1 text-left text-body-ui outline-none select-none data-highlighted:relative data-highlighted:z-base data-highlighted:before:absolute data-highlighted:before:inset-x-0 data-highlighted:before:inset-y-0 data-highlighted:before:z-underlay data-highlighted:before:rounded-medium data-highlighted:before:bg-control-transparent-hover data-disabled:pointer-events-none data-disabled:text-muted';
+const OPTION_ACTIVE_CLASS =
+  'relative z-base before:absolute before:inset-x-0 before:inset-y-0 before:z-underlay before:rounded-medium before:bg-control-transparent-hover';
 const FOOTER_DIVIDER_STYLE: CSSProperties = {
   borderTop: '1px solid var(--border-color-muted, var(--shadow-border-ring-color, #d1d9e0))',
-  marginTop: 4,
+  marginTop: 2,
 };
 const FOOTER_BUTTON_STYLE: CSSProperties = { minHeight: MODE_MENU_FOOTER_HEIGHT };
 const MODE_PANEL_STYLE: CSSProperties = {
@@ -129,20 +135,49 @@ export function ModeMenuPanel({
         {modes.map((modeOption) => {
           const checked = modeOption === mode;
           return (
-            <ComposerMenuItem
+            <button
               key={modeOption}
-              data-testid={`mode-option-${modeOption}`}
+              type="button"
               role="menuitemradio"
-              ariaChecked={checked}
-              active={checked}
+              aria-checked={checked}
               disabled={disabled}
-              description={MODE_DESCRIPTIONS[modeOption]}
-              leadingVisual={checked ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
+              data-testid={`mode-option-${modeOption}`}
+              data-highlighted={checked ? '' : undefined}
               style={OPTION_ROW_STYLE}
-              onSelect={() => onModeChange(modeOption)}
+              onMouseEnter={(event) => {
+                if (!checked) event.currentTarget.setAttribute('data-highlighted', '');
+              }}
+              onMouseLeave={(event) => {
+                if (!checked) event.currentTarget.removeAttribute('data-highlighted');
+              }}
+              onFocus={(event) => {
+                if (!checked) event.currentTarget.setAttribute('data-highlighted', '');
+              }}
+              onBlur={(event) => {
+                if (!checked) event.currentTarget.removeAttribute('data-highlighted');
+              }}
+              onClick={(event) => {
+                event.preventDefault();
+                if (!disabled) onModeChange(modeOption);
+              }}
+              className={joinClassNames(OPTION_ROW_CLASS, checked && OPTION_ACTIVE_CLASS)}
             >
-              {MODE_LABELS[modeOption]}
-            </ComposerMenuItem>
+              <span className="mr-2 flex size-3.5 shrink-0 items-center justify-center self-center text-muted">
+                {checked ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate font-medium" style={OPTION_TITLE_STYLE}>
+                  {MODE_LABELS[modeOption]}
+                </span>
+                <span
+                  data-menu-description=""
+                  className="truncate font-normal text-muted"
+                  style={OPTION_DESCRIPTION_STYLE}
+                >
+                  {MODE_DESCRIPTIONS[modeOption]}
+                </span>
+              </span>
+            </button>
           );
         })}
       </div>

@@ -26,14 +26,14 @@ export const APPROVE_ALL_LABEL = 'Approve all';
 export const MODE_MENU_CHEVRON = '›';
 export const MODE_SHORTCUT_ID = 'prompt-composer.mode.cycle';
 
-// Round-12 mode menu geometry (user reference 图30): 430px wide, 16px radius, ~20px horizontal padding
-// (6px from the shared menu shell plus 14px panel inset), 36px title row, ~72px option rows, 52px footer.
-export const MODE_MENU_WIDTH = 430;
-export const MODE_MENU_RADIUS = 16;
-export const MODE_MENU_PANEL_PADDING_X = 14;
-export const MODE_MENU_TITLE_HEIGHT = 36;
-export const MODE_MENU_ITEM_MIN_HEIGHT = 72;
-export const MODE_MENU_FOOTER_HEIGHT = 52;
+// Round-12 mode menu geometry (user reference 图30); compacted in round 13 (图37): 320px wide, 12px radius,
+// 16px total horizontal inset (6px shared menu shell plus 10px panel inset), 28px title, 58px option rows, 42px footer.
+export const MODE_MENU_WIDTH = 320;
+export const MODE_MENU_RADIUS = 12;
+export const MODE_MENU_PANEL_PADDING_X = 10;
+export const MODE_MENU_TITLE_HEIGHT = 28;
+export const MODE_MENU_ITEM_MIN_HEIGHT = 58;
+export const MODE_MENU_FOOTER_HEIGHT = 42;
 export const MODE_MENU_EDGE_OFFSET = 8;
 
 export function modeAriaLabel(mode: ComposerMode, disabledTooltip?: string): string {
