@@ -29,8 +29,12 @@
 - 帧：`id: <数字>\nevent: server_event\ndata: <JSON 事件>\n\n`；心跳注释 `: keep-alive\n\n`；初始
   `retry: 3000\n\n: connected\n\n`。
 - 续传：`Last-Event-ID` 请求头（同时附 `since=<数字>` 查询参数），后端内存环形缓冲重放。
-- 跨源：Vite 5173 / Electron 静态服务器访问 7801 需要后端返回 `Access-Control-Allow-Origin`（已通知
-  `w6-sse-backend`）；缺失时 SSE 连接失败并按回退策略由 WS 继续推送事件。
+- 跨源：Vite 5173 / Electron 静态服务器访问 7801 需要后端返回 `Access-Control-Allow-Origin`；`w6-sse-backend`
+  已在 `backend/src/sse.ts` 实现（d39c047 / PR #294：`Access-Control-Allow-Origin: *`、允许
+  `Last-Event-ID, Cache-Control, Accept, Authorization` 头、`OPTIONS /events` 204 无鉴权）。前端 `fetch` 不带
+  凭据（非 `credentials: 'include'`），与 `*` 兼容；若响应缺失 CORS 头则回退 WS 事件。
+- 去重确认：与 `w6-sse-backend` 对齐——SSE 数字 `id` 仅用于 `Last-Event-ID`/`since` 重放，业务去重按负载
+  `event.id`/`id`/`event_id`/`request_id`，配合“SSE 打开时抑制 WS、仅连接/重连中转发 WS”，后端无需改动。
 
 ## 导出契约
 

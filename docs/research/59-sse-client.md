@@ -42,8 +42,12 @@ R6-05 在 `backend/src/sse.ts` 新增 SSE hub 并挂到同一 HTTP 服务，契�
 
 **CORS 提醒**：WS 握手不受浏览器 CORS 约束，但 `fetch`/`EventSource` 订阅 `/events` 受约束。Vite 开发
 （`http://localhost:5173` → `http://127.0.0.1:7801`）与 Electron 静态服务器（主进程静态端口 → 后端 7801）
-都是跨源，需要后端在 SSE 响应头返回 `Access-Control-Allow-Origin`。已通过 board 通知 `w6-sse-backend`
-在 `backend/src/sse.ts` 响应头补充；缺失时前端 SSE 会连接失败并按策略回退到 WS 事件（功能不中断）。
+都是跨源，需要后端在 SSE 响应头返回 `Access-Control-Allow-Origin`。`w6-sse-backend` 已确认在
+`backend/src/sse.ts` 实现（提交 d39c047，PR #294）：所有 SSE 响应（200 与 401/405/503 JSON）带
+`Access-Control-Allow-Origin: *`、`Access-Control-Allow-Headers: Last-Event-ID, Cache-Control, Accept, Authorization`、
+`Access-Control-Allow-Methods: GET, OPTIONS`，`OPTIONS /events`、`OPTIONS /sse` 返回 204 且无需鉴权；前端
+`fetch` 未使用 `credentials: 'include'`（默认 same-origin，跨源不带凭据），与 `*` 兼容。若后端未带 CORS 头，
+前端 SSE 会连接失败并按策略回退到 WS 事件（功能不中断）。
 
 ## 3. 前端实现（`frontend/src/protocol/sseClient.ts`）
 
