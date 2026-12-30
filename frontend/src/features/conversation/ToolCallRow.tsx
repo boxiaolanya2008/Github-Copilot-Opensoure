@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
 import { renderRegisteredTool } from './toolRegistry';
-import { ChevronRightIcon, FileIcon, SearchIcon, TerminalIcon, ToolIcon } from './icons';
-import { capitalizeFirst, formatTimestamp, truncateCommand } from './format';
-
-const TRIGGER_CLASS =
-  'flex w-full cursor-pointer items-center gap-2 text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
+import { ToolCardShell, type ToolStatusKind } from './ToolCardShell';
+import { FileIcon, SearchIcon, TerminalIcon, ToolIcon } from './icons';
+import { capitalizeFirst, truncateCommand } from './format';
 
 const BASH_TOOLS = new Set(['bash', 'shell', 'terminal', 'command', 'run_command', 'execute', 'powershell', 'cmd']);
 const EDIT_TOOLS = new Set(['edit', 'write', 'write_file', 'create_file', 'apply_patch', 'str_replace_editor', 'create']);
@@ -17,7 +15,6 @@ const OUTPUT_MAX_LINES = 18;
 const BYTE_UNITS = ['KB', 'MB', 'GB', 'TB'];
 
 type ToolVariant = 'bash' | 'edit' | 'search' | 'view' | 'generic';
-type StatusKind = 'running' | 'success' | 'error' | 'cancelled';
 
 const VARIANT_TEST_IDS: Record<ToolVariant, string> = {
   bash: 'bash-tool-call',
@@ -127,15 +124,14 @@ function clampText(value: string): { text: string; isClamped: boolean } {
 }
 
 function formatToolDuration(ms: number): string {
-  const rounded = Math.round(ms);
-  if (rounded < 1000) return `${rounded}ms`;
-  if (ms < 60000) {
-    const tenths = Math.round(ms / 100);
-    return tenths >= 600 ? '1m 0s' : `${(tenths / 10).toFixed(1)}s`;
-  }
-  const totalSeconds = Math.round(ms / 1000);
-  if (totalSeconds >= 3600) return `${Math.floor(totalSeconds / 3600)}h ${Math.floor((totalSeconds % 3600) / 60)}m`;
-  return `${Math.floor(totalSeconds / 60)}m ${totalSeconds % 60}s`;
+  const totalSeconds = Math.max(0, Math.round(ms / 1000));
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes < 60) return seconds ? `${minutes}m ${seconds}s` : `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const restMinutes = minutes % 60;
+  return restMinutes ? `${hours}h ${restMinutes}m` : `${hours}h`;
 }
 
 function parseMillis(value: string | undefined): number | null {
@@ -217,50 +213,11 @@ function statusLabelOf(status: string | undefined, success: boolean | undefined,
   return 'Completed';
 }
 
-function statusKindOf(status: string | undefined, success: boolean | undefined, running: boolean): StatusKind {
+function statusKindOf(status: string | undefined, success: boolean | undefined, running: boolean): ToolStatusKind {
   if (running) return 'running';
   if (status === 'failed' || status === 'error' || success === false) return 'error';
   if (status === 'cancelled' || status === 'interrupted') return 'cancelled';
   return 'success';
-}
-
-function StatusIcon({ kind }: { kind: StatusKind }) {
-  if (kind === 'running') {
-    return (
-      <svg className="size-3 shrink-0 animate-spin" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
-        <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (kind === 'success') {
-    return (
-      <svg className="size-3 shrink-0 text-success" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  if (kind === 'error') {
-    return (
-      <svg className="size-3 shrink-0 text-danger" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path d="M4.5 4.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  return null;
-}
-
-function StatusChip({ label, kind }: { label: string; kind: StatusKind }) {
-  const toneClass = kind === 'error' ? 'text-danger' : 'text-muted';
-  return (
-    <span
-      data-testid="tool-call-status"
-      className={`inline-flex shrink-0 items-center gap-1 text-caption tabular-nums ${toneClass}`}
-    >
-      <StatusIcon kind={kind} />
-      <span>{label}</span>
-    </span>
-  );
 }
 
 export function ToolCallRow({
@@ -325,13 +282,13 @@ export function ToolCallRow({
 
   const icon =
     variant === 'bash' ? (
-      <TerminalIcon size={14} className="shrink-0" />
+      <TerminalIcon size={12} className="shrink-0" />
     ) : variant === 'view' || variant === 'edit' ? (
-      <FileIcon size={14} className="shrink-0" />
+      <FileIcon size={12} className="shrink-0" />
     ) : variant === 'search' ? (
-      <SearchIcon size={14} className="shrink-0" />
+      <SearchIcon size={12} className="shrink-0" />
     ) : (
-      <ToolIcon size={14} className="shrink-0" />
+      <ToolIcon size={12} className="shrink-0" />
     );
 
   const label = (() => {
@@ -410,140 +367,113 @@ export function ToolCallRow({
   const clampClass = outputClamped && !showRaw ? 'max-h-44 overflow-auto' : '';
 
   const rawDuration = running ? null : resolveDurationMs(durationMs, startedAt, completedAt);
+  const durationLabel = rawDuration !== null ? formatToolDuration(rawDuration) : undefined;
   const metaItems: { label: string; value: string }[] = [];
   if (rawDuration !== null) metaItems.push({ label: 'Duration', value: formatToolDuration(rawDuration) });
   if (output.length > 0) metaItems.push({ label: 'Output', value: formatByteSize(byteLength(output)) });
 
+  const hasCommand = variant === 'bash';
+  const showArgs = argsText.length > 0 && (variant !== 'bash' || !command);
+  const firstSectionIsOutput = !hasCommand && !showArgs;
+
   return (
-    <div className="flex justify-start" data-testid="tool-call-row">
-      <div
-        className="w-full min-w-0"
-        style={{ marginBottom: 8 }}
-        data-testid="tool-call-list-item"
-        data-tool-call-list-item-key={id ?? ''}
-        data-tool-name={toolName ?? ''}
-        data-tool-status={running ? 'running' : failed ? 'failed' : status ?? 'complete'}
-        data-a11y-announcement-id={id}
-      >
+    <ToolCardShell
+      title={label}
+      titleAttr={command || path || pattern || undefined}
+      icon={icon}
+      statusLabel={statusLabel}
+      statusKind={statusKind}
+      durationLabel={durationLabel}
+      createdAt={createdAt}
+      defaultExpanded={defaultOpen}
+      expanded={open}
+      onExpandedChange={setOpen}
+      errorPreview={errorText || undefined}
+      cardTestId={VARIANT_TEST_IDS[variant]}
+      announcement={announce}
+      announcementId={id}
+      listItemKey={id}
+      toolName={toolName}
+      toolStatus={running ? 'running' : failed ? 'failed' : status ?? 'complete'}
+    >
+      {hasCommand ? (
+        <div className="px-3 py-2" data-selectable="true">
+          <pre className="whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default">
+            <span className="select-none text-muted">$ </span>
+            {command || '(no command provided)'}
+          </pre>
+        </div>
+      ) : null}
+      {showArgs ? (
         <div
-          data-testid={VARIANT_TEST_IDS[variant]}
-          data-a11y-chat-announcement={announce}
-          className="min-w-0"
+          className={`px-3 py-2 ${hasCommand ? 'border-t border-muted' : ''}`.trim()}
+          data-testid="tool-call-arguments"
         >
-          <button
-            type="button"
-            data-disclosure-row-button=""
-            aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
-            className={TRIGGER_CLASS}
+          <pre
+            className="select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default"
+            data-selectable="true"
           >
-            <span className="shrink-0 text-muted">{icon}</span>
-            {label}
-            {running ? <span className="shrink-0 text-disabled">…</span> : null}
-            <span className="ml-auto flex shrink-0 items-center gap-2">
-              <StatusChip label={statusLabel} kind={statusKind} />
-              {createdAt ? (
-                <span className="shrink-0 text-caption text-muted tabular-nums">{formatTimestamp(createdAt)}</span>
-              ) : null}
-              <ChevronRightIcon size={12} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
-            </span>
-          </button>
-          {errorText && !open ? (
-            <p className="mt-0.5 truncate pl-6 text-caption text-danger" data-testid="tool-call-error-preview">
-              {errorText}
-            </p>
-          ) : null}
-          {open ? (
-            <div
-              className="mt-1 w-full overflow-hidden rounded-medium border border-muted bg-default"
-              data-testid="tool-call-output"
+            {argsText}
+          </pre>
+        </div>
+      ) : null}
+      <div
+        className={`px-3 py-2 ${firstSectionIsOutput ? '' : 'border-t border-muted'}`.trim()}
+        data-testid="tool-call-result"
+      >
+        <div className="mb-1 flex items-center justify-between gap-2 text-caption text-muted">
+          <span>Output</span>
+          {outputClamped ? (
+            <button
+              type="button"
+              data-testid="tool-call-raw-output"
+              aria-label={`Raw ${displayName} output`}
+              aria-pressed={showRaw}
+              onClick={() => setShowRaw((value) => !value)}
+              className="shrink-0 cursor-pointer rounded-small text-caption text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus-default"
             >
-              <div className="flex items-center justify-between gap-3 border-b border-muted px-3 py-1.5 text-body-small text-muted">
-                <span className="min-w-0 truncate font-mono">{toolName ? toolName : labelOverride || ''}</span>
-                <span className={`flex shrink-0 items-center gap-1 ${failed ? 'text-danger' : ''}`}>
-                  <StatusIcon kind={statusKind} />
-                  {statusLabel}
-                </span>
-              </div>
-              {variant === 'bash' ? (
-                <div
-                  className="border-b border-muted px-3 py-2"
-                  data-selectable="true"
-                >
-                  <pre className="whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default">
-                    <span className="select-none text-muted">$ </span>
-                    {command || '(no command provided)'}
-                  </pre>
-                </div>
-              ) : null}
-              {argsText.length > 0 && (variant !== 'bash' || !command) ? (
-                <div className="border-b border-muted px-3 py-2" data-testid="tool-call-arguments">
-                  <pre
-                    className="select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default"
-                    data-selectable="true"
-                  >
-                    {argsText}
-                  </pre>
-                </div>
-              ) : null}
-              <div className="px-3 py-2" data-testid="tool-call-result">
-                <div className="mb-1 flex items-center justify-between gap-2 text-caption text-muted">
-                  <span>Output</span>
-                  {outputClamped ? (
-                    <button
-                      type="button"
-                      data-testid="tool-call-raw-output"
-                      aria-label={`Raw ${displayName} output`}
-                      aria-pressed={showRaw}
-                      onClick={() => setShowRaw((value) => !value)}
-                      className="shrink-0 cursor-pointer rounded-small text-caption text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus-default"
-                    >
-                      {showRaw ? 'Show less' : 'Raw output'}
-                    </button>
-                  ) : null}
-                </div>
-                {displayError ? (
-                  <pre
-                    data-testid="tool-call-error"
-                    className={`select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-danger ${clampClass}`.trim()}
-                    data-selectable="true"
-                  >
-                    {displayError}
-                  </pre>
-                ) : null}
-                {displayOutput ? (
-                  <pre
-                    className={`select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block ${
-                      failed ? 'text-danger' : 'text-muted'
-                    } ${clampClass}`.trim()}
-                    data-selectable="true"
-                  >
-                    {displayOutput}
-                  </pre>
-                ) : null}
-                {!errorText && !output ? (
-                  <p className="text-body-ui leading-body-ui text-muted">{emptyResultText}</p>
-                ) : null}
-              </div>
-              {metaItems.length > 0 ? (
-                <dl
-                  data-testid="tool-call-meta"
-                  data-agent-transcript-ancillary=""
-                  className="flex flex-wrap gap-x-4 gap-y-1 border-t border-muted px-3 py-2 text-body-small text-muted"
-                >
-                  {metaItems.map((item) => (
-                    <div key={item.label} className="flex min-w-0 items-baseline gap-1">
-                      <dt className="shrink-0 text-muted">{item.label}</dt>
-                      <dd className="min-w-0 break-words text-default">{item.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              ) : null}
-            </div>
+              {showRaw ? 'Show less' : 'Raw output'}
+            </button>
           ) : null}
         </div>
+        {displayError ? (
+          <pre
+            data-testid="tool-call-error"
+            className={`select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-danger ${clampClass}`.trim()}
+            data-selectable="true"
+          >
+            {displayError}
+          </pre>
+        ) : null}
+        {displayOutput ? (
+          <pre
+            className={`select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block ${
+              failed ? 'text-danger' : 'text-muted'
+            } ${clampClass}`.trim()}
+            data-selectable="true"
+          >
+            {displayOutput}
+          </pre>
+        ) : null}
+        {!errorText && !output ? (
+          <p className="text-body-ui leading-body-ui text-muted">{emptyResultText}</p>
+        ) : null}
       </div>
-    </div>
+      {metaItems.length > 0 ? (
+        <dl
+          data-testid="tool-call-meta"
+          data-agent-transcript-ancillary=""
+          className="flex flex-wrap gap-x-4 gap-y-1 border-t border-muted px-3 py-2 text-body-small text-muted"
+        >
+          {metaItems.map((item) => (
+            <div key={item.label} className="flex min-w-0 items-baseline gap-1">
+              <dt className="shrink-0 text-muted">{item.label}</dt>
+              <dd className="min-w-0 break-words text-default">{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </ToolCardShell>
   );
 }
 
