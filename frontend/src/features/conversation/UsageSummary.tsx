@@ -1,5 +1,7 @@
-import { useId, useState } from 'react';
+import { useCallback, useId, useRef, useState, type KeyboardEvent } from 'react';
 
+// Original bundle: composer-DIv7Hazy.js Fh (token/context footer block),
+// Oh/wh (collapsible context meter + breakdown), Ah/jh (token lines), Nh/Ph (segments).
 export interface ConversationUsage {
   inputTokens?: number;
   outputTokens?: number;
@@ -33,10 +35,20 @@ interface ContextSegment {
   highlightColorClassName?: string;
 }
 
-const ROOT_CLASS = 'flex min-w-0 flex-col gap-1 text-body-small leading-body-small text-muted';
+const DEFAULT_CONTAINER_CLASS = 'flex flex-col gap-y-2 border-t border-muted px-4 py-2';
+const ROW_CLASS = 'flex flex-col gap-y-0.5';
+const ROW_LABEL_CLASS = 'text-body-small text-muted';
+const ROW_VALUE_CLASS = 'min-w-0 text-body-small text-default';
 
-const TRIGGER_CLASS =
-  'inline-flex min-w-0 items-center gap-2 rounded-medium border border-muted bg-default px-2 py-0.5 text-left text-body-small text-default transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
+// Original Lh is reused by the context popover's "Compact conversation" row.
+export const USAGE_ACTION_ROW_CLASS =
+  '-mx-1 flex min-h-8 w-[calc(100%+0.5rem)] items-center rounded-medium px-2 py-1.5 text-left text-body-small text-default transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent';
+
+function selectBufferTokens(usage: ConversationUsage, limit: number): number | undefined {
+  if (usage.bufferTokens === undefined) return undefined;
+  const inputLimit = usage.inputTokenLimit ?? usage.contextLimit ?? limit;
+  return usage.bufferTokens + Math.max(limit - inputLimit, 0);
+}
 
 const SEGMENT_LIST: ReadonlyArray<{
   key: string;
@@ -57,7 +69,7 @@ const SEGMENT_LIST: ReadonlyArray<{
     colorClassName: 'bg-done-emphasis',
     select: (usage) =>
       usage.toolDefinitionsTokens === undefined
-        ? usage.systemToolsTokens
+        ? undefined
         : Math.max(usage.toolDefinitionsTokens - (usage.mcpToolsTokens ?? 0), 0),
   },
   {
@@ -78,10 +90,9 @@ const SEGMENT_LIST: ReadonlyArray<{
     colorClassName: 'bg-neutral-muted',
     highlightColorClassName: 'bg-neutral-emphasis',
     select: (usage, limit) => {
-      if (usage.contextTokens === undefined) return undefined;
-      const buffer = usage.bufferTokens ?? 0;
-      const inputLimit = usage.inputTokenLimit ?? usage.contextLimit ?? limit;
-      return Math.max(limit - usage.contextTokens - buffer - Math.max(limit - inputLimit, 0), 0);
+      const buffer = selectBufferTokens(usage, limit);
+      if (buffer === undefined) return undefined;
+      return Math.max(limit - (usage.contextTokens ?? 0) - buffer, 0);
     },
   },
   {
@@ -89,12 +100,7 @@ const SEGMENT_LIST: ReadonlyArray<{
     label: 'Buffer',
     colorClassName: 'bg-neutral-muted',
     highlightColorClassName: 'bg-neutral-emphasis',
-    select: (usage) => {
-      if (usage.bufferTokens === undefined) return undefined;
-      const limit = usage.contextLimit ?? usage.contextWindow ?? 0;
-      const inputLimit = usage.inputTokenLimit ?? usage.contextLimit ?? limit;
-      return usage.bufferTokens + Math.max(limit - inputLimit, 0);
-    },
+    select: selectBufferTokens,
   },
 ];
 
@@ -149,144 +155,299 @@ function buildSegments(usage: ConversationUsage, limit: number): ContextSegment[
 
 function hasTokenBreakdown(usage: ConversationUsage): boolean {
   return (
-    (usage.inputTokens !== undefined && usage.inputTokens > 0) ||
-    (usage.outputTokens !== undefined && usage.outputTokens > 0) ||
-    (usage.cachedTokens !== undefined && usage.cachedTokens > 0) ||
-    (usage.reasoningTokens !== undefined && usage.reasoningTokens > 0)
+    (usage.inputTokens ?? 0) > 0 ||
+    (usage.outputTokens ?? 0) > 0 ||
+    (usage.cachedTokens ?? 0) > 0 ||
+    (usage.reasoningTokens ?? 0) > 0
   );
 }
 
-function hasAnyUsage(usage: ConversationUsage): boolean {
+function TokenLine({
+  direction,
+  total,
+  subset,
+}: {
+  direction: 'input' | 'output';
+  total: number;
+  subset?: number;
+}) {
+  const isInput = direction === 'input';
+  const label = isInput ? 'Sent to model' : 'Received from model';
+  const subsetLabel = isInput ? 'cached' : 'reasoning';
   return (
-    hasTokenBreakdown(usage) ||
-    (usage.contextTokens !== undefined && usage.contextTokens > 0) ||
-    (usage.contextLimit !== undefined && usage.contextLimit > 0) ||
-    (usage.contextWindow !== undefined && usage.contextWindow > 0)
+    <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1" title={label}>
+      <span className="sr-only">{label}</span>
+      <span className="inline-flex items-center gap-x-1">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          width="12"
+          height="12"
+          className="inline shrink-0 text-muted"
+          fill="currentColor"
+        >
+          {isInput ? <path d="M8 2.5 12.5 7h-3v6.5h-3V7h-3L8 2.5Z" /> : <path d="M8 13.5 3.5 9h3V2.5h3V9h3L8 13.5Z" />}
+        </svg>
+        <span className="tabular-nums">{formatTokenCount(total)}</span>
+      </span>
+      {subset !== undefined && subset > 0 ? (
+        <span className="whitespace-nowrap text-muted">
+          ({formatTokenCount(subset)} {subsetLabel})
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+interface BreakdownProps {
+  segments: ContextSegment[];
+  activeKey: string | null;
+  onActiveKeyChange: (key: string | null) => void;
+  onInputModeChange: (mode: 'pointer' | 'keyboard') => void;
+  onFocusedKeyChange: (key: string | null) => void;
+}
+
+function ContextBreakdown({
+  segments,
+  activeKey,
+  onActiveKeyChange,
+  onInputModeChange,
+  onFocusedKeyChange,
+}: BreakdownProps) {
+  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const [tabStopKey, setTabStopKey] = useState<string | null>(null);
+
+  const setFocus = useCallback(
+    (key: string | null) => {
+      setFocusedKey(key);
+      onFocusedKeyChange(key);
+    },
+    [onFocusedKeyChange],
+  );
+
+  const focusRow = (key: string) => {
+    const node = rowRefs.current.get(key);
+    if (!node) return;
+    setFocus(key);
+    setTabStopKey(key);
+    onInputModeChange('keyboard');
+    node.focus();
+  };
+
+  const handleRowKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    let nextIndex = -1;
+    if (event.key === 'ArrowDown') nextIndex = Math.min(index + 1, segments.length - 1);
+    else if (event.key === 'ArrowUp') nextIndex = Math.max(index - 1, 0);
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = segments.length - 1;
+    if (nextIndex < 0 || nextIndex === index) return;
+    const nextKey = segments[nextIndex]?.key;
+    if (!nextKey) return;
+    event.preventDefault();
+    focusRow(nextKey);
+  };
+
+  const resolvedTabStop = tabStopKey && segments.some((segment) => segment.key === tabStopKey) ? tabStopKey : null;
+
+  return (
+    <div role="group" aria-label="Context usage breakdown" className="-mx-1 mt-1.5 -my-[3px] flex flex-col">
+      {segments.map((segment, index) => {
+        const highlighted = activeKey === segment.key;
+        const dimmed = activeKey !== null && !highlighted;
+        const color = highlighted
+          ? (segment.highlightColorClassName ?? segment.colorClassName)
+          : segment.colorClassName;
+        return (
+          <div
+            key={segment.key}
+            ref={(node) => {
+              if (node) rowRefs.current.set(segment.key, node);
+              else rowRefs.current.delete(segment.key);
+            }}
+            role="group"
+            aria-label={`${segment.label}, ${formatUsagePercent(segment.percent)}, ${segment.tokensLabel} (${index + 1} of ${segments.length})`}
+            data-context-breakdown-row=""
+            tabIndex={resolvedTabStop === null || resolvedTabStop === segment.key ? 0 : -1}
+            data-roving-focused={focusedKey === segment.key ? 'true' : undefined}
+            onMouseEnter={() => {
+              onActiveKeyChange(segment.key);
+              onInputModeChange('pointer');
+            }}
+            onMouseLeave={() => onActiveKeyChange(null)}
+            onPointerDown={() => {
+              setFocus(null);
+              onInputModeChange('pointer');
+            }}
+            onFocus={() => {
+              setFocus(segment.key);
+              setTabStopKey(segment.key);
+              onInputModeChange('keyboard');
+            }}
+            onBlur={() => setFocus(null)}
+            onKeyDown={(event) => handleRowKeyDown(event, index)}
+            className={`flex min-h-6 min-w-0 items-center gap-x-1 rounded-small px-1 py-[3px] text-caption outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default data-[roving-focused=true]:outline-solid data-[roving-focused=true]:outline-2 data-[roving-focused=true]:-outline-offset-1 data-[roving-focused=true]:outline-focus-default ${highlighted ? 'bg-control-transparent-hover text-default' : 'text-muted'}`}
+          >
+            <span
+              aria-hidden="true"
+              className={`size-2 shrink-0 rounded-full transition-opacity ${color}${dimmed ? ' opacity-30' : ''}`}
+            />
+            <span aria-hidden="true" className="min-w-0 truncate">
+              {segment.label}
+            </span>
+            <span aria-hidden="true" className="shrink-0 pr-3 tabular-nums">
+              {formatUsagePercent(segment.percent)}
+            </span>
+            <span aria-hidden="true" className="ml-auto shrink-0 tabular-nums">
+              {segment.tokensLabel}
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
 export function UsageSummary({ usage, className }: UsageSummaryProps) {
   const [expanded, setExpanded] = useState(false);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [keyboardKey, setKeyboardKey] = useState<string | null>(null);
+  const [inputMode, setInputMode] = useState<'pointer' | 'keyboard'>('pointer');
   const breakdownId = useId();
-
-  if (!hasAnyUsage(usage)) return null;
+  const rowContainerRef = useRef<HTMLDivElement>(null);
+  const containerClass = className ?? DEFAULT_CONTAINER_CLASS;
 
   const limit = usage.contextLimit ?? usage.contextWindow ?? 0;
   const contextTokens = usage.contextTokens ?? 0;
-  const computedPercent = limit > 0 ? (contextTokens / limit) * 100 : 0;
-  const rawPercent = usage.percentage ?? computedPercent;
-  const percent = Number.isFinite(rawPercent) ? rawPercent : 0;
-  const percentLabel = formatUsagePercent(percent);
-  const limitLabel = formatContextLimit(limit) ?? formatTokenCount(limit);
-  const toneClass = usagePercentToneClass(percent);
-  const segments = buildSegments(usage, limit);
   const hasContext = limit > 0;
-  const canExpand = hasContext || hasTokenBreakdown(usage);
-  const toggleLabel = `${percentLabel} of ${limitLabel} context used. Toggle breakdown`;
+  const hasTokens = hasTokenBreakdown(usage);
 
-  const tokens = hasTokenBreakdown(usage) ? (
-    <div className="flex flex-col gap-0.5" data-testid="usage-tokens">
-      <span className="text-caption text-muted">Tokens</span>
-      <span className="flex flex-wrap items-center gap-x-1" title="Sent to model">
-        <span className="sr-only">Sent to model</span>
-        <span className="tabular-nums text-default">{formatTokenCount(usage.inputTokens ?? 0)}</span>
-        {usage.cachedTokens !== undefined && usage.cachedTokens > 0 ? (
-          <span className="whitespace-nowrap text-muted">({formatTokenCount(usage.cachedTokens)} cached)</span>
-        ) : null}
-      </span>
-      <span className="flex flex-wrap items-center gap-x-1" title="Received from model">
-        <span className="sr-only">Received from model</span>
-        <span className="tabular-nums text-default">{formatTokenCount(usage.outputTokens ?? 0)}</span>
-        {usage.reasoningTokens !== undefined && usage.reasoningTokens > 0 ? (
-          <span className="whitespace-nowrap text-muted">({formatTokenCount(usage.reasoningTokens)} reasoning)</span>
-        ) : null}
-      </span>
-    </div>
-  ) : null;
+  if (!hasTokens && !hasContext) return null;
+
+  const percent = hasContext ? Math.round((contextTokens / limit) * 100) : 0;
+  const percentLabel = `${Number.isFinite(percent) ? percent : 0}%`;
+  const limitLabel = formatContextLimit(limit) ?? formatTokenCount(limit);
+  const segments = hasContext ? buildSegments(usage, limit) : [];
+  const segmentKeys = new Set(segments.map((segment) => segment.key));
+
+  const orderedKeys = inputMode === 'pointer' ? [hoveredKey, keyboardKey] : [keyboardKey, hoveredKey];
+  const activeKey = orderedKeys.find((key): key is string => key !== null && segmentKeys.has(key)) ?? null;
+
+  const segmentColor = (segment: ContextSegment) => {
+    const base =
+      activeKey === segment.key ? (segment.highlightColorClassName ?? segment.colorClassName) : segment.colorClassName;
+    return `${base}${activeKey !== null && activeKey !== segment.key ? ' opacity-30' : ''}`;
+  };
+
+  const handleActiveKeyChange = (key: string | null) => {
+    if (inputMode === 'keyboard') setKeyboardKey(key);
+    else setHoveredKey(key);
+  };
 
   return (
-    <div data-testid="conversation-usage-summary" className={`${ROOT_CLASS} ${className ?? ''}`.trim()}>
-      <div className="flex min-w-0 items-center gap-2">
-        {canExpand ? (
-          <button
-            type="button"
-            data-testid="usage-context-toggle"
-            aria-expanded={expanded}
-            aria-controls={breakdownId}
-            aria-label={toggleLabel}
-            title={toggleLabel}
-            onClick={() => setExpanded((value) => !value)}
-            className={TRIGGER_CLASS}
-          >
-            <span className="shrink-0 text-muted">Context</span>
-            <span className={`shrink-0 tabular-nums ${toneClass}`} data-testid="usage-context-percent">
-              {percentLabel} of context
+    <div data-testid="conversation-usage-summary" className={`min-w-0 ${containerClass}`.trim()}>
+      {hasTokens ? (
+        <div className={ROW_CLASS} data-testid="usage-tokens">
+          <dt className={ROW_LABEL_CLASS}>Tokens</dt>
+          <dd className={ROW_VALUE_CLASS}>
+            <span className="flex flex-col gap-y-0.5">
+              <TokenLine
+                direction="input"
+                total={usage.inputTokens ?? 0}
+                subset={usage.cachedTokens !== undefined && usage.cachedTokens > 0 ? usage.cachedTokens : undefined}
+              />
+              <TokenLine
+                direction="output"
+                total={usage.outputTokens ?? 0}
+                subset={
+                  usage.reasoningTokens !== undefined && usage.reasoningTokens > 0 ? usage.reasoningTokens : undefined
+                }
+              />
             </span>
-            {hasContext ? <span className="shrink-0 tabular-nums text-muted">({limitLabel})</span> : null}
-          </button>
-        ) : (
-          <span className="inline-flex min-w-0 items-center gap-2 text-body-small text-muted">
-            <span>Context</span>
-            <span className={`tabular-nums ${toneClass}`} data-testid="usage-context-percent">
-              {percentLabel} of context
-            </span>
-          </span>
-        )}
-      </div>
-      {expanded && canExpand ? (
+          </dd>
+        </div>
+      ) : null}
+      {hasContext ? (
         <div
-          id={breakdownId}
-          data-testid="usage-context-breakdown"
-          className="flex flex-col gap-2 rounded-medium border border-muted bg-default p-2"
+          ref={rowContainerRef}
+          className="flex flex-col @min-[20rem]:grid @min-[20rem]:grid-cols-[6.5rem_1fr] @min-[20rem]:items-start @min-[20rem]:gap-x-3"
+          data-testid="usage-context-row"
         >
-          {hasContext ? (
-            <div className="flex flex-col gap-1" data-testid="usage-context-row">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-muted">Context</span>
-                <span className="flex items-center gap-2 tabular-nums">
-                  <span className={toneClass}>{percentLabel}</span>
-                  <span className="text-muted">{limitLabel}</span>
-                </span>
-              </div>
-              {segments.length > 0 ? (
-                <>
+          <dt className="flex min-h-6 items-center pb-0.5 whitespace-nowrap text-body-ui text-muted">Context</dt>
+          <dd className="flex min-w-0 flex-col">
+            {segments.length > 0 ? (
+              <>
+                <button
+                  type="button"
+                  data-testid="usage-context-toggle"
+                  aria-expanded={expanded}
+                  aria-controls={breakdownId}
+                  aria-label={`${percentLabel} of ${limitLabel} context used. Toggle breakdown${
+                    expanded ? ' Use Down arrow to explore the breakdown.' : ''
+                  }`}
+                  onClick={() => {
+                    setExpanded((value) => !value);
+                    setHoveredKey(null);
+                    setKeyboardKey(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      !expanded ||
+                      event.key !== 'ArrowDown' ||
+                      event.altKey ||
+                      event.ctrlKey ||
+                      event.metaKey ||
+                      event.shiftKey
+                    ) {
+                      return;
+                    }
+                    const firstRow = rowContainerRef.current?.querySelector<HTMLElement>('[data-context-breakdown-row]');
+                    if (firstRow) {
+                      event.preventDefault();
+                      firstRow.focus();
+                    }
+                  }}
+                  className="-mx-1 flex w-[calc(100%+0.5rem)] flex-col rounded-medium px-1 pb-0.5 text-left transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                >
                   <span aria-hidden="true" className="flex h-6 w-full items-center">
                     <span className="flex h-1.5 w-full items-stretch rounded-full bg-neutral-muted">
                       {segments.map((segment) => (
                         <span
                           key={segment.key}
-                          className="relative flex border-r border-[color:var(--background-color-default)] last:border-r-0"
+                          className={`relative flex border-r border-[color:var(--background-color-default)] transition-[width] duration-200 ease-out first:rounded-l-full last:rounded-r-full last:border-r-0 ${segment.percent > 0 ? 'min-w-0.5' : ''}`}
                           style={{ width: `${segment.percent}%` }}
                         >
-                          <span className={`min-w-0 flex-1 rounded-[inherit] ${segment.colorClassName}`} />
+                          <span
+                            className={`min-w-0 flex-1 rounded-[inherit] transition-opacity duration-200 ease-out ${segmentColor(segment)}`}
+                          />
                         </span>
                       ))}
                     </span>
                   </span>
-                  <div role="group" aria-label="Context usage breakdown" className="flex flex-col gap-0.5">
-                    {segments.map((segment) => (
-                      <div
-                        key={segment.key}
-                        role="group"
-                        aria-label={`${segment.label}, ${formatUsagePercent(segment.percent)}, ${segment.tokensLabel}`}
-                        className="flex items-center gap-1 px-0.5 py-[3px] text-caption text-muted"
-                      >
-                        <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${segment.colorClassName}`} />
-                        <span className="min-w-0 truncate">{segment.label}</span>
-                        <span className="shrink-0 tabular-nums">{formatUsagePercent(segment.percent)}</span>
-                        <span className="ml-auto shrink-0 tabular-nums">{segment.tokensLabel}</span>
-                      </div>
-                    ))}
+                  <span className="flex items-center justify-between gap-x-2 text-body-ui text-default">
+                    <span className="tabular-nums">{percentLabel}</span>
+                    <span className="shrink-0 tabular-nums text-muted">{limitLabel}</span>
+                  </span>
+                </button>
+                {expanded ? (
+                  <div id={breakdownId} data-testid="usage-context-breakdown" className="flex min-w-0 flex-col">
+                    <ContextBreakdown
+                      segments={segments}
+                      activeKey={activeKey}
+                      onActiveKeyChange={handleActiveKeyChange}
+                      onInputModeChange={setInputMode}
+                      onFocusedKeyChange={setKeyboardKey}
+                    />
                   </div>
-                </>
-              ) : (
-                <span className="text-caption text-muted">
-                  Used {percentLabel} of {limitLabel}
-                </span>
-              )}
-            </div>
-          ) : null}
-          {tokens}
+                ) : null}
+              </>
+            ) : (
+              <span className="text-body-ui text-default">
+                Used {percentLabel} of {limitLabel}
+              </span>
+            )}
+          </dd>
         </div>
       ) : null}
     </div>
