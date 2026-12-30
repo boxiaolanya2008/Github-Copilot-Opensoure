@@ -552,6 +552,7 @@ export function DiffHunkBlocks({
       className="diff-content max-h-96 overflow-auto"
       data-testid="diff-tool-surface"
       data-selectable="true"
+      data-wrap="on"
     >
       {hunks.map((hunk, hunkIndex) => {
         const headerRowIndex = rowIndex;
