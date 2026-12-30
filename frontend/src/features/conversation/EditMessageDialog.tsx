@@ -11,7 +11,10 @@ export function EditMessageDialog({ open, onOpenChange, onConfirm, busy = false 
   return (
     <ConfirmDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (busy && !next) return;
+        onOpenChange(next);
+      }}
       title="Edit message"
       description="Changes to files made by the conversation after this message can be reverted."
       size="medium"

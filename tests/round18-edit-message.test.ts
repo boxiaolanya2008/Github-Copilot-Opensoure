@@ -241,12 +241,16 @@ describe('ConversationTimeline and ChatDetailPage edit flow', () => {
     expect(dialog).toContain('Revert code changes &amp; edit');
     expect(dialog).toContain('onConfirm(false)');
     expect(dialog).toContain('onConfirm(true)');
+    expect(dialog).toContain('disabled={busy}');
+    expect(dialog).toContain('if (busy && !next) return;');
 
     const page = read('frontend/src/pages/ChatDetailPage.tsx');
     expect(page).toContain('sessionActions.editMessage(sessionId, messageId, text, {');
     expect(page).toContain('revertCode,');
     expect(page).toContain('onEditMessage={handleRequestEditMessage}');
     expect(page).toContain('<EditMessageDialog');
+    expect(page).toContain('busy={editSubmitting}');
+    expect(page).toContain('if (!sessionId || !pendingEdit || editSubmitting) return;');
     expect(page).toContain('onConfirm={(revertCode) => void commitEditMessage(revertCode)}');
     expect(page).toContain('setRevertWarnings(result.warnings ?? []);');
     expect(page).toContain('data-testid="edit-message-revert-warnings"');
