@@ -20,6 +20,8 @@ const CANONICAL_EVENT_TYPES: Record<string, string> = {
   user_message: 'user.message',
   message_delta: 'assistant.message_delta',
   message_completed: 'assistant.message',
+  reasoning_delta: 'assistant.reasoning_delta',
+  reasoning: 'assistant.reasoning',
   tool_call: 'tool.execution_start',
   tool_update: 'tool.execution_update',
   tool_result: 'tool.execution_complete',

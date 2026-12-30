@@ -598,6 +598,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
               emitEnvelope(
                 buildReasoningDeltaEvent(turnContext(run, nowIso()), {
                   reasoningId,
+                  messageId: message.id,
                   deltaContent: text,
                 }),
               );
@@ -615,19 +616,21 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
         if (run.cancelled || run.finished || disposed) return;
 
         const completedReasoning = reasoningState.message;
+        let reasoningDurationMs: number | undefined;
         if (reasoningText.length > 0 && completedReasoning) {
           completedReasoning.content = reasoningText;
           completedReasoning.status = 'complete';
           persistMessage(completedReasoning);
+          if (reasoningStartedAtMs !== undefined) {
+            reasoningDurationMs = Math.max(0, Date.now() - reasoningStartedAtMs);
+          }
           emitEnvelope(
             buildReasoningEvent(turnContext(run, nowIso()), {
               reasoningId,
               content: reasoningText,
               reasoningText,
               messageId: completedReasoning.id,
-              ...(reasoningStartedAtMs !== undefined
-                ? { durationMs: Math.max(0, Date.now() - reasoningStartedAtMs) }
-                : {}),
+              ...(reasoningDurationMs !== undefined ? { durationMs: reasoningDurationMs } : {}),
             }),
           );
         }
@@ -650,7 +653,13 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
               content: roundContent,
               status: 'complete',
               modelId: run.modelId,
-              ...(reasoningText.length > 0 ? { reasoningText } : {}),
+              ...(reasoningText.length > 0
+                ? {
+                    reasoningText,
+                    reasoningId,
+                    ...(reasoningDurationMs !== undefined ? { durationMs: reasoningDurationMs } : {}),
+                  }
+                : {}),
             }),
           );
         }
