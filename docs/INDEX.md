@@ -12,10 +12,10 @@
 | S90 | [COVERAGE.md](COVERAGE.md) | present | 资产到领域覆盖矩阵、类别统计、哈希 chunk 解析、未归类清单（`tools/audit-coverage.mjs`） |
 | S91 | [ISSUES.md](ISSUES.md) | present | Issue 记录 |
 | S92 | [PR.md](PR.md) | present | Pull Request 记录 |
-| S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛 / S59–S65 第六轮收敛 / S66–S73 第七轮收敛） |
+| S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛 / S59–S65 第六轮收敛 / S66–S73 第七轮收敛 / S74–S89 第八轮收敛） |
 | S94 | [SPEC.md](SPEC.md) | present | v2 保真契约与线协议规格 |
 
-## 领域登记表（S01–S73）
+## 领域登记表（S01–S89）
 
 | ID | 成员 | 领域 | 状态 | research | subsystem |
 |---|---|---|---|---|---|
@@ -91,5 +91,21 @@
 | S71 | redo-71 | 原版系统提示词提取与接入 | complete | [research/71-system-prompt.md](research/71-system-prompt.md) | [subsystems/71-system-prompt.md](subsystems/71-system-prompt.md) |
 | S72 | redo-72 | 默认桌面端启动（网页版仅 --web） | complete | [research/72-desktop-default.md](research/72-desktop-default.md) | [subsystems/72-desktop-default.md](subsystems/72-desktop-default.md) |
 | S73 | redo-73 | worktree 清理脚本 | complete | [research/73-worktree-cleanup.md](research/73-worktree-cleanup.md) | [subsystems/73-worktree-cleanup.md](subsystems/73-worktree-cleanup.md) |
+| S74 | redo-74 | 流式工具参数增量（后端 + 前端） | missing | — | — |
+| S75 | redo-75 | 写入/编辑文件逐行实时 diff | missing | — | — |
+| S76 | redo-76 | SSE 逐 token 平滑输出（no-buffer / flush / rAF） | missing | — | — |
+| S77 | redo-77 | 工具调用分组头与折叠 | missing | — | — |
+| S78 | redo-78 | 时间线左侧连接线与工序节点 | missing | — | — |
+| S79 | redo-79 | View 卡片（语法高亮 + 行号 + footer meta + 复制） | missing | — | — |
+| S80 | redo-80 | Bash / PowerShell 卡片 | missing | — | — |
+| S81 | redo-81 | ToolCodeView 代码视图组件 | missing | — | — |
+| S82 | redo-82 | 工具卡片外壳 ToolCardShell | missing | — | — |
+| S83 | redo-83 | 工具卡片标题与 Thought for 行 | missing | — | — |
+| S84 | redo-84 | 流式消息平滑渲染 | missing | — | — |
+| S85 | redo-85 | 第八轮视觉 QA | missing | — | — |
+| S86 | redo-86 | 原版工具卡片 UI 调研 | missing | — | — |
+| S87 | redo-87 | 工具卡片折叠状态管理 | missing | — | — |
+| S88 | redo-88 | 行 diff 算法（lineDiff） | missing | — | — |
+| S89 | redo-89 | 流式 UI 与第八轮流式测试 | missing | — | — |
 
-汇总（生成日期 2026-12-30）：complete 71 / partial 1 / missing 0。
+汇总（生成日期 2026-12-30）：complete 71 / partial 1 / missing 16。

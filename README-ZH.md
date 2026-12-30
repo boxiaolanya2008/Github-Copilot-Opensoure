@@ -110,6 +110,16 @@ npm test           # vitest 套件
 - 附件与资源芯片、消息操作（复制/重试/分支等）、错误行、状态栏与 usage、文件预览、加载行、空态轮播。
 - 后端 `session_event` 流（delta / tool_call / tool_result / status / error）与上述部件对齐。
 
+## 第八轮变更
+
+- **写入/编辑文件逐行实时 diff**：写/编辑文件工具卡片在参数流式到达时逐行渲染 diff，不再等工具调用结束才展示。
+- **流式工具参数增量**：后端逐步推送工具调用参数增量，前端累积并驱动工具卡片实时更新。
+- **SSE 逐 token 平滑输出**：SSE 端点关闭缓冲并逐事件 flush，前端按帧（rAF）平滑消费 token，文字不再整段突现。
+- **工具分组、时间线连接线与 Thought for 行**：连续工具调用归入可折叠的分组头；对话时间线显示左侧连接线与节点；思考过程显示为 `Thought for …` 行。
+- **工具卡片**：Bash/PowerShell 与 View 卡片带语法高亮、行号、footer meta（耗时/退出码/路径）与复制按钮；共用 `ToolCodeView` 与行级 diff 算法 `lineDiff`，统一 `ToolCardShell` 外壳（标题、状态、chevron）。
+- **流式消息平滑渲染**：助手消息在流式文本与工具参数到达时平滑渲染。
+- **i18n 与 QA**：第八轮文案与视觉 QA 文档登记为 S85 / S89（见 `docs/INDEX.md`）。
+
 ## 第七轮变更
 
 - **登录持久化**：登录态通过 cookie、Electron 持久分区与本地 SQLite 保存，重启桌面端后无需重新登录即可恢复会话。
