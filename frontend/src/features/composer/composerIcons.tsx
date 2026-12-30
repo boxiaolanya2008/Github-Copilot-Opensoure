@@ -99,3 +99,12 @@ export function SlashIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function MicIcon(props: IconProps) {
+  return (
+    <svg {...baseProps(props)}>
+      <rect x="6" y="2.25" width="4" height="7" rx="2" />
+      <path d="M3.75 7.5a4.25 4.25 0 0 0 8.5 0M8 11.75v2M5.75 13.75h4.5" />
+    </svg>
+  );
+}

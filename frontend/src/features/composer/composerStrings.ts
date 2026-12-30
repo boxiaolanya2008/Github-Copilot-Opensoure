@@ -96,6 +96,33 @@ export function mentionSectionTitle(trigger: '/' | '@' | '#' | '&'): string {
 export const ADD_CONTEXT_LABEL = 'Add context & more';
 export const ADD_MENU_FILES = 'Files…';
 export const ADD_MENU_FOLDER = 'Folder…';
+export const ADD_MENU_LIBRARY = 'Repository file or folder…';
+export const MENTION_FILE_BUTTON_LABEL = 'Repository file or folder…';
+
+export const LIBRARY_TITLE = 'Library';
+export const LIBRARY_LOADING = 'Loading Library…';
+export const LIBRARY_EMPTY = 'No files found';
+export const LIBRARY_ERROR = "Couldn't load Library files. Retry.";
+
+export const BACKGROUND_CHIP_LABEL = 'Background';
+export const ARTIFACTS_CHIP_LABEL = 'Artifacts';
+export const SHOW_BACKGROUND_TASKS_LABEL = 'Show background tasks';
+export const HIDE_BACKGROUND_TASKS_LABEL = 'Hide background tasks';
+export const SHOW_ARTIFACT_FILES_LABEL = 'Show artifact files';
+
+export const VOICE_BUTTON_LABEL = 'Start voice recording';
+export const VOICE_BUTTON_TITLE = 'Start voice recording';
+
+// Verbatim chip pill class from useConversationTaskOpener-Bff7rtj7.js `e4`.
+export const COMPOSER_CHIP_PILL_CLASS =
+  'flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-body-ui leading-body-ui text-default [&>span:not(.text-caption)]:-translate-y-[0.5px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
+export const COMPOSER_CHIP_COUNT_CLASS = 'text-caption tabular-nums text-muted';
+export const COMPOSER_CHIP_SHELL_CLASS = 'overflow-hidden rounded-full border border-muted bg-default';
+
+// Original composer pills only render when there is at least one entry (useConversationTaskOpener `Rt`/`At`).
+export function shouldShowComposerChip(count?: number): boolean {
+  return typeof count === 'number' && count > 0;
+}
 
 export const SEND_LABEL = 'Send message';
 export const SEND_DESCRIPTION = 'Send';
