@@ -2,10 +2,13 @@ import type { DatabaseSync } from 'node:sqlite';
 import {
   imageBase64Data,
   imageMimeType,
+  mergeRequestHeaders,
   modelSupportsReasoningEffort,
   normalizeContextWindow,
+  normalizeProviderHeaders,
   normalizeReasoningEffort,
   type LlmImageAttachment,
+  type ProviderHeaders,
 } from '../../../shared/src/domain/llm';
 import { listRecords, readKv } from '../db';
 import { advanceToolArgumentText, type ToolArgumentTextState, type ToolCallStreamDelta } from '../llm/client';
@@ -24,6 +27,7 @@ export interface LlmProviderRecord {
   apiKey: string;
   models: string[];
   enabled: boolean;
+  headers?: ProviderHeaders;
 }
 
 export interface LlmModelOption {
@@ -135,6 +139,7 @@ export function normalizeProviderRecord(raw: unknown): LlmProviderRecord | null 
   }
   const enabledRaw = raw.enabled;
   const enabled = enabledRaw === undefined ? true : enabledRaw !== false;
+  const headers = normalizeProviderHeaders(raw.headers);
   return {
     id,
     name: readString(raw.name) ?? id,
@@ -143,6 +148,7 @@ export function normalizeProviderRecord(raw: unknown): LlmProviderRecord | null 
     apiKey,
     models,
     enabled,
+    ...(Object.keys(headers).length > 0 ? { headers } : {}),
   };
 }
 
@@ -482,10 +488,13 @@ async function streamOpenAiCompatible(options: StreamChatOptions): Promise<Strea
   if (effort && modelSupportsReasoningEffort('openai', model)) body.reasoning_effort = effort;
   const response = await fetch(url, {
     method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${provider.apiKey}`,
-    },
+    headers: mergeRequestHeaders(
+      {
+        'content-type': 'application/json',
+        authorization: `Bearer ${provider.apiKey}`,
+      },
+      provider.headers,
+    ),
     body: JSON.stringify(body),
     signal,
   });
@@ -706,11 +715,14 @@ async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatRe
   if (effort && modelSupportsReasoningEffort('anthropic', model)) body.output_config = { effort };
   const response = await fetch(url, {
     method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      'x-api-key': provider.apiKey,
-      'anthropic-version': '2023-06-01',
-    },
+    headers: mergeRequestHeaders(
+      {
+        'content-type': 'application/json',
+        'x-api-key': provider.apiKey,
+        'anthropic-version': '2023-06-01',
+      },
+      provider.headers,
+    ),
     body: JSON.stringify(body),
     signal,
   });
