@@ -116,7 +116,8 @@ describe('auth pages: page component contracts', () => {
     expect(signInSource).toContain('Other sign-in options');
     expect(signInSource).toMatch(/<GitHubBrowserLogin\b/);
     expect(signInSource).toContain('onUseDeviceCode={() => startLogin()}');
-    expect(signInSource).toMatch(/<h1[^>]*>\s*Sign in to GitHub\s*<\/h1>/);
+    expect(signInSource).toContain('AuthBrandShell');
+    expect(signInSource).toContain('Sign in to GitHub');
   });
 
   it.skipIf(!cloudBrowserLoginExists)('CloudBrowserLogin is a named export', () => {

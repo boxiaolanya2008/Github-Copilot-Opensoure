@@ -12,6 +12,7 @@ import { pickDefaultGitHubAccount } from '@shared/domain/accounts';
 import { CloudBrowserLogin } from '@/features/cloudAuth/CloudBrowserLogin';
 import { GitHubBrowserLogin } from '@/features/auth/GitHubBrowserLogin';
 import { AccountDeviceCodeView } from '@/features/auth/AccountDeviceCodeView';
+import { AuthBrandShell } from '@/features/auth/AuthBrandShell';
 import { Button } from '@/features/auth/Button';
 import { EnterpriseAccountForm } from '@/features/auth/EnterpriseAccountForm';
 import { describeDeviceLoginError } from '@/features/auth/useDeviceLoginPolling';
@@ -20,10 +21,9 @@ import { writePersistedAuth } from '@/lib/authPersistence';
 
 type SignInPhase = 'idle' | 'enterprise' | 'login' | 'success';
 
-const BRAND_HEADING_CLASS =
-  'font-[family-name:var(--font-sans-display)] text-title-medium leading-[32px] font-medium tracking-[-0.5px] text-default';
-
 const BRAND_NAME = 'GitHub';
+const BRAND_TAGLINE =
+  ', the fastest way from idea to done. Run sessions in parallel, track your progress, and keep your work moving.';
 const SIGN_IN_HINT = 'Sign-in opens your default browser. Authorize the app there, then return here to continue.';
 const SIGN_IN_DIFFERENT_ACCOUNT_HINT =
   'Signing in with a different account opens your default browser. Authorize the app there, then return here to continue.';
@@ -34,22 +34,6 @@ function resolveReturnTarget(state: unknown): string {
     if (typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') && !from.startsWith('/sign-in')) return from;
   }
   return '/';
-}
-
-function GitHubMark({ size = 32 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 16 16"
-      fill="currentColor"
-      aria-hidden="true"
-      className="shrink-0 text-default"
-      data-testid="sign-in-github-mark"
-    >
-      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
-    </svg>
-  );
 }
 
 export default function SignInPage() {
@@ -140,18 +124,23 @@ export default function SignInPage() {
   const failed = Boolean(authError);
   const errorMessage = authError ? describeDeviceLoginError(authError, hostLabel) : null;
 
-  const brandHeader = (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <GitHubMark size={32} />
-        <h1 className={BRAND_HEADING_CLASS}>Sign in to GitHub</h1>
-      </div>
-      <p className="text-body-ui text-muted">
+  const shellTitle =
+    phase === 'login'
+      ? failed
+        ? 'Authorization failed'
+        : 'Sign in to GitHub'
+      : phase === 'enterprise'
+        ? 'Sign in to GitHub Enterprise Cloud (*.ghe.com)'
+        : phase === 'success'
+          ? 'Authorization complete'
+          : 'Sign in to GitHub';
+  const shellSubtitle =
+    phase === 'idle' ? (
+      <>
         <span className="text-default font-medium">{BRAND_NAME}</span>
-        , the fastest way from idea to done. Run sessions in parallel, track your progress, and keep your work moving.
-      </p>
-    </div>
-  );
+        {BRAND_TAGLINE}
+      </>
+    ) : undefined;
 
   let content: JSX.Element;
 
@@ -165,17 +154,9 @@ export default function SignInPage() {
         data-testid="sign-in-device-region"
         aria-busy={!userCode}
       >
-        <div className="flex flex-col gap-1">
-          <h1
-            data-testid="sign-in-login-heading"
-            className="text-body-ui leading-body-ui font-semibold text-default"
-          >
-            {failed ? 'Authorization failed' : 'Sign in to GitHub'}
-          </h1>
-          {!failed && (
-            <p className="text-body-ui text-muted">Authorize with GitHub.com in your browser using a device code.</p>
-          )}
-        </div>
+        {!failed && (
+          <p className="text-body-ui text-muted">Authorize with GitHub.com in your browser using a device code.</p>
+        )}
         {failed ? (
           <>
             <div
@@ -216,7 +197,6 @@ export default function SignInPage() {
   } else if (phase === 'enterprise') {
     content = (
       <div className="flex flex-col gap-5">
-        <h1 className="sr-only">Sign in to GitHub Enterprise Cloud (*.ghe.com)</h1>
         <EnterpriseAccountForm kind="cloud" onBack={() => setPhase('idle')} onAuthorizing={(host) => startLogin(host)} />
       </div>
     );
@@ -229,11 +209,6 @@ export default function SignInPage() {
         className="flex flex-col gap-5 outline-none"
         role="status"
       >
-        <div className="flex flex-col gap-1">
-          <h1 className="text-body-ui leading-body-ui font-semibold text-default">
-            Authorization complete
-          </h1>
-        </div>
         <div className="flex items-center gap-3 rounded-medium bg-muted p-3">
           {defaultAccount.avatarUrl && (
             <img src={defaultAccount.avatarUrl} alt="" width={40} height={40} className="shrink-0 rounded-full" />
@@ -256,7 +231,6 @@ export default function SignInPage() {
     content = (
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-4">
-          {brandHeader}
           <div className="flex flex-col gap-3">
             {defaultAccount ? (
               <>
@@ -321,13 +295,10 @@ export default function SignInPage() {
   }
 
   return (
-    <div
-      className="relative isolate flex min-h-full w-full items-center justify-center overflow-y-auto overflow-x-hidden bg-default px-4 py-8 text-default"
-      data-testid="sign-in-page"
-    >
-      <main className="relative z-10 w-full max-w-[440px] rounded-large border border-muted surface-overlay p-6 shadow-floating-medium sm:p-8">
+    <div className="min-h-full" data-testid="sign-in-page">
+      <AuthBrandShell title={shellTitle} subtitle={shellSubtitle}>
         {content}
-      </main>
+      </AuthBrandShell>
     </div>
   );
 }

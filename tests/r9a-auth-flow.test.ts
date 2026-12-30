@@ -11,6 +11,7 @@ function readSource(relativePath: string): string {
 }
 
 const signInSource = readSource('frontend/src/pages/SignInPage.tsx');
+const authBrandShellSource = readSource('frontend/src/features/auth/AuthBrandShell.tsx');
 const onboardingSource = readSource('frontend/src/pages/OnboardingPage.tsx');
 const browserLoginSource = readSource('frontend/src/features/auth/GitHubBrowserLogin.tsx');
 const enterpriseFormSource = readSource('frontend/src/features/auth/EnterpriseAccountForm.tsx');
@@ -24,13 +25,21 @@ const moreOptionsBlock = moreOptionsStart >= 0 && moreOptionsEnd > moreOptionsSt
 const idleBeforeMoreOptions = moreOptionsStart >= 0 ? signInSource.slice(0, moreOptionsStart) : '';
 
 describe('r9a auth flow: SignInPage defaults to device code', () => {
-  it('renders a visible h1 and a GitHub brand mark in the sign-in card', () => {
-    expect(signInSource).toMatch(/<h1[^>]*>\s*Sign in to GitHub\s*<\/h1>/);
-    expect(signInSource).not.toMatch(/<h1 className="sr-only">Sign in to GitHub<\/h1>/);
-    expect(signInSource).toMatch(/<h1 className=\{BRAND_HEADING_CLASS\}>Sign in to GitHub<\/h1>/);
-    expect(signInSource).toContain('data-testid="sign-in-github-mark"');
-    expect(signInSource).toContain('viewBox="0 0 16 16"');
-    expect(signInSource).toContain('max-w-[440px]');
+  it('wraps the content in AuthBrandShell with a visible h1 title and GitHub brand mark', () => {
+    expect(signInSource).toMatch(/import\s+\{\s*AuthBrandShell\s*\}\s+from\s+['"]@\/features\/auth\/AuthBrandShell['"]/);
+    expect(signInSource).toMatch(/<AuthBrandShell\s+title=\{shellTitle\}\s+subtitle=\{shellSubtitle\}>/);
+    expect(signInSource).not.toMatch(/<h1\b/);
+    expect(signInSource).toContain("'Sign in to GitHub'");
+    expect(signInSource).toContain("'Authorization failed'");
+    expect(signInSource).toContain("'Sign in to GitHub Enterprise Cloud (*.ghe.com)'");
+    expect(signInSource).toContain("'Authorization complete'");
+    expect(signInSource).toContain('the fastest way from idea to done.');
+    expect(signInSource).toContain('data-testid="sign-in-page"');
+    expect(authBrandShellSource).toMatch(/<h1[^>]*>\{title\}<\/h1>/);
+    expect(authBrandShellSource).toContain('OctocatMark');
+    expect(authBrandShellSource).toContain('AuthWaveBackdrop');
+    expect(authBrandShellSource).toContain('max-w-[440px]');
+    expect(authBrandShellSource).toContain('data-testid={testId}');
   });
 
   it('mounts the primary device code CTA calling startLogin() outside the more-options disclosure', () => {
@@ -67,8 +76,7 @@ describe('r9a auth flow: SignInPage defaults to device code', () => {
     expect(browserLoginSource).toContain("DEFAULT_LABEL = 'Sign in with GitHub in browser'");
   });
 
-  it('exposes focus and error region hooks for login, failure and enterprise states', () => {
-    expect(signInSource).toContain('data-testid="sign-in-login-heading"');
+  it('exposes focus and error region hooks for login, failure and success states', () => {
     expect(signInSource).toContain('data-testid="sign-in-error"');
     expect(signInSource).toContain('data-testid="sign-in-device-region"');
     expect(signInSource).toContain('data-testid="sign-in-success"');
@@ -77,9 +85,8 @@ describe('r9a auth flow: SignInPage defaults to device code', () => {
     expect(signInSource).toContain('errorRef.current?.focus()');
     expect(signInSource).toContain('successRef.current?.focus()');
     expect(signInSource).toMatch(/tabIndex=\{-1\}/);
-    expect(signInSource).toContain('.focus()');
     expect(signInSource).toContain('describeDeviceLoginError(authError, hostLabel)');
-    expect(signInSource).toMatch(/<h1 className="sr-only">Sign in to GitHub Enterprise Cloud \(\*\.ghe\.com\)<\/h1>/);
+    expect(signInSource).toContain('<EnterpriseAccountForm kind="cloud"');
   });
 
   it('keeps the required data-testids and the GitHubBrowserLogin import and mount', () => {

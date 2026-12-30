@@ -14,9 +14,8 @@
 
 ### SignInPage
 
-- 卡片：`main.max-w-[440px] rounded-large border border-muted surface-overlay p-6 sm:p-8 shadow-floating-medium`，根 `relative isolate`；
-  卡片头为内联 GitHub mark SVG（`data-testid="sign-in-github-mark"`，标准 16×16 octicon 路径）+ 可见唯一 `h1` `Sign in to GitHub` + GitHub 品牌句。
-  设计稿的 `AuthBrandShell`/`AuthWaveBackdrop` 由 R9-A-04 提供；本任务开始时该文件尚不存在，因此 SignInPage 使用等价品牌卡片实现（未引入波浪层），合并后可由 04 替换为 `AuthBrandShell` 包裹。
+- 卡片：使用 R9-A-04 的 `AuthBrandShell`（440px 卡片 + OctocatMark + AuthWaveBackdrop + 可见 h1），SignInPage 不再自渲染 h1；页面根 `[data-testid="sign-in-page"]` 包裹 `<AuthBrandShell title={shellTitle} subtitle={shellSubtitle}>`。
+  `shellTitle` 按态传：idle `Sign in to GitHub`、login `Sign in to GitHub` / 失败 `Authorization failed`、enterprise `Sign in to GitHub Enterprise Cloud (*.ghe.com)`、success `Authorization complete`；idle 的 `subtitle` 为 GitHub 品牌句。
 - idle 无账户：唯一 primary 主 CTA `Sign in with device code`（`data-testid="sign-in-primary-device"`）→ `startLogin()`（`requestAccountLogin('github', undefined)` 设备码），
   下方提示 `Sign-in opens your default browser. Authorize the app there, then return here to continue.`。
 - idle 已有默认账户：primary `Continue as @<login>`（`sign-in-continue-as`）→ `finishSignIn()`；次按钮 `Use a different account`（`sign-in-use-different-account`）→ `startLogin()` 设备码；
