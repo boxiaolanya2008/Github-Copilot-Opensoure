@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRightIcon, CopyIcon, CreateFileIcon, FileIcon, ToolIcon } from './icons';
-import { formatFullTimestamp } from './format';
-import { useClipboard } from './useClipboard';
+import { ChevronRightIcon, CreateFileIcon, FileIcon, ToolIcon } from './icons';
 import type { ToolCardProps } from './types';
 
 export const EDIT_FILE_TOOLS = new Set([
@@ -19,7 +17,10 @@ export const EDIT_FILE_TOOLS = new Set([
 const ROW_CLASS =
   'group flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
 const ROW_LINE_CLASS = 'flex h-full min-w-0 w-full items-center font-mono text-[12px] leading-[20px]';
+const SIGN_CLASS = 'flex h-full w-4 shrink-0 items-center justify-center text-center select-none';
 const ROW_STYLE = { height: 20, contentVisibility: 'auto', containIntrinsicSize: 'auto 20px' } as const;
+const SHOW_FULL_DIFF_CLASS =
+  'w-full cursor-pointer border-muted border-t bg-[color-mix(in_srgb,var(--background-color-muted)_55%,var(--background-color-default))] px-3 py-2 text-center text-caption leading-caption text-muted hover:bg-muted hover:text-default focus-visible:bg-muted focus-visible:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
 const MAX_DIFF_LINES = 600;
 const MAX_VISIBLE_ROWS = 200;
 
@@ -87,16 +88,6 @@ function splitLines(text: string): string[] {
   const lines = normalized.split('\n');
   if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
   return lines;
-}
-
-function rawInputText(raw: unknown): string {
-  if (raw === undefined || raw === null) return '';
-  if (typeof raw === 'string') return raw;
-  try {
-    return JSON.stringify(raw, null, 2);
-  } catch {
-    return '';
-  }
 }
 
 interface DiffLine {
@@ -192,64 +183,76 @@ function parsePatch(patch: string): PatchFile[] {
   return files;
 }
 
-function extractOutput(result: unknown, failed: boolean, message: ToolCardProps['message']): { output: string; error: string } {
-  if (failed && typeof message.content === 'string' && message.content.trim().length > 0 && (result === undefined || result === null)) {
-    return { output: '', error: message.content };
+function patchDiffLines(patch: string): DiffLine[] {
+  const lines: DiffLine[] = [];
+  for (const rawLine of patch.replace(/\r\n/g, '\n').split('\n')) {
+    if (rawLine.startsWith('***') || rawLine.startsWith('@@') || rawLine.startsWith('diff --git')) continue;
+    if (rawLine.startsWith('+++') || rawLine.startsWith('---')) continue;
+    if (rawLine.startsWith('+')) lines.push({ type: 'add', text: rawLine.slice(1) });
+    else if (rawLine.startsWith('-')) lines.push({ type: 'remove', text: rawLine.slice(1) });
+    else lines.push({ type: 'same', text: rawLine.startsWith(' ') ? rawLine.slice(1) : rawLine });
   }
-  if (result === null || result === undefined) return { output: '', error: failed ? (message.error ?? 'No error details') : '' };
-  if (typeof result === 'string') return failed ? { output: '', error: result } : { output: result, error: '' };
-  if (typeof result === 'number' || typeof result === 'boolean') return { output: String(result), error: '' };
-  if (typeof result === 'object' && !Array.isArray(result)) {
+  return lines;
+}
+
+function extractError(result: unknown, failed: boolean, message: ToolCardProps['message']): string {
+  if (!failed) return '';
+  if (typeof message.error === 'string' && message.error.trim().length > 0) return message.error;
+  if (typeof result === 'string' && result.trim().length > 0) return result;
+  if (result && typeof result === 'object' && !Array.isArray(result)) {
     const record = result as Record<string, unknown>;
-    const error = typeof record.error === 'string' ? record.error : '';
+    if (typeof record.error === 'string' && record.error.trim().length > 0) return record.error;
     for (const key of ['output', 'content', 'text', 'message']) {
-      if (typeof record[key] === 'string' && (record[key] as string).length > 0) {
-        return { output: record[key] as string, error: failed ? error || (record[key] as string) : error };
-      }
+      if (typeof record[key] === 'string' && (record[key] as string).trim().length > 0) return record[key] as string;
     }
-    if (record.result !== undefined && record.result !== result) {
-      const nested = extractOutput(record.result, failed, message);
-      return { output: nested.output, error: error || nested.error };
-    }
-    if (error) return { output: '', error };
+    if (record.result !== undefined && record.result !== result) return extractError(record.result, failed, message);
   }
-  try {
-    return { output: JSON.stringify(result, null, 2), error: '' };
-  } catch {
-    return { output: '', error: '' };
-  }
+  if (typeof message.content === 'string' && message.content.trim().length > 0) return message.content;
+  return '';
 }
 
 function DiffLines({ lines }: { lines: DiffLine[] }) {
   return (
-    <div className="isolate overflow-x-hidden overflow-y-auto">
-      <div className="font-mono text-[12px]">
-        {lines.map((line, index) => {
-          const sign = line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' ';
-          const lineClass = line.type === 'add' ? 'bg-diffBlob-addLine' : line.type === 'remove' ? 'bg-diffBlob-delLine' : 'bg-default';
-          const signClass =
-            line.type === 'add' ? 'text-diffBlob-addSign' : line.type === 'remove' ? 'text-diffBlob-delSign' : 'text-muted';
-          const accentClass =
-            line.type === 'add' ? 'bg-diffBlob-additionNum' : line.type === 'remove' ? 'bg-diffBlob-deletionNum' : '';
-          return (
-            <div key={index} className={`relative ${lineClass}`} style={ROW_STYLE}>
-              {accentClass ? (
-                <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] ${accentClass}`} />
-              ) : null}
-              <div className={ROW_LINE_CLASS}>
-                <div className={`flex h-full w-4 shrink-0 items-center justify-center text-center select-none ${signClass}`}>
-                  {sign}
-                </div>
-                <div className="h-full min-w-max flex-1 whitespace-pre text-default cursor-text leading-[20px]">
-                  <span className="inline-block w-max shrink-0" data-selectable="true" data-select-all-text="true">
-                    {line.text.length > 0 ? line.text : ' '}
-                  </span>
+    <div className="font-mono text-[12px]">
+      {lines.map((line, index) => {
+        const sign = line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' ';
+        const isChange = line.type !== 'same';
+        const lineClass = line.type === 'add' ? 'bg-diffBlob-addLine' : line.type === 'remove' ? 'bg-diffBlob-delLine' : 'bg-default';
+        const signClass =
+          line.type === 'add' ? 'text-diffBlob-addSign' : line.type === 'remove' ? 'text-diffBlob-delSign' : 'text-muted';
+        const accentClass =
+          line.type === 'add' ? 'bg-diffBlob-additionNum' : line.type === 'remove' ? 'bg-diffBlob-deletionNum' : '';
+        const previous = lines[index - 1]?.type;
+        const next = lines[index + 1]?.type;
+        return (
+          <div
+            key={index}
+            className={`relative ${lineClass}`}
+            style={ROW_STYLE}
+            data-diff-change-start={isChange && previous !== line.type ? '' : undefined}
+            data-diff-change-end={isChange && next !== 'add' && next !== 'remove' ? '' : undefined}
+          >
+            {isChange ? <span aria-hidden="true" className="diff-change-outline" /> : null}
+            {accentClass ? (
+              <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] ${accentClass}`} />
+            ) : null}
+            <div className={ROW_LINE_CLASS}>
+              <div className={`${SIGN_CLASS} ${signClass}`}>{sign}</div>
+              <div className="h-full min-w-0 flex-1 overflow-x-clip overflow-y-hidden" data-diff-scroll-clip="">
+                <div data-diff-scroll-content="">
+                  <div
+                    className="h-full min-w-max flex-1 whitespace-pre text-default cursor-text leading-[20px]"
+                    data-selectable="true"
+                    data-select-all-text="true"
+                  >
+                    <span className="inline-block w-max shrink-0">{line.text.length > 0 ? line.text : ' '}</span>
+                  </div>
                 </div>
               </div>
             </div>
-          );
-        })}
-      </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -262,7 +265,6 @@ export function EditFileTool({ message, className }: ToolCardProps) {
   const failed = status === 'failed' || status === 'error' || message.success === false || message.isError === true;
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const { copy, copied } = useClipboard();
 
   useEffect(() => {
     if (failed) setOpen(true);
@@ -271,6 +273,7 @@ export function EditFileTool({ message, className }: ToolCardProps) {
   const isPatch = toolKey === 'apply_patch' || toolKey === 'patch';
   const patch = isPatch ? patchText(args, message.arguments, message.content) : '';
   const patchFiles = patch ? parsePatch(patch) : [];
+  const patchLines = patch ? patchDiffLines(patch) : [];
   const path = readString(args, ['file_path', 'filePath', 'path', 'file', 'filename', 'target']) || (patchFiles.length === 1 ? patchFiles[0].path : '');
   const oldString = readString(args, ['old_string', 'old_str', 'oldString', 'oldText', 'old_content']);
   const newString = readString(args, ['new_string', 'new_str', 'newString', 'newText', 'new_content']);
@@ -280,8 +283,7 @@ export function EditFileTool({ message, className }: ToolCardProps) {
   const patchDeletions = patchFiles.reduce((total, file) => total + file.deletions, 0);
   const insertions = isPatch && patchFiles.length > 0 ? patchInsertions : diff.insertions;
   const deletions = isPatch && patchFiles.length > 0 ? patchDeletions : diff.deletions;
-  const { output, error } = extractOutput(message.result, failed, message);
-  const inputText = rawInputText(raw);
+  const error = extractError(message.result, failed, message);
 
   const title = (() => {
     if (isPatch) {
@@ -299,25 +301,12 @@ export function EditFileTool({ message, className }: ToolCardProps) {
   })();
 
   const announcement = title.verb === 'Create' ? 'file-create' : 'file-edit';
-  const showDiff = (hasStrings || (isPatch && patch.length > 0)) && !failed;
+  const hasContent = isPatch ? patch.length > 0 : hasStrings;
+  const showDiff = hasContent && !failed;
 
-  const patchLines: DiffLine[] = isPatch && patch
-    ? patch.split(/\r?\n/).map((line) => ({
-        type: line.startsWith('+') && !line.startsWith('+++') ? 'add' : line.startsWith('-') && !line.startsWith('---') ? 'remove' : 'same',
-        text: line,
-      }))
-    : [];
-  const allLines: DiffLine[] = isPatch && patch ? patchLines : diff.lines;
+  const allLines: DiffLine[] = isPatch ? patchLines : diff.lines;
   const visibleLines = showAll ? allLines : allLines.slice(0, MAX_VISIBLE_ROWS);
   const truncated = visibleLines.length < allLines.length;
-  const copyText = isPatch && patch ? patch : `${oldString}${newString}`;
-
-  const meta: string[] = [];
-  if (message.startedAt ?? message.createdAt) meta.push(`Started ${formatFullTimestamp(message.startedAt ?? message.createdAt)}`);
-  if (message.durationMs !== undefined && Number.isFinite(message.durationMs) && message.durationMs > 0) {
-    meta.push(`Duration ${Math.max(1, Math.round(message.durationMs / 1000))}s`);
-  }
-  if (output) meta.push(`Output ${output.length} chars`);
 
   return (
     <div
@@ -352,7 +341,7 @@ export function EditFileTool({ message, className }: ToolCardProps) {
         <span className="min-w-0 truncate" title={title.path || undefined}>
           {title.verb} {title.name}
         </span>
-        {showDiff && (insertions > 0 || deletions > 0) ? (
+        {hasContent && !failed && !running && (insertions > 0 || deletions > 0) ? (
           <span className="inline-flex items-center gap-1 whitespace-nowrap text-body-ui leading-body-ui shrink-0">
             {deletions > 0 ? <span className="text-danger">-{deletions}</span> : null}
             {insertions > 0 ? <span className="text-success">+{insertions}</span> : null}
@@ -388,31 +377,19 @@ export function EditFileTool({ message, className }: ToolCardProps) {
                         </span>
                       </span>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label={copied ? 'Copied' : 'Copy diff'}
-                        title={copied ? 'Copied' : 'Copy'}
-                        onClick={() => void copy(copyText)}
-                        className="inline-flex items-center justify-center rounded-small p-1 text-muted hover:text-default focus-visible:outline-2 focus-visible:outline-focus-default"
-                      >
-                        <CopyIcon size={12} />
-                      </button>
-                    </div>
                   </div>
                 </div>
                 <div className="relative w-full" data-testid="tool-call-output">
                   <div className="min-w-0" data-selectable="true">
                     <div className="flex h-full flex-col bg-default">
-                      <div className="isolate overflow-x-hidden overflow-y-auto max-h-80">
+                      <div
+                        className="isolate overflow-x-hidden overflow-y-auto"
+                        style={truncated ? { maxHeight: MAX_VISIBLE_ROWS * 20 } : undefined}
+                      >
                         <DiffLines lines={visibleLines} />
                       </div>
                       {truncated ? (
-                        <button
-                          type="button"
-                          onClick={() => setShowAll(true)}
-                          className="w-full cursor-pointer border-muted border-t bg-[color-mix(in_srgb,var(--background-color-muted)_55%,var(--background-color-default))] px-3 py-2 text-center text-caption leading-caption text-muted hover:bg-muted hover:text-default focus-visible:bg-muted focus-visible:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
-                        >
+                        <button type="button" onClick={() => setShowAll(true)} className={SHOW_FULL_DIFF_CLASS}>
                           Show full diff
                         </button>
                       ) : null}
@@ -420,41 +397,6 @@ export function EditFileTool({ message, className }: ToolCardProps) {
                   </div>
                 </div>
               </div>
-            ) : null}
-            {!failed && !showDiff ? (
-              <p className="px-3 py-2 text-body-ui leading-body-ui text-muted">{running ? 'Loading…' : 'No content'}</p>
-            ) : null}
-            {output && !failed ? (
-              <div className="border-t border-muted px-3 py-2" data-testid="tool-call-result">
-                <div className="mb-1 text-caption text-muted">Output</div>
-                <pre className="select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-muted" data-selectable="true">
-                  {output}
-                </pre>
-              </div>
-            ) : null}
-            {inputText ? (
-              <details className="border-t border-muted px-3 py-1.5 text-caption text-muted" data-testid="tool-call-input">
-                <summary className="cursor-pointer select-none hover:text-default">Show input</summary>
-                <pre
-                  className="mt-1 max-h-60 overflow-auto select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block"
-                  data-selectable="true"
-                >
-                  {inputText}
-                </pre>
-              </details>
-            ) : null}
-            {meta.length > 0 ? (
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-muted px-3 py-1.5 text-caption text-muted" data-testid="tool-call-meta">
-                {meta.map((item) => {
-                  const split = item.indexOf(' ');
-                  return (
-                    <div key={item} className="contents">
-                      <dt>{item.slice(0, split)}</dt>
-                      <dd className="min-w-0 truncate tabular-nums">{item.slice(split + 1)}</dd>
-                    </div>
-                  );
-                })}
-              </dl>
             ) : null}
           </div>
         </div>
