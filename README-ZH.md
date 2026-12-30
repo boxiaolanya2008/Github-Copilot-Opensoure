@@ -110,6 +110,36 @@ npm test           # vitest 套件
 - 附件与资源芯片、消息操作（复制/重试/分支等）、错误行、状态栏与 usage、文件预览、加载行、空态轮播。
 - 后端 `session_event` 流（delta / tool_call / tool_result / status / error）与上述部件对齐。
 
+## 第九轮变更
+
+- **登录页默认设备码 + GitHub 品牌**：`/sign-in` 使用 `AuthBrandShell` 品牌卡片（`AuthWaveBackdrop` 仅用
+  `--true-color-*` 变量、`OctocatMark`），主 CTA 默认启动设备码登录；设备码视图改为 `Copy code / Open GitHub /
+  Authorize` 三步视觉。浏览器 OAuth、企业版与云端登录收进 `Other sign-in options`；浏览器 OAuth 遇到
+  `redirect_uri` 错误时给出提示与 `Use device code instead` 回退。
+- **后端设备码与 OAuth redirect 配置**：设备码 start/poll 不再发送 `redirect_uri`、不依赖 client secret；
+  新增 `GITHUB_OAUTH_REDIRECT_URI` / `GITHUB_OAUTH_CALLBACK_PORT`，`redirect_uri` 失败映射为
+  `github_oauth_redirect_uri_invalid`。
+- **模型提供商**：Add model provider 表单的 Display name 与 provider 同行对齐（同高、间距 ≥12px，描述移出
+  网格）；Refresh catalog 改为打开 `ModelCatalogDialog`（搜索、Select all / Clear all、默认全选、按原顺序
+  Add selected models、Cancel 不改）。
+- **设置侧栏**：所有标签行统一节奏（`h-8`、`gap-2`、固定 `size-4` 图标槽、分组 `mt-2 first:mt-0`）。
+- **会话状态栏**：上下文圆环可点击打开用量弹层，模型按钮打开模型切换菜单（含 Open Settings → Model
+  providers），不再显示原始 session UUID 与 `/No model`；模型 hook 监听模型/提供商事件刷新。
+- **对话行保真**：每条助手消息只有一个复制按钮与时间戳；MarkdownLite 折叠多余空行；思考完成态为
+  `Thought for Ns`；图标尺寸 ≥14px。
+- **目录树与工具卡片**：List dir/文件列表渲染为可折叠 `DirectoryTree`（18 行截断）；Create 卡片显示
+  `Create <文件名>` 与 `+N` DiffStat；工具卡片与分组展开/收起使用 `grid-template-rows` 过渡动画。
+- **输入栏与 Library**：`@` 弹出 Library 文件选择器（读取工作区目录、按语言显示文件类型图标）；输入栏还原
+  Background / Artifacts 胶囊、`+` 与 `@` 按钮、麦克风、黑色圆形发送按钮、仅空值时显示的 placeholder 与
+  `Steer this session…` 状态。
+- **会话滚动**：消息列表仅在底部（48px 阈值）自动跟随，滚轮不再跳回顶部，新增回到最新按钮；对话详情页底栏
+  改用新状态栏。
+- **Pull requests 列表**：Open / Closed / Merged / All 分段页签与搜索框/顶部按钮分区布局不再重叠，页签过滤生效。
+- **桌面标题栏**：Windows 自定义标题栏拖拽区双击通过 IPC 切换最大化/还原，不吞按钮点击；macOS 保持系统
+  默认行为。默认运行时仍为 Electron 桌面端。
+
+详见 `docs/research/97-round9-summary.md` 与 `docs/INDEX.md`。
+
 ## 第八轮变更
 
 - **写入/编辑文件逐行实时 diff**：写/编辑文件工具卡片在参数流式到达时逐行渲染 diff，不再等工具调用结束才展示。

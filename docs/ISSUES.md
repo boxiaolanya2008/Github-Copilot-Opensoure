@@ -161,3 +161,31 @@ stay in `open` status until pushed.
 | #353 | feat: R8-14 add round-8 streaming and tool card strings | closed | P1 | 2026-12-31 | 第八轮合并（PR #354）。 |
 | #350 | feat: R8-19 add line diff and streaming diff helpers | closed | P1 | 2026-12-31 | 第八轮合并（PR #351）。 |
 | #347 | test: R8-05 streaming diff and smooth SSE contract tests | closed | P1 | 2026-12-31 | 第八轮合并（PR #348）。 |
+| #370 | R9-A-11 S94-S96 文档登记与约定审计 | closed | P2 | 2026-12-30 | audit-coverage DOMAINS 登记 S94（auth-ui-redesign / login-redesign / model-providers-ui / settings-sidebar / session-status-bar）、S95（r9b-conversation-composer）、S96（r9c-pr-titlebar），重生成 INDEX/COVERAGE；tests/r9a-conventions.test.ts 5 passed，r8/r7 conventions 同步修正。PR #371。 |
+| #372 | R9-A-07: Align model provider form and add Refresh catalog model selection dialog | closed | P1 | 2026-12-30 | Add model provider 表单对齐（同高、间距 ≥12px、描述移出网格）+ ModelCatalogDialog（搜索、全选/全不选、默认全选、按原顺序写回、Cancel 不改）与 catalogSelection 纯函数；docs 94-model-providers。PR #373。 |
+| #374 | R9-B-04: 工具卡片与分组展开/收起动画 | closed | P1 | 2026-12-30 | ToolCardShell / ToolCallGroup 使用 grid-template-rows 0fr↔1fr 过渡与 chevron 旋转，保留折叠持久化与运行组自动展开；tests/r9b-tool-disclosure-animation.test.ts。PR #375。 |
+| #376 | R9-B-10: B-domain i18n catalog coverage check | open | P2 | 2026-12-30 | tests/r9b-i18n.test.ts 核对 B 域文案在 catalog 可检索且与源码一致，docs 95-r9b-i18n-check。PR #377。 |
+| #378 | R9-C-02: 桌面端标题栏双击无法最大化/还原 | closed | P1 | 2026-12-30 | 自定义标题栏拖拽区 dblclick 经 preload/IPC copilot:window-toggle-maximize 切换最大化/还原，排除按钮目标，macOS 保持默认；tests/r9c-titlebar.test.ts。PR #380。 |
+| #379 | R9-B-11 第九轮 B 域文档登记、DOMAINS 95、模块 README 与约定测试 | closed | P2 | 2026-12-30 | docs 95-r9b-conversation-composer（research/subsystems）、conversation/composer/chats/workspaces/diff 模块 README、CHANGELOG 3.9.0、tests/r9b-conventions.test.ts。PR #381。 |
+| #382 | R9-D-02 round9 全局回归验证（基线） | open | P2 | 2026-12-30 | 全局 typecheck/vitest/css-verify/audit-coverage 基线结果写入 docs/qa/round9/regression.md，tests/r9d-regression.test.ts 契约核对。PR #383。 |
+| #384 | R9-A-06: 后端设备码默认流程与浏览器 OAuth redirect_uri 配置/错误映射 | closed | P1 | 2026-12-30 | 设备码 start/poll 不发送 redirect_uri/client_secret；GITHUB_OAUTH_REDIRECT_URI / GITHUB_OAUTH_CALLBACK_PORT 与 github_oauth_redirect_uri_invalid 错误映射；docs 94-oauth-device。PR #385。 |
+| #386 | R9-A-09: 会话状态栏重做（上下文圆环弹层 / 模型切换 / 正确文案） | closed | P1 | 2026-12-30 | ConversationStatusBar 上下文圆环弹层、模型切换菜单、去除 sessionId 与 /No model；useComposerModels resolveModelOption/describeModelLabel 与事件刷新；tests/r9a-status-bar.test.ts。PR #388。 |
+| #387 | R9-B-03: 列表工具结果以目录树呈现 + Create 卡片头 DiffStat | closed | P1 | 2026-12-30 | 新增 DirectoryTree（扁平/路径/嵌套解析、折叠、18 行截断），ViewTool/ToolCallRow 列表结果改用目录树；WriteFileTool `Create <basename>` + `+N`。PR #389。 |
+| #390 | R9-A-01 登录/设备码重做设计规范落盘 | closed | P2 | 2026-12-30 | 登录/设备码重做设计规范文档 94-login-redesign。PR #392。 |
+| #391 | R9-A-08 设置侧栏图标间距与行节奏统一 | closed | P1 | 2026-12-30 | 设置侧栏行 h-8 gap-2、固定 size-4 图标槽、分组 mt-2 first:mt-0，图标归一化；tests/r9a-settings-sidebar.test.ts。PR #393。 |
+| #394 | R9-B-01: guard conversation scroll and restore bottom status row | closed | P1 | 2026-12-30 | useConversationScroll（48px 阈值仅底部自动跟随、不跳顶、回到最新按钮）；ChatDetailPage 底栏接入 ConversationStatusBar（集成 PR #418）。PR #395。 |
+| #396 | R9-A-02: 登录设计商讨 1 — 视觉/资产/布局评审 | open | P2 | 2026-12-30 | 登录页视觉/资产/布局评审文档 94-login-review-1。PR #397。 |
+| #398 | R9-B-05: 输入栏 @ 文件触发修复与 Library 文件选择弹层/文件类型图标 | closed | P1 | 2026-12-30 | findComposerTrigger 修复、useMentionItems、LibraryMenu、fileTypeIcons（语言/文件类型 16px 图标）。PR #399。 |
+| #400 | R9-A-10: i18n catalog 同步第九轮 A/B 域新增与沿用文案 | closed | P2 | 2026-12-30 | catalog.ts 与 en/zh-CN 登记本轮 A/B 文案，tests/r9a-i18n.test.ts、tests/r9b-i18n.test.ts。PR #401。 |
+| #402 | R9-B-12: B 域跨模块集成契约测试与 round9 QA 清单 | closed | P2 | 2026-12-30 | tests/r9b-integration.test.ts 与 docs/qa/round9/README.md。PR #404。 |
+| #403 | fix: R9-B-09 chats/workspace files pane scroll and display audit | closed | P1 | 2026-12-30 | 会话列表与工作区会话树/文件面板滚动与展示核对。PR #406。 |
+| #405 | R9-D-01: verify model provider catalog dialog and conversation status bar contracts | open | P2 | 2026-12-30 | tests/r9d-provider-checks.test.ts 与 docs 97-r9d-verification。PR #408。 |
+| #407 | R9-A-03 登录设计商讨 2：交互/流程/无障碍评审与最终决策 | closed | P2 | 2026-12-30 | 登录交互/流程/无障碍评审定稿 94-login-review-2。PR #410。 |
+| #409 | R9-B-02: 对话行保真（唯一复制按钮、空行归一、Thought for Ns、图标尺寸） | closed | P1 | 2026-12-30 | 每条助手消息唯一复制按钮+时间戳、MarkdownLite 空行归一、Thought for Ns、图标尺寸常量 ≥14；tests/r9b-conversation-rows.test.ts。PR #412。 |
+| #411 | R9-A-05: 登录页流程与次要路径实现 B（默认设备码） | closed | P1 | 2026-12-30 | SignInPage 主 CTA 默认设备码、Other sign-in options 收纳浏览器 OAuth/企业/云端登录、redirect_uri 错误提示与 Use device code instead；docs 94-auth-flow。PR #413。 |
+| #414 | R9-B-08: 工具 diff 卡片与 DiffStat 还原（+93 统计、单一复制/展开控件） | closed | P1 | 2026-12-30 | DiffToolCard/FileChangesTool 头部 DiffStat +N/-N 与单一复制/展开控件，保留流式行 diff；tests/r9b-tool-diff.test.ts。PR #415。 |
+| #416 | [R9-A-04] 登录与设备码视觉实现 A（AuthBrandShell/AuthWaveBackdrop/OctocatMark/AccountDeviceCodeView） | closed | P1 | 2026-12-30 | AuthBrandShell / AuthWaveBackdrop（--true-color-*）/ OctocatMark / AccountDeviceCodeView 三步视觉。PR #417。 |
+| #419 | R9-B-06 composer UI: @ Library integration, chips, mic and send controls | closed | P1 | 2026-12-30 | 输入栏集成 @ Library、Background/Artifacts 胶囊、+ 与 @ 按钮、麦克风、黑色圆形发送按钮、placeholder 与 Steer this session…；tests/r9b-composer-ui.test.ts。PR #420。 |
+| #421 | R9-C-01: fix Pull requests list tabs/search/top button overlap | open | P1 | 2026-12-30 | Pull requests 列表页搜索框、Open/Closed/Merged/All 页签与顶部按钮分区布局，修复重叠；docs 96-r9c-pr-titlebar。PR #422（merged）。 |
+| #423 | R9-A-05 follow-up: SignInPage 接入 AuthBrandShell（按态 title） | open | P2 | 2026-12-30 | SignInPage 接入 AuthBrandShell 按态 title 与焦点目标。PR #424（merged）。 |
+| #426 | R9-A-05 integration fix: SignInPage 根 testid 走 AuthBrandShell pageTestId，去掉 subtitle 依赖 | open | P1 | 2026-12-30 | SignInPage 根 `sign-in-page` testid 改由 AuthBrandShell pageTestId 输出，移除 subtitle 依赖。PR #428（open）。 |
