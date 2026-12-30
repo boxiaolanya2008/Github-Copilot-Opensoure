@@ -13,28 +13,30 @@ function styleBlock(name: string): string {
 }
 
 describe('R11-03 composer white frost surface', () => {
-  it('defines an opaque white surface style with backdrop blur for both themes', () => {
+  it('defines a translucent white glass surface with backdrop blur that follows theme variables', () => {
     const style = styleBlock('COMPOSER_SURFACE_STYLE');
-    expect(style).toMatch(/backgroundColor:\s*'var\(--background-color-default, #ffffff\)'/);
-    expect(style).not.toMatch(/backgroundColor:\s*'(transparent|rgba|#[0-9a-f]{3,8}[0-9a-f]{2})'/i);
-    expect(style).toMatch(/backdropFilter:\s*'blur\(/);
-    expect(style).toMatch(/WebkitBackdropFilter:\s*'blur\(/);
-    expect(style).toMatch(/borderRadius:\s*'var\(--radius-large/);
-    expect(style).toMatch(/boxShadow:\s*'var\(--elevation-composer/);
+    expect(style).toMatch(/backgroundColor:\s*'color-mix\(in srgb, var\(--background-color-default, #ffffff\) \d+%, transparent\)'/);
+    expect(style).toMatch(/backdropFilter:\s*'blur\([^']*\) saturate\(150%\)'/);
+    expect(style).toMatch(/WebkitBackdropFilter:\s*'blur\([^']*\) saturate\(150%\)'/);
   });
 
-  it('applies the surface style unconditionally on the composer outer container', () => {
-    expect(composer).toContain('data-composer-surface=""');
-    expect(composer).toMatch(/data-composer-surface=""\s+style=\{COMPOSER_SURFACE_STYLE\}/);
+  it('applies the glass style only on the inner composer card so there is a single shadow and radius', () => {
+    const boxTag = composer.match(/<div\s+data-prompt-composer-v2=""[\s\S]*?>/);
+    expect(boxTag, 'composer box should exist').not.toBeNull();
+    expect(boxTag![0]).toContain('data-composer-surface=""');
+    expect(boxTag![0]).toContain('style={COMPOSER_SURFACE_STYLE}');
+    expect(boxTag![0]).toContain('rounded-large');
+    expect(boxTag![0]).not.toContain('bg-default');
+    expect(boxTag![0]).not.toContain('bg-control-disabled');
+
+    const rootTag = composer.match(/<div\s+ref=\{rootRef\}[\s\S]*?>/);
+    expect(rootTag![0]).not.toContain('COMPOSER_SURFACE_STYLE');
     expect(composer).not.toContain('home-glass-surface');
-    expect(composer).not.toContain('bg-muted in-data-[home-background]');
   });
 
-  it('keeps the inner composer box and surface mode classes intact', () => {
-    expect(composer).toContain('data-prompt-composer-v2=""');
-    expect(composer).toContain('bg-default transition-[border-color] duration-100 rounded-large');
-    expect(composer).toContain("surface === 'home' && 'z-20'");
+  it('keeps the mode tone classes and home surface z-index on the composer box', () => {
     expect(composer).toContain('composerBoxToneClass({');
+    expect(composer).toContain("surface === 'home' && 'z-20'");
   });
 
   it('does not rely on arbitrary-value utility classes for the glass effect', () => {
