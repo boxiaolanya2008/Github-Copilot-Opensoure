@@ -128,10 +128,7 @@ export function SessionRow({
   };
 
   const openMenuAt = (x: number, y: number) => {
-    setMenuPosition({
-      x: Math.min(x, Math.max(8, window.innerWidth - 330)),
-      y: Math.min(y, Math.max(8, window.innerHeight - 320)),
-    });
+    setMenuPosition({ x, y });
   };
 
   const handleContextMenu = (event: MouseEvent<HTMLButtonElement>) => {
