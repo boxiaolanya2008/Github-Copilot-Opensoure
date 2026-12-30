@@ -34,9 +34,9 @@ export interface SessionWorkspaceTreeProps {
 输入为 `sessionStore.sessions`（`SessionRecordState` = `SessionRecord` + 未读/加载态）与 `projectSessions` 投影：
 
 1. `viewMode === 'grouped'`（默认）：先用 `projectSessions(..., 'flat', sortMode, filters)` 做可见性过滤与排序，得到 `pinned` 与自动列表；`pinned` 成为顶部 `Pinned` 组；自动列表按以下优先级归组：
-   - `session.workspaceId` → 组 id `workspace:<workspaceId>`，名称 `workspaceNames[workspaceId]`（排除占位标题 `New session`）→ `repositoryNames[session.repositoryId]` → `workspaceId`；
+   - `session.workspaceId` → 组 id `workspace:<workspaceId>`，名称 `session.workspaceName`（R6-08 补全）→ `workspaceNames[workspaceId]` → `repositoryNames[repositoryId]` → `basename(session.workspacePath)` → `workspaceId`（排除占位标题 `New session`）；
    - `session.repositoryId` → 组 id `repository:<repositoryId>`，名称 `workspaceNames[...]` / `repositoryNames[...]`；
-   - `session.cwd` → 组 id `folder:<cwd>`，名称 `basename(cwd)`；
+   - `session.workspacePath` / `session.cwd` → 组 id `folder:<path>`，名称 `basename(path)`；
    - 否则组 id `none`，名称 `No repository`。
 2. 其他 `viewMode`（`flat`/`state`/`environment`）：沿用 `projectSessions` 的既有分段与标签解析（`groupLabelFor`），不改变原有 Group by/Sort by 行为。
 3. 展开状态使用 `sidebarStore.expandedGroups[folder.id]` 并持久化；未记录时 `Pinned` 默认展开，其余分组仅当包含当前路由/活动会话时展开。
