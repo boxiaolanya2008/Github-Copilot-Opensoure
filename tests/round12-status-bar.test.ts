@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ConversationStatusBar } from '../frontend/src/features/conversation/ConversationStatusBar';
+import { ModeMenuPanel } from '../frontend/src/features/composer/ComposerModeMenu';
 import type { ComposerModelOption } from '../frontend/src/features/composer/types';
 
 const STATUS_BAR_PATH = fileURLToPath(
@@ -88,26 +89,44 @@ describe('R12-01 mode button and Mode menu', () => {
     expect(renderStatusBar({ mode: 'autopilot' })).toContain('data-mode="autopilot"');
   });
 
-  it('renders the Mode menu content contract: title, three modes with descriptions, check, permissions footer', () => {
-    for (const token of [
-      'MODE_MENU_TITLE',
-      'MODE_DESCRIPTIONS',
-      'MODE_LABELS',
-      'data-testid="conversation-status-mode-menu"',
-      'data-testid="conversation-status-mode-option"',
-      'data-testid="conversation-status-mode-permissions"',
-      'role="menuitemradio"',
-      'aria-checked={checked}',
-      'Tool permissions',
-      'Approve all',
-      'handleSelectMode',
-      'onOpenToolPermissions',
-    ]) {
-      expect(source).toContain(token);
-    }
-    expect(source).toContain("modeOptions.map((modeOption) => {");
-    expect(source).toContain('{checked ? \'✓\' : \'\'}');
+  it('reuses the shared ModeMenuPanel from ComposerModeMenu', () => {
+    expect(source).toContain("import { ModeMenuPanel, persistSessionMode } from '@/features/composer/ComposerModeMenu';");
+    expect(source).toContain('<ModeMenuPanel');
+    expect(source).toContain('mode={activeMode}');
+    expect(source).toContain('modes={modeOptions}');
+    expect(source).toContain('onModeChange={handleSelectMode}');
+    expect(source).toContain('onToolPermissionsClick={handleOpenToolPermissions}');
+    expect(source).toContain('data-testid="conversation-status-mode-menu"');
     expect(source).toContain('const modeOptions = modes && modes.length > 0 ? modes : MODE_ORDER;');
+    expect(source).toContain('const MODE_PANEL_INSET_STYLE: CSSProperties = { padding: \'8px 6px\' };');
+  });
+
+  it('renders the Mode menu content: title, three modes with descriptions, check, permissions footer', () => {
+    const html = renderToStaticMarkup(
+      createElement(ModeMenuPanel, {
+        mode: 'plan',
+        onModeChange: () => undefined,
+      }),
+    );
+    for (const token of ['Mode', 'Interactive', 'Step-by-step collaboration', 'Plan', 'Plan first, execute when ready', 'Autopilot', 'End-to-end execution without interruption', 'Tool permissions', 'Approve all', '›']) {
+      expect(html).toContain(token);
+    }
+    expect(html).toMatch(/data-testid="mode-option-plan"[\s\S]*?<svg/);
+    for (const testId of [
+      'mode-menu-panel',
+      'mode-option-interactive',
+      'mode-option-plan',
+      'mode-option-autopilot',
+      'mode-tool-permissions',
+    ]) {
+      expect(html).toContain(`data-testid="${testId}"`);
+    }
+    expect(html).toContain('role="menuitemradio"');
+    expect(html).toMatch(/aria-checked="true"[^>]*data-testid="mode-option-plan"/);
+    expect(html).toMatch(/aria-checked="false"[^>]*data-testid="mode-option-interactive"/);
+    expect(html).toContain('role="menuitem"');
+    expect(source).toContain('handleSelectMode');
+    expect(source).toContain('handleOpenToolPermissions');
   });
 
   it('accepts optional mode props without breaking legacy callers', () => {
@@ -131,7 +150,7 @@ describe('R12-01 mode button and Mode menu', () => {
   });
 
   it('calls onModeChange and persists set_session_mode through persistSessionMode with rollback', () => {
-    expect(source).toContain("import { persistSessionMode } from '@/features/composer/ComposerModeMenu';");
+    expect(source).toContain('persistSessionMode');
     expect(source).toContain('onModeChange?.(nextMode);');
     expect(source).toContain('if (!sessionId || persistMode === false) return;');
     expect(source).toContain('void persistSessionMode(sessionId, nextMode).catch(() => {');
@@ -169,9 +188,8 @@ describe('R12-01 menu anchoring, sizing and hover', () => {
     expect(source).toMatch(/const MODE_PANEL_STYLE: CSSProperties = \{ width: 430, maxWidth: 'calc\(100vw - 16px\)', borderRadius: 16 \};/);
     expect(source).toMatch(/const SUBMENU_PANEL_STYLE: CSSProperties = \{ width: 360, maxWidth: 'calc\(100vw - 16px\)', borderRadius: 16 \};/);
     expect(source).toMatch(/const POPOVER_STYLE: CSSProperties = \{ borderRadius: 16 \};/);
-    expect(source).toContain("const MODE_TITLE_STYLE: CSSProperties = { display: 'flex', height: 36, alignItems: 'center', padding: '0 20px' };");
-    expect(source).toMatch(/const MODE_ROW_STYLE: CSSProperties = \{ minHeight: 74, padding: '12px 8px', gap: 10, borderRadius: 10 \};/);
-    expect(source).toMatch(/const MODE_FOOTER_STYLE: CSSProperties = \{\s*height: 52,\s*padding: '0 20px',/);
+    expect(source).toContain("const MODE_PANEL_INSET_STYLE: CSSProperties = { padding: '8px 6px' };");
+    expect(source).toContain('style={MODE_PANEL_INSET_STYLE}');
     expect(source).toContain('style={MENU_PANEL_STYLE}');
     expect(source).toContain('style={MODE_PANEL_STYLE}');
     expect(source).toContain('style={SUBMENU_PANEL_STYLE}');
