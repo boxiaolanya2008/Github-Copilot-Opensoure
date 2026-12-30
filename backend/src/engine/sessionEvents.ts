@@ -131,7 +131,15 @@ export function buildMessageDeltaEvent(
 
 export function buildMessageCompletedEvent(
   ctx: TurnContext,
-  data: { messageId: string; content: string; status?: string; modelId?: string; reasoningText?: string },
+  data: {
+    messageId: string;
+    content: string;
+    status?: string;
+    modelId?: string;
+    reasoningText?: string;
+    reasoningId?: string;
+    durationMs?: number;
+  },
 ): SessionEventEnvelope {
   return createSessionEventEnvelope({
     sessionId: ctx.sessionId,
@@ -145,6 +153,8 @@ export function buildMessageCompletedEvent(
       status: data.status ?? 'complete',
       ...(data.modelId ? { modelId: data.modelId } : {}),
       ...(data.reasoningText ? { reasoningText: data.reasoningText } : {}),
+      ...(data.reasoningId ? { reasoningId: data.reasoningId } : {}),
+      ...(typeof data.durationMs === 'number' ? { durationMs: data.durationMs } : {}),
       turnId: ctx.turnId,
     },
   });

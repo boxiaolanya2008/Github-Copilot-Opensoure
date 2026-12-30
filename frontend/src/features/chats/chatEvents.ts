@@ -21,6 +21,8 @@ type CanonicalEventType =
   | 'user_message'
   | 'message_delta'
   | 'message_completed'
+  | 'reasoning_delta'
+  | 'reasoning'
   | 'tool_call'
   | 'tool_result'
   | 'status'
@@ -33,6 +35,11 @@ const LEGACY_TYPE_MAP: Record<string, CanonicalEventType> = {
   'assistant.turn_start': 'status',
   'assistant.message_delta': 'message_delta',
   'assistant.message': 'message_completed',
+  'assistant.reasoning_delta': 'reasoning_delta',
+  'assistant.reasoning': 'reasoning',
+  'reasoning.delta': 'reasoning_delta',
+  'reasoning_delta': 'reasoning_delta',
+  'reasoning': 'reasoning',
   'tool.execution_start': 'tool_call',
   'tool.execution_complete': 'tool_result',
   'assistant.turn_end': 'status',
@@ -59,6 +66,26 @@ function readString(record: Record<string, unknown>, keys: string[]): string | u
     if (typeof value === 'string' && value.length > 0) return value;
   }
   return undefined;
+}
+
+function readNumber(record: Record<string, unknown>, keys: string[]): number | undefined {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+  }
+  return undefined;
+}
+
+function readReasoningText(data: Record<string, unknown>): string | undefined {
+  return readString(data, ['deltaContent', 'deltaText', 'delta', 'content', 'reasoningText', 'reasoning_text']);
+}
+
+function durationBetween(startedAt: string | undefined, completedAt: string): number | undefined {
+  if (!startedAt) return undefined;
+  const start = Date.parse(startedAt);
+  const end = Date.parse(completedAt);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return undefined;
+  return end - start;
 }
 
 function parseArgumentsText(args: unknown): string {
@@ -118,6 +145,18 @@ export function normalizeStoredMessages(payload: unknown, sessionId: string): Ch
     const resultValue = raw.result !== undefined ? raw.result : raw.output;
     if (resultValue !== undefined) message.result = resultValue;
     if (typeof raw.success === 'boolean') message.success = raw.success;
+    const durationMs = readNumber(raw, ['durationMs', 'duration_ms']);
+    if (durationMs !== undefined) message.durationMs = durationMs;
+    const thoughtMs = readNumber(raw, ['thoughtMs', 'thought_ms']);
+    if (thoughtMs !== undefined) message.thoughtMs = thoughtMs;
+    const startedAt = readString(raw, ['startedAt', 'started_at']);
+    if (startedAt) message.startedAt = startedAt;
+    const completedAt = readString(raw, ['completedAt', 'completed_at']);
+    if (completedAt) message.completedAt = completedAt;
+    if (kind === 'thought' || kind === 'reasoning' || kind === 'thinking') {
+      message.isThought = true;
+      message.isReasoning = true;
+    }
     messages.push({ message, index });
   });
   return messages
@@ -164,6 +203,8 @@ function canonicalize(event: SessionChatEvent): { type: CanonicalEventType; phas
     type === 'user_message' ||
     type === 'message_delta' ||
     type === 'message_completed' ||
+    type === 'reasoning_delta' ||
+    type === 'reasoning' ||
     type === 'tool_call' ||
     type === 'tool_result' ||
     type === 'status' ||
@@ -174,7 +215,20 @@ function canonicalize(event: SessionChatEvent): { type: CanonicalEventType; phas
     return { type, phase, data };
   }
   if (type === 'session.title_changed') return { type: 'session_title_changed', data };
+  const sourceType = typeof event.source_type === 'string' ? event.source_type : '';
+  const sourceMapped = LEGACY_TYPE_MAP[sourceType];
+  if (sourceMapped && sourceMapped !== 'ignored') {
+    const phase = sourceMapped === 'status' ? readString(data, ['phase']) ?? LEGACY_PHASE_MAP[sourceType] : undefined;
+    return { type: sourceMapped, phase, data };
+  }
   return { type: 'ignored', data };
+}
+
+function reasoningMessageId(data: Record<string, unknown>, eventId: string, allowEventFallback: boolean): string {
+  const key =
+    readString(data, ['reasoningId', 'reasoning_id', 'messageId', 'message_id']) ??
+    (allowEventFallback ? readString(data, ['turnId', 'turn_id']) ?? eventId : undefined);
+  return `reasoning:${key ?? 'live'}`;
 }
 
 export function applyChatEvent(messages: ChatMessage[], sessionId: string, event: SessionChatEvent): ChatEventApplication {
@@ -216,21 +270,98 @@ export function applyChatEvent(messages: ChatMessage[], sessionId: string, event
       });
       return { messages: next, running: true };
     }
+    case 'reasoning_delta': {
+      const messageId = reasoningMessageId(data, eventId, true);
+      const delta = readReasoningText(data) ?? '';
+      if (delta.length === 0) return { running: true };
+      const next = upsertMessage(messages, messageId, (existing) => {
+        if (existing && existing.status && existing.status !== 'streaming') return existing;
+        const content = `${existing?.content ?? ''}${delta}`;
+        return {
+          ...(existing ?? { id: messageId, role: 'assistant', content: '', kind: 'reasoning' }),
+          role: 'assistant',
+          kind: 'reasoning',
+          content,
+          reasoningText: content,
+          isThought: true,
+          isReasoning: true,
+          status: 'streaming',
+          sessionId,
+          startedAt: existing?.startedAt ?? timestamp,
+          createdAt: existing?.createdAt ?? timestamp,
+        };
+      });
+      return { messages: next, running: true };
+    }
+    case 'reasoning': {
+      const messageId = reasoningMessageId(data, eventId, true);
+      const content = readReasoningText(data);
+      const next = upsertMessage(messages, messageId, (existing) => {
+        const resolved = content !== undefined ? content : existing?.content ?? '';
+        const completedAt = existing?.completedAt ?? timestamp;
+        const durationMs =
+          existing?.durationMs ??
+          readNumber(data, ['durationMs', 'duration_ms']) ??
+          durationBetween(existing?.startedAt, completedAt);
+        return {
+          ...(existing ?? { id: messageId, role: 'assistant', content: '', kind: 'reasoning' }),
+          role: 'assistant',
+          kind: 'reasoning',
+          content: resolved,
+          reasoningText: resolved,
+          isThought: true,
+          isReasoning: true,
+          status: 'complete',
+          sessionId,
+          startedAt: existing?.startedAt ?? timestamp,
+          createdAt: existing?.createdAt ?? timestamp,
+          completedAt,
+          ...(durationMs !== undefined ? { durationMs } : {}),
+        };
+      });
+      return { messages: next };
+    }
     case 'message_completed': {
       const messageId = readString(data, ['messageId', 'message_id']) ?? `assistant:${eventId}`;
       const content = readString(data, ['content', 'text']);
       const status = readString(data, ['status']) ?? 'complete';
       const modelId = readString(data, ['modelId', 'model_id']);
-      const next = upsertMessage(messages, messageId, (existing) => ({
+      let next = upsertMessage(messages, messageId, (existing) => ({
         ...(existing ?? { id: messageId, role: 'assistant', content: content ?? '', kind: 'text' }),
         role: 'assistant',
         content: content ?? existing?.content ?? '',
-        kind: 'text',
+        kind: existing?.kind === 'reasoning' || existing?.kind === 'thought' ? existing.kind : 'text',
         status,
         sessionId,
         ...(modelId ? { modelId } : {}),
         createdAt: existing?.createdAt ?? timestamp,
       }));
+      const reasoningText = readString(data, ['reasoningText', 'reasoning_text']);
+      if (reasoningText !== undefined && reasoningText.trim().length > 0) {
+        const reasoningId = reasoningMessageId(data, messageId, false);
+        next = upsertMessage(next, reasoningId, (existing) => {
+          const resolved =
+            existing?.status === 'complete' && existing.content.trim().length > 0 ? existing.content : reasoningText;
+          const completedAt = existing?.completedAt ?? timestamp;
+          const durationMs = existing?.durationMs ?? durationBetween(existing?.startedAt, completedAt);
+          return {
+            ...(existing ?? { id: reasoningId, role: 'assistant', content: resolved, kind: 'reasoning' }),
+            role: 'assistant',
+            kind: 'reasoning',
+            content: resolved,
+            reasoningText: resolved,
+            isThought: true,
+            isReasoning: true,
+            status: 'complete',
+            sessionId,
+            ...(modelId ? { modelId } : {}),
+            startedAt: existing?.startedAt ?? timestamp,
+            createdAt: existing?.createdAt ?? timestamp,
+            completedAt,
+            ...(durationMs !== undefined ? { durationMs } : {}),
+          };
+        });
+      }
       return { messages: next };
     }
     case 'tool_call': {
