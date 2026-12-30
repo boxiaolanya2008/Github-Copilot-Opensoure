@@ -114,12 +114,18 @@ describe('ChatDetailPage scroll and status bar contract', () => {
     expect(pageSource).not.toMatch(/'No model'|"No model"/);
   });
 
-  it('renders model, mode, and status dot in the bottom status row', () => {
-    expect(pageSource).toMatch(/data-testid="conversation-status-bar"/);
-    expect(pageSource).toMatch(/data-testid="conversation-status-model"/);
-    expect(pageSource).toMatch(/data-testid="conversation-status-mode"/);
-    expect(pageSource).toMatch(/data-testid="conversation-status-dot"/);
-    expect(pageSource).toMatch(/MODE_LABELS\[mode\]/);
+  it('mounts ConversationStatusBar with session, mode, model, and callbacks', () => {
+    expect(pageSource).toMatch(/import \{ ConversationStatusBar, ConversationTimeline \} from '@\/features\/conversation';/);
+    expect(pageSource).toMatch(/<ConversationStatusBar\b/);
+    expect(pageSource).toMatch(/sessionId=\{sessionId\}/);
+    expect(pageSource).toMatch(/sessionTitle=\{session\?\.title\}/);
+    expect(pageSource).toMatch(/mode=\{mode\}/);
+    expect(pageSource).toMatch(/selectedModelId=\{selectedModelId\}/);
+    expect(pageSource).toMatch(/running=\{running\}/);
+    expect(pageSource).toMatch(/onSelectModel=\{setSelectedModelId\}/);
+    expect(pageSource).toMatch(/onOpenModelSettings=\{handleOpenModelSettings\}/);
+    expect(pageSource).toMatch(/onStop=\{handleStop\}/);
+    expect(pageSource).toMatch(/onRetry=\{handleRetry\}/);
   });
 
   it('keeps a selectable model state used by sendMessage', () => {
