@@ -229,7 +229,7 @@ export function ComposerMenuItem({
         if (!disabled) onSelect();
       }}
       className={joinClassNames(
-        'group group/item text-body-ui leading-body-ui rounded-medium flex min-h-7 w-full cursor-default items-center px-2 py-1 text-left outline-none select-none',
+        'group group/item text-body-ui leading-body-ui rounded-medium flex min-h-7 w-full shrink-0 cursor-default items-center px-2 py-1 text-left outline-none select-none',
         'data-highlighted:relative data-highlighted:z-base data-highlighted:before:absolute data-highlighted:before:inset-x-0 data-highlighted:before:inset-y-0 data-highlighted:before:z-underlay data-highlighted:before:rounded-medium data-highlighted:before:bg-control-transparent-hover',
         'data-disabled:pointer-events-none data-disabled:text-muted',
         active && 'relative z-base before:absolute before:inset-x-0 before:inset-y-0 before:z-underlay before:rounded-medium before:bg-control-transparent-hover',

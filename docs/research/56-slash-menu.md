@@ -82,3 +82,15 @@
 - `npx tsc --noEmit -p frontend/tsconfig.json`：仅剩 `frontend/src/features/conversation/toolRegistry.tsx:122-136` 的既有错误（非本任务文件）；`SlashCommandMenu.tsx` 与 `MessageComposer.tsx` 0 错误。
 - `npx vitest run tests/composer-menu.test.ts tests/composer-menu-v3.test.ts tests/ui-controls.test.ts`：3 文件 54 tests 全部通过。
 - 所有新增/使用的 class 均已核对存在于 `frontend/src/styles/original/*.css`（见上表；`min-h-8`/`leading-body-small`/`truncate`/`after:` 等）；未使用未生成的任意值类（外层可用高度约束由 `maxHeight` 内联与列表 `maxHeight: 288` 实现）。
+
+## 5. R5-22 复核（R5-19 视觉 QA 的重叠项）
+
+R5-19（`docs/research/58-visual-qa-round5.md`）在基线 `acd8f38`（R5-01 合并前）复现了斜杠菜单行重叠；R5-22 在 R5-01 已合入的基线上复核并补齐：
+
+- R5-01 已把斜杠菜单改为单行结构（`SlashCommandMenu.tsx` 行 class 含 `min-h-8`、`shrink-0`、`leading-body-small`），R5-19 描述的两行 `ComposerMenuItem`（`min-h-7`、无 `shrink-0`）不再用于斜杠菜单。
+- `ComposerMenu.tsx` 的 `ComposerMenuItem` 仍用于 `@` mention 菜单等两行项，原 class 缺少禁止收缩，长列表在 `maxHeight` 受限时会被压缩；R5-22 为其补上 `shrink-0`（`flex-shrink: 0`），使所有菜单项在 flex 列滚动容器中保持 `min-h-7`/内容高度，由滚动容器自身滚动。
+- 真实浏览器复测（Edge headless 1600×1000，`docs/qa/round5/seed-round5.mjs` 种子库 + 真实后端 RPC + Vite dev server，沿用 R5-19 环境，按当前单行 DOM 测量）：
+  - `/new` 输入 `/`：52 项（R5-10 后命令数变化），列表 `clientHeight=288`、`scrollHeight=1664`，行高全部 32px（= 内容 20 + `py-1.5` 12），`flex: 0 0 auto`、`min-height: 32px`，相邻行重叠 0，命令名/描述越出行盒 0。
+  - 对话页 `/chats/sess_r5_tools` 输入 `/`：57 项，`clientHeight=288`、`scrollHeight=1824`，行高 32px，相邻行重叠 0，越出 0。
+  - 菜单在 288px 上限内由列表容器自身 `overflow-y: auto` 滚动，窗口/滚动条/定制 thumb 行为不变。
+- 验收命令：`npx tsc --noEmit -p frontend/tsconfig.json` 无输出；`npx vitest run tests/slash-menu.test.ts tests/composer-menu.test.ts tests/composer-menu-v3.test.ts tests/ui-controls.test.ts` 4 文件 71 tests 通过。
