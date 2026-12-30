@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { detectFileLanguage } from '@shared/domain/files';
 import { CheckIcon, ChevronRightIcon, ErrorIcon, FileIcon, ToolIcon } from './icons';
-import { formatFullTimestamp } from './format';
+import { formatStartedTimestamp } from './format';
 import { useClipboard } from './useClipboard';
 import { tokenizeLines } from '../viewers/highlight';
 import '../viewers/viewers.css';
@@ -422,7 +422,8 @@ export function ViewTool({ message, className }: ToolCardProps) {
   const fileLines = useMemo(() => displayedText.split('\n'), [displayedText]);
 
   const meta: string[] = [];
-  if (message.startedAt ?? message.createdAt) meta.push(`Started ${formatFullTimestamp(message.startedAt ?? message.createdAt)}`);
+  const started = formatStartedTimestamp(message.startedAt ?? message.createdAt);
+  if (started) meta.push(`Started ${started}`);
   if (message.durationMs !== undefined && Number.isFinite(message.durationMs) && message.durationMs > 0) {
     meta.push(`Duration ${Math.max(1, Math.round(message.durationMs / 1000))}s`);
   }
