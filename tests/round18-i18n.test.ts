@@ -404,7 +404,7 @@ describe('R18 i18n: catalog values match round-18 UI source verbatim', () => {
       ],
       ['Failed to edit message', catalog.conversation.editMessageFailed],
       ['Revert file changes made after this message', catalog.conversation.revertFileChangesAfterMessage],
-      ['Some files could not be reverted: ', catalog.conversation.unrevertableFiles.split('{files}')[0]],
+      ['Some files could not be reverted: ', catalog.conversation.unrevertableFiles],
     ];
     for (const [token, value] of tokens) {
       if (!combined.includes(token)) continue;
