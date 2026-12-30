@@ -15,6 +15,27 @@ import {
   type StreamChatResult,
   type ToolCallSpec,
 } from './llmClient';
+import {
+  buildMessageCompletedEvent,
+  buildMessageDeltaEvent,
+  buildModelChangeEvent,
+  buildPlanUpdatedEvent,
+  buildReasoningDeltaEvent,
+  buildReasoningEvent,
+  buildSessionAbortEvent,
+  buildSessionErrorEvent,
+  buildSessionIdleEvent,
+  buildTodosChangedEvent,
+  buildToolCompleteEvent,
+  buildToolStartEvent,
+  buildToolUpdateEvent,
+  buildTurnEndEvent,
+  buildTurnStartEvent,
+  buildUsageEvent,
+  buildUserMessageEvent,
+  createSessionEventEnvelope,
+  type TurnContext,
+} from './sessionEvents';
 import { executeFallbackTool, FALLBACK_TOOL_DEFINITIONS, type ToolContext, type ToolResult } from './toolsFallback';
 
 export interface AgentModelInfo {
@@ -61,6 +82,8 @@ export interface AgentEngine {
   cancelRun(sessionId: string): boolean;
   isRunning(sessionId: string): boolean;
   listModels(): AgentModelInfo[];
+  updatePlan(sessionId: string, plan: unknown, options?: { turnId?: string }): boolean;
+  setTodos(sessionId: string, todos: unknown[], options?: { turnId?: string }): boolean;
   dispose(): void;
 }
 
@@ -77,31 +100,29 @@ export class AgentEngineError extends Error {
 export const DEFAULT_AGENT_MODEL = '';
 export const AGENT_MODELS: readonly AgentModelInfo[] = [];
 
+export type { ChatEventType } from '../../../shared/src/domain/sessions';
 export type EventChannel = 'message' | 'delta' | 'status';
-
-export type ChatEventType =
-  | 'user_message'
-  | 'message_delta'
-  | 'message_completed'
-  | 'tool_call'
-  | 'tool_result'
-  | 'status'
-  | 'error';
 
 export type LegacyEventType =
   | 'user.message'
   | 'assistant.turn_start'
   | 'tool.execution_start'
+  | 'tool.execution_update'
   | 'tool.execution_complete'
   | 'assistant.message_delta'
   | 'assistant.message'
-  | 'assistant.turn_end'
+  | 'assistant.reasoning_delta'
+  | 'assistant.reasoning'
   | 'session.abort'
   | 'session.error'
-  | 'session.idle';
+  | 'session.idle'
+  | 'session.model_change'
+  | 'session.plan_changed'
+  | 'session.todos_changed'
+  | 'assistant.usage';
 
 export type MessageRole = 'user' | 'assistant' | 'tool' | 'system';
-export type MessageKind = 'text' | 'tool_call' | 'error';
+export type MessageKind = 'text' | 'tool_call' | 'error' | 'thought';
 
 export interface StoredMessage {
   id: string;
@@ -124,6 +145,8 @@ interface ActiveRun {
   runId: string;
   sessionId: string;
   turnId: string;
+  startedAt: number;
+  previousModelId?: string;
   modelId: string;
   modelName?: string;
   userMessageId: string;
@@ -337,27 +360,17 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
     upsertRecord(db, MESSAGE_COLLECTION, message.id, message);
   };
 
-  const emitEvent = (
-    sessionId: string,
-    type: ChatEventType,
-    sourceType: LegacyEventType,
-    kind: EventChannel,
-    data: Record<string, unknown>,
-  ): void => {
-    broadcast({
-      type: 'session_event',
-      session_id: sessionId,
-      event: {
-        id: randomUUID(),
-        type,
-        source_type: sourceType,
-        timestamp: new Date().toISOString(),
-        kind,
-        ...(sourceType === 'assistant.message_delta' ? { ephemeral: true } : {}),
-        data,
-      },
-    });
+  const emitEnvelope = (envelope: ReturnType<typeof createSessionEventEnvelope>): void => {
+    broadcast(envelope);
   };
+
+  const turnContext = (run: ActiveRun, timestamp: string): TurnContext => ({
+    sessionId: run.sessionId,
+    turnId: run.turnId,
+    timestamp,
+  });
+
+  const turnDurationMs = (run: ActiveRun): number => Math.max(0, Date.now() - run.startedAt);
 
   const notifyState = (run: ActiveRun, phase: AgentRunPhase, error?: string): void => {
     try {
@@ -412,13 +425,16 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
     } catch {
       // Persistence failures must not hide the original error event.
     }
-    emitEvent(run.sessionId, 'error', 'session.error', 'status', {
-      errorType,
-      code,
-      message,
-      turnId: run.turnId,
-    });
-    emitEvent(run.sessionId, 'status', 'session.idle', 'status', { phase: 'idle', turnId: run.turnId });
+    const retryable = errorType === 'model_call' && code !== 'no_model_provider' && code !== 'invalid_model';
+    emitEnvelope(
+      buildSessionErrorEvent(turnContext(run, nowIso()), {
+        errorType,
+        code,
+        message,
+        retryable,
+      }),
+    );
+    emitEnvelope(buildSessionIdleEvent(turnContext(run, nowIso()), { failed: true }));
     notifyState(run, 'failed', message);
   };
 
@@ -446,16 +462,13 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
     } catch {
       // Aborting must still emit lifecycle events even if SQLite is unavailable.
     }
-    emitEvent(run.sessionId, 'status', 'session.abort', 'status', {
-      phase: 'aborted',
-      reason,
-      turnId: run.turnId,
-    });
-    emitEvent(run.sessionId, 'status', 'session.idle', 'status', {
-      phase: 'idle',
-      turnId: run.turnId,
-      interrupted: true,
-    });
+    emitEnvelope(
+      buildSessionAbortEvent(turnContext(run, nowIso()), {
+        reason,
+        durationMs: turnDurationMs(run),
+      }),
+    );
+    emitEnvelope(buildSessionIdleEvent(turnContext(run, nowIso()), { interrupted: true }));
     notifyState(run, 'aborted');
   };
 
@@ -477,12 +490,27 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
       run.modelId = resolved.modelId;
       run.modelName = resolved.provider.name;
 
-      emitEvent(run.sessionId, 'status', 'assistant.turn_start', 'status', {
-        phase: 'turn_start',
-        turnId: run.turnId,
-        modelId: run.modelId,
-        modelName: run.modelName,
-      });
+      if (
+        isNonEmptyString(run.previousModelId) &&
+        run.previousModelId !== resolved.modelId &&
+        run.previousModelId !== resolved.model
+      ) {
+        emitEnvelope(
+          buildModelChangeEvent(turnContext(run, nowIso()), {
+            previousModel: run.previousModelId,
+            newModel: resolved.modelId,
+            modelId: resolved.modelId,
+          }),
+        );
+      }
+
+      emitEnvelope(
+        buildTurnStartEvent(turnContext(run, nowIso()), {
+          runId: run.runId,
+          modelId: run.modelId,
+          modelName: run.modelName,
+        }),
+      );
 
       const workspace = loadWorkspaceContext(db, run.sessionId, run.options);
       const history = loadHistory(db, run.sessionId);
@@ -494,6 +522,10 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
         const roundMessageId = run.assistantMessageIdUsed ? `msg_${randomUUID()}` : run.assistantMessageId;
         let messagePersisted = false;
         let roundText = '';
+        const reasoningId = `rsn_${randomUUID()}`;
+        let reasoningText = '';
+        const reasoningState: { message: StoredMessage | null } = { message: null };
+        let reasoningStartedAtMs: number | undefined;
 
         const ensureRoundMessage = (): StoredMessage => {
           const existing = run.pendingMessages.get(roundMessageId);
@@ -517,6 +549,23 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
           return created;
         };
 
+        const ensureReasoningMessage = (): StoredMessage => {
+          if (reasoningState.message) return reasoningState.message;
+          const created: StoredMessage = {
+            id: `msg_${randomUUID()}`,
+            sessionId: run.sessionId,
+            role: 'assistant',
+            content: '',
+            kind: 'thought',
+            status: 'streaming',
+            modelId: run.modelId,
+            createdAt: nowIso(),
+          };
+          reasoningState.message = created;
+          persistMessage(created);
+          return created;
+        };
+
         let result: StreamChatResult;
         try {
           result = await streamChat({
@@ -532,11 +581,26 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
               message.content = roundText;
               message.status = 'streaming';
               persistMessage(message);
-              emitEvent(run.sessionId, 'message_delta', 'assistant.message_delta', 'delta', {
-                messageId: roundMessageId,
-                deltaContent: text,
-                turnId: run.turnId,
-              });
+              emitEnvelope(
+                buildMessageDeltaEvent(turnContext(run, nowIso()), {
+                  messageId: roundMessageId,
+                  deltaContent: text,
+                }),
+              );
+            },
+            onReasoningDelta: (text) => {
+              if (run.cancelled || run.finished || disposed || text.length === 0) return;
+              if (reasoningStartedAtMs === undefined) reasoningStartedAtMs = Date.now();
+              reasoningText += text;
+              const message = ensureReasoningMessage();
+              message.content = reasoningText;
+              persistMessage(message);
+              emitEnvelope(
+                buildReasoningDeltaEvent(turnContext(run, nowIso()), {
+                  reasoningId,
+                  deltaContent: text,
+                }),
+              );
             },
           });
         } catch (error) {
@@ -550,8 +614,27 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
         }
         if (run.cancelled || run.finished || disposed) return;
 
+        const completedReasoning = reasoningState.message;
+        if (reasoningText.length > 0 && completedReasoning) {
+          completedReasoning.content = reasoningText;
+          completedReasoning.status = 'complete';
+          persistMessage(completedReasoning);
+          emitEnvelope(
+            buildReasoningEvent(turnContext(run, nowIso()), {
+              reasoningId,
+              content: reasoningText,
+              reasoningText,
+              messageId: completedReasoning.id,
+              ...(reasoningStartedAtMs !== undefined
+                ? { durationMs: Math.max(0, Date.now() - reasoningStartedAtMs) }
+                : {}),
+            }),
+          );
+        }
+
         const roundContent = result.content.length > 0 ? result.content : roundText;
         const toolCalls: ToolCallSpec[] = result.toolCalls;
+        const usage = result.usage;
 
         if (roundContent.length > 0 || toolCalls.length === 0) {
           const message = messagePersisted ? run.pendingMessages.get(roundMessageId) : ensureRoundMessage();
@@ -561,18 +644,49 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
             persistMessage(message);
             run.pendingMessages.delete(roundMessageId);
           }
-          emitEvent(run.sessionId, 'message_completed', 'assistant.message', 'message', {
-            messageId: roundMessageId,
-            content: roundContent,
-            status: 'complete',
-            modelId: run.modelId,
-            turnId: run.turnId,
-          });
+          emitEnvelope(
+            buildMessageCompletedEvent(turnContext(run, nowIso()), {
+              messageId: roundMessageId,
+              content: roundContent,
+              status: 'complete',
+              modelId: run.modelId,
+              ...(reasoningText.length > 0 ? { reasoningText } : {}),
+            }),
+          );
+        }
+
+        if (usage) {
+          const hasTokenCount = [
+            usage.inputTokens,
+            usage.outputTokens,
+            usage.cachedTokens,
+            usage.cacheWriteTokens,
+            usage.reasoningTokens,
+          ].some((value) => typeof value === 'number');
+          if (hasTokenCount) {
+            emitEnvelope(
+              buildUsageEvent(turnContext(run, nowIso()), {
+                model: resolved.model,
+                messageId: roundMessageId,
+                ...(usage.inputTokens !== undefined ? { inputTokens: usage.inputTokens } : {}),
+                ...(usage.outputTokens !== undefined ? { outputTokens: usage.outputTokens } : {}),
+                ...(usage.cachedTokens !== undefined ? { cachedTokens: usage.cachedTokens } : {}),
+                ...(usage.cacheReadTokens !== undefined ? { cacheReadTokens: usage.cacheReadTokens } : {}),
+                ...(usage.cacheWriteTokens !== undefined ? { cacheWriteTokens: usage.cacheWriteTokens } : {}),
+                ...(usage.reasoningTokens !== undefined ? { reasoningTokens: usage.reasoningTokens } : {}),
+              }),
+            );
+          }
         }
 
         if (toolCalls.length === 0) {
-          emitEvent(run.sessionId, 'status', 'assistant.turn_end', 'status', { phase: 'turn_end', turnId: run.turnId });
-          emitEvent(run.sessionId, 'status', 'session.idle', 'status', { phase: 'idle', turnId: run.turnId });
+          emitEnvelope(
+            buildTurnEndEvent(turnContext(run, nowIso()), {
+              turnState: 'complete',
+              durationMs: turnDurationMs(run),
+            }),
+          );
+          emitEnvelope(buildSessionIdleEvent(turnContext(run, nowIso())));
           releaseRun(run);
           notifyState(run, 'completed');
           return;
@@ -584,6 +698,8 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
           const toolCallId = call.id || `call_${randomUUID()}`;
           const toolName = call.name;
           const args = call.arguments && typeof call.arguments === 'object' ? call.arguments : {};
+          const startedAt = nowIso();
+          const startedAtMs = Date.parse(startedAt);
           const toolMessage: StoredMessage = {
             id: `msg_${randomUUID()}`,
             sessionId: run.sessionId,
@@ -594,24 +710,53 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
             toolCallId,
             arguments: args,
             status: 'running',
-            createdAt: nowIso(),
+            createdAt: startedAt,
           };
           run.pendingToolMessages.set(toolMessage.id, toolMessage);
           persistMessage(toolMessage);
-          emitEvent(run.sessionId, 'tool_call', 'tool.execution_start', 'message', {
-            toolCallId,
-            toolName,
-            arguments: args,
-            turnId: run.turnId,
-          });
+          emitEnvelope(
+            buildToolStartEvent(turnContext(run, startedAt), {
+              toolCallId,
+              toolName,
+              arguments: args,
+              startedAt,
+            }),
+          );
+          const initialUpdateAt = nowIso();
+          emitEnvelope(
+            buildToolUpdateEvent(turnContext(run, initialUpdateAt), {
+              toolCallId,
+              toolName,
+              status: 'running',
+              message: 'Running',
+              updatedAt: initialUpdateAt,
+            }),
+          );
 
           const outcome = await tooling.execute(toolName, args, {
             ...workspace,
             db,
             signal: run.abortController.signal,
+            onProgress: (update) => {
+              if (disposed || run.cancelled || run.finished) return;
+              const updatedAt = nowIso();
+              emitEnvelope(
+                buildToolUpdateEvent(turnContext(run, updatedAt), {
+                  toolCallId,
+                  toolName,
+                  status: 'running',
+                  ...(update?.message !== undefined ? { message: update.message } : {}),
+                  ...(update?.structured !== undefined ? { structured: update.structured } : {}),
+                  updatedAt,
+                }),
+              );
+            },
           });
           if (disposed || run.cancelled || run.finished) return;
 
+          const completedAt = nowIso();
+          const completedAtMs = Date.parse(completedAt);
+          const durationMs = Number.isFinite(startedAtMs) && Number.isFinite(completedAtMs) ? Math.max(0, completedAtMs - startedAtMs) : 0;
           const ok = outcome.ok;
           const exitCode = typeof outcome.metadata?.exitCode === 'number' ? outcome.metadata.exitCode : undefined;
           const resultPayload = ok
@@ -626,15 +771,20 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
           toolMessage.status = ok ? 'complete' : 'failed';
           persistMessage(toolMessage);
           run.pendingToolMessages.delete(toolMessage.id);
-          emitEvent(run.sessionId, 'tool_result', 'tool.execution_complete', 'message', {
-            toolCallId,
-            toolName,
-            turnId: run.turnId,
-            success: ok,
-            result: resultPayload,
-            ...(exitCode !== undefined ? { exitCode } : {}),
-            ...(ok ? {} : { error: outcome.error ?? 'Tool execution failed' }),
-          });
+          emitEnvelope(
+            buildToolCompleteEvent(turnContext(run, completedAt), {
+              toolCallId,
+              toolName,
+              success: ok,
+              status: ok ? 'complete' : 'failed',
+              result: resultPayload,
+              startedAt,
+              completedAt,
+              durationMs,
+              ...(exitCode !== undefined ? { exitCode } : {}),
+              ...(ok ? {} : { error: outcome.error ?? 'Tool execution failed' }),
+            }),
+          );
           turnMessages.push({
             role: 'tool',
             toolCallId,
@@ -691,11 +841,27 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
     const assistantMessageId = `msg_${randomUUID()}`;
     const createdAt = nowIso();
     const attachments = Array.isArray(options.attachments) && options.attachments.length > 0 ? options.attachments : undefined;
+    let previousModelId: string | undefined;
+    try {
+      const session = getRecord<Record<string, unknown>>(db, SESSION_COLLECTION, sessionId);
+      if (session) {
+        const stored = isNonEmptyString(session.modelId)
+          ? session.modelId
+          : isNonEmptyString(session.model)
+            ? session.model
+            : undefined;
+        if (stored) previousModelId = stored;
+      }
+    } catch {
+      // Missing session records are allowed; model change detection is best-effort.
+    }
 
     const run: ActiveRun = {
       runId,
       sessionId,
       turnId,
+      startedAt: Date.now(),
+      ...(previousModelId ? { previousModelId } : {}),
       modelId,
       ...(modelName ? { modelName } : {}),
       userMessageId,
@@ -720,13 +886,14 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
       ...(attachments ? { attachments } : {}),
       createdAt,
     });
-    emitEvent(sessionId, 'user_message', 'user.message', 'message', {
-      messageId: userMessageId,
-      content: userText,
-      transformedContent: userText,
-      attachments: attachments ?? [],
-      turnId,
-    });
+    emitEnvelope(
+      buildUserMessageEvent(turnContext(run, createdAt), {
+        messageId: userMessageId,
+        content: userText,
+        transformedContent: userText,
+        attachments: attachments ?? [],
+      }),
+    );
     notifyState(run, 'start');
 
     void executeRun(run);
@@ -745,6 +912,32 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
   const isRunning = (sessionId: string): boolean => {
     const run = activeRuns.get(sessionId);
     return run !== undefined && !run.finished;
+  };
+
+  const updatePlan = (sessionId: string, plan: unknown, options: { turnId?: string } = {}): boolean => {
+    if (disposed || !isNonEmptyString(sessionId)) return false;
+    const timestamp = nowIso();
+    emitEnvelope(
+      buildPlanUpdatedEvent(sessionId, timestamp, {
+        plan,
+        ...(isNonEmptyString(options.turnId) ? { turnId: options.turnId } : {}),
+        updatedAt: timestamp,
+      }),
+    );
+    return true;
+  };
+
+  const setTodos = (sessionId: string, todos: unknown[], options: { turnId?: string } = {}): boolean => {
+    if (disposed || !isNonEmptyString(sessionId) || !Array.isArray(todos)) return false;
+    const timestamp = nowIso();
+    emitEnvelope(
+      buildTodosChangedEvent(sessionId, timestamp, {
+        todos,
+        ...(isNonEmptyString(options.turnId) ? { turnId: options.turnId } : {}),
+        updatedAt: timestamp,
+      }),
+    );
+    return true;
   };
 
   const listModels = (): AgentModelInfo[] =>
@@ -770,5 +963,5 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
     activeRuns.clear();
   };
 
-  return { startRun, cancelRun, isRunning, listModels, dispose };
+  return { startRun, cancelRun, isRunning, listModels, updatePlan, setTodos, dispose };
 }
