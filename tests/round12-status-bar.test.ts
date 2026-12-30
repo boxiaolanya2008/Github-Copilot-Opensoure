@@ -184,7 +184,7 @@ describe('R12-01 menu anchoring, sizing and hover', () => {
 
   it('sizes panels to the figure 30 reference (16px radius, 20px inset, mode row/footer/title heights)', () => {
     expect(source).toMatch(/const MENU_PANEL_STYLE: CSSProperties = \{ width: 280, maxWidth: 'calc\(100vw - 16px\)', borderRadius: 12 \};/);
-    expect(source).toMatch(/const MODE_PANEL_STYLE: CSSProperties = \{ maxWidth: 'calc\(100vw - 16px\)', borderRadius: 16 \};/);
+    expect(source).toMatch(/const MODE_PANEL_STYLE: CSSProperties = \{ maxWidth: 'calc\(100vw - 16px\)', borderRadius: MODE_MENU_RADIUS \};/);
     expect(source).toMatch(/const SUBMENU_PANEL_STYLE: CSSProperties = \{ width: 280, maxWidth: 'calc\(100vw - 16px\)', borderRadius: 12 \};/);
     expect(source).toMatch(/const POPOVER_STYLE: CSSProperties = \{ borderRadius: 16 \};/);
     expect(source).toContain("const MODE_PANEL_INSET_STYLE: CSSProperties = { padding: '8px 6px' };");
