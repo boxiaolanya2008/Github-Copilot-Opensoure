@@ -42,15 +42,32 @@ import {
   type SessionViewMode,
 } from '@/features/chats/sessionPresentation';
 
+export interface SessionWorkspaceInfo {
+  id: string;
+  name: string;
+  path: string | null;
+}
+
+export interface SessionWorkspaceGroup {
+  workspaceId: string;
+  workspaceName: string;
+  workspacePath: string | null;
+  sessions: SessionRecordState[];
+}
+
+export const UNASSIGNED_WORKSPACE_GROUP_ID = '__unassigned__';
+
 export interface SessionRecordState extends SessionRecord {
   hasUnread: boolean;
   unread?: boolean;
   hasHistoryLoaded?: boolean;
+  workspace?: SessionWorkspaceInfo | null;
 }
 
 export interface SessionStoreState {
   sessions: Map<string, SessionRecordState>;
   activeSessionId: string | null;
+  activeWorkspaceId: string | null;
   loaded: boolean;
   loading: boolean;
   loadError: string | null;
@@ -58,6 +75,7 @@ export interface SessionStoreState {
   readStates: Map<string, SessionReadState>;
   repositoryNames: Record<string, string>;
   workspaceNames: Record<string, string>;
+  workspaces: Record<string, SessionWorkspaceInfo>;
   viewMode: SessionViewMode;
   sortMode: SessionSortMode;
   statusFilters: SessionStatusFilter[];
@@ -174,6 +192,7 @@ const persistedPrefs = readPersistedPrefs();
 const initialState: SessionStoreState = {
   sessions: new Map(),
   activeSessionId: null,
+  activeWorkspaceId: null,
   loaded: false,
   loading: false,
   loadError: null,
@@ -181,6 +200,7 @@ const initialState: SessionStoreState = {
   readStates: new Map(),
   repositoryNames: {},
   workspaceNames: {},
+  workspaces: {},
   viewMode: persistedPrefs.viewMode ?? 'grouped',
   sortMode: persistedPrefs.sortMode ?? 'activity',
   statusFilters: persistedPrefs.statusFilters ?? [...SESSION_EMPTY_FILTERS.statusFilters],
@@ -213,9 +233,19 @@ function toSessionRecordState(raw: unknown, existing?: SessionRecordState): Sess
   const normalized = normalizeSessionRecord(raw);
   if (!normalized) return null;
   const base = existing ?? undefined;
+  const info = normalized.workspaceId ? sessionStore.getState().workspaces[normalized.workspaceId] : undefined;
+  const workspaceId = normalized.workspaceId ?? info?.id;
+  const workspaceName = normalized.workspaceName ?? info?.name;
+  const workspacePath = normalized.workspacePath !== undefined ? normalized.workspacePath : info?.path ?? null;
   const merged: SessionRecordState = {
     ...(base ?? {}),
     ...normalized,
+    ...(workspaceId ? { workspaceId } : {}),
+    ...(workspaceName ? { workspaceName } : {}),
+    ...(workspaceId ? { workspacePath } : {}),
+    workspace: workspaceId
+      ? { id: workspaceId, name: workspaceName ?? workspaceId, path: workspacePath ?? null }
+      : null,
     hasUnread: normalized.hasUnread === true,
     unread: normalized.hasUnread === true,
   };
@@ -383,17 +413,41 @@ function applyWorkspaceNames(value: unknown): void {
       ? value.workspaces
       : [];
   const names: Record<string, string> = {};
+  const workspaces: Record<string, SessionWorkspaceInfo> = {};
   for (const entry of list) {
     if (!isRecord(entry) || typeof entry.id !== 'string' || entry.id.length === 0) continue;
+    const path =
+      typeof entry.path === 'string' && entry.path.length > 0
+        ? entry.path
+        : typeof entry.displayPath === 'string' && entry.displayPath.length > 0
+          ? entry.displayPath
+          : null;
     const label =
       typeof entry.name === 'string' && entry.name.trim().length > 0
         ? entry.name.trim()
-        : typeof entry.displayPath === 'string' && entry.displayPath.trim().length > 0
-          ? entry.displayPath.trim()
-          : entry.id;
+        : path ?? entry.id;
     names[entry.id] = label;
+    workspaces[entry.id] = { id: entry.id, name: label, path };
   }
-  if (Object.keys(names).length > 0) sessionStore.setState({ workspaceNames: names });
+  if (Object.keys(names).length > 0) {
+    sessionStore.setState({ workspaceNames: names, workspaces });
+    const sessions = new Map(sessionStore.getState().sessions);
+    let changed = false;
+    for (const [id, session] of sessions) {
+      if (!session.workspaceId) continue;
+      const info = workspaces[session.workspaceId];
+      if (!info) continue;
+      if (session.workspace?.name === info.name && session.workspace?.path === info.path) continue;
+      sessions.set(id, {
+        ...session,
+        workspaceName: info.name,
+        workspacePath: info.path,
+        workspace: info,
+      });
+      changed = true;
+    }
+    if (changed) sessionStore.setState({ sessions });
+  }
 }
 
 let loadPromise: Promise<void> | null = null;
@@ -443,7 +497,22 @@ async function loadSessions(force = false): Promise<void> {
 
 async function createSession(params: CreateSessionParams = {}): Promise<CreateSessionResponse> {
   const response = await wsInvoke<CreateSessionResponse>(SESSION_COMMANDS.createSession, params);
-  if (response?.session) upsertSession(response.session);
+  const workspaceId = typeof params.workspace_id === 'string' ? params.workspace_id : typeof params.workspaceId === 'string' ? params.workspaceId : undefined;
+  if (response?.session) upsertSession(workspaceId && !response.session.workspaceId ? { ...response.session, workspaceId } : response.session);
+  return response;
+}
+
+async function createSessionInWorkspace(
+  workspaceId: string,
+  params: Omit<CreateSessionParams, 'workspace_id' | 'workspaceId'> = {},
+): Promise<CreateSessionResponse> {
+  const trimmed = workspaceId.trim();
+  if (!trimmed) throw new Error('workspaceId is required');
+  const response = await createSession({ ...params, workspace_id: trimmed });
+  const sessionId = response?.session_id;
+  if (sessionId) {
+    sessionStore.setState({ activeSessionId: sessionId, activeWorkspaceId: trimmed });
+  }
   return response;
 }
 
@@ -748,13 +817,36 @@ async function setSessionReadState(sessionId: string, isRead: boolean): Promise<
 }
 
 function setActiveSession(sessionId: string | null): void {
-  sessionStore.setState({ activeSessionId: sessionId });
+  const session = sessionId ? sessionStore.getState().sessions.get(sessionId) : undefined;
+  sessionStore.setState({
+    activeSessionId: sessionId,
+    ...(session?.workspaceId ? { activeWorkspaceId: session.workspaceId } : sessionId === null ? { activeWorkspaceId: null } : {}),
+  });
 }
 
 function openSession(sessionId: string): void {
-  sessionStore.setState({ activeSessionId: sessionId });
   const session = sessionStore.getState().sessions.get(sessionId);
+  sessionStore.setState({
+    activeSessionId: sessionId,
+    ...(session?.workspaceId ? { activeWorkspaceId: session.workspaceId } : {}),
+  });
   if (session?.hasUnread) void setSessionReadState(sessionId, true);
+}
+
+function setActiveWorkspace(workspaceId: string | null): void {
+  sessionStore.setState({ activeWorkspaceId: workspaceId });
+}
+
+function switchWorkspace(workspaceId: string | null): SessionRecordState | null {
+  const state = sessionStore.getState();
+  sessionStore.setState({ activeWorkspaceId: workspaceId });
+  if (!workspaceId) return null;
+  const sessions = Array.from(state.sessions.values())
+    .filter((session) => session.workspaceId === workspaceId && session.archivedAt == null)
+    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  const latest = sessions[0] ?? null;
+  if (latest) sessionStore.setState({ activeSessionId: latest.id });
+  return latest;
 }
 
 async function markAllSessionsRead(): Promise<void> {
@@ -932,6 +1024,9 @@ export const sessionActions = {
   loadSessions,
   refreshSessions: () => loadSessions(true),
   createSession,
+  createSessionInWorkspace,
+  setActiveWorkspace,
+  switchWorkspace,
   renameSession,
   deleteSession,
   archiveSession,
@@ -1167,6 +1262,57 @@ export function selectVisibleSessions(state: SessionStoreState): SessionRecordSt
     rows.push(session);
   }
   return rows.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+}
+
+export function selectWorkspaceSessionGroups(state: SessionStoreState): SessionWorkspaceGroup[] {
+  const groups = new Map<string, SessionWorkspaceGroup>();
+  for (const info of Object.values(state.workspaces)) {
+    groups.set(info.id, {
+      workspaceId: info.id,
+      workspaceName: info.name,
+      workspacePath: info.path,
+      sessions: [],
+    });
+  }
+  for (const session of state.sessions.values()) {
+    const workspaceId = session.workspaceId ?? '';
+    if (!workspaceId) continue;
+    let group = groups.get(workspaceId);
+    if (!group) {
+      const info = state.workspaces[workspaceId];
+      group = {
+        workspaceId,
+        workspaceName: session.workspaceName ?? info?.name ?? state.workspaceNames[workspaceId] ?? workspaceId,
+        workspacePath: session.workspacePath ?? info?.path ?? null,
+        sessions: [],
+      };
+      groups.set(workspaceId, group);
+    }
+    group.sessions.push(session);
+  }
+  const result = Array.from(groups.values());
+  for (const group of result) {
+    group.sessions.sort((left, right) => {
+      const pinnedLeft = left.pinned === true ? 1 : 0;
+      const pinnedRight = right.pinned === true ? 1 : 0;
+      if (pinnedLeft !== pinnedRight) return pinnedRight - pinnedLeft;
+      return right.updatedAt.localeCompare(left.updatedAt);
+    });
+  }
+  return result.sort((left, right) => {
+    const leftLatest = left.sessions[0]?.updatedAt ?? '';
+    const rightLatest = right.sessions[0]?.updatedAt ?? '';
+    if (leftLatest !== rightLatest) return rightLatest.localeCompare(leftLatest);
+    return left.workspaceName.localeCompare(right.workspaceName);
+  });
+}
+
+export function selectSessionsByWorkspace(state: SessionStoreState): Record<string, SessionRecordState[]> {
+  const byWorkspace: Record<string, SessionRecordState[]> = {};
+  for (const group of selectWorkspaceSessionGroups(state)) {
+    if (group.sessions.length > 0) byWorkspace[group.workspaceId] = group.sessions;
+  }
+  return byWorkspace;
 }
 
 export function getSession(sessionId: string): SessionRecordState | undefined {

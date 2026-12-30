@@ -96,6 +96,23 @@ export interface WorkspacePullRequestSummary {
   filesChanged?: number;
 }
 
+export interface WorkspaceSessionSummary {
+  id: string;
+  title?: string;
+  workspaceId: string;
+  workspaceName?: string;
+  workspacePath?: string | null;
+  cwd?: string;
+  status?: string;
+  isRunning?: boolean;
+  hasUnread?: boolean;
+  pinned?: boolean;
+  archivedAt?: string | null;
+  model?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface WorkspaceSummary {
   id: string;
   name: string;
@@ -129,19 +146,23 @@ export interface WorkspaceSummary {
   agentMergeEnabled?: boolean;
   pullRequest?: WorkspacePullRequestSummary | null;
   statusText?: string | null;
+  sessionIds?: string[];
+  sessionCount?: number;
+  latestSession?: WorkspaceSessionSummary | null;
 }
 
 export interface WorkspaceListResult {
   workspaces: WorkspaceSummary[];
+  sessions?: WorkspaceSessionSummary[];
 }
 
 export interface WorkspaceAndChatsResult extends WorkspaceListResult {
-  chats: unknown[];
+  chats: WorkspaceSessionSummary[];
 }
 
 export interface WorkspaceGetResult {
   workspace: WorkspaceSummary;
-  session: null;
+  session: WorkspaceSessionSummary | null;
 }
 
 export type WorkspaceChangedFileStatus = 'added' | 'modified' | 'deleted' | 'renamed' | 'untracked' | 'copied';

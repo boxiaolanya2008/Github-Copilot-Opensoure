@@ -5,6 +5,12 @@ import { basename, join, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { CommandRegistry } from '../registry';
 import {
+  SESSION_COLLECTION,
+  normalizeSessionRecord,
+  sortSessionsByUpdatedAt,
+  type SessionRecord,
+} from '../../../shared/src/domain/sessions';
+import {
   WORKSPACE_COLLECTION,
   WORKSPACE_COMMANDS,
   WORKSPACE_EVENTS,
@@ -12,6 +18,7 @@ import {
   type WorkspaceChangesSnapshot,
   type WorkspaceDiskUsage,
   type WorkspaceLayout,
+  type WorkspaceSessionSummary,
   type WorkspaceSummary,
   type WorkspaceTab,
   type WorkspaceTabKind,
@@ -195,6 +202,40 @@ function toSummary(record: WorkspaceRecord): WorkspaceSummary {
   };
 }
 
+function readWorkspaceSessions(db: DatabaseSync): SessionRecord[] {
+  const rows = db.prepare(`SELECT data FROM records WHERE collection = ?`).all(SESSION_COLLECTION) as Array<{ data: string }>;
+  const sessions: SessionRecord[] = [];
+  for (const row of rows) {
+    try {
+      const normalized = normalizeSessionRecord(JSON.parse(row.data));
+      if (normalized) sessions.push(normalized);
+    } catch {
+      // Ignore rows that are not valid session JSON.
+    }
+  }
+  return sortSessionsByUpdatedAt(sessions);
+}
+
+function toSessionSummary(session: SessionRecord, workspace?: WorkspaceRecord | null): WorkspaceSessionSummary | null {
+  const workspaceId = session.workspaceId ?? workspace?.id;
+  if (!workspaceId) return null;
+  return {
+    id: session.id,
+    ...(session.title !== undefined ? { title: session.title } : {}),
+    workspaceId,
+    ...(workspace ? { workspaceName: workspace.name, workspacePath: workspace.path } : {}),
+    cwd: session.cwd,
+    ...(session.status !== undefined ? { status: session.status } : {}),
+    isRunning: session.isRunning === true,
+    hasUnread: session.hasUnread === true,
+    pinned: session.pinned === true,
+    archivedAt: session.archivedAt ?? null,
+    ...(session.model ?? session.modelId ? { model: session.model ?? session.modelId } : {}),
+    createdAt: session.createdAt,
+    updatedAt: session.updatedAt,
+  };
+}
+
 function resolveGithubToken(db: DatabaseSync): string | null {
   const rows = db.prepare(`SELECT data FROM records WHERE collection = ?`).all('accounts') as Array<{ data: string }>;
   const accounts: Array<{ token?: unknown; isDefault?: unknown }> = [];
@@ -369,10 +410,30 @@ export function registerCommands(
 
   const listWorkspaces = (params: Record<string, unknown>) => {
     const includeArchived = params.include_archived !== false && params.includeArchived !== false;
-    const workspaces = readAllRecords(db)
-      .filter((record) => includeArchived || !record.archivedAt)
-      .map(toSummary);
-    return { workspaces };
+    const records = readAllRecords(db).filter((record) => includeArchived || !record.archivedAt);
+    const sessions = readWorkspaceSessions(db);
+    const summaries: WorkspaceSessionSummary[] = [];
+    const byWorkspace = new Map<string, WorkspaceSessionSummary[]>();
+    for (const session of sessions) {
+      if (!session.workspaceId) continue;
+      const record = records.find((candidate) => candidate.id === session.workspaceId) ?? readOne(db, session.workspaceId);
+      const summary = toSessionSummary(session, record);
+      if (!summary) continue;
+      summaries.push(summary);
+      const list = byWorkspace.get(summary.workspaceId) ?? [];
+      list.push(summary);
+      byWorkspace.set(summary.workspaceId, list);
+    }
+    const workspaces = records.map((record) => {
+      const workspaceSessions = byWorkspace.get(record.id) ?? [];
+      return {
+        ...toSummary(record),
+        sessionIds: workspaceSessions.map((session) => session.id),
+        sessionCount: workspaceSessions.length,
+        latestSession: workspaceSessions[0] ?? null,
+      };
+    });
+    return { workspaces, sessions: summaries };
   };
 
   const handleOpen = async (params: Record<string, unknown>) => {
@@ -405,13 +466,23 @@ export function registerCommands(
 
   register(WORKSPACE_COMMANDS.list, listWorkspaces);
   register(WORKSPACE_COMMANDS.listWorkspaces, listWorkspaces);
-  register(WORKSPACE_COMMANDS.listWorkspacesAndChats, (params) => ({ ...listWorkspaces(params), chats: [] }));
+  register(WORKSPACE_COMMANDS.listWorkspacesAndChats, (params) => {
+    const result = listWorkspaces(params);
+    return { ...result, chats: result.sessions ?? [] };
+  });
   register(WORKSPACE_COMMANDS.listManagedWorkspaces, (params) => listWorkspaces(params));
-  register(WORKSPACE_COMMANDS.listManagedChatSessions, () => ({ chats: [] }));
+  register(WORKSPACE_COMMANDS.listManagedChatSessions, () => {
+    const workspaces = readAllRecords(db);
+    const chats = readWorkspaceSessions(db)
+      .map((session) => toSessionSummary(session, workspaces.find((workspace) => workspace.id === session.workspaceId) ?? null))
+      .filter((summary): summary is WorkspaceSessionSummary => summary !== null);
+    return { chats };
+  });
 
   const handleGet = (params: Record<string, unknown>) => {
     const record = requireRecord(db, requireId(params));
-    return { workspace: toSummary(record), session: null };
+    const latest = readWorkspaceSessions(db).find((session) => session.workspaceId === record.id);
+    return { workspace: toSummary(record), session: latest ? toSessionSummary(latest, record) : null };
   };
   register(WORKSPACE_COMMANDS.get, handleGet);
   register(WORKSPACE_COMMANDS.getWorkspace, handleGet);

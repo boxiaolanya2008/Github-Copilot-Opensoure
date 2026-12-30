@@ -117,6 +117,30 @@ function loadSession(db: DatabaseSync, sessionId: string): SessionRecord | null 
   return raw === undefined ? null : normalizeSessionRecord(raw);
 }
 
+interface WorkspaceInfo {
+  id: string;
+  name: string;
+  path: string;
+}
+
+function readWorkspaceInfo(db: DatabaseSync, workspaceId: string | undefined): WorkspaceInfo | null {
+  if (!workspaceId) return null;
+  const raw = getRecord<unknown>(db, 'workspaces', workspaceId);
+  if (!isRecord(raw)) return null;
+  const path = typeof raw.path === 'string' ? raw.path : '';
+  const name =
+    typeof raw.name === 'string' && raw.name.trim().length > 0
+      ? raw.name.trim()
+      : path.split(/[\\/]/).filter(Boolean).pop() ?? workspaceId;
+  return { id: workspaceId, name, path };
+}
+
+function enrichSessionWithWorkspace(db: DatabaseSync, session: SessionRecord): SessionRecord {
+  const info = readWorkspaceInfo(db, session.workspaceId);
+  if (!info) return session;
+  return { ...session, workspaceName: info.name, workspacePath: info.path };
+}
+
 function saveSession(db: DatabaseSync, session: SessionRecord): void {
   upsertRecord(db, SESSION_COLLECTION, session.id, session);
 }
@@ -324,12 +348,19 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
 
   const listHandler = (params: Record<string, unknown>): SessionReadStatesResponse & { sessions: SessionRecord[] } => {
     const states = readReadStates(db);
-    let sessions = loadSessions(db).map((session) => sessionWithReadState(session, states));
+    let sessions = loadSessions(db).map((session) => enrichSessionWithWorkspace(db, sessionWithReadState(session, states)));
     if (params.include_archived === false) {
       sessions = sessions.filter((session) => session.archivedAt == null);
     }
     const sessionType = typeof params.session_type === 'string' ? params.session_type : undefined;
     if (sessionType) sessions = sessions.filter((session) => session.sessionType === sessionType);
+    const workspaceId =
+      typeof params.workspace_id === 'string'
+        ? params.workspace_id
+        : typeof params.workspaceId === 'string'
+          ? params.workspaceId
+          : undefined;
+    if (workspaceId) sessions = sessions.filter((session) => session.workspaceId === workspaceId);
     return { sessions: sortSessionsByUpdatedAt(sessions), states: readStatesList(db, sessions) };
   };
 
@@ -340,7 +371,7 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     const sessionId = readSessionId(params);
     const session = loadSession(db, sessionId);
     if (!session) return { session: null };
-    return { session: sessionWithReadState(session, readReadStates(db)) };
+    return { session: enrichSessionWithWorkspace(db, sessionWithReadState(session, readReadStates(db))) };
   });
 
   register(SESSION_COMMANDS.getSessionState, (params): SessionStateResponse => {
@@ -359,16 +390,24 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
   const createSessionHandler = (params: Record<string, unknown>): CreateSessionResponse => {
     const now = new Date().toISOString();
     const id = randomUUID();
-    const cwd = typeof params.cwd === 'string' ? params.cwd : '';
     const sessionTypeRaw = params.session_type ?? params.sessionType;
     const sessionType = typeof sessionTypeRaw === 'string' && sessionTypeRaw.length > 0 ? sessionTypeRaw : 'general_chat';
     const executionLocation = typeof params.execution_location === 'string' ? params.execution_location : 'local';
-    const workspaceId =
+    const workspaceIdRaw =
       typeof params.workspace_id === 'string'
         ? params.workspace_id
         : typeof params.workspaceId === 'string'
           ? params.workspaceId
           : undefined;
+    const workspaceId = workspaceIdRaw && workspaceIdRaw.trim().length > 0 ? workspaceIdRaw.trim() : undefined;
+    const workspaceInfo = readWorkspaceInfo(db, workspaceId);
+    const cwd =
+      typeof params.cwd === 'string' && params.cwd.length > 0
+        ? params.cwd
+        : workspaceInfo?.path ?? '';
+    if (workspaceId && !workspaceInfo) {
+      throw sessionError(`Workspace not found: ${workspaceId}`, 'workspace_not_found');
+    }
     const promptText = readText(params);
     const explicitTitle = typeof params.title === 'string' && params.title.trim().length > 0 ? params.title.trim() : undefined;
     const title = explicitTitle ?? (promptText ? deriveTitleFromText(promptText) : undefined);
@@ -384,7 +423,7 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
       updatedAt: now,
       sessionType,
       executionLocation,
-      ...(workspaceId ? { workspaceId } : {}),
+      ...(workspaceId ? { workspaceId, workspaceName: workspaceInfo?.name, workspacePath: workspaceInfo?.path } : {}),
       ...(typeof params.repository_id === 'string' ? { repositoryId: params.repository_id } : {}),
       ...(modelId ? { model: modelId, modelId } : {}),
       status: 'idle',
@@ -421,10 +460,12 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
         ...(workspaceId ? { workspaceId } : {}),
       });
     }
-    return { session_id: id, session: loadSession(db, id) ?? session };
+    return { session_id: id, session: enrichSessionWithWorkspace(db, loadSession(db, id) ?? session) };
   };
 
   register(SESSION_COMMANDS.createSession, createSessionHandler);
+  register(SESSION_COMMANDS.startSession, createSessionHandler);
+  register('start_session', createSessionHandler);
   register(SESSION_COMMANDS.sessionsCreate, createSessionHandler);
 
   const deleteSessionHandler = (params: Record<string, unknown>): DeleteSessionResponse => {
