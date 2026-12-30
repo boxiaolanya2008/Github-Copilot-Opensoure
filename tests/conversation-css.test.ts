@@ -266,6 +266,7 @@ describe('conversation CSS classes against original stylesheets', () => {
     }
     expect(doc).toContain('截图 #11');
     expect(doc).toContain('截图 #12');
+    expect(doc).toContain('R9-B-07');
   });
 
   it('registers the subsystem doc and keeps required sections', () => {
@@ -273,5 +274,6 @@ describe('conversation CSS classes against original stylesheets', () => {
     expect(doc).toContain('# S56');
     expect(doc).toContain('docs/research/56-conversation-css.md');
     expect(doc).toContain('tests/conversation-css.test.ts');
+    expect(doc).toContain('R9-B-07');
   });
 });
