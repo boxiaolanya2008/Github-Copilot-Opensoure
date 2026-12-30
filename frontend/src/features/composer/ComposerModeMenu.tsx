@@ -72,6 +72,7 @@ export interface ComposerModeMenuProps {
   align?: 'start' | 'end';
   side?: 'top' | 'bottom';
   onPersistError?: (error: unknown, attempted: ComposerMode, previous: ComposerMode) => void;
+  'aria-label'?: string;
 }
 
 // Mirrors original `set_session_mode` send: optimistic local switch, rollback when the transport rejects it.
@@ -92,6 +93,7 @@ export function ComposerModeMenu({
   align = 'end',
   side = 'top',
   onPersistError,
+  'aria-label': triggerAriaLabel,
 }: ComposerModeMenuProps) {
   const [open, setOpen] = useState(false);
   const ModeIcon = MODE_ICONS[mode] ?? InteractiveModeIcon;
@@ -115,11 +117,11 @@ export function ComposerModeMenu({
         type="button"
         data-testid="composer-mode-button"
         data-mode={mode}
-        aria-label={modeAriaLabel(mode)}
+        aria-label={triggerAriaLabel ?? modeAriaLabel(mode)}
         aria-haspopup="menu"
         aria-expanded={disabled ? undefined : open}
         disabled={disabled}
-        title={disabled ? modeAriaLabel(mode) : undefined}
+        title={disabled ? triggerAriaLabel ?? modeAriaLabel(mode) : undefined}
         onClick={() => setOpen((value) => !value)}
         className="flex h-7 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default disabled:pointer-events-none disabled:opacity-60"
       >

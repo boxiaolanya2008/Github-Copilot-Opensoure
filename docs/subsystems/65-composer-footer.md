@@ -39,6 +39,7 @@ interface ComposerFooterProps {
   className?: string;                       // 追加到根行
   children?: ReactNode;                     // 左侧工作区/环境/仓库控件插槽
   modelSlot?: ReactNode;                    // 覆盖默认模型标签按钮（复用 MessageComposer 模型菜单）
+  modeSlot?: ReactNode;                     // 覆盖默认 ComposerModeMenu（调用方传入自定义 aria-label）
   sessionId?: string;                       // 透传 ComposerModeMenu / ComposerContextMenu
   modeDisabled?: boolean;                   // 透传 ComposerModeMenu disabled
   onModelClick?: () => void;                // 默认模型按钮点击（打开调用方模型菜单）
@@ -52,12 +53,17 @@ interface ComposerFooterProps {
 - 左侧：`flex min-w-0 flex-1 items-center gap-1 overflow-x-clip px-0.5 -mx-0.5`，内部为 `children`。
 - 右侧：`ml-auto flex max-w-full shrink-0 items-center justify-end gap-1`，依次：
   - 模型：`modelSlot` 或默认按钮 `data-testid="composer-model-button"`、`aria-label="Model: <modelLabel>[ · reasoningLabel]"`、`ModelChipIcon`(16) + `truncate` 文本，class `h-7 rounded-medium px-2 text-body-small hover:bg-control-transparent-hover focus-visible:outline-*`；`modelLabel` 为空且无 `modelSlot` 时不渲染。
-  - 模式：`<ComposerModeMenu mode onModeChange sessionId disabled={modeDisabled} align="end" side="top" />`。
+  - 模式：`modeSlot` 或默认 `<ComposerModeMenu mode onModeChange sessionId disabled={modeDisabled} align="end" side="top" />`。
   - 上下文：`<ComposerContextMenu usage loading error onRefresh onCompact compacting sessionId />`；`contextLoading`/`contextError` 不传时为 `undefined`，从而在 `usage === undefined && onRefreshContext === undefined` 时由 `ComposerContextMenu` 自管理（按 `useSessionStore.activeSessionId` 调用 `get_session_usage`）；传入任一即进入受控模式。
   - 状态圆点：`<span role="img" data-testid="composer-status-dot" data-status={status} class="size-[7px] shrink-0 rounded-full <tone>">`，`aria-label`/`title` 为 `Idle`/`Working`/`Error`。
 - 状态色：`idle` → `bg-success-emphasis`；`working` → `bg-attention-emphasis animate-pulse`；`error` → `bg-danger-emphasis`。
 
-### 3.3 接入 MessageComposer（由 R6-09 执行）
+### 3.3 接入 MessageComposer（R7-06 已完成）
+
+> R7-06 已将 `MessageComposer.showFooter` 切换为 `<ComposerFooter>`：`modelSlot` 保留 `composer-model-button` 与模型菜单，
+> `modeSlot` 传入 `ComposerModeMenu` 并透传 `aria-label={`Mode: ${MODE_LABELS[activeMode]}`}` 与 `sessionId`，
+> `ComposerContextMenu` 与状态圆点由 `ComposerFooter` 默认渲染；旧的手写底栏行及重复 padding 已删除。
+> 当前集成契约见 [70-composer-controls.md](./70-composer-controls.md)。以下为原始设计说明。
 
 把 `MessageComposer.tsx` 现有底栏行（`{showFooter ? (...) : null}` 内的 `flex items-center justify-between ...` 行）整体替换为：
 
