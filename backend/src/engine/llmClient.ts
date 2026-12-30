@@ -50,6 +50,15 @@ export interface LlmToolDefinition {
   parameters: Record<string, unknown>;
 }
 
+export interface ChatUsage {
+  inputTokens?: number;
+  outputTokens?: number;
+  cachedTokens?: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
+  reasoningTokens?: number;
+}
+
 export interface StreamChatOptions {
   provider: LlmProviderRecord;
   model: string;
@@ -57,12 +66,15 @@ export interface StreamChatOptions {
   tools?: LlmToolDefinition[];
   signal?: AbortSignal;
   onDelta?: (text: string) => void;
+  onReasoningDelta?: (text: string) => void;
 }
 
 export interface StreamChatResult {
   content: string;
   toolCalls: ToolCallSpec[];
   finishReason?: string;
+  reasoning?: string;
+  usage?: ChatUsage;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -337,6 +349,70 @@ function safeParseArguments(raw: string): Record<string, unknown> {
   }
 }
 
+function readReasoningText(record: Record<string, unknown>): string {
+  for (const key of ['reasoning_content', 'reasoning', 'thinking']) {
+    const value = record[key];
+    if (typeof value === 'string' && value.length > 0) return value;
+    if (isRecord(value)) {
+      const nested = value.content ?? value.text;
+      if (typeof nested === 'string' && nested.length > 0) return nested;
+    }
+  }
+  return '';
+}
+
+function nonNegativeNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
+}
+
+function parseUsage(raw: unknown): ChatUsage | undefined {
+  if (!isRecord(raw)) return undefined;
+  const promptDetails = isRecord(raw.prompt_tokens_details)
+    ? raw.prompt_tokens_details
+    : isRecord(raw.input_tokens_details)
+      ? raw.input_tokens_details
+      : undefined;
+  const completionDetails = isRecord(raw.completion_tokens_details)
+    ? raw.completion_tokens_details
+    : isRecord(raw.output_tokens_details)
+      ? raw.output_tokens_details
+      : undefined;
+  const inputTokens = nonNegativeNumber(raw.inputTokens) ?? nonNegativeNumber(raw.input_tokens) ?? nonNegativeNumber(raw.prompt_tokens);
+  const outputTokens = nonNegativeNumber(raw.outputTokens) ?? nonNegativeNumber(raw.output_tokens) ?? nonNegativeNumber(raw.completion_tokens);
+  const cacheReadTokens =
+    nonNegativeNumber(raw.cacheReadTokens) ??
+    nonNegativeNumber(raw.cache_read_input_tokens) ??
+    nonNegativeNumber(raw.cachedTokens) ??
+    nonNegativeNumber(raw.cached_tokens) ??
+    (promptDetails ? nonNegativeNumber(promptDetails.cached_tokens) : undefined);
+  const cacheWriteTokens =
+    nonNegativeNumber(raw.cacheWriteTokens) ?? nonNegativeNumber(raw.cache_creation_input_tokens);
+  const reasoningTokens =
+    nonNegativeNumber(raw.reasoningTokens) ??
+    nonNegativeNumber(raw.reasoning_tokens) ??
+    (completionDetails ? nonNegativeNumber(completionDetails.reasoning_tokens) : undefined);
+  const usage: ChatUsage = {
+    ...(inputTokens !== undefined ? { inputTokens } : {}),
+    ...(outputTokens !== undefined ? { outputTokens } : {}),
+    ...(cacheReadTokens !== undefined ? { cachedTokens: cacheReadTokens, cacheReadTokens } : {}),
+    ...(cacheWriteTokens !== undefined ? { cacheWriteTokens } : {}),
+    ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
+  };
+  return Object.keys(usage).length > 0 ? usage : undefined;
+}
+
+function mergeUsage(base: ChatUsage | undefined, next: ChatUsage | undefined): ChatUsage | undefined {
+  if (!next) return base;
+  if (!base) return { ...next };
+  const merged: ChatUsage = { ...base };
+  for (const key of ['inputTokens', 'outputTokens', 'cachedTokens', 'cacheReadTokens', 'cacheWriteTokens', 'reasoningTokens'] as const) {
+    const value = next[key];
+    if (value !== undefined) merged[key] = value;
+  }
+  if (merged.cacheReadTokens !== undefined) merged.cachedTokens = merged.cacheReadTokens;
+  return merged;
+}
+
 function toOpenAiMessages(messages: ChatTurnMessage[]): Array<Record<string, unknown>> {
   return messages.map((message) => {
     if (message.role === 'assistant' && message.toolCalls && message.toolCalls.length > 0) {
@@ -359,6 +435,9 @@ function toOpenAiMessages(messages: ChatTurnMessage[]): Array<Record<string, unk
 
 async function streamOpenAiCompatible(options: StreamChatOptions): Promise<StreamChatResult> {
   const { provider, model, messages, tools, signal, onDelta } = options;
+  const emitReasoning = (text: string): void => {
+    if (text.length > 0) options.onReasoningDelta?.(text);
+  };
   const url = `${provider.baseUrl}/chat/completions`;
   const body: Record<string, unknown> = {
     model,
@@ -393,6 +472,9 @@ async function streamOpenAiCompatible(options: StreamChatOptions): Promise<Strea
     const message = choice && isRecord(choice.message) ? choice.message : null;
     const content = message && typeof message.content === 'string' ? message.content : '';
     if (content.length > 0) onDelta?.(content);
+    const reasoning = message ? readReasoningText(message) : '';
+    if (reasoning.length > 0) emitReasoning(reasoning);
+    const usage = parseUsage(payload.usage);
     const toolCalls: ToolCallSpec[] = [];
     if (message && Array.isArray(message.tool_calls)) {
       for (const rawCall of message.tool_calls) {
@@ -407,10 +489,18 @@ async function streamOpenAiCompatible(options: StreamChatOptions): Promise<Strea
         });
       }
     }
-    return { content, toolCalls, finishReason: choice && typeof choice.finish_reason === 'string' ? choice.finish_reason : undefined };
+    return {
+      content,
+      toolCalls,
+      finishReason: choice && typeof choice.finish_reason === 'string' ? choice.finish_reason : undefined,
+      ...(reasoning.length > 0 ? { reasoning } : {}),
+      ...(usage ? { usage } : {}),
+    };
   }
 
   let content = '';
+  let reasoning = '';
+  let usage: ChatUsage | undefined;
   let finishReason: string | undefined;
   const pendingCalls = new Map<number, { id: string; name: string; arguments: string }>();
 
@@ -429,11 +519,17 @@ async function streamOpenAiCompatible(options: StreamChatOptions): Promise<Strea
       if (isRecord(parsed.error) && typeof parsed.error.message === 'string') {
         throw new Error(parsed.error.message);
       }
+      usage = mergeUsage(usage, parseUsage(parsed.usage));
       const choices = Array.isArray(parsed.choices) ? parsed.choices : [];
       const choice = isRecord(choices[0]) ? choices[0] : null;
       if (!choice) return;
       const delta = isRecord(choice.delta) ? choice.delta : null;
       if (delta) {
+        const reasoningDelta = readReasoningText(delta);
+        if (reasoningDelta.length > 0) {
+          reasoning += reasoningDelta;
+          emitReasoning(reasoningDelta);
+        }
         const text = typeof delta.content === 'string' ? delta.content : '';
         if (text.length > 0) {
           content += text;
@@ -468,7 +564,13 @@ async function streamOpenAiCompatible(options: StreamChatOptions): Promise<Strea
       arguments: safeParseArguments(entry.arguments),
     }));
 
-  return { content, toolCalls, finishReason };
+  return {
+    content,
+    toolCalls,
+    finishReason,
+    ...(reasoning.length > 0 ? { reasoning } : {}),
+    ...(usage ? { usage } : {}),
+  };
 }
 
 interface AnthropicBlock {
@@ -524,6 +626,9 @@ function toAnthropicMessages(messages: ChatTurnMessage[]): { system: string; mes
 
 async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatResult> {
   const { provider, model, messages, tools, signal, onDelta } = options;
+  const emitReasoning = (text: string): void => {
+    if (text.length > 0) options.onReasoningDelta?.(text);
+  };
   const base = provider.baseUrl.endsWith('/v1') ? provider.baseUrl : `${provider.baseUrl}/v1`;
   const url = `${base}/messages`;
   const converted = toAnthropicMessages(messages);
@@ -557,6 +662,8 @@ async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatRe
   }
 
   let content = '';
+  let reasoning = '';
+  let usage: ChatUsage | undefined;
   let finishReason: string | undefined;
   const toolBlocks = new Map<number, { id: string; name: string; inputJson: string; initialInput?: Record<string, unknown> }>();
 
@@ -587,6 +694,11 @@ async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatRe
         const error = isRecord(parsed.error) ? parsed.error : {};
         throw new Error(typeof error.message === 'string' ? error.message : 'Anthropic stream error');
       }
+      if (type === 'message_start') {
+        const message = isRecord(parsed.message) ? parsed.message : null;
+        usage = mergeUsage(usage, message ? parseUsage(message.usage) : undefined);
+        return;
+      }
       if (type === 'content_block_start') {
         const index = typeof parsed.index === 'number' ? parsed.index : 0;
         const block = isRecord(parsed.content_block) ? parsed.content_block : null;
@@ -608,6 +720,12 @@ async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatRe
         if (delta.type === 'text_delta' && typeof delta.text === 'string' && delta.text.length > 0) {
           content += delta.text;
           onDelta?.(delta.text);
+        } else if (delta.type === 'thinking_delta') {
+          const thinking = typeof delta.thinking === 'string' ? delta.thinking : typeof delta.text === 'string' ? delta.text : '';
+          if (thinking.length > 0) {
+            reasoning += thinking;
+            emitReasoning(thinking);
+          }
         } else if (delta.type === 'input_json_delta' && typeof delta.partial_json === 'string') {
           const block = toolBlocks.get(index);
           if (block) block.inputJson += delta.partial_json;
@@ -615,6 +733,7 @@ async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatRe
         return;
       }
       if (type === 'message_delta') {
+        usage = mergeUsage(usage, parseUsage(parsed.usage));
         const delta = isRecord(parsed.delta) ? parsed.delta : null;
         if (delta && typeof delta.stop_reason === 'string') finishReason = delta.stop_reason;
       }
@@ -622,7 +741,13 @@ async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatRe
     signal,
   );
 
-  return { content, toolCalls: flushToolBlocks(), finishReason };
+  return {
+    content,
+    toolCalls: flushToolBlocks(),
+    finishReason,
+    ...(reasoning.length > 0 ? { reasoning } : {}),
+    ...(usage ? { usage } : {}),
+  };
 }
 
 export async function streamChat(options: StreamChatOptions): Promise<StreamChatResult> {

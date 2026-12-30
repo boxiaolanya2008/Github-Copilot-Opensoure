@@ -50,10 +50,186 @@ export type ChatEventType =
   | 'user_message'
   | 'message_delta'
   | 'message_completed'
+  | 'reasoning_delta'
+  | 'reasoning'
   | 'tool_call'
+  | 'tool_update'
   | 'tool_result'
+  | 'plan_update'
+  | 'todos_update'
+  | 'model_change'
+  | 'usage'
   | 'status'
   | 'error';
+
+export type SessionEventChannel = 'message' | 'delta' | 'status';
+
+// Original dot-named runtime event kept in event.source_type alongside the canonical ChatEventType alias.
+export const SESSION_EVENT_SOURCE_TYPES = {
+  userMessage: 'user.message',
+  turnStart: 'assistant.turn_start',
+  turnEnd: 'assistant.turn_end',
+  messageDelta: 'assistant.message_delta',
+  message: 'assistant.message',
+  reasoningDelta: 'assistant.reasoning_delta',
+  reasoning: 'assistant.reasoning',
+  toolStart: 'tool.execution_start',
+  toolUpdate: 'tool.execution_update',
+  toolComplete: 'tool.execution_complete',
+  planChanged: 'session.plan_changed',
+  todosChanged: 'session.todos_changed',
+  modelChange: 'session.model_change',
+  usage: 'assistant.usage',
+  abort: 'session.abort',
+  error: 'session.error',
+  idle: 'session.idle',
+} as const;
+
+export interface SessionEventEnvelope {
+  type: 'session_event';
+  session_id: string;
+  event: SessionEventRecord;
+}
+
+export interface SessionEventRecord {
+  id: string;
+  type: ChatEventType;
+  source_type: string;
+  timestamp: string;
+  kind: SessionEventChannel;
+  ephemeral?: boolean;
+  parentId?: string;
+  data: Record<string, unknown>;
+}
+
+export interface SessionEventOptions {
+  sessionId: string;
+  type: ChatEventType;
+  sourceType: string;
+  kind: SessionEventChannel;
+  timestamp: string;
+  data: Record<string, unknown>;
+  ephemeral?: boolean;
+  parentId?: string;
+}
+
+export interface SessionReasoningDeltaEventData {
+  reasoningId: string;
+  deltaContent: string;
+  turnId?: string;
+  messageId?: string;
+}
+
+export interface SessionReasoningEventData {
+  reasoningId: string;
+  content: string;
+  reasoningText?: string;
+  turnId?: string;
+  messageId?: string;
+  durationMs?: number;
+}
+
+export interface SessionToolStartEventData {
+  toolCallId: string;
+  toolName: string;
+  arguments: unknown;
+  turnId?: string;
+  status: 'running';
+  startedAt: string;
+}
+
+export interface SessionToolUpdateEventData {
+  toolCallId: string;
+  toolName?: string;
+  turnId?: string;
+  status: 'running' | 'complete' | 'failed';
+  message?: string;
+  structured?: unknown;
+  updatedAt: string;
+}
+
+export interface SessionToolResultPayload {
+  content: string;
+  error?: string;
+  exitCode?: number;
+}
+
+export interface SessionToolCompleteEventData {
+  toolCallId: string;
+  toolName: string;
+  turnId?: string;
+  success: boolean;
+  status: 'complete' | 'failed';
+  result: SessionToolResultPayload;
+  startedAt?: string;
+  completedAt?: string;
+  durationMs?: number;
+  exitCode?: number;
+  error?: string;
+}
+
+export interface SessionPlanEventData {
+  plan: unknown;
+  turnId?: string;
+  updatedAt: string;
+}
+
+export interface SessionTodosEventData {
+  todos: unknown[];
+  turnId?: string;
+  updatedAt: string;
+}
+
+export interface SessionModelChangeEventData {
+  previousModel?: string;
+  newModel: string;
+  modelId?: string;
+  turnId?: string;
+  selectionReason?: string;
+}
+
+export interface SessionUsageEventData {
+  model?: string;
+  turnId?: string;
+  messageId?: string;
+  usageScope: 'turn';
+  inputTokens?: number;
+  outputTokens?: number;
+  cachedTokens?: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
+  reasoningTokens?: number;
+}
+
+export interface SessionErrorEventData {
+  errorType: string;
+  code: string;
+  message: string;
+  retryable: boolean;
+  turnId?: string;
+}
+
+export interface SessionTurnEndEventData {
+  phase: 'turn_end';
+  turnId?: string;
+  turnState: 'complete' | 'cancelled' | 'error';
+  durationMs?: number;
+}
+
+export interface SessionAbortEventData {
+  phase: 'aborted';
+  reason: string;
+  turnId?: string;
+  turnState: 'cancelled';
+  durationMs?: number;
+}
+
+export interface SessionIdleEventData {
+  phase: 'idle';
+  turnId?: string;
+  interrupted?: boolean;
+  failed?: boolean;
+}
 
 export type SessionCommandName = (typeof SESSION_COMMANDS)[keyof typeof SESSION_COMMANDS];
 

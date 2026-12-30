@@ -11,11 +11,17 @@ const SEARCH_MAX_MATCHES = 100;
 const SEARCH_MAX_FILE_BYTES = 512 * 1024;
 const LIST_MAX_ENTRIES = 500;
 
+export interface ToolProgressUpdate {
+  message?: string;
+  structured?: unknown;
+}
+
 export interface ToolContext {
   workspacePath?: string;
   workspaceId?: string;
   db?: DatabaseSync;
   signal?: AbortSignal;
+  onProgress?: (update: ToolProgressUpdate) => void;
 }
 
 export interface ToolResult {
