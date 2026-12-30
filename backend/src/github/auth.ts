@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { deleteRecord, listRecords, upsertRecord } from '../db';
+import { deleteKv, deleteRecord, listRecords, readKv, upsertRecord, writeKv } from '../db';
 import { DEFAULT_ACCOUNT_HOST, accountAvatarUrl, type Account } from '../../../shared/src/domain/accounts';
 import { getGithubOAuthStatus, resolveGithubOAuthConfig } from './oauthConfig';
 
 export { getGithubOAuthStatus };
 
 export const ACCOUNTS_COLLECTION = 'accounts';
+export const LAST_ACCOUNT_KV_KEY = 'auth.last_account_id';
 const DEVICE_FLOW_SCOPES = 'repo read:user user:email read:org notifications';
 const GITHUB_API_VERSION = '2022-11-28';
 const USER_AGENT = 'CopilotDesktopReconstruction';
@@ -451,9 +452,19 @@ export function findStoredAccount(db: DatabaseSync, accountId: string): StoredAc
   return loadStoredAccounts(db).find((account) => account.id === accountId);
 }
 
+export function getLastStoredAccountId(db: DatabaseSync): string | null {
+  const value = readKv<string | null>(db, LAST_ACCOUNT_KV_KEY, null);
+  return typeof value === 'string' && value.length > 0 ? value : null;
+}
+
+export function recordLastStoredAccount(db: DatabaseSync, accountId: string): void {
+  writeKv(db, LAST_ACCOUNT_KV_KEY, accountId);
+}
+
 export function getActiveStoredAccount(db: DatabaseSync): StoredAccount | undefined {
   const accounts = loadStoredAccounts(db);
-  return accounts.find((account) => account.isDefault) ?? accounts[0];
+  const lastId = getLastStoredAccountId(db);
+  return accounts.find((account) => account.isDefault) ?? (lastId ? accounts.find((account) => account.id === lastId) : undefined) ?? accounts[0];
 }
 
 export function upsertAccountFromIdentity(
@@ -499,6 +510,7 @@ export function upsertAccountFromIdentity(
   }
   saveStoredAccount(db, record);
   ensureSingleDefault(db, accounts);
+  recordLastStoredAccount(db, record.id);
   return record;
 }
 
@@ -517,6 +529,7 @@ export function setDefaultStoredAccount(db: DatabaseSync, accountId: string): St
     saveStoredAccount(db, updated);
     return updated;
   });
+  recordLastStoredAccount(db, accountId);
   return next;
 }
 
@@ -524,12 +537,18 @@ export function removeStoredAccount(db: DatabaseSync, accountId: string): { foun
   const accounts = loadStoredAccounts(db);
   if (!accounts.some((account) => account.id === accountId)) return { found: false, remaining: accounts };
   deleteRecord(db, ACCOUNTS_COLLECTION, accountId);
-  const remaining = accounts.filter((account) => account.id !== accountId);
-  return { found: true, remaining: ensureSingleDefault(db, remaining) };
+  const remaining = ensureSingleDefault(
+    db,
+    accounts.filter((account) => account.id !== accountId),
+  );
+  if (remaining.length > 0) recordLastStoredAccount(db, remaining.find((account) => account.isDefault)?.id ?? remaining[0].id);
+  else deleteKv(db, LAST_ACCOUNT_KV_KEY);
+  return { found: true, remaining };
 }
 
 export function clearStoredAccounts(db: DatabaseSync): void {
   for (const account of loadStoredAccounts(db)) deleteRecord(db, ACCOUNTS_COLLECTION, account.id);
+  deleteKv(db, LAST_ACCOUNT_KV_KEY);
 }
 
 export function updateStoredAccountProfile(db: DatabaseSync, account: StoredAccount, identity: GithubIdentity): StoredAccount {

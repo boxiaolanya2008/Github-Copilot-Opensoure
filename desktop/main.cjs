@@ -42,8 +42,14 @@ const MIME_TYPES = {
 
 const backendPort = Number(process.env.COPILOT_DESKTOP_PORT || process.env.BACKEND_PORT || process.env.PORT || DEFAULT_WS_PORT);
 const wsToken = process.env.WS_TOKEN || DEFAULT_WS_TOKEN;
-const dbPath = process.env.DB_PATH || resolve(repoRoot, 'backend', 'data', 'app.db');
+const SESSION_PARTITION = 'persist:copilot';
 const frontendUrl = process.env.FRONTEND_URL || process.env.COPILOT_DESKTOP_FRONTEND_URL || '';
+
+function resolveDbPath() {
+  const override = process.env.DB_PATH;
+  if (typeof override === 'string' && override.trim().length > 0) return override;
+  return join(app.getPath('userData'), 'data', 'app.db');
+}
 const distDir = resolve(process.env.COPILOT_DESKTOP_DIST_DIR || join(repoRoot, 'frontend', 'dist'));
 
 let mainWindow = null;
@@ -134,6 +140,7 @@ function pipeChildLogs(child, label) {
 }
 
 function spawnBackend() {
+  const dbPath = resolveDbPath();
   const env = { ...process.env, PORT: String(backendPort), WS_TOKEN: wsToken, DB_PATH: dbPath };
   const tsxCli = resolve(repoRoot, 'node_modules', 'tsx', 'dist', 'cli.mjs');
   if (existsSync(tsxCli)) {
@@ -305,6 +312,7 @@ function createMainWindow(loadUrl) {
         : {}),
     webPreferences: {
       preload: join(__dirname, 'preload.cjs'),
+      partition: SESSION_PARTITION,
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
