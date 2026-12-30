@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { ConversationMessage, ToolCardProps } from './types';
+import { ViewTool } from './ViewTool';
 import { ReadFileTool } from './ReadFileTool';
 import { WriteFileTool } from './WriteFileTool';
 import { EditFileTool } from './EditFileTool';
@@ -55,17 +56,17 @@ function ElicitationToolCard({ message }: ToolCardProps) {
 }
 
 const TOOL_CARD_ALIASES: Record<string, ToolCardComponent> = {
-  read: ReadFileTool,
-  view: ReadFileTool,
-  read_file: ReadFileTool,
-  view_file: ReadFileTool,
-  open_file: ReadFileTool,
-  cat: ReadFileTool,
-  inspect: ReadFileTool,
-  list_dir: ReadFileTool,
-  list_files: ReadFileTool,
-  ls: ReadFileTool,
-  list: ReadFileTool,
+  read: ViewTool,
+  view: ViewTool,
+  read_file: ViewTool,
+  view_file: ViewTool,
+  open_file: ViewTool,
+  cat: ViewTool,
+  inspect: ViewTool,
+  list_dir: ViewTool,
+  list_files: ViewTool,
+  ls: ViewTool,
+  list: ViewTool,
   get_file: ReadFileTool,
   read_file_content: ReadFileTool,
   get_file_contents: ReadFileTool,
