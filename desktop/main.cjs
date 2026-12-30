@@ -8,6 +8,7 @@ const net = require('node:net');
 const { extname, join, resolve, sep } = require('node:path');
 
 const repoRoot = resolve(__dirname, '..');
+const APP_ICON_PATH = process.platform === 'win32' ? join(__dirname, 'icon.ico') : join(__dirname, 'icon.png');
 
 const DEEP_LINK_SCHEME = 'myapp';
 const DEEP_LINK_PREFIX = `${DEEP_LINK_SCHEME}://`;
@@ -299,6 +300,7 @@ function createMainWindow(loadUrl) {
     minWidth: 960,
     minHeight: 600,
     title: 'GitHub Copilot',
+    ...(existsSync(APP_ICON_PATH) ? { icon: APP_ICON_PATH } : {}),
     backgroundColor: '#ffffff',
     show: false,
     autoHideMenuBar: true,
