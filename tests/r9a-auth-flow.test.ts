@@ -35,7 +35,7 @@ describe('r9a auth flow: SignInPage defaults to device code', () => {
     expect(signInSource).toContain("'Authorization complete'");
     expect(signInSource).toContain('the fastest way from idea to done.');
     expect(signInSource).toContain('data-testid="sign-in-page"');
-    expect(authBrandShellSource).toMatch(/<h1[^>]*>\{title\}<\/h1>/);
+    expect(authBrandShellSource).toMatch(/<h1[^>]*>\s*\{title\}\s*<\/h1>/);
     expect(authBrandShellSource).toContain('OctocatMark');
     expect(authBrandShellSource).toContain('AuthWaveBackdrop');
     expect(authBrandShellSource).toContain('max-w-[440px]');
