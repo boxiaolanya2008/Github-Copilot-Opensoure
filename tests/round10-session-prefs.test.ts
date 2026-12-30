@@ -293,9 +293,11 @@ describe('session preference frontend and engine plumbing', () => {
     expect(page).toMatch(/session\?\.reasoningEffort/);
     expect(page).toMatch(/session\?\.contextWindow/);
     expect(page).toMatch(/reasoningEffort=\{reasoningEffort\}/);
-    expect(page).toMatch(/contextWindow=\{contextWindow \?\? undefined\}/);
+    expect(page).toMatch(/contextWindow=\{contextWindow\}/);
     expect(page).toMatch(/onSelectEffort=\{handleSelectEffort\}/);
     expect(page).toMatch(/onSelectContextWindow=\{handleSelectContextWindow\}/);
+    expect(page).toMatch(/\(effort: string \| null\)/);
+    expect(page).toMatch(/\(windowSize: number \| null\)/);
     expect(page).toMatch(/sessionActions\.setSessionPreferences\(sessionId, \{ reasoningEffort: effort \}\)/);
     expect(page).toMatch(/sessionActions\.setSessionPreferences\(sessionId, \{ contextWindow: windowSize \}\)/);
   });

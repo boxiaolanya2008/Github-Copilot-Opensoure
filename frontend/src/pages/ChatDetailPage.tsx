@@ -457,7 +457,7 @@ export default function ChatDetailPage() {
                     mode={mode}
                     selectedModelId={selectedModelId}
                     reasoningEffort={reasoningEffort}
-                    contextWindow={contextWindow ?? undefined}
+                    contextWindow={contextWindow}
                     running={running}
                     onSelectModel={setSelectedModelId}
                     onSelectEffort={handleSelectEffort}
