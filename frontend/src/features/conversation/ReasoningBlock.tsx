@@ -1,0 +1,332 @@
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSetting } from '@/stores/settingsStore';
+import { ThoughtBalloonIcon } from './icons';
+import { MarkdownLite } from './MarkdownLite';
+import { formatThoughtDuration, formatDurationMs } from './format';
+import {
+  hasExpandedReasoning,
+  markReasoningExpanded,
+  REASONING_COLLAPSED_SETTING_KEY,
+  subscribeReasoningExpansion,
+} from './reasoningVisibility';
+import type { ConversationMessage } from './types';
+
+const CODE_FENCE_PATTERN = /```[\s\S]*?```/g;
+const HEADING_LINE_PATTERN = /^#{1,6}\s+\S.*$/;
+const BOLD_LINE_PATTERN = /^(\*\*|__)(?!\s).*\S\1$/;
+const SENTENCE_END_PATTERN = /[.!?](?=\s|$)/g;
+const ABBREVIATION_END_PATTERN = /\b(?:e\.g|i\.e|cf|vs|figs?|dr|mr|mrs|prof)\.$/i;
+const ETC_END_PATTERN = /\betc\.$/i;
+const NEXT_CAPITAL_PATTERN = /^[A-Z0-9"“'‘]/;
+const SUMMARY_MIN_SENTENCE_OFFSET = 10;
+const SUMMARY_MAX_LENGTH = 80;
+const SUMMARY_MIN_WORD_BREAK = 20;
+const SHORTCUT_HINT_DELAY_MS = 5000;
+
+const DISCLOSURE_BUTTON_CLASS =
+  'group flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
+
+const REASONING_MARKDOWN_CLASS =
+  'pt-1.5 text-body-ui italic leading-body-ui [&_code]:not-italic [&_pre]:not-italic [&_em]:not-italic [&_pre]:p-2 [&_pre]:max-h-48 [&_pre]:overflow-auto [&_pre]:text-[0.85em] [&_pre_code]:text-inherit';
+
+const CODE_SEGMENT_PREFIX = '\uE000REASONING_CODE_SEGMENT_';
+const CODE_SEGMENT_SUFFIX = '\uE001';
+const CODE_SEGMENT_PATTERN = /\u{E000}REASONING_CODE_SEGMENT_(\d+)\u{E001}/gu;
+
+function isStandaloneMarkdownLine(line: string): boolean {
+  if (!line || line.includes('\n')) return false;
+  return HEADING_LINE_PATTERN.test(line) || BOLD_LINE_PATTERN.test(line);
+}
+
+function runOutsideCodeSegments(text: string, transform: (plain: string) => string): string {
+  const segments: string[] = [];
+  const masked = text.replace(CODE_FENCE_PATTERN, (match) => {
+    const token = `${CODE_SEGMENT_PREFIX}${segments.length}${CODE_SEGMENT_SUFFIX}`;
+    segments.push(match);
+    return token;
+  });
+  const transformed = transform(masked);
+  return transformed.replace(CODE_SEGMENT_PATTERN, (match, index: string) => segments[Number(index)] ?? match);
+}
+
+function separateStandaloneMarkdownLines(text: string): string {
+  const lines = text.split('\n');
+  const output: string[] = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const split = line.match(/^(.*[.!?:])((?:\*\*|__)[^\n]+?(?:\*\*|__))$/);
+    if (split && isStandaloneMarkdownLine(split[2].trim())) {
+      output.push(split[1].trimEnd());
+      output.push('');
+      output.push(split[2].trim());
+      continue;
+    }
+    const trimmed = line.trim();
+    if (!isStandaloneMarkdownLine(trimmed)) {
+      output.push(line);
+      continue;
+    }
+    if (output.length > 0 && output[output.length - 1] !== '') output.push('');
+    output.push(trimmed);
+    if (index < lines.length - 1 && lines[index + 1] !== '' && output[output.length - 1] !== '') output.push('');
+  }
+  return output.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+function stripLeadingHeadingLine(text: string): string {
+  const newline = text.indexOf('\n');
+  if (newline === -1) return text;
+  const first = text.slice(0, newline).trim();
+  const rest = text.slice(newline + 1).trim();
+  if (!rest || !isStandaloneMarkdownLine(first)) return text;
+  return rest;
+}
+
+export function normalizeReasoningMarkdown(raw: string | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.replaceAll('\r\n', '\n').replace(/\n{3,}/g, '\n\n');
+  const separated = runOutsideCodeSegments(normalized, separateStandaloneMarkdownLines);
+  return stripLeadingHeadingLine(separated) || null;
+}
+
+function stripBlockPrefixes(line: string): string {
+  let current = line.trim();
+  for (;;) {
+    const next = current
+      .replace(/^#{1,6}\s+/, '')
+      .replace(/^>\s?/, '')
+      .replace(/^(?:[-+*]|\d+\.)\s+/, '')
+      .trim();
+    if (next === current) return current;
+    current = next;
+  }
+}
+
+function stripInlineMarkdown(line: string): string {
+  return stripBlockPrefixes(line)
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/(\*\*|__)(.+?)\1/g, '$2')
+    .replace(/(\*|_)(.+?)\1/g, '$2')
+    .replace(/~~(.+?)~~/g, '$1')
+    .replace(/\\([!-/:-@[-`{-~])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function findSentenceEnd(text: string, offset: number): number {
+  SENTENCE_END_PATTERN.lastIndex = offset;
+  for (let match = SENTENCE_END_PATTERN.exec(text); match; match = SENTENCE_END_PATTERN.exec(text)) {
+    const head = text.slice(0, match.index + 1);
+    const rest = text.slice(match.index + 1).trimStart();
+    if (ABBREVIATION_END_PATTERN.test(head)) continue;
+    if (ETC_END_PATTERN.test(head) && rest !== '' && !NEXT_CAPITAL_PATTERN.test(rest)) continue;
+    return match.index;
+  }
+  return -1;
+}
+
+function isListLine(line: string): boolean {
+  return (
+    line.startsWith('- ') ||
+    (line.startsWith('* ') && !line.startsWith('**')) ||
+    line.startsWith('| ') ||
+    /^\d+\.\s/.test(line)
+  );
+}
+
+function summarizeParagraph(block: string): string | null {
+  const firstLine = block.split('\n')[0];
+  if (!firstLine || isListLine(firstLine)) return null;
+  const plain = stripInlineMarkdown(firstLine);
+  if (!plain) return null;
+  const end = findSentenceEnd(plain, SUMMARY_MIN_SENTENCE_OFFSET);
+  if (end < 0) return null;
+  const sentence = plain.slice(0, end + 1);
+  if (sentence.length <= SUMMARY_MAX_LENGTH) return sentence;
+  const head = sentence.slice(0, SUMMARY_MAX_LENGTH);
+  const space = head.lastIndexOf(' ');
+  return `${space > SUMMARY_MIN_WORD_BREAK ? head.slice(0, space) : head}…`;
+}
+
+export function reasoningSummary(content: string | undefined): string | null {
+  if (!content?.trim()) return null;
+  const paragraphs = content
+    .replaceAll('\r\n', '\n')
+    .replace(CODE_FENCE_PATTERN, '')
+    .split(/\n\n+/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+  for (let index = paragraphs.length - 1; index >= 0; index -= 1) {
+    const paragraph = paragraphs[index];
+    if (isStandaloneMarkdownLine(paragraph.trim())) continue;
+    const sentence = summarizeParagraph(paragraph);
+    if (sentence) return sentence;
+  }
+  return null;
+}
+
+function defaultReasoningToggleShortcut(): string {
+  if (typeof navigator === 'undefined') return 'Ctrl+Alt+R';
+  const platform = navigator.platform || navigator.userAgent || '';
+  return /Mac|iPhone|iPad/i.test(platform) ? 'Ctrl+T' : 'Ctrl+Alt+R';
+}
+
+export interface ReasoningActivityRowProps {
+  content: string;
+  isActive?: boolean;
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
+  startedAt?: string;
+  completedAt?: string;
+  durationMs?: number;
+  thoughtMs?: number;
+  announcementId?: string;
+  shortcutLabel?: string;
+}
+
+export function ReasoningActivityRow({
+  content,
+  isActive = false,
+  collapsed,
+  onCollapsedChange,
+  startedAt,
+  completedAt,
+  durationMs,
+  thoughtMs,
+  announcementId,
+  shortcutLabel,
+}: ReasoningActivityRowProps) {
+  const expandedEver = useSyncExternalStore(
+    subscribeReasoningExpansion,
+    () => hasExpandedReasoning(),
+    () => false,
+  );
+  const [shortcutHintVisible, setShortcutHintVisible] = useState(false);
+
+  const normalized = normalizeReasoningMarkdown(content);
+  const hasContent = normalized !== null;
+  const summary = isActive && collapsed ? reasoningSummary(content) : null;
+  const shortcut = shortcutLabel ?? defaultReasoningToggleShortcut();
+
+  useEffect(() => {
+    if (!isActive || !collapsed || !hasContent || expandedEver || !shortcut) {
+      setShortcutHintVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShortcutHintVisible(true), SHORTCUT_HINT_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [isActive, collapsed, hasContent, expandedEver, shortcut]);
+
+  if (!hasContent) return null;
+
+  const label = isActive
+    ? 'Thinking'
+    : (formatDurationMs(durationMs ?? thoughtMs) ?? formatThoughtDuration(startedAt, completedAt));
+  const expanded = !collapsed;
+
+  const handleToggle = () => {
+    if (collapsed) markReasoningExpanded();
+    onCollapsedChange(!collapsed);
+  };
+
+  return (
+    <div
+      data-testid="assistant-reasoning-progress"
+      data-a11y-chat-announcement="reasoning"
+      data-a11y-announcement-id={announcementId}
+      data-a11y-chat-announcement-copy={true}
+      data-streaming={isActive ? '' : undefined}
+    >
+      <button
+        type="button"
+        data-disclosure-row-button=""
+        data-testid="assistant-reasoning-toggle"
+        {...(expanded ? { 'data-panel-open': '' } : {})}
+        aria-expanded={expanded}
+        onClick={handleToggle}
+        className={DISCLOSURE_BUTTON_CLASS}
+      >
+        <span className="inline-flex size-3.5 shrink-0 items-center justify-center">
+          <ThoughtBalloonIcon size={12} className="text-muted" />
+        </span>
+        <span className={isActive ? 'shrink-0' : 'min-w-0 truncate'}>{label}</span>
+        {summary ? (
+          <>
+            <span className="shrink-0 text-disabled">·</span>
+            <span className="min-w-0 truncate text-disabled">{summary}</span>
+          </>
+        ) : null}
+        {shortcutHintVisible ? (
+          <>
+            <span className="shrink-0 text-disabled">·</span>
+            <span className="shrink-0 text-disabled">{shortcut} to expand</span>
+          </>
+        ) : null}
+      </button>
+      {expanded && normalized ? (
+        <div className="pb-1.5" data-testid="assistant-reasoning-body" data-selectable="true">
+          <div className="ml-[6.5px] border-l border-muted pl-4">
+            <MarkdownLite text={normalized} streaming={isActive} className={REASONING_MARKDOWN_CLASS} />
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function useReasoningCollapsed(defaultCollapsed?: boolean): [boolean, (collapsed: boolean) => void] {
+  const settingCollapsed = useSetting<boolean>(REASONING_COLLAPSED_SETTING_KEY);
+  const [localCollapsed, setLocalCollapsed] = useState<boolean | null>(null);
+  return [localCollapsed ?? defaultCollapsed ?? settingCollapsed, setLocalCollapsed];
+}
+
+export interface ReasoningBlockProps {
+  message: ConversationMessage;
+  className?: string;
+}
+
+function isReasoningMessage(message: ConversationMessage): boolean {
+  return message.kind === 'thought' || message.kind === 'reasoning' || message.kind === 'thinking';
+}
+
+export function ReasoningBlock({ message, className }: ReasoningBlockProps) {
+  const [collapsed, setCollapsed] = useReasoningCollapsed();
+  if (!isReasoningMessage(message)) return null;
+  const isActive = message.status === 'streaming' || message.status === 'running';
+  const startedAt = message.startedAt ?? message.createdAt;
+  const announcementId = message.sessionId ? `${message.sessionId}::reasoning:${message.id}` : message.id;
+
+  return (
+    <div
+      className={`group/message flex w-full justify-start ${className ?? ''}`.trim()}
+      data-testid="conversation-message-row"
+      data-role={message.role ?? 'assistant'}
+      data-entities="reasoning"
+    >
+      <div className="group/reasoning-activity relative min-w-0 flex-1 flex flex-col gap-2">
+        <div
+          className="group-has-[[data-grouped-leading-reasoning]]/reasoning-activity:hidden"
+          data-standalone-reasoning=""
+          data-entities="reasoning"
+        >
+          <ReasoningActivityRow
+            content={message.content}
+            isActive={isActive}
+            collapsed={collapsed}
+            onCollapsedChange={setCollapsed}
+            startedAt={startedAt}
+            completedAt={message.completedAt}
+            durationMs={message.durationMs}
+            thoughtMs={message.thoughtMs}
+            announcementId={announcementId}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default ReasoningBlock;
