@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRightIcon, SearchIcon } from './icons';
+import { ChevronRightIcon, SearchIcon, ToolIcon } from './icons';
 import { formatTimestamp } from './format';
 import type { ToolCardProps } from './types';
 
@@ -244,8 +244,8 @@ export function SearchTool({ message, className }: ToolCardProps) {
   }, [failed]);
 
   const extracted = extractResultText(message.result);
-  const errorText = failed ? extracted.error : '';
-  const rawContent = failed ? extracted.error : extracted.output;
+  const errorText = failed ? extracted.error || extracted.output : '';
+  const rawContent = failed ? errorText : extracted.output;
   const trimmedRaw = rawContent.trim();
   const content = NO_MATCH_TEXTS.has(trimmedRaw) ? '' : rawContent;
   const emptyMessage = running
@@ -291,8 +291,8 @@ export function SearchTool({ message, className }: ToolCardProps) {
         onClick={() => setOpen((value) => !value)}
         className={TRIGGER_CLASS}
       >
-        <span className="shrink-0 text-muted">
-          <SearchIcon size={14} className="shrink-0" />
+        <span className={`shrink-0 ${failed ? 'text-danger' : 'text-muted'}`}>
+          {failed ? <ToolIcon size={12} className="shrink-0" /> : <SearchIcon size={12} className="shrink-0" />}
         </span>
         <span className="flex min-w-0 items-center gap-1">
           <span className="shrink-0">Searched</span>
