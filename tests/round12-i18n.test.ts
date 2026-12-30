@@ -123,6 +123,8 @@ describe('R12 i18n: catalog values match UI source verbatim', () => {
       ["plan: 'Plan first, execute when ready'", catalog.composer.planDescription],
       ["autopilot: 'End-to-end execution without interruption'", catalog.composer.autopilotDescription],
       ["MODE_MENU_TITLE = 'Mode'", catalog.composerControls.mode],
+      ["TOOL_PERMISSIONS_LABEL = 'Tool permissions'", catalog.composer.toolPermissions],
+      ["APPROVE_ALL_LABEL = 'Approve all'", catalog.composer.approveAll],
     ];
     for (const [token, value] of checks) {
       if (!source.includes(token)) continue;
