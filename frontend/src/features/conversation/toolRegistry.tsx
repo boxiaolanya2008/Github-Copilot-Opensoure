@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react';
 import type { ConversationMessage, ToolCardProps } from './types';
+import { ViewTool } from './ViewTool';
 import { ReadFileTool } from './ReadFileTool';
 import { WriteFileTool } from './WriteFileTool';
 import { EditFileTool } from './EditFileTool';
@@ -15,20 +16,22 @@ import { ToolApprovalCard } from './ToolApprovalCard';
 import { QuestionToolCard } from './QuestionToolCard';
 import { McpElicitationDialog } from './McpElicitationDialog';
 
+const ElicitationCard = McpElicitationDialog as unknown as ComponentType<ToolCardProps>;
+
 type ToolCardComponent = ComponentType<ToolCardProps>;
 
 const TOOL_CARD_ALIASES: Record<string, ToolCardComponent> = {
-  read: ReadFileTool,
-  view: ReadFileTool,
-  read_file: ReadFileTool,
-  view_file: ReadFileTool,
-  open_file: ReadFileTool,
-  cat: ReadFileTool,
-  inspect: ReadFileTool,
-  list_dir: ReadFileTool,
-  list_files: ReadFileTool,
-  ls: ReadFileTool,
-  list: ReadFileTool,
+  read: ViewTool,
+  view: ViewTool,
+  read_file: ViewTool,
+  view_file: ViewTool,
+  open_file: ViewTool,
+  cat: ViewTool,
+  inspect: ViewTool,
+  list_dir: ViewTool,
+  list_files: ViewTool,
+  ls: ViewTool,
+  list: ViewTool,
   get_file: ReadFileTool,
   read_file_content: ReadFileTool,
   get_file_contents: ReadFileTool,
@@ -119,9 +122,9 @@ const TOOL_CARD_ALIASES: Record<string, ToolCardComponent> = {
   mcp: McpToolCard,
   mcp_tool: McpToolCard,
   mcp_call: McpToolCard,
-  elicitation: McpElicitationDialog,
-  mcp_elicitation: McpElicitationDialog,
-  elicit: McpElicitationDialog,
+  elicitation: ElicitationCard,
+  mcp_elicitation: ElicitationCard,
+  elicit: ElicitationCard,
 };
 
 const KIND_CARD_ROUTES: Record<string, ToolCardComponent> = {
@@ -131,9 +134,9 @@ const KIND_CARD_ROUTES: Record<string, ToolCardComponent> = {
   tool_permission: ToolApprovalCard,
   approval_request: ToolApprovalCard,
   permission_request: ToolApprovalCard,
-  elicitation: McpElicitationDialog,
-  mcp_elicitation: McpElicitationDialog,
-  elicitation_request: McpElicitationDialog,
+  elicitation: ElicitationCard,
+  mcp_elicitation: ElicitationCard,
+  elicitation_request: ElicitationCard,
   question: QuestionToolCard,
   ask_user: QuestionToolCard,
   user_question: QuestionToolCard,
