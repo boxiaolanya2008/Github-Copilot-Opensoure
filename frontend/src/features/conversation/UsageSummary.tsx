@@ -36,7 +36,7 @@ interface ContextSegment {
 }
 
 const DEFAULT_CONTAINER_CLASS = 'flex flex-col gap-y-2 border-t border-muted px-4 py-2';
-const ROW_CLASS = 'grid grid-cols-[4.25rem_minmax(0,1fr)] items-start gap-x-2';
+const ROW_CLASS = 'grid grid-cols-[6.5rem_1fr] items-start gap-x-3';
 const ROW_LABEL_CLASS = 'flex min-h-6 items-center whitespace-nowrap text-body-small text-muted';
 const ROW_VALUE_CLASS = 'flex min-w-0 flex-col gap-y-0.5 text-body-small text-default';
 
@@ -128,16 +128,17 @@ export function formatUsagePercent(percent: number): string {
   return `${Math.round(percent)}%`;
 }
 
-export function formatCacheHitRate(cachedTokens: number | undefined, inputTokens: number | undefined): string {
+export function formatCacheHitRate(inputTokens: number | undefined, cachedTokens: number | undefined): string | null {
   const input = inputTokens ?? 0;
   const cached = cachedTokens ?? 0;
-  if (!Number.isFinite(input) || !Number.isFinite(cached) || input <= 0) return '—';
+  if (!Number.isFinite(input) || !Number.isFinite(cached) || input <= 0 || cached <= 0) return null;
   const rate = Math.max(0, Math.min(100, (cached / input) * 100));
   return `${rate.toFixed(1)}%`;
 }
 
-export function formatCacheHitLabel(cachedTokens: number | undefined, inputTokens: number | undefined): string {
-  return `Cache hit ${formatCacheHitRate(cachedTokens, inputTokens)}`;
+export function formatCacheHitLabel(inputTokens: number | undefined, cachedTokens: number | undefined): string | null {
+  const rate = formatCacheHitRate(inputTokens, cachedTokens);
+  return rate === null ? null : `Cache hit ${rate}`;
 }
 
 export function usagePercentToneClass(percent: number): string {
@@ -327,6 +328,7 @@ export function UsageSummary({ usage, className }: UsageSummaryProps) {
   if (!hasTokens && !hasContext) return null;
 
   const percent = hasContext ? Math.round((contextTokens / limit) * 100) : 0;
+  const cacheHitLabel = formatCacheHitLabel(usage.inputTokens, usage.cachedTokens);
   const percentLabel = `${Number.isFinite(percent) ? percent : 0}%`;
   const limitLabel = formatContextLimit(limit) ?? formatTokenCount(limit);
   const segments = hasContext ? buildSegments(usage, limit) : [];
@@ -354,9 +356,11 @@ export function UsageSummary({ usage, className }: UsageSummaryProps) {
           <dd className={ROW_VALUE_CLASS}>
             <TokenLine direction="input" total={usage.inputTokens ?? 0} subset={usage.cachedTokens ?? 0} />
             <TokenLine direction="output" total={usage.outputTokens ?? 0} subset={usage.reasoningTokens ?? 0} />
-            <span className="truncate text-caption text-muted" data-testid="usage-cache-hit">
-              {formatCacheHitLabel(usage.cachedTokens, usage.inputTokens)}
-            </span>
+            {cacheHitLabel ? (
+              <span className="truncate text-caption text-muted" data-testid="usage-cache-hit">
+                {cacheHitLabel}
+              </span>
+            ) : null}
           </dd>
         </div>
       ) : null}
