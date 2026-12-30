@@ -9,6 +9,7 @@ export interface AuthBrandShellProps {
   testId?: string;
   pageTestId?: string;
   title?: ReactNode;
+  subtitle?: ReactNode;
 }
 
 export function AuthBrandShell({
@@ -18,6 +19,7 @@ export function AuthBrandShell({
   testId = 'auth-shell',
   pageTestId,
   title = 'Sign in to GitHub',
+  subtitle,
 }: AuthBrandShellProps) {
   return (
     <div
@@ -36,6 +38,11 @@ export function AuthBrandShell({
               {title}
             </h1>
           </div>
+          {subtitle ? (
+            <p className="font-[family-name:var(--font-sans-display)] text-title-medium leading-[32px] font-medium tracking-[-0.5px] text-muted">
+              {subtitle}
+            </p>
+          ) : null}
         </header>
         <div className="mt-6 flex flex-col gap-5">{children}</div>
         {footer ? <footer className="mt-6 border-t border-muted pt-4 text-body-small text-muted">{footer}</footer> : null}
