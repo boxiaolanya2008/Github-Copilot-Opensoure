@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CopyIcon } from './icons';
+import { CheckIcon, CONVERSATION_ICON_SIZE, CopyIcon } from './icons';
 import { MarkdownLite } from './MarkdownLite';
 import { formatFullTimestamp, formatTimestamp } from './format';
 import type { ConversationRole } from './types';
@@ -77,14 +77,6 @@ function MessageTimestamp({ createdAt, className }: { createdAt?: string; classN
   );
 }
 
-function CheckIcon({ size = 12, className }: { size?: number; className?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" className={className}>
-      <path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-6.5 6.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 1 1 1.06-1.06L7.25 10.69l5.97-5.97a.75.75 0 0 1 1.06 0Z" />
-    </svg>
-  );
-}
-
 function CopyButton({
   label,
   description,
@@ -104,7 +96,11 @@ function CopyButton({
       onClick={onCopy}
       className={ACTION_BUTTON_CLASS}
     >
-      {copied ? <CheckIcon size={12} className="shrink-0" /> : <CopyIcon size={12} className="shrink-0" />}
+      {copied ? (
+        <CheckIcon size={CONVERSATION_ICON_SIZE.action} className="shrink-0" />
+      ) : (
+        <CopyIcon size={CONVERSATION_ICON_SIZE.action} className="shrink-0" />
+      )}
     </button>
   );
 }

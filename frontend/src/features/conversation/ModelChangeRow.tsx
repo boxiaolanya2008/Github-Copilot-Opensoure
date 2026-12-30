@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ModelIcon } from './icons';
+import { CONVERSATION_ICON_SIZE, ModelIcon } from './icons';
 import { formatFullTimestamp, formatTimestamp } from './format';
 
 const AUTO_MODEL_ID = 'auto';
@@ -315,7 +315,7 @@ function resolveErrorNotice(props: ModelChangeRowProps): { summary: string; deta
 
 function ErrorIcon() {
   return (
-    <svg width={12} height={12} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+    <svg width={CONVERSATION_ICON_SIZE.action} height={CONVERSATION_ICON_SIZE.action} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
       <path d="M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13Zm0 1.5a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 1.75a.75.75 0 0 1 .75.75v2.75a.75.75 0 0 1-1.5 0V5.5A.75.75 0 0 1 8 4.75Zm0 5.25a.87.87 0 1 1 0 1.75.87.87 0 0 1 0-1.75Z" />
     </svg>
   );
@@ -323,7 +323,7 @@ function ErrorIcon() {
 
 function WarningIcon() {
   return (
-    <svg width={12} height={12} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
+    <svg width={CONVERSATION_ICON_SIZE.action} height={CONVERSATION_ICON_SIZE.action} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false">
       <path d="M8.72 1.9a.83.83 0 0 0-1.44 0L.86 13.4A.83.83 0 0 0 1.58 14.65h12.84a.83.83 0 0 0 .72-1.25L8.72 1.9Zm-.72 3.6a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 5.5Zm0 6.25a.87.87 0 1 1 0 1.75.87.87 0 0 1 0-1.75Z" />
     </svg>
   );
@@ -364,7 +364,7 @@ function ModelChangeNotice({ props }: { props: ModelChangeRowProps }) {
       data-a11y-chat-announcement="model-change"
     >
       <span className="relative flex h-(--leading-body-ui) w-3.5 shrink-0 items-center justify-center">
-        <ModelIcon size={14} className="shrink-0" />
+        <ModelIcon size={CONVERSATION_ICON_SIZE.action} className="shrink-0" />
       </span>
       <div className="min-w-0" data-selectable="true">
         <span>{notice.text}</span>
@@ -391,7 +391,7 @@ function SystemNoticeRow({ props }: { props: ModelChangeRowProps }) {
       data-testid="system-notice-row"
     >
       <span className="relative flex h-(--leading-body-ui) w-3.5 shrink-0 items-center justify-center">
-        <ModelIcon size={14} className="shrink-0" />
+        <ModelIcon size={CONVERSATION_ICON_SIZE.action} className="shrink-0" />
       </span>
       <div className="min-w-0" data-selectable="true">
         <span>{label}</span>
