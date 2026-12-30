@@ -12,6 +12,7 @@ import {
   type WorkspaceChangesResult,
   type WorkspaceChangesSnapshot,
   type WorkspaceCommitResult,
+  type WorkspaceDeleteResult,
   type WorkspaceLayout,
   type WorkspaceListFilesResult,
   type WorkspacePickDirectoryResult,
@@ -105,15 +106,65 @@ function removeWorkspace(state: WorkspaceState, workspaceId: string): Partial<Wo
   const workspacesById = { ...state.workspacesById };
   delete workspacesById[workspaceId];
   const { [workspaceId]: _activeTab, ...restTabs } = state.activeTabByWorkspace;
+  const { [workspaceId]: _tabs, ...restTabLists } = state.tabsByWorkspace;
   const { [workspaceId]: _changes, ...restChanges } = state.changesByWorkspace;
+  const { [workspaceId]: _isGit, ...restIsGit } = state.isGitByWorkspace;
+  const { [workspaceId]: _agentView, ...restAgentViews } = state.agentViewByWorkspace;
   const { [workspaceId]: _sessions, ...restSessions } = state.sessionsByWorkspace;
   return {
     workspacesById,
     workspaceOrder: state.workspaceOrder.filter((id) => id !== workspaceId),
     activeWorkspaceId: state.activeWorkspaceId === workspaceId ? null : state.activeWorkspaceId,
+    tabsByWorkspace: restTabLists,
     activeTabByWorkspace: restTabs,
     changesByWorkspace: restChanges,
+    isGitByWorkspace: restIsGit,
+    agentViewByWorkspace: restAgentViews,
     sessionsByWorkspace: restSessions,
+  };
+}
+
+interface WorkspaceDeleteSnapshot {
+  workspace: WorkspaceSummary | null;
+  orderIndex: number;
+  activeWorkspaceId: string | null;
+  tabs: WorkspaceTab[] | undefined;
+  activeTabId: string | undefined;
+  changes: WorkspaceChangesSnapshot | undefined;
+  isGit: boolean | undefined;
+  agentView: 'conversation' | 'changes' | undefined;
+  sessions: WorkspaceSessionSummary[] | undefined;
+}
+
+function snapshotWorkspaceForDelete(state: WorkspaceState, workspaceId: string): WorkspaceDeleteSnapshot {
+  return {
+    workspace: state.workspacesById[workspaceId] ?? null,
+    orderIndex: state.workspaceOrder.indexOf(workspaceId),
+    activeWorkspaceId: state.activeWorkspaceId,
+    tabs: state.tabsByWorkspace[workspaceId],
+    activeTabId: state.activeTabByWorkspace[workspaceId],
+    changes: state.changesByWorkspace[workspaceId],
+    isGit: state.isGitByWorkspace[workspaceId],
+    agentView: state.agentViewByWorkspace[workspaceId],
+    sessions: state.sessionsByWorkspace[workspaceId],
+  };
+}
+
+function restoreWorkspaceAfterFailedDelete(state: WorkspaceState, workspaceId: string, snapshot: WorkspaceDeleteSnapshot): Partial<WorkspaceState> {
+  if (!snapshot.workspace) return {};
+  const order = state.workspaceOrder.filter((id) => id !== workspaceId);
+  const index = snapshot.orderIndex >= 0 ? Math.min(snapshot.orderIndex, order.length) : 0;
+  order.splice(index, 0, workspaceId);
+  return {
+    workspacesById: { ...state.workspacesById, [workspaceId]: snapshot.workspace },
+    workspaceOrder: order,
+    activeWorkspaceId: state.activeWorkspaceId === null ? snapshot.activeWorkspaceId : state.activeWorkspaceId,
+    ...(snapshot.tabs ? { tabsByWorkspace: { ...state.tabsByWorkspace, [workspaceId]: snapshot.tabs } } : {}),
+    ...(snapshot.activeTabId !== undefined ? { activeTabByWorkspace: { ...state.activeTabByWorkspace, [workspaceId]: snapshot.activeTabId } } : {}),
+    ...(snapshot.changes !== undefined ? { changesByWorkspace: { ...state.changesByWorkspace, [workspaceId]: snapshot.changes } } : {}),
+    ...(snapshot.isGit !== undefined ? { isGitByWorkspace: { ...state.isGitByWorkspace, [workspaceId]: snapshot.isGit } } : {}),
+    ...(snapshot.agentView !== undefined ? { agentViewByWorkspace: { ...state.agentViewByWorkspace, [workspaceId]: snapshot.agentView } } : {}),
+    ...(snapshot.sessions !== undefined ? { sessionsByWorkspace: { ...state.sessionsByWorkspace, [workspaceId]: snapshot.sessions } } : {}),
   };
 }
 
@@ -328,12 +379,16 @@ export async function restoreWorkspace(workspaceId: string): Promise<boolean> {
 }
 
 export async function deleteWorkspace(workspaceId: string): Promise<boolean> {
+  const snapshot = snapshotWorkspaceForDelete(workspaceStore.getState(), workspaceId);
+  workspaceStore.setState((state) => ({ ...removeWorkspace(state, workspaceId), error: null }));
   try {
-    await wsInvoke(WORKSPACE_COMMANDS.remove, { id: workspaceId });
-    workspaceStore.setState((state) => removeWorkspace(state, workspaceId));
+    await wsInvoke<WorkspaceDeleteResult>(WORKSPACE_COMMANDS.deleteWorkspace, { workspace_id: workspaceId });
     return true;
   } catch (error) {
-    workspaceStore.setState({ error: errorMessage(error) });
+    workspaceStore.setState((state) => ({
+      ...restoreWorkspaceAfterFailedDelete(state, workspaceId, snapshot),
+      error: errorMessage(error),
+    }));
     return false;
   }
 }
