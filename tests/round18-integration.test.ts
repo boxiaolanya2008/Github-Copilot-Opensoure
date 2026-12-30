@@ -185,14 +185,16 @@ describe.skipIf(!workspaceMenuReady)('R18-10 integration: workspace context menu
     expect(menu).toContain('workspace-context-menu');
     expect(menu).toMatch(/role="menu"/);
     expect(menu).toMatch(/role="menuitem"/);
-    expect(menu).toMatch(/Delete workspace|Remove workspace/);
+    expect(menu).toMatch(/Remove workspace|Delete workspace/);
+    expect(menu).toContain('workspace-context-menu-remove');
     expect(menu).toMatch(/deleteWorkspace\s*\(/);
     expect(menu).toMatch(/Move up/);
     expect(menu).toMatch(/New session/);
     expect(menu).toMatch(/Show in /);
     expect(menu).toMatch(/Open on GitHub/);
     expect(menu).toMatch(/Remove repository/);
-    expect(menu.match(/<svg\b/g)?.length ?? 0).toBeGreaterThanOrEqual(6);
+    expect(menu.match(/<MenuIcon\b/g)?.length ?? 0).toBeGreaterThanOrEqual(6);
+    expect(menu).toMatch(/function MenuIcon|function StrokeIcon/);
     expect(menu).toMatch(/aria-hidden="true"/);
     expect(menu).toMatch(/Escape/);
     expect(menu).toMatch(/ArrowDown/);
@@ -206,7 +208,11 @@ describe.skipIf(!workspaceMenuReady)('R18-10 integration: workspace context menu
     ]);
     expect(tree).toMatch(/onContextMenu/);
     expect(tree).toMatch(/WorkspaceContextMenu|workspace-context-menu/);
-    expect(nativeLib).toMatch(/copilotDesktop\?\.(revealItem|openPath)/);
+    expect(nativeLib).toMatch(/DesktopPathBridge/);
+    expect(nativeLib).toMatch(/bridge\?\.(revealItem|openPath)/);
+    expect(nativeLib).toMatch(/export async function revealItemInFileManager/);
+    expect(nativeLib).toMatch(/export async function openPathInDefaultApp/);
+    expect(nativeLib).not.toMatch(/throw new Error\([^)]*reveal/i);
   });
 
   it('routes workspace deletion through the store and backend command', async () => {
@@ -222,10 +228,14 @@ describe.skipIf(!sessionMenuIconsReady)('R18-10 integration: session context men
   it('renders a 16px icon for each session menu item and keeps Delete in danger color', () => {
     const { [SESSION_MENU]: menu } = requireSources('R18-03 (r18-menu-icons)', [SESSION_MENU]);
     const icons = exists(SESSION_MENU_ICONS) ? read(SESSION_MENU_ICONS) : menu;
-    expect(icons).toContain('viewBox="0 0 16 16"');
-    expect(icons).toMatch(/aria-hidden|aria-hidden="true"/);
-    expect(menu).toMatch(/features\/chats\/icons|MenuItemIcon|SessionMenuIcon|MenuIcon/);
-    expect(menu).toMatch(/<svg\b/);
+    expect(icons).toContain("viewBox: '0 0 16 16'");
+    expect(icons).toMatch(/aria-hidden/);
+    expect(icons).toMatch(/strokeWidth: 1\.[45]/);
+    expect(menu).toMatch(/from '\.\/icons'/);
+    expect(menu).toMatch(/function MenuIcon\b/);
+    expect(menu.match(/<MenuIcon\b/g)?.length ?? 0).toBeGreaterThanOrEqual(6);
+    expect(menu).toMatch(/data-session-menu-icon/);
+    expect(menu).toMatch(/aria-hidden="true"/);
     expect(menu).toMatch(/text-danger hover:bg-danger-muted/);
     expect(menu).toContain('ChevronRightIcon');
     expect(menu).toMatch(/role="menu"/);
@@ -265,14 +275,16 @@ describe.skipIf(!tokenArrowsReady)('R18-10 integration: repo header Pulse token 
   it('shows uploaded/downloaded token counts next to Pulse in the repository header', () => {
     const { [REPO_HEADER]: header } = requireSources('R18-05 (r18-token-arrows)', [REPO_HEADER]);
     expect(header).toContain('repo-token-usage');
-    expect(header).toMatch(/↑/);
-    expect(header).toMatch(/↓/);
+    expect(header).toMatch(/↑|TokenArrowUpIcon/);
+    expect(header).toMatch(/↓|TokenArrowDownIcon/);
+    expect(header).toContain('repo-token-uploaded');
+    expect(header).toContain('repo-token-downloaded');
     expect(header).toMatch(/Uploaded tokens/);
     expect(header).toMatch(/Downloaded tokens/);
-    expect(header).toMatch(/formatTokenCount|formatCompact|Intl\.NumberFormat|compact/i);
+    expect(header).toMatch(/formatTokenCount/);
     expect(header).toMatch(/tabular-nums/);
     expect(header).toMatch(/Pulse/);
-    expect(header).toMatch(/repo_token_usage|REPOSITORY_COMMANDS\.tokenUsage|fetchRepositoryTokenUsage|loadTokenUsage/);
+    expect(header).toMatch(/useRepositoryTokenUsage/);
   });
 
   it('registers repo_token_usage and aggregates session token usage', async () => {
