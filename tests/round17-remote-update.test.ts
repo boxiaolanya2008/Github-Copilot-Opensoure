@@ -434,6 +434,23 @@ describe('desktop main and preload wiring', () => {
     expect(preload).toContain('setUpdatePreferences');
   });
 
+  it('exposes reveal-item and open-path bridge for workspace/session menus', () => {
+    const main = read('desktop/main.cjs');
+    const preload = read('desktop/preload.cjs');
+    expect(main).toContain("ipcMain.handle('copilot:reveal-item'");
+    expect(main).toContain('shell.showItemInFolder(targetPath)');
+    expect(main).toContain("ipcMain.handle('copilot:open-path'");
+    expect(main).toContain('shell.openPath(targetPath)');
+    expect(main).toContain("typeof targetPath !== 'string' || targetPath.trim().length === 0");
+    expect(preload).toContain('function revealItem(targetPath)');
+    expect(preload).toContain("ipcRenderer.invoke('copilot:reveal-item', targetPath)");
+    expect(preload).toContain('function openPath(targetPath)');
+    expect(preload).toContain("ipcRenderer.invoke('copilot:open-path', targetPath)");
+    const exposed = preload.slice(preload.indexOf('contextBridge.exposeInMainWorld'), preload.indexOf('__COPILOT_DESKTOP_SIM__'));
+    expect(exposed).toContain('revealItem,');
+    expect(exposed).toContain('openPath,');
+  });
+
   it('passes the channel and autoUpdate preferences through IPC and starts a startup check', () => {
     const main = read('desktop/main.cjs');
     const updaterSource = read('desktop/updater.cjs');
