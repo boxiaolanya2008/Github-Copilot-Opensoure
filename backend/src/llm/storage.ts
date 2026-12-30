@@ -6,7 +6,9 @@ import {
   isLlmProviderKind,
   maskApiKey,
   normalizeBaseUrl,
+  normalizeContextWindow,
   parseModelId,
+  resolveReasoningEffortOptions,
   type LlmModelInfo,
   type LlmProviderKind,
   type ModelProviderRecord,
@@ -16,7 +18,8 @@ import { deleteRecord, getRecord, listRecords, readKv, upsertRecord, writeKv } f
 
 function normalizeRecord(raw: ModelProviderRecord): ModelProviderRecord {
   const kind: LlmProviderKind = isLlmProviderKind(raw.kind) ? raw.kind : 'openai';
-  return {
+  const contextWindow = normalizeContextWindow(raw.contextWindow);
+  const record: ModelProviderRecord = {
     id: String(raw.id),
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name : kind === 'anthropic' ? 'Anthropic' : 'OpenAI',
     kind,
@@ -27,6 +30,8 @@ function normalizeRecord(raw: ModelProviderRecord): ModelProviderRecord {
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date(0).toISOString(),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date(0).toISOString(),
   };
+  if (contextWindow !== null) record.contextWindow = contextWindow;
+  return record;
 }
 
 export function listModelProviders(db: DatabaseSync): ModelProviderRecord[] {
@@ -48,7 +53,7 @@ export function deleteModelProvider(db: DatabaseSync, id: string): boolean {
 }
 
 export function toModelProviderSummary(record: ModelProviderRecord): ModelProviderSummary {
-  return {
+  const summary: ModelProviderSummary = {
     id: record.id,
     name: record.name,
     kind: record.kind,
@@ -60,17 +65,22 @@ export function toModelProviderSummary(record: ModelProviderRecord): ModelProvid
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   };
+  if (record.contextWindow !== undefined) summary.contextWindow = record.contextWindow;
+  return summary;
 }
 
-export function buildModelInfo(provider: Pick<ModelProviderRecord, 'id' | 'name' | 'kind'>, model: string): LlmModelInfo {
-  return {
+export function buildModelInfo(provider: Pick<ModelProviderRecord, 'id' | 'name' | 'kind' | 'contextWindow'>, model: string): LlmModelInfo {
+  const info: LlmModelInfo = {
     id: encodeModelId(provider.id, model),
     model,
     providerId: provider.id,
     providerName: provider.name,
     kind: provider.kind,
     displayName: model,
+    reasoningEfforts: resolveReasoningEffortOptions(provider.kind, model),
   };
+  if (provider.contextWindow !== undefined) info.contextWindow = provider.contextWindow;
+  return info;
 }
 
 export function listAllModelInfos(db: DatabaseSync): LlmModelInfo[] {
