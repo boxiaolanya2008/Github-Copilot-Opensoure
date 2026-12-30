@@ -53,7 +53,7 @@ interface ComposerFooterProps {
 - 右侧：`ml-auto flex max-w-full shrink-0 items-center justify-end gap-1`，依次：
   - 模型：`modelSlot` 或默认按钮 `data-testid="composer-model-button"`、`aria-label="Model: <modelLabel>[ · reasoningLabel]"`、`ModelChipIcon`(16) + `truncate` 文本，class `h-7 rounded-medium px-2 text-body-small hover:bg-control-transparent-hover focus-visible:outline-*`；`modelLabel` 为空且无 `modelSlot` 时不渲染。
   - 模式：`<ComposerModeMenu mode onModeChange sessionId disabled={modeDisabled} align="end" side="top" />`。
-  - 上下文：`<ComposerContextMenu usage loading error onRefresh onCompact compacting sessionId />`；未传数据时其自行调用 `useSessionStore.activeSessionId` + `get_session_usage`。
+  - 上下文：`<ComposerContextMenu usage loading error onRefresh onCompact compacting sessionId />`；`contextLoading`/`contextError` 不传时为 `undefined`，从而在 `usage === undefined && onRefreshContext === undefined` 时由 `ComposerContextMenu` 自管理（按 `useSessionStore.activeSessionId` 调用 `get_session_usage`）；传入任一即进入受控模式。
   - 状态圆点：`<span role="img" data-testid="composer-status-dot" data-status={status} class="size-[7px] shrink-0 rounded-full <tone>">`，`aria-label`/`title` 为 `Idle`/`Working`/`Error`。
 - 状态色：`idle` → `bg-success-emphasis`；`working` → `bg-attention-emphasis animate-pulse`；`error` → `bg-danger-emphasis`。
 
