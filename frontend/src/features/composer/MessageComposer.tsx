@@ -16,6 +16,7 @@ import { useNavigate } from 'react-router-dom';
 import type {
   ComposerAttachment,
   ComposerAttachmentKind,
+  ComposerMentionItem,
   ComposerMode,
   ComposerTriggerState,
   ComposerWorkspaceOption,
@@ -25,16 +26,33 @@ import {
   ADD_CONTEXT_LABEL,
   ADD_MENU_FILES,
   ADD_MENU_FOLDER,
+  ARTIFACTS_CHIP_LABEL,
+  BACKGROUND_CHIP_LABEL,
+  COMPOSER_CHIP_COUNT_CLASS,
+  COMPOSER_CHIP_PILL_CLASS,
+  COMPOSER_CHIP_SHELL_CLASS,
   DEFAULT_ENVIRONMENT_OPTIONS,
+  HIDE_BACKGROUND_TASKS_LABEL,
   HINT_TEXT,
+  LIBRARY_EMPTY,
+  LIBRARY_ERROR,
+  LIBRARY_LOADING,
+  LIBRARY_TITLE,
+  MENTION_FILE_BUTTON_LABEL,
   MODE_LABELS,
   SEND_LABEL,
+  SHOW_ARTIFACT_FILES_LABEL,
+  SHOW_BACKGROUND_TASKS_LABEL,
   STOP_LABEL,
+  VOICE_BUTTON_LABEL,
+  VOICE_BUTTON_TITLE,
   composerBoxToneClass,
   joinClassNames,
   mentionSectionTitle,
   resolveComposerPlaceholder,
+  shouldShowComposerChip,
 } from './composerStrings';
+import { listWorkspaceDirectory, useWorkspaceStore } from '@/stores/workspaceStore';
 import { filterSlashCommands } from './slashCommands';
 import { applyTriggerSelection, filterMentionItems, findComposerTrigger } from './mentions';
 import { attachmentsFromFileList, extractTransferFiles, hasFileTransfer } from './attachments';
@@ -58,6 +76,7 @@ import {
   CommentIcon,
   FileIcon,
   FolderIcon,
+  MicIcon,
   ModelChipIcon,
   MonitorIcon,
   PlusIcon,
@@ -132,6 +151,130 @@ function useWorkspacePickerDialogComponent(): WorkspacePickerDialogComponent | n
   return component;
 }
 
+type MentionCandidate = ComposerMentionItem & { path?: string; parentPath?: string };
+
+interface MentionItemsHookResult {
+  items: MentionCandidate[];
+  loading: boolean;
+  error: string | null;
+  reload: () => void;
+}
+
+interface MentionItemsModule {
+  useMentionItems?: (options: {
+    workspaceId?: string | null;
+    kind?: 'file' | 'folder' | 'all';
+    enabled?: boolean;
+  }) => MentionItemsHookResult;
+}
+
+interface LibraryMenuComponentProps {
+  open: boolean;
+  items: MentionCandidate[];
+  activeIndex: number;
+  onActiveIndexChange: (index: number) => void;
+  onSelect: (item: MentionCandidate) => void;
+  onClose: () => void;
+  loading?: boolean;
+  error?: string | null;
+  onReload?: () => void;
+}
+
+interface LibraryMenuModule {
+  LibraryMenu?: ComponentType<LibraryMenuComponentProps>;
+}
+
+const mentionItemsModules = import.meta.glob<MentionItemsModule>('./useMentionItems.{ts,tsx}', { eager: true });
+const libraryMenuModules = import.meta.glob<LibraryMenuModule>('./LibraryMenu.{ts,tsx}', { eager: true });
+const sharedUseMentionItems = Object.values(mentionItemsModules)[0]?.useMentionItems ?? null;
+const SharedLibraryMenu = Object.values(libraryMenuModules)[0]?.LibraryMenu ?? null;
+
+const MENTION_MAX_DEPTH = 3;
+
+// Fallback used until the shared useMentionItems hook (R9-B-05) is present in the tree.
+function useFallbackMentionItems(options: {
+  workspaceId?: string | null;
+  kind?: 'file' | 'folder' | 'all';
+  enabled: boolean;
+}): MentionItemsHookResult {
+  const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
+  const workspaceId = options.workspaceId === undefined ? activeWorkspaceId : options.workspaceId;
+  const kind = options.kind ?? 'all';
+  const [items, setItems] = useState<MentionCandidate[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  useEffect(() => {
+    if (!options.enabled || !workspaceId) {
+      setItems([]);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    const collected: MentionCandidate[] = [];
+    const seen = new Set<string>();
+    const walk = async (path: string, depth: number): Promise<void> => {
+      const result = await listWorkspaceDirectory(workspaceId, path);
+      for (const entry of result?.entries ?? []) {
+        const relative = (entry.path || entry.name).replace(/\\/g, '/').replace(/^\/+/, '');
+        const itemKind = entry.kind === 'directory' ? 'folder' : 'file';
+        const id = `${itemKind}:${relative}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const slash = relative.lastIndexOf('/');
+        collected.push({
+          id,
+          label: entry.name,
+          description: relative,
+          kind: itemKind,
+          path: relative,
+          parentPath: slash >= 0 ? relative.slice(0, slash) : '',
+        });
+        if (itemKind === 'folder' && depth + 1 < MENTION_MAX_DEPTH) await walk(relative, depth + 1);
+      }
+    };
+    walk('', 0)
+      .then(() => {
+        if (cancelled) return;
+        collected.sort((left, right) => {
+          if (left.kind !== right.kind) return left.kind === 'folder' ? -1 : 1;
+          return left.label.localeCompare(right.label, undefined, { sensitivity: 'base' });
+        });
+        setItems(collected);
+        setLoading(false);
+      })
+      .catch((loadError: unknown) => {
+        if (cancelled) return;
+        setItems([]);
+        setError(loadError instanceof Error && loadError.message ? loadError.message : LIBRARY_ERROR);
+        setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [options.enabled, workspaceId, reloadToken]);
+
+  const reload = useCallback(() => setReloadToken((token) => token + 1), []);
+  const filtered = useMemo(
+    () => (kind === 'all' ? items : items.filter((item) => item.kind === kind)),
+    [items, kind],
+  );
+  return { items: filtered, loading, error, reload };
+}
+
+interface MessageComposerExtraProps {
+  backgroundCount?: number;
+  artifactCount?: number;
+  onBackgroundClick?: () => void;
+  onArtifactsClick?: () => void;
+  onVoiceStart?: () => void;
+  backgroundExpanded?: boolean;
+}
+
 function MenuNote({ children, tone }: { children: ReactNode; tone?: 'danger' }) {
   return (
     <div className={joinClassNames('px-2 py-1.5 text-body-small', tone === 'danger' ? 'text-danger' : 'text-muted')}>
@@ -171,7 +314,13 @@ export function MessageComposer({
   showFooter = true,
   className,
   hintText = HINT_TEXT,
-}: MessageComposerProps) {
+  backgroundCount,
+  artifactCount,
+  onBackgroundClick,
+  onArtifactsClick,
+  onVoiceStart,
+  backgroundExpanded = false,
+}: MessageComposerProps & MessageComposerExtraProps) {
   const [value, setValue] = useState(initialValue);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
   const [internalMode, setInternalMode] = useState<ComposerMode>('interactive');
@@ -202,6 +351,22 @@ export function MessageComposer({
   const activeWorkspaceId = workspaceId !== undefined ? workspaceId : internalWorkspaceId;
   const usesCustomPicker = Boolean(workspacePicker);
   const fallbackWorkspaces = useWorkspaceOptions(showFooter && !footerStart && !usesCustomPicker);
+  const mentionMenuActive = trigger?.kind === 'mention' && trigger.trigger === '@';
+  const libraryTrigger = trigger?.kind === 'mention' && trigger.trigger === '@' ? trigger : null;
+  const mentionHookOptions = useMemo(
+    () => ({ workspaceId: workspaceId ?? undefined, enabled: mentionMenuActive }),
+    [workspaceId, mentionMenuActive],
+  );
+  const sharedMentionState = sharedUseMentionItems ? sharedUseMentionItems(mentionHookOptions) : null;
+  const fallbackMentionState = useFallbackMentionItems({
+    ...mentionHookOptions,
+    enabled: mentionHookOptions.enabled && !sharedUseMentionItems,
+  });
+  const libraryMentionState = sharedMentionState ?? fallbackMentionState;
+  const mentionCandidates = useMemo<MentionCandidate[]>(() => {
+    if (mentionItems) return mentionItems;
+    return trigger?.trigger === '@' ? libraryMentionState.items : [];
+  }, [mentionItems, trigger?.trigger, libraryMentionState.items]);
 
   useEffect(() => {
     setValue(initialValue);
@@ -253,14 +418,16 @@ export function MessageComposer({
         badge: slashCommandBadge(entry),
       }));
     }
-    if (!mentionItems) return [];
-    return filterMentionItems(mentionItems, trigger.query).map((item) => ({
-      key: item.id,
-      title: `${trigger.trigger}${item.label}`,
-      description: item.description ?? mentionSectionTitle(trigger.trigger),
-      insertText: `${trigger.trigger}${item.label} `,
-    }));
-  }, [trigger, surface, mentionItems]);
+    return filterMentionItems(mentionCandidates, trigger.query).map((item) => {
+      const target = trigger.trigger === '@' ? (item as MentionCandidate).path ?? item.label : item.label;
+      return {
+        key: item.id,
+        title: `${trigger.trigger}${target}`,
+        description: item.description ?? mentionSectionTitle(trigger.trigger),
+        insertText: `${trigger.trigger}${target} `,
+      };
+    });
+  }, [trigger, surface, mentionCandidates]);
 
   const slashOptions = useMemo<SlashCommandOption[]>(() => {
     if (trigger?.kind !== 'command') return [];
@@ -317,6 +484,28 @@ export function MessageComposer({
     [trigger, value, textareaRef, resize],
   );
 
+  const insertMentionTrigger = useCallback(() => {
+    if (disabled) return;
+    const element = textareaRef.current;
+    const source = element?.value ?? value;
+    const start = element?.selectionStart ?? source.length;
+    const end = element?.selectionEnd ?? source.length;
+    const before = source.slice(0, start);
+    const needsSpace = before.length > 0 && !/\s$/.test(before);
+    const inserted = `${needsSpace ? ' ' : ''}@`;
+    const next = `${before}${inserted}${source.slice(end)}`;
+    const caret = start + inserted.length;
+    setValue(next);
+    setTrigger({ kind: 'mention', trigger: '@', query: '', start: caret - 1, end: caret });
+    requestAnimationFrame(() => {
+      const target = textareaRef.current;
+      if (!target) return;
+      target.focus();
+      target.setSelectionRange(caret, caret);
+      resize();
+    });
+  }, [disabled, textareaRef, value, resize]);
+
   const handleSendOrStop = useCallback(() => {
     if (busy && onStop) {
       onStop();
@@ -327,6 +516,10 @@ export function MessageComposer({
 
   const handleTextareaKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return;
+    if (SharedLibraryMenu && libraryTrigger && (event.key === 'Enter' || event.key === 'Tab')) {
+      event.preventDefault();
+      return;
+    }
     if (trigger && popupItems.length > 0) {
       if (event.key === 'ArrowDown') {
         event.preventDefault();
@@ -505,6 +698,8 @@ export function MessageComposer({
   const placeholderText = resolveComposerPlaceholder(activeMode, surface, placeholder);
   const selectedModel = modelOptions.find((option) => option.id === modelId) ?? modelOptions[0];
   const selectedModelLabel = selectedModel?.label ?? (modelCatalog.loading ? 'Loading models…' : 'No models configured');
+  const reasoningLabel = (selectedModel as { reasoningLabel?: string } | undefined)?.reasoningLabel;
+  const footerModelLabel = reasoningLabel ? `${selectedModelLabel} · ${reasoningLabel}` : selectedModelLabel;
   const selectedEnvironment = environmentOptions.find((option) => option.id === environmentId) ?? environmentOptions[0];
   const selectedWorkspace = fallbackWorkspaces.workspaces.find((workspace) => workspace.id === activeWorkspaceId);
   const WorkspacePickerDialog = workspaceDialogComponent;
@@ -512,6 +707,10 @@ export function MessageComposer({
   const stopping = busy && Boolean(onStop);
   const TriggerIcon = trigger ? TRIGGER_ICON[trigger.trigger] : PlusIcon;
   const isHomeSurface = surface === 'home';
+  const libraryItems = useMemo<MentionCandidate[]>(
+    () => (libraryTrigger ? (filterMentionItems(mentionCandidates, libraryTrigger.query) as MentionCandidate[]) : []),
+    [libraryTrigger, mentionCandidates],
+  );
 
   return (
     <div
@@ -542,6 +741,41 @@ export function MessageComposer({
             tabIndex={-1}
             aria-hidden="true"
           />
+          {shouldShowComposerChip(backgroundCount) || shouldShowComposerChip(artifactCount) ? (
+            <div data-testid="composer-chips" className="mb-1 flex min-w-0 flex-wrap items-center gap-1.5">
+              {shouldShowComposerChip(backgroundCount) ? (
+                <div className={COMPOSER_CHIP_SHELL_CLASS}>
+                  <button
+                    type="button"
+                    data-testid="background-activity-pill"
+                    aria-label={backgroundExpanded ? HIDE_BACKGROUND_TASKS_LABEL : SHOW_BACKGROUND_TASKS_LABEL}
+                    title={backgroundExpanded ? HIDE_BACKGROUND_TASKS_LABEL : SHOW_BACKGROUND_TASKS_LABEL}
+                    aria-expanded={backgroundExpanded}
+                    onClick={onBackgroundClick}
+                    className={joinClassNames(COMPOSER_CHIP_PILL_CLASS, 'transition-colors hover:bg-control-transparent-hover')}
+                  >
+                    <span>{BACKGROUND_CHIP_LABEL}</span>
+                    <span className={COMPOSER_CHIP_COUNT_CLASS}>{backgroundCount}</span>
+                  </button>
+                </div>
+              ) : null}
+              {shouldShowComposerChip(artifactCount) ? (
+                <div className={COMPOSER_CHIP_SHELL_CLASS}>
+                  <button
+                    type="button"
+                    data-testid="artifact-files-pill"
+                    aria-label={SHOW_ARTIFACT_FILES_LABEL}
+                    title={SHOW_ARTIFACT_FILES_LABEL}
+                    onClick={onArtifactsClick}
+                    className={joinClassNames(COMPOSER_CHIP_PILL_CLASS, 'transition-colors hover:bg-control-transparent-hover')}
+                  >
+                    <span className="max-w-40 truncate">{ARTIFACTS_CHIP_LABEL}</span>
+                    <span className={COMPOSER_CHIP_COUNT_CLASS}>{artifactCount}</span>
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
           <div
             data-prompt-composer-v2=""
             data-command-context="prompt-composer"
@@ -585,6 +819,72 @@ export function MessageComposer({
                   requestAnimationFrame(() => textareaRef.current?.focus());
                 }}
               />
+            ) : libraryTrigger ? (
+              SharedLibraryMenu ? (
+                <SharedLibraryMenu
+                  open
+                  items={libraryItems}
+                  activeIndex={activeIndex}
+                  onActiveIndexChange={setActiveIndex}
+                  onSelect={(item) => {
+                    const popup = popupItems.find((candidate) => candidate.key === item.id);
+                    if (popup) selectPopupItem(popup);
+                  }}
+                  onClose={() => setTrigger(null)}
+                  loading={libraryMentionState.loading}
+                  error={libraryMentionState.error}
+                  onReload={libraryMentionState.reload}
+                />
+              ) : (
+                <ComposerMenu
+                  open
+                  onClose={() => setTrigger(null)}
+                  side="top"
+                  align="start"
+                  role="listbox"
+                  ariaLabel={LIBRARY_TITLE}
+                  anchorWidth
+                  className="w-full max-w-[766px]"
+                >
+                  <div data-testid="library-menu" data-library-menu="" className="flex min-w-0 flex-col">
+                    <div className="flex items-center gap-1 px-2 pt-1.5 pb-1 text-caption font-medium text-muted">
+                      <FileIcon size={12} />
+                      <span>{LIBRARY_TITLE}</span>
+                    </div>
+                    {libraryMentionState.loading ? (
+                      <MenuNote>{LIBRARY_LOADING}</MenuNote>
+                    ) : libraryMentionState.error ? (
+                      <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-body-small text-muted">
+                        <span className="min-w-0 flex-1 truncate">{libraryMentionState.error}</span>
+                        <button
+                          type="button"
+                          className="shrink-0 cursor-pointer rounded-small border-0 bg-transparent p-0 text-accent hover:underline"
+                          onClick={libraryMentionState.reload}
+                        >
+                          Try again.
+                        </button>
+                      </div>
+                    ) : popupItems.length === 0 ? (
+                      <MenuNote>{LIBRARY_EMPTY}</MenuNote>
+                    ) : (
+                      popupItems.map((item, index) => (
+                        <ComposerMenuItem
+                          key={item.key}
+                          role="option"
+                          active={index === activeIndex}
+                          ariaChecked={index === activeIndex}
+                          leadingVisual={index === 0 ? <FileIcon size={16} /> : <span className="inline-block size-4" />}
+                          description={item.description}
+                          onPointerEnter={() => setActiveIndex(index)}
+                          onSelect={() => selectPopupItem(item)}
+                        >
+                          <span className="truncate">{item.title}</span>
+                        </ComposerMenuItem>
+                      ))
+                    )}
+                  </div>
+                </ComposerMenu>
+              )
             ) : trigger && popupItems.length > 0 ? (
               <ComposerMenu
                 open
@@ -652,6 +952,20 @@ export function MessageComposer({
                 >
                   <PlusIcon size={16} />
                 </button>
+                <button
+                  type="button"
+                  data-testid="composer-mention-button"
+                  aria-label={MENTION_FILE_BUTTON_LABEL}
+                  title={MENTION_FILE_BUTTON_LABEL}
+                  aria-haspopup="listbox"
+                  aria-expanded={Boolean(libraryTrigger)}
+                  disabled={disabled}
+                  onPointerDown={(event) => event.preventDefault()}
+                  onClick={insertMentionTrigger}
+                  className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-control-transparent-hover hover:text-default focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <span aria-hidden="true" className="font-mono text-body-ui leading-none">@</span>
+                </button>
                 <ComposerMenu open={openMenu === 'add'} onClose={() => setOpenMenu(null)} side="top" align="start" ariaLabel={ADD_CONTEXT_LABEL} className="w-48">
                   <ComposerMenuItem leadingVisual={<FileIcon size={16} />} onSelect={() => {
                     setOpenMenu(null);
@@ -686,7 +1000,11 @@ export function MessageComposer({
                   className="block w-full resize-none border-0 bg-transparent px-1 py-1 text-body-medium text-default outline-none disabled:cursor-not-allowed disabled:text-control-disabled"
                 />
                 {value.length === 0 ? (
-                  <div className="pointer-events-none absolute top-1 right-2 left-1 truncate text-body-medium text-control-placeholder select-none group-data-stacked/box-row:left-2">
+                  <div
+                    data-testid="composer-placeholder"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1 right-14 left-1 truncate text-body-medium text-control-placeholder select-none group-data-stacked/box-row:left-2"
+                  >
                     {placeholderText}
                   </div>
                 ) : null}
@@ -694,6 +1012,17 @@ export function MessageComposer({
 
               <div data-prompt-composer-trailing-actions="" className="ml-auto flex h-7 shrink-0 items-center self-end gap-2 pl-1">
                 <div data-prompt-composer-input-actions="" className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    data-testid="composer-voice-button"
+                    aria-label={VOICE_BUTTON_LABEL}
+                    title={VOICE_BUTTON_TITLE}
+                    disabled={disabled}
+                    onClick={() => onVoiceStart?.()}
+                    className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-control-transparent-hover hover:text-default focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <MicIcon size={16} />
+                  </button>
                   <button
                     type="button"
                     aria-label={stopping ? STOP_LABEL : SEND_LABEL}
@@ -734,6 +1063,7 @@ export function MessageComposer({
             <div className="min-h-0 min-w-0">
             <ComposerFooter
               modelLabel={selectedModelLabel}
+              reasoningLabel={reasoningLabel}
               mode={activeMode}
               onModeChange={handleModeSelect}
               status={busy ? 'working' : error ? 'error' : 'idle'}
@@ -744,14 +1074,15 @@ export function MessageComposer({
                   <button
                     type="button"
                     data-testid="composer-model-button"
-                    aria-label={`Model: ${selectedModelLabel}`}
+                    aria-label={`Model: ${footerModelLabel}`}
+                    title={footerModelLabel}
                     aria-haspopup="menu"
                     aria-expanded={openMenu === 'model'}
                     onClick={() => setOpenMenu(openMenu === 'model' ? null : 'model')}
                     className="flex h-7 max-w-64 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
                   >
                     <ModelChipIcon size={16} />
-                    <span className="truncate">{selectedModelLabel}</span>
+                    <span className="truncate">{footerModelLabel}</span>
                   </button>
                   <ComposerMenu open={openMenu === 'model'} onClose={() => setOpenMenu(null)} side="top" align="end" ariaLabel="Model" className="w-64">
                     {modelCatalog.loading ? <MenuNote>Loading models…</MenuNote> : null}
