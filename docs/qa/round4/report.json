@@ -1,0 +1,325 @@
+{
+  "baseUrl": "http://localhost:5182",
+  "startedAt": "2026-12-30T04:07:35.414Z",
+  "checks": {
+    "conversation": {
+      "loaded": true,
+      "messages": [
+        {
+          "role": "system",
+          "status": null,
+          "testId": "model-change-notice",
+          "text": "Model changed from Claude Sonnet 4.5 to Claude Opus 5.517:00"
+        },
+        {
+          "role": "user",
+          "status": "complete",
+          "testId": "user-message-actions",
+          "text": "Please review this repository, run the tests, and explain the key files in backend/src. 17:00"
+        },
+        {
+          "role": "assistant",
+          "status": null,
+          "testId": "assistant-reasoning-progress",
+          "text": "Thought for 1s 17:00"
+        },
+        {
+          "role": "assistant",
+          "status": "complete",
+          "testId": "assistant-message-actions",
+          "text": "Summary I reviewed the repository and ran the test suite. Tests: 318 passing Entry point: backend/src/index.ts See the README for setup. exp"
+        },
+        {
+          "role": "system",
+          "status": null,
+          "testId": "system-error-row",
+          "text": "Rate limit reached for model claude-opus-5-5. Retry in 30s.17:00"
+        },
+        {
+          "role": "user",
+          "status": "complete",
+          "testId": "user-message-actions",
+          "text": "Thanks. Also check the composer. 17:00"
+        },
+        {
+          "role": "assistant",
+          "status": "interrupted",
+          "testId": "assistant-message-interrupted",
+          "text": "Done. The composer is wired to send_message. Incomplete response 17:00"
+        }
+      ],
+      "toolCalls": [
+        {
+          "toolName": "bash",
+          "status": "complete",
+          "variant": "bash-tool-call",
+          "announcement": "cli-command",
+          "label": "Run unit tests npm test Completed 17:00",
+          "expanded": "false"
+        },
+        {
+          "toolName": "read",
+          "status": "complete",
+          "variant": "view-tool-call",
+          "announcement": "file-read",
+          "label": "View index.ts Completed 17:00",
+          "expanded": "false"
+        },
+        {
+          "toolName": "grep",
+          "status": "complete",
+          "variant": "search-tool-call",
+          "announcement": "code-search",
+          "label": "Searched createAgentEngine Completed 17:00",
+          "expanded": "false"
+        },
+        {
+          "toolName": "write",
+          "status": "complete",
+          "variant": "edit-tool-call",
+          "announcement": "file-create",
+          "label": "Create NOTES.md Completed 17:00",
+          "expanded": "false"
+        },
+        {
+          "toolName": "edit",
+          "status": "complete",
+          "variant": "edit-tool-call",
+          "announcement": "file-edit",
+          "label": "Edit App.tsx Completed 17:00",
+          "expanded": "false"
+        },
+        {
+          "toolName": "mcp__github__search_issues",
+          "status": "complete",
+          "variant": "generic-tool-call",
+          "announcement": "tool-call",
+          "label": "Mcp github search issues Completed 17:00",
+          "expanded": "false"
+        },
+        {
+          "toolName": "diff",
+          "status": "complete",
+          "variant": "generic-tool-call",
+          "announcement": "tool-call",
+          "label": "Diff Completed 17:00",
+          "expanded": "false"
+        },
+        {
+          "toolName": "plan",
+          "status": "complete",
+          "variant": "generic-tool-call",
+          "announcement": "tool-call",
+          "label": "Plan Completed 17:00",
+          "expanded": "false"
+        },
+        {
+          "toolName": "request_approval",
+          "status": "complete",
+          "variant": "generic-tool-call",
+          "announcement": "tool-call",
+          "label": "Request approval Completed 17:00",
+          "expanded": "false"
+        },
+        {
+          "toolName": "ask_user",
+          "status": "complete",
+          "variant": "generic-tool-call",
+          "announcement": "tool-call",
+          "label": "Ask user Completed 17:00",
+          "expanded": "false"
+        },
+        {
+          "toolName": "bash",
+          "status": "failed",
+          "variant": "bash-tool-call",
+          "announcement": "cli-command",
+          "label": "Build frontend Failed 17:00",
+          "expanded": "true"
+        }
+      ],
+      "top": {
+        "scrollTop": 0,
+        "modelChangeText": "Model changed from Claude Sonnet 4.5 to Claude Opus 5.517:00",
+        "modelChangeA11y": "model-change",
+        "userBubbleText": "Please review this repository, run the tests, and explain the key files in backend/src.",
+        "userBubbleRect": {
+          "left": 759,
+          "right": 1300,
+          "top": 90,
+          "bottom": 131
+        },
+        "thoughtToggleText": "Thought for 1s 17:00",
+        "thoughtExpanded": "false",
+        "reasoningBodyPresent": false
+      },
+      "thoughtExpanded": {
+        "expanded": "true",
+        "bodyText": "The user wants a repository review.\nI should check the test suite first, then read the entry point and search for the agent engine.",
+        "bodyHasBorder": true
+      },
+      "bashExpanded": {
+        "found": true,
+        "expanded": "true",
+        "outputText": "bash\nCompleted\n$ npm test\nOutput\nTest Files  42 passed (42)\nTests  318 passed (318)",
+        "commandPrefixed": true
+      },
+      "readExpanded": {
+        "found": true,
+        "label": "View index.ts Completed 17:00",
+        "outputText": "read\nCompleted\n{\n  \"path\": \"backend/src/index.ts\"\n}\nOutput\nimport './env';\nexport async function bootstrap() { ... }"
+      },
+      "mcpExpanded": {
+        "found": true,
+        "label": "Mcp github search issues Completed 17:00",
+        "outputText": "mcp__github__search_issues\nCompleted\n{\n  \"query\": \"is:open label:bug\"\n}\nOutput\n3 issues found"
+      },
+      "failedTool": {
+        "found": true,
+        "autoExpanded": "true",
+        "status": "failed",
+        "errorText": "error TS2322: Type 'string' is not assignable to type 'number'."
+      },
+      "markdown": {
+        "codeBlockPresent": true,
+        "codeBlockText": "export function greet(name: string): string {\n  return `Hello, ${name}!`;\n}",
+        "codeBlockButtons": 0,
+        "codeBlockCopyAffordance": [],
+        "assistantMarkdown": {
+          "headings": [
+            "Summary"
+          ],
+          "strong": 2,
+          "inlineCode": 2,
+          "links": [
+            {
+              "text": "the README",
+              "href": "https://example.com/readme",
+              "target": "_blank"
+            }
+          ],
+          "lists": 3
+        }
+      },
+      "systemError": {
+        "present": true,
+        "text": "Rate limit reached for model claude-opus-5-5. Retry in 30s.17:00",
+        "colorClass": [
+          "text-body-ui",
+          "text-danger"
+        ]
+      },
+      "attachments": {
+        "userRowFound": true,
+        "rowText": "Thanks. Also check the composer. 17:00",
+        "attachmentNamesRendered": [],
+        "attachmentElements": 0,
+        "databaseAttachments": [
+          "review-notes.pdf",
+          "screenshot.png"
+        ]
+      },
+      "incomplete": {
+        "present": true,
+        "text": "Incomplete response"
+      },
+      "statusBar": {
+        "statusText": "No model provider configured. Add an API key in Settings → Model providers. Open Settings → Model providers Steer this session… Enter to send · Shift+Enter for new line sess_r4_demo/claude-sonnet-4.5 Interactive",
+        "composerAreaText": "No model provider configured. Add an API key in Settings → Model providers. Open Settings → Model providers Steer this session… Enter to send · Shift+Enter for new line sess_r4_demo/claude-sonnet-4.5 Interactive",
+        "usageMatches": [],
+        "viewportAtBottom": "true",
+        "scrollToBottomButton": false
+      }
+    },
+    "empty": {
+      "hint1": {
+        "ready": true,
+        "hint": "This session is your scratch pad. Try things here.",
+        "hintOpacity": "0",
+        "copilotMarkPresent": true,
+        "markWrapperOpacity": "0",
+        "rows": 0
+      },
+      "hint2": {
+        "hint": "Sessions are a good place to think out loud.",
+        "hintCount": 0
+      }
+    },
+    "loading": {
+      "loadingRow": {
+        "present": true,
+        "text": "Resuming session",
+        "spinnerPresent": true,
+        "emptyStatePresent": false
+      },
+      "settledToEmptyState": true
+    },
+    "streaming": {
+      "streaming": {
+        "ready": true,
+        "thoughtLabel": "Thinking · Inspecting the failing test output before starting the dev server.",
+        "thoughtStreamingAttr": true,
+        "pendingText": "Working",
+        "runningTool": {
+          "name": "bash",
+          "statusChip": "Running",
+          "ellipsis": true
+        },
+        "streamingRecent": true,
+        "stopButton": true
+      }
+    },
+    "filePreview": {
+      "panelOpened": {
+        "tab": "changes",
+        "tabs": [
+          "Files",
+          "Changes",
+          "Terminal",
+          "Context"
+        ]
+      },
+      "filesTab": {
+        "present": true,
+        "treeItems": [
+          "src",
+          "README.md"
+        ],
+        "empty": false,
+        "error": false
+      },
+      "markdownPreview": {
+        "present": true,
+        "text": "README.md r4qa sample workspace This folder is seeded by the round-4 visual QA script for the right-panel file preview. src/app.ts — application entry src/util.ts — helpers"
+      },
+      "codePreview": {
+        "viewerPresent": true,
+        "previewHeader": "src/app.ts",
+        "text": "src/app.ts 1 2 3 4 5 6 7 8 9",
+        "loading": false
+      },
+      "contextTab": {
+        "tab": "context",
+        "textSample": "Session Files Changes Terminal Context Session Title R4-26 Conversation QA Session ID sess_r4_demo Status completed Model claude-sonnet-4.5 Created 2026/12/30 17:00:00 Updated 2026/12/30 17:00:18 Workspace Name r4qa Type folder Git Not a Git repository Model No model provider configured. Add an API key in Settings → Model providers. Open settings Environment Directory C:\\Users\\31702\\AppData\\Local\\Temp\\r4qa\\workspace Git branch — Session runtime local GitHub host github.com Account Login qa-viewe",
+        "usageMatches": []
+      }
+    },
+    "newPage": {
+      "newPage": {
+        "path": "/new",
+        "hasEmptyState": false,
+        "hasConversationBody": false,
+        "textSample": "Sidebar Quick links New My Copilot Pull requests Security Automations Customize Get started Onboarding More Projects W workspace Sessions Sessions r4qa Q @qa-viewer New Ask anything or paste a URL. Use / for commands, & sessions, # issues… New session No model"
+      }
+    }
+  },
+  "consoleErrors": {
+    "sess_r4_demo": [],
+    "sess_r4_empty": [],
+    "sess_r4_loading": [],
+    "sess_r4_stream": [],
+    "file-preview": [],
+    "new-page": []
+  },
+  "finishedAt": "2026-12-30T04:09:41.614Z"
+}
