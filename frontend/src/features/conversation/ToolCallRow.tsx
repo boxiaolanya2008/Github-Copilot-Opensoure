@@ -8,7 +8,7 @@ const BASH_TOOLS = new Set(['bash', 'shell', 'terminal', 'command', 'run_command
 const EDIT_TOOLS = new Set(['edit', 'write', 'write_file', 'create_file', 'apply_patch', 'str_replace_editor', 'create']);
 const CREATE_TOOLS = new Set(['create', 'write', 'write_file', 'create_file']);
 const SEARCH_TOOLS = new Set(['grep', 'search', 'search_files', 'find', 'glob']);
-const VIEW_TOOLS = new Set(['view', 'read', 'read_file', 'open_file', 'cat', 'inspect', 'list_dir', 'list_files', 'ls', 'list']);
+const VIEW_TOOLS = new Set(['view', 'read', 'read_file', 'open_file', 'cat', 'inspect']);
 
 const OUTPUT_MAX_CHARS = 1200;
 const OUTPUT_MAX_LINES = 18;
