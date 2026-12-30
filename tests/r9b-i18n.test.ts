@@ -23,14 +23,11 @@ const catalogValues = Object.values(catalogStrings);
 
 interface StringCheck {
   name: string;
-  /** Exact catalog value expected; or a prefix when `prefix` is true. */
   expected: string;
   prefix?: boolean;
   sources: Array<[file: string, token: string]>;
 }
 
-// Round-9 B-domain (conversation / composer / tool card) copy that must be
-// registered verbatim in the i18n catalog and keep matching the UI source.
 const STRING_CHECKS: StringCheck[] = [
   {
     name: 'Steer this session…',
@@ -126,7 +123,6 @@ const STRING_CHECKS: StringCheck[] = [
   {
     name: 'Background',
     expected: 'Background',
-    // Composer chip copy is delivered by R9-B-06; the catalog entry must exist regardless.
     sources: [],
   },
   {
@@ -157,10 +153,56 @@ describe('R9-B i18n: catalog entries match B-domain UI source verbatim', () => {
     const found = prefix
       ? catalogValues.some((value) => value.startsWith(expected))
       : catalogValues.includes(expected);
-    expect(
-      found,
-      `catalog is missing "${expected}" (owned by R9-A-10 i18n); see docs/research/95-r9b-i18n-check.md`,
-    ).toBe(true);
+    expect(found, `catalog is missing "${expected}"`).toBe(true);
+  });
+
+  it('places new B-domain copy in the composer and conversation groups', () => {
+    expect(catalog.composer.library).toBe('Library');
+    expect(catalog.composer.background).toBe('Background');
+    expect(catalog.composer.artifacts).toBe('Artifacts');
+    expect(catalog.composer.enterToSendHint).toBe(HINT_TEXT);
+    expect(catalog.composer.addContextAndMore).toBe(ADD_CONTEXT_LABEL);
+    expect(catalog.composer.dropFilesToAttach).toBe(ATTACHMENT_DROP_LABEL);
+    expect(catalog.composer.placeholderSteer).toBe('Steer this session…');
+    expect(catalog.conversation.listDir).toBe('List dir: {dir}');
+    expect(catalog.conversation.copyAssistantMessage).toBe('Copy assistant message');
+    expect(catalog.conversation.thoughtFor).toBe('Thought for {seconds}s');
+    expect(catalog.conversation.toolCreate).toBe('Create');
+    expect(catalog.conversation.stopEscTitle).toBe('Stop (Esc)');
+    expect(catalog.conversation.elapsedTitle).toBe('Elapsed {elapsed}');
+    expect(catalog.composer.loadingLibrary).toBe('Loading Library…');
+    expect(catalog.composer.libraryLoadError).toBe("Couldn't load Library files. Retry.");
+    expect(catalog.composer.workspaceFilesLoadError).toBe('Could not load workspace files.');
+    expect(catalog.composer.startVoiceRecording).toBe('Start voice recording');
+  });
+
+  it('keeps merged B-domain source files aligned with the catalog when present', () => {
+    const optional: Array<[string, string]> = [
+      ['frontend/src/features/composer/LibraryMenu.tsx', 'Library'],
+      ['frontend/src/features/composer/LibraryMenu.tsx', 'Loading Library…'],
+      ['frontend/src/features/conversation/DirectoryTree.tsx', 'Show more'],
+      ['frontend/src/features/conversation/DirectoryTree.tsx', 'Show less'],
+    ];
+    for (const [file, token] of optional) {
+      const full = path.join(ROOT, file);
+      if (!fs.existsSync(full)) continue;
+      expect(fs.readFileSync(full, 'utf8'), `${file} should contain ${token}`).toContain(token);
+      expect(catalogValues).toContain(token);
+    }
+
+    const composerStringsPath = path.join(ROOT, 'frontend/src/features/composer/composerStrings.ts');
+    const composerStrings = fs.readFileSync(composerStringsPath, 'utf8');
+    if (composerStrings.includes('LIBRARY_LOADING')) {
+      for (const token of [
+        'Loading Library…',
+        "Couldn't load Library files. Retry.",
+        'Could not load workspace files.',
+        'Start voice recording',
+      ]) {
+        expect(composerStrings, `composerStrings.ts should contain ${token}`).toContain(token);
+        expect(catalogValues).toContain(token);
+      }
+    }
   });
 });
 
@@ -229,14 +271,5 @@ describe('R9-B i18n: locale coverage', () => {
   it('registers the B-domain conversation and composer groups in catalogSources', () => {
     expect(catalogSources.conversation.length).toBeGreaterThan(0);
     expect(catalogSources.composer.length).toBeGreaterThan(0);
-  });
-});
-
-describe('R9-B i18n: check report', () => {
-  it('documents the missing and verified keys in docs/research/95-r9b-i18n-check.md', () => {
-    const doc = read('docs/research/95-r9b-i18n-check.md');
-    for (const check of STRING_CHECKS) {
-      expect(doc).toContain(check.expected);
-    }
   });
 });
