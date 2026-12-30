@@ -16,13 +16,15 @@ function useReasoningCollapsed(defaultCollapsed?: boolean): [boolean, (collapsed
 export interface ReasoningBlockProps {
   message: ConversationMessage;
   className?: string;
+  treeLine?: boolean;
+  treeLineClassName?: string;
 }
 
 function isReasoningMessage(message: ConversationMessage): boolean {
   return message.kind === 'thought' || message.kind === 'reasoning' || message.kind === 'thinking';
 }
 
-export function ReasoningBlock({ message, className }: ReasoningBlockProps) {
+export function ReasoningBlock({ message, className, treeLine = false, treeLineClassName }: ReasoningBlockProps) {
   const [collapsed, setCollapsed] = useReasoningCollapsed();
   if (!isReasoningMessage(message)) return null;
   const isActive = message.status === 'streaming' || message.status === 'running';
@@ -52,6 +54,8 @@ export function ReasoningBlock({ message, className }: ReasoningBlockProps) {
             durationMs={message.durationMs}
             thoughtMs={message.thoughtMs}
             announcementId={announcementId}
+            treeLine={treeLine}
+            treeLineClassName={treeLineClassName}
           />
         </div>
       </div>
