@@ -19,6 +19,22 @@ export const MODE_DESCRIPTIONS: Record<ComposerMode, string> = {
 
 export const MODE_ORDER: ComposerMode[] = ['interactive', 'plan', 'autopilot'];
 
+// Original mode menu (composer-DIv7Hazy.js `pg`/`mg`, useWebSocketTransport iG/AQt/r_).
+export const MODE_MENU_TITLE = 'Mode';
+export const MODE_SHORTCUT_ID = 'prompt-composer.mode.cycle';
+
+export function modeAriaLabel(mode: ComposerMode, disabledTooltip?: string): string {
+  const label = `Mode: ${MODE_LABELS[mode]}`;
+  return disabledTooltip ? `${label}, ${disabledTooltip}` : label;
+}
+
+// Mirrors original OQt: cycles through r_ = [interactive, plan, autopilot].
+export function cycleComposerMode(mode: ComposerMode, modes: ComposerMode[] = MODE_ORDER): ComposerMode {
+  if (modes.length === 0) return mode;
+  const index = modes.indexOf(mode);
+  return modes[(index + 1) % modes.length];
+}
+
 export const DEFAULT_PLACEHOLDERS: Record<ComposerMode, string> = {
   interactive: 'Ask anything…',
   plan: 'Plan a task…',
