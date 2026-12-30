@@ -37,6 +37,7 @@ export const SESSION_COMMANDS = {
   sessionsCreate: 'sessions.create',
   sessionsUpdate: 'sessions.update',
   sessionsDelete: 'sessions.delete',
+  setSessionPreferences: 'session_set_preferences',
   sessionsSendMessage: 'sessions.send_message',
   sessionsAbort: 'sessions.abort',
   sessionsListMessages: 'sessions.list_messages',
@@ -46,6 +47,25 @@ export const SESSION_COMMANDS = {
 
 export const NO_MODEL_PROVIDER_MESSAGE =
   'No model provider configured. Add an API key in Settings → Model providers.';
+
+export const SESSION_REASONING_EFFORTS = ['low', 'high', 'max'] as const;
+
+export type SessionReasoningEffort = (typeof SESSION_REASONING_EFFORTS)[number];
+
+export function normalizeReasoningEffort(value: unknown): SessionReasoningEffort | undefined {
+  if (typeof value !== 'string') return undefined;
+  const normalized = value.trim().toLowerCase();
+  return (SESSION_REASONING_EFFORTS as readonly string[]).includes(normalized)
+    ? (normalized as SessionReasoningEffort)
+    : undefined;
+}
+
+export function normalizeContextWindowSelection(value: unknown): number | null | undefined {
+  if (value === null || value === '') return null;
+  const numeric = typeof value === 'string' ? Number(value) : value;
+  if (typeof numeric !== 'number' || !Number.isFinite(numeric) || numeric <= 0) return undefined;
+  return Math.floor(numeric);
+}
 
 export type ChatEventType =
   | 'user_message'
@@ -391,7 +411,8 @@ export interface SessionRecord {
   lastMessagePreview?: string;
   messageCount?: number;
   tokenUsage?: unknown;
-  contextWindow?: number;
+  reasoningEffort?: SessionReasoningEffort;
+  contextWindow?: number | null;
   aiCreditUsage?: unknown;
   sessionAutomation?: unknown;
   remoteAvailability?: string;
@@ -532,6 +553,10 @@ export interface SendMessageParams {
   model?: string;
   model_id?: string;
   modelId?: string;
+  reasoningEffort?: SessionReasoningEffort | string | null;
+  reasoning_effort?: SessionReasoningEffort | string | null;
+  contextWindow?: number | string | null;
+  context_window?: number | string | null;
   workspaceId?: string;
   workspace_id?: string;
   attachments?: unknown[];
@@ -558,6 +583,26 @@ export interface UpdateSessionParams {
   workspace_id?: string;
   cwd?: string;
   pinned?: boolean;
+  reasoningEffort?: SessionReasoningEffort | string | null;
+  reasoning_effort?: SessionReasoningEffort | string | null;
+  contextWindow?: number | string | null;
+  context_window?: number | string | null;
+}
+
+export interface SetSessionPreferencesParams {
+  session_id?: string;
+  sessionId?: string;
+  model?: string;
+  model_id?: string;
+  reasoningEffort?: SessionReasoningEffort | string | null;
+  reasoning_effort?: SessionReasoningEffort | string | null;
+  contextWindow?: number | string | null;
+  context_window?: number | string | null;
+}
+
+export interface SetSessionPreferencesResponse {
+  session_id: string;
+  session: SessionRecord;
 }
 
 export interface UpdateSessionResponse {
@@ -662,6 +707,16 @@ export function normalizeSessionRecord(raw: unknown, now = new Date().toISOStrin
   if (raw.title === undefined || raw.title === null) delete record.title;
   else record.title = String(raw.title);
   if (raw.pinnedOrder === undefined && raw.pinnedOrderId !== undefined) record.pinnedOrder = Number(raw.pinnedOrderId);
+  const reasoningEffort = normalizeReasoningEffort(raw.reasoningEffort ?? raw.reasoning_effort);
+  if (reasoningEffort) record.reasoningEffort = reasoningEffort;
+  else delete record.reasoningEffort;
+  const rawContextWindow = raw.contextWindow !== undefined ? raw.contextWindow : raw.context_window;
+  if (rawContextWindow === null) record.contextWindow = null;
+  else {
+    const contextWindow = normalizeContextWindowSelection(rawContextWindow);
+    if (typeof contextWindow === 'number') record.contextWindow = contextWindow;
+    else delete record.contextWindow;
+  }
   return record;
 }
 

@@ -113,6 +113,8 @@ export default function ChatDetailPage() {
   }, [session?.modelId, models, activeModelId]);
 
   const [selectedModelId, setSelectedModelId] = useState<string | undefined>(derivedModelId);
+  const reasoningEffort = session?.reasoningEffort;
+  const contextWindow = session?.contextWindow ?? null;
 
   useEffect(() => {
     setSelectedModelId((current) => {
@@ -163,8 +165,23 @@ export default function ChatDetailPage() {
       modelId: selectedModelId,
       mode,
       attachments: mapAttachments(locationState?.attachments),
+      reasoningEffort,
+      contextWindow,
     });
-  }, [sessionId, messagesLoaded, initialPrompt, running, messages, location.pathname, locationState, navigate, selectedModelId, mode]);
+  }, [
+    sessionId,
+    messagesLoaded,
+    initialPrompt,
+    running,
+    messages,
+    location.pathname,
+    locationState,
+    navigate,
+    selectedModelId,
+    mode,
+    reasoningEffort,
+    contextWindow,
+  ]);
 
   useEffect(() => {
     autoFollow();
@@ -177,10 +194,28 @@ export default function ChatDetailPage() {
         modelId: selectedModelId,
         mode,
         attachments: mapAttachments(attachments),
+        reasoningEffort,
+        contextWindow,
       });
       requestAnimationFrame(() => scrollToBottom('auto'));
     },
-    [sessionId, selectedModelId, mode, scrollToBottom],
+    [sessionId, selectedModelId, mode, reasoningEffort, contextWindow, scrollToBottom],
+  );
+
+  const handleSelectEffort = useCallback(
+    (effort: string | null) => {
+      if (!sessionId) return;
+      void sessionActions.setSessionPreferences(sessionId, { reasoningEffort: effort }).catch(() => {});
+    },
+    [sessionId],
+  );
+
+  const handleSelectContextWindow = useCallback(
+    (windowSize: number | null) => {
+      if (!sessionId) return;
+      void sessionActions.setSessionPreferences(sessionId, { contextWindow: windowSize }).catch(() => {});
+    },
+    [sessionId],
   );
 
   const handleStop = useCallback(() => {
@@ -421,8 +456,12 @@ export default function ChatDetailPage() {
                     sessionTitle={session?.title}
                     mode={mode}
                     selectedModelId={selectedModelId}
+                    reasoningEffort={reasoningEffort}
+                    contextWindow={contextWindow ?? undefined}
                     running={running}
                     onSelectModel={setSelectedModelId}
+                    onSelectEffort={handleSelectEffort}
+                    onSelectContextWindow={handleSelectContextWindow}
                     onOpenModelSettings={handleOpenModelSettings}
                     onStop={handleStop}
                     onRetry={handleRetry}

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { buildSystemPrompt, promptModeForSessionType } from '../../../shared/src/domain/prompts';
-import { NO_MODEL_PROVIDER_MESSAGE } from '../../../shared/src/domain/sessions';
+import { NO_MODEL_PROVIDER_MESSAGE, isRecord } from '../../../shared/src/domain/sessions';
 import { getRecord, listRecords, upsertRecord } from '../db';
 import {
   defaultModelId,
@@ -11,6 +11,7 @@ import {
   resolveModelSelection,
   streamChat,
   type ChatTurnMessage,
+  type ChatUsage,
   type LlmToolDefinition,
   type ResolvedModel,
   type StreamChatResult,
@@ -341,6 +342,27 @@ async function resolveTooling(): Promise<{ definitions: LlmToolDefinition[]; exe
   };
 }
 
+function readUsageNumber(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function accumulateSessionTokenUsage(db: DatabaseSync, sessionId: string, usage: ChatUsage): void {
+  const session = getRecord<Record<string, unknown>>(db, SESSION_COLLECTION, sessionId);
+  if (!session) return;
+  const current = isRecord(session.tokenUsage) ? session.tokenUsage : {};
+  const cachedDelta =
+    typeof usage.cachedTokens === 'number' ? usage.cachedTokens : readUsageNumber(usage.cacheReadTokens);
+  const next = {
+    totalInputTokens: readUsageNumber(current.totalInputTokens) + readUsageNumber(usage.inputTokens),
+    totalOutputTokens: readUsageNumber(current.totalOutputTokens) + readUsageNumber(usage.outputTokens),
+    totalCachedTokens: readUsageNumber(current.totalCachedTokens) + cachedDelta,
+    totalCacheReadTokens: readUsageNumber(current.totalCacheReadTokens) + readUsageNumber(usage.cacheReadTokens),
+    totalCacheWriteTokens: readUsageNumber(current.totalCacheWriteTokens) + readUsageNumber(usage.cacheWriteTokens),
+    totalReasoningTokens: readUsageNumber(current.totalReasoningTokens) + readUsageNumber(usage.reasoningTokens),
+  };
+  upsertRecord(db, SESSION_COLLECTION, sessionId, { ...session, tokenUsage: next });
+}
+
 export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
   const { db, broadcast, onRunStateChange } = deps;
   const activeRuns = new Map<string, ActiveRun>();
@@ -578,6 +600,12 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
             model: resolved.model,
             messages: turnMessages,
             tools: tooling.definitions,
+            ...(typeof run.options.reasoningEffort === 'string' && run.options.reasoningEffort.length > 0
+              ? { reasoningEffort: run.options.reasoningEffort }
+              : {}),
+            ...(typeof run.options.contextWindow === 'number' && Number.isFinite(run.options.contextWindow)
+              ? { contextWindow: run.options.contextWindow }
+              : {}),
             signal: run.abortController.signal,
             onDelta: (text) => {
               if (run.cancelled || run.finished || disposed) return;
@@ -691,6 +719,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
             usage.reasoningTokens,
           ].some((value) => typeof value === 'number');
           if (hasTokenCount) {
+            accumulateSessionTokenUsage(db, run.sessionId, usage);
             emitEnvelope(
               buildUsageEvent(turnContext(run, nowIso()), {
                 model: resolved.model,
