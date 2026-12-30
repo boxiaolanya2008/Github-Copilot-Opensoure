@@ -13,10 +13,10 @@ R10-10（`r10-visual-capture`）的采集脚本/截图/report.json 与 R10-11 / 
 
 | 需求 | 用户图 | 契约测试分组 | 实现归属 | 断言要点 |
 |---|---|---|---|---|
-| 1 状态栏菜单结构 | 图 18、图 19 | `status bar menu structure` | R10-01 `ConversationStatusBar.tsx` | 一级项 `Model` / `Effort` / `Context`；`conversation-status-menu`、`-model`、`-effort`、`-context`、`conversation-status-model-search`、`-model-submenu`、`-effort-submenu`、`-context-submenu`、`-effort-option`、`-context-option`；`Search models`、effort 选项 low/high/max、`role="menu"` / `role="menuitemradio"` / `aria-checked`、↑↓ Enter Esc、`onSelectModel`；`POPOVER_CLASS` 右对齐（含 `right-0`、不含 `left-0`）且保留 `status-context-ring` / `status-context-popover` |
-| 2 Tokens 区块与缓存命中率 | 图 20、图 21 | `UsageSummary Tokens block and cache hit rate` | R10-02 `UsageSummary.tsx` / `ComposerContextMenu.tsx` | `Tokens`、`cached`、`reasoning`、输入/输出方向（`↑` 或 `Sent to model`；`↓` 或 `Received from model`）；`inputTokens/outputTokens/cachedTokens/reasoningTokens`；缓存命中率由 `cachedTokens / inputTokens` 计算并含 `toFixed(1)`/`Math.round` 格式化与输入为 0 的回退 |
+| 1 状态栏菜单结构 | 图 18、图 19 | `status bar menu structure` | R10-01 `ConversationStatusBar.tsx` | 一级项 `Model` / `Effort` / `Context`；`conversation-status-menu`、`-model`、`-effort`、`-context`、`conversation-status-model-search`、`-model-submenu`、`-effort-submenu`、`-context-submenu`、`-effort-option`、`-context-option`；`Search models`、effort 选项 low/high/max、`role="menu"` / `role="menuitemradio"` / `aria-checked`、↑↓ Enter Esc、`onSelectModel`；`CONTEXT_POPOVER_CLASS` 右对齐（含 `right-0`、不含 `left-0`）且保留 `status-context-ring` / `status-context-popover` |
+| 2 Tokens 区块与缓存命中率 | 图 20、图 21 | `UsageSummary Tokens block and cache hit rate` | R10-02 `UsageSummary.tsx` / `ComposerContextMenu.tsx` | `Tokens`、`cached`、`reasoning`、输入/输出方向（`↑` 或 `Sent to model`；`↓` 或 `Received from model`）；`inputTokens/outputTokens/cachedTokens/reasoningTokens`；`formatCacheHitRate(inputTokens, cachedTokens)` 纯函数（`(cached / input) * 100`、`toFixed(1)`、`input <= 0 || cached <= 0` 返回 `null`，钳制 0–100）与 `formatCacheHitLabel` 的 `Cache hit` 文案 |
 | 3 会话偏好持久化与透传 | 图 18、图 19 | `per-session reasoningEffort/contextWindow persistence` | R10-03 `shared/src/domain/sessions.ts`、`backend/src/commands/sessions.ts`、`frontend/src/stores/sessionStore.ts`、`frontend/src/pages/ChatDetailPage.tsx` | `reasoningEffort` / `SESSION_REASONING_EFFORTS`（low/high/max）、`contextWindow`、`setSessionPreferences`（`session_set_preferences`）；后端含 `reasoningEffort|reasoning_effort`、`contextWindow|context_window` 与 `session_updated` 广播；store 透传、ChatDetailPage 传给 `ConversationStatusBar`（`onSelectEffort` / `onSelectContextWindow`） |
-| 4 `@` 按钮不预置 `@` | — | `@ button opens Library without pre-filling @` | R10-05 `MessageComposer.tsx` | 不再出现追加 `@` 的 `needsSpace...@` 插入与 `setTrigger({ kind: 'mention', trigger: '@', query: '' ... })`；保留 `composer-mention-button`、`LibraryMenu` 与手动输入 `findComposerTrigger` |
+| 4 `@` 按钮不预置 `@` | — | `@ button opens Library without pre-filling @` | R10-05 `MessageComposer.tsx` | 不再存在 `insertMentionTrigger`；`composer-mention-button` 的 `onClick={toggleLibraryMenu}` 且 `toggleLibraryMenu` 只 `setLibraryOpen(true)` 不写 `setValue`；保留 `LibraryMenu` 与手动输入 `findComposerTrigger` |
 | 5 GitHub OAuth 自定义区块默认展开 | 图 22 | `custom GitHub OAuth section expanded by default` | R10-06 `GitHubSettingsView.tsx` | 保留 `Use a custom GitHub OAuth App` / `Custom OAuth client ID` / `Custom OAuth client secret` / `Save override`；无 `aria-expanded={open}`、无 `setOpen((value) => !value)`、无 `▾/▸` 折叠切换 |
 | 6 第十轮 i18n 文案登记 | — | `round-10 i18n catalog entries` | R10-07 `frontend/src/i18n/catalog.ts`（+ locales） | catalog 含 `Model`、`Effort`、`Context`、`Low`、`High`、`Max`、`Search models`、`Tokens` 精确值；合并字符串含 `cached`、`reasoning`、`cache hit`、`Retry`、`Close` |
 
@@ -34,13 +34,22 @@ R10-10（`r10-visual-capture`）的采集脚本/截图/report.json 与 R10-11 / 
 | R10-01 状态栏菜单 | `ConversationStatusBar.tsx` 含 `conversation-status-menu-model` |
 | R10-02 Tokens/缓存命中率 | `UsageSummary.tsx` 或 `ComposerContextMenu.tsx` 含 `cache hit` / `cacheHit`（忽略大小写） |
 | R10-03 会话偏好 | `shared/src/domain/sessions.ts`、`sessionStore.ts` 含 `reasoningEffort`，`backend/src/commands/sessions.ts` 含 `reasoningEffort` 或 `reasoning_effort` |
-| R10-05 `@` 按钮 | `MessageComposer.tsx` 保留 `composer-mention-button` 且不再含预填 `@` 的 `setTrigger({ kind: 'mention', trigger: '@', query: '' ... })` 字面量 |
+| R10-05 `@` 按钮 | `MessageComposer.tsx` 保留 `composer-mention-button` 且不再含 `insertMentionTrigger` |
 | R10-06 OAuth 区块 | `GitHubSettingsView.tsx` 含 `Use a custom GitHub OAuth App` 且不含 `aria-expanded={open}` |
 | R10-07 i18n | `frontend/src/i18n/catalog.ts` 含 `cache hit` / `cacheHit`（忽略大小写） |
 
-在当前基线 `27f4735` 上运行 `npx vitest run tests/round10-integration.test.ts`：**11 skipped / 0 failed**（6 个功能组均待合并）。
-各实现 PR 合并进 `master` 后重跑本套件；若某组实际命名/结构与断言不符，由对应任务的 owner 或收尾方按真实契约同步断言，
-并在本文档“当前合并状态”补充实际结果。
+在基线 `27f4735`（实现未合并）上运行 `npx vitest run tests/round10-integration.test.ts`：**11 skipped / 0 failed**（6 个功能组均待合并）。
+
+### 合并后状态（基于 `eba6036`，R10-01..07 均已合并）
+
+R10-01/02/03/04/05/06/07 合并进 `master` 后按实际源码同步了 3 处断言：
+
+1. 弹层常量由 `POPOVER_CLASS` 改为 `CONTEXT_POPOVER_CLASS`，断言改为解析该常量字符串，要求含 `right-0` 且不含 `left-0`。
+2. 缓存命中率由 `UsageSummary.formatCacheHitRate(inputTokens, cachedTokens): string | null` 实现（`(cached / input) * 100`，`toFixed(1)`，`input <= 0 || cached <= 0` 返回 `null`），断言改为源码契约 + 纯函数行为（`'96.3%'`、`0`/`undefined` 返回 `null`、超 100% 钳制为 `'100.0%'`）。
+3. `@` 按钮实际实现为 `onClick={toggleLibraryMenu}`（`setLibraryOpen(true)`，不调用 `setValue`），合法插入 `@path ` 的模板仍保留在 `selectLibraryItem` 中，断言改为不再存在 `insertMentionTrigger` 且 `toggleLibraryMenu` 函数体不写输入值。
+
+在 `eba6036` 上运行 `npx vitest run tests/round10-integration.test.ts`：**11/11 通过**；`npx tsc --noEmit -p frontend/tsconfig.json` 通过。
+若后续实现命名再变化，需按实际契约同步本套件并在本节记录。
 
 ## 逐项人工验收步骤
 
