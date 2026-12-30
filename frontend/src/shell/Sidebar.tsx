@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { cx } from '@/lib/utils';
+import { SessionWorkspaceTree } from './SessionWorkspaceTree';
 import { SidebarFooter } from './SidebarFooter';
 import { SidebarHeaderBar } from './SidebarHeaderBar';
 import { SidebarNav } from './SidebarNav';
 import { SidebarProjects } from './SidebarProjects';
-import { SidebarSessions } from './SidebarSessions';
 import { sidebarActions, sidebarStore, SIDEBAR_WIDTH_LIMITS, useSidebarStore } from './sidebarStore';
 import type { SidebarProjectRow, SidebarUser } from './useSidebarData';
 
@@ -28,9 +29,18 @@ export interface SidebarProps {
   user: SidebarUser;
   repositoryNames: Record<string, string>;
   workspaceNames: Record<string, string>;
+  onNewSessionInWorkspace?: (workspaceId: string) => void;
 }
 
-export function Sidebar({ signedIn = true, projects, user, repositoryNames, workspaceNames }: SidebarProps) {
+export function Sidebar({
+  signedIn = true,
+  projects,
+  user,
+  repositoryNames,
+  workspaceNames,
+  onNewSessionInWorkspace,
+}: SidebarProps) {
+  const navigate = useNavigate();
   const collapsed = useSidebarStore((state) => state.collapsed);
   const width = useSidebarStore((state) => state.width);
   const resizing = useSidebarStore((state) => state.resizing);
@@ -180,7 +190,14 @@ export function Sidebar({ signedIn = true, projects, user, repositoryNames, work
                   {signedIn ? (
                     <div>
                       <SidebarProjects projects={projects} />
-                      <SidebarSessions repositoryNames={repositoryNames} workspaceNames={workspaceNames} />
+                      <SessionWorkspaceTree
+                        repositoryNames={repositoryNames}
+                        workspaceNames={workspaceNames}
+                        onNewSessionInWorkspace={
+                          onNewSessionInWorkspace ??
+                          ((workspaceId) => navigate(`/new?workspace=${encodeURIComponent(workspaceId)}`))
+                        }
+                      />
                     </div>
                   ) : null}
                 </div>
