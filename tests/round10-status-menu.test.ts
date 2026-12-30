@@ -82,10 +82,8 @@ describe('R10-01 status menu structure', () => {
       'effortOptions?: ConversationEffort[]',
       'contextWindow?: number | null',
       'contextWindowOptions?: number[]',
-      'onSelectEffort?: (effort: ConversationEffort) => void',
-      'onSelectContextWindow?: (contextWindow: number) => void',
-      'onClearReasoningEffort?: () => void',
-      'onClearContextWindow?: () => void',
+      'onSelectEffort?: (effort: ConversationEffort | null) => void',
+      'onSelectContextWindow?: (contextWindow: number | null) => void',
     ]) {
       expect(source).toContain(prop);
     }
@@ -165,13 +163,13 @@ describe('R10-01 status menu structure', () => {
     expect(source).toContain('{showContextRow ? (');
   });
 
-  it('supports clearing effort/context through optional clear callbacks and tightens popover padding to mx-1', () => {
+  it('clears effort/context through Default rows with null and tightens popover padding to mx-1', () => {
     expect(source).toContain('data-testid="conversation-status-effort-default"');
     expect(source).toContain('data-testid="conversation-status-context-default"');
-    expect(source).toContain('onClick={handleClearEffort}');
-    expect(source).toContain('onClick={handleClearContextWindow}');
-    expect(source).toContain('onClearReasoningEffort?.()');
-    expect(source).toContain('onClearContextWindow?.()');
+    expect(source).toContain('onClick={() => handleSelectEffort(null)}');
+    expect(source).toContain('onClick={() => handleSelectContextWindow(null)}');
+    expect(source).toContain('onSelectEffort?.(effort)');
+    expect(source).toContain('onSelectContextWindow?.(value)');
     expect(source).toContain('setOptimisticEffort(effort)');
     expect(source).toContain('setOptimisticContextWindow(value)');
     expect(source).toContain('getModelContextWindowOptions(selectedModelOption)');
@@ -194,10 +192,10 @@ describe('R10-01 status bar rendering compatibility', () => {
         contextWindow: 200000,
         mode: 'interactive',
         onSelectModel: () => undefined,
-        onSelectEffort: (effort: string) => {
+        onSelectEffort: (effort: string | null) => {
           void effort;
         },
-        onSelectContextWindow: (windowSize: number) => {
+        onSelectContextWindow: (windowSize: number | null) => {
           void windowSize;
         },
       }),
