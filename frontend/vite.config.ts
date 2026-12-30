@@ -1,8 +1,23 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type ProxyOptions } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 
 const backendPort = process.env.BACKEND_PORT || 7801;
+
+// SSE streams must reach the browser unbuffered: no compression, no caching.
+const sseProxy: ProxyOptions = {
+  target: `http://127.0.0.1:${backendPort}`,
+  changeOrigin: true,
+  configure: (proxy) => {
+    proxy.on('proxyReq', (proxyReq) => {
+      proxyReq.setHeader('accept-encoding', 'identity');
+    });
+    proxy.on('proxyRes', (proxyRes) => {
+      proxyRes.headers['cache-control'] = 'no-cache, no-transform';
+      proxyRes.headers['x-accel-buffering'] = 'no';
+    });
+  },
+};
 
 // Desktop shell (Electron) sets BUILD_TARGET=desktop or ELECTRON=true.
 // With base './' Vite rewrites index.html and chunk references to relative URLs
@@ -36,6 +51,8 @@ export default defineConfig({
         ws: true,
         changeOrigin: true,
       },
+      '/events': sseProxy,
+      '/sse': sseProxy,
     },
   },
 });
