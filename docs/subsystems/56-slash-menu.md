@@ -86,3 +86,8 @@ div[data-composer-menu][data-rich-composer-typeahead-menu][role=dialog]
 - 描述使用 `truncate` 替代原版跑马灯 `Marquee`。
 - 徽标仅在注册表提供 `action`/`isSkill`/`isClientCommand`/`badge` 元数据时显示。
 - 虚拟列表（`@tanstack/react-virtual` 固定 32px 行高）未引入；使用内容自适应行高 + 显式 `min-h-8`，在 50+ 条命令下同样保持滚动性能与不重叠。
+
+## R5-22 复核补充
+
+- `ComposerMenuItem`（`ComposerMenu.tsx`，用于 `@`/`#`/`&` mention 等两行菜单项）class 增加 `shrink-0`：作为 flex 列滚动容器子项不再被压缩，保持 `min-h-7` 与 `leading-body-ui` 内容高度，超出菜单 `maxHeight` 时由容器自身滚动。
+- 斜杠菜单行保持原版单行结构与 `shrink-0`/`min-h-8`/`leading-body-small`；真实浏览器实测（52/57 项，1600×1000）行高恒为 32px、相邻行重叠 0、内容越出 0，列表在 288px 上限内滚动。详见 `docs/research/56-slash-menu.md` §5。
