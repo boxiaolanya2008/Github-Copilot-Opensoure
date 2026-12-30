@@ -41,21 +41,26 @@ const hasLoadingRow = existsSync(LOADING_ROW_PATH);
 const hasLoadingIndicator = existsSync(LOADING_INDICATOR_PATH);
 
 describe('ThoughtRow / ReasoningBlock', () => {
-  it.skipIf(!hasThoughtRow)('ThoughtRow exports the component and uses the original Thinking/Thought wording', () => {
+  it.skipIf(!hasThoughtRow)('ThoughtRow exports the component and delegates to ReasoningActivityRow', () => {
     const source = readSource(THOUGHT_ROW_PATH);
     expect(source).toMatch(/export (function|const) ThoughtRow\b/);
+    expect(source).toContain("from './ReasoningBlock'");
+    expect(source).toContain('ReasoningActivityRow');
+    expect(source).toContain('data-standalone-reasoning');
+    expect(source).toContain('data-entities="reasoning"');
+    expect(source).toContain('REASONING_COLLAPSED_SETTING_KEY');
+  });
+
+  it.skipIf(!hasReasoningBlock)('ReasoningBlock exports the reasoning activity row with the original Thinking/Thought wording', () => {
+    const source = readSource(REASONING_BLOCK_PATH);
+    expect(source).toMatch(/export (function|const) ReasoningBlock\b/);
+    expect(source).toMatch(/export (function|const) ReasoningActivityRow\b/);
     expect(source).toContain("'Thinking'");
     expect(source).toContain('formatThoughtDuration');
     expect(source).toContain('formatDurationMs');
     expect(source).toContain('assistant-reasoning-toggle');
     expect(source).toContain('assistant-reasoning-body');
     expect(source).toContain('data-disclosure-row-button');
-  });
-
-  it.skipIf(!hasReasoningBlock)('ReasoningBlock exports the component and uses the original Thinking/Thought wording', () => {
-    const source = readSource(REASONING_BLOCK_PATH);
-    expect(source).toMatch(/export (function|const) ReasoningBlock\b/);
-    expect(source).toMatch(/Thinking|Thought/);
   });
 
   it.skipIf(hasReasoningBlock)('ReasoningBlock.tsx is not merged in this branch; ThoughtRow carries the reasoning row contract', () => {
@@ -93,20 +98,26 @@ describe('ModelChangeRow', () => {
 });
 
 describe('MarkdownLite', () => {
-  it.skipIf(!hasMarkdownLite)('parses fenced code blocks into code-block elements', () => {
+  it.skipIf(!hasMarkdownLite)('renders parsed code blocks with the code-block testids and toolbar', () => {
     const source = readSource(MARKDOWN_LITE_PATH);
     expect(source).toMatch(/export (function|const) MarkdownLite\b/);
-    expect(source).toContain('/^```');
+    expect(source).toContain('parseMarkdown');
     expect(source).toContain('data-component="code-block"');
+    expect(source).toContain('data-testid="code-block"');
+    expect(source).toContain('data-testid="code-block-toolbar"');
+    expect(source).toContain('data-testid="code-block-copy-action"');
     expect(source).toContain('<pre');
-    expect(source).toContain('<code>');
+    expect(source).toContain('<code');
   });
 
-  it.skipIf(!hasMarkdownLite)('renders inline code, bold, italic and safe links only', () => {
+  it.skipIf(!hasMarkdownLite)('sanitizes link and image targets and opens external links safely', () => {
     const source = readSource(MARKDOWN_LITE_PATH);
-    expect(source).toContain('isSafeHref');
-    expect(source).toMatch(/https\?:|mailto:/);
-    expect(source).toContain('rel="noreferrer noopener"');
+    expect(source).toContain('function sanitizeHref');
+    expect(source).toContain('function sanitizeImageSrc');
+    expect(source).toMatch(/javascript\|vbscript\|file/);
+    expect(source).toMatch(/mailto:/);
+    expect(source).toContain("rel={external ? 'noopener noreferrer' : undefined}");
+    expect(source).toContain("target={external ? '_blank' : undefined}");
   });
 
   it.skipIf(!hasMarkdownLite || !/clipboard/i.test(readSource(MARKDOWN_LITE_PATH)))(
@@ -120,25 +131,31 @@ describe('MarkdownLite', () => {
 });
 
 describe('ConversationTimeline', () => {
-  it.skipIf(!hasTimeline)('renders loading, error and empty states with rotating hints', () => {
+  it.skipIf(!hasTimeline)('renders loading, error and empty states with session-derived hints', () => {
     const source = readSource(TIMELINE_PATH);
     expect(source).toMatch(/export (function|const) ConversationTimeline\b/);
     expect(source).toContain('Resuming session');
-    expect(source).toContain('conversation-loading-row');
+    expect(source).toContain('<ConversationLoadingRow');
     expect(source).toContain('data-conversation-loading-surface');
     expect(source).toContain('session-hint-text');
     expect(source).toContain('DEFAULT_EMPTY_HINTS');
-    expect(source).toContain('setInterval');
+    expect(source).toContain('hintIndexForSession');
     expect(source).toContain('conversation-retry-button');
-    expect(source).toContain('Show {hiddenToolCallCount} earlier tool calls');
+    expect(source).toMatch(/Show \{hiddenCount\} earlier tool calls/);
   });
 
   it.skipIf(!hasLoadingRow && !hasLoadingIndicator)(
-    'imports the dedicated ConversationLoadingRow / ConversationLoadingIndicator modules',
+    'wires ConversationLoadingRow and ConversationLoadingIndicator into the timeline',
     () => {
       const source = readSource(TIMELINE_PATH);
-      if (hasLoadingRow) expect(source).toMatch(/from '\.\/ConversationLoadingRow'/);
-      if (hasLoadingIndicator) expect(source).toMatch(/from '\.\/ConversationLoadingIndicator'/);
+      if (hasLoadingRow) {
+        expect(source).toMatch(/from '\.\/ConversationLoadingRow'/);
+        const rowSource = readSource(LOADING_ROW_PATH);
+        expect(rowSource).toMatch(/from '\.\/ConversationLoadingIndicator'/);
+        expect(rowSource).toContain("testId = 'conversation-loading-row'");
+      } else if (hasLoadingIndicator) {
+        expect(source).toMatch(/from '\.\/ConversationLoadingIndicator'/);
+      }
     },
   );
 
@@ -148,12 +165,13 @@ describe('ConversationTimeline', () => {
 });
 
 describe('ConversationEmptyState', () => {
-  it.skipIf(!hasEmptyStateFile)('contains the rotating hint carousel', () => {
+  it.skipIf(!hasEmptyStateFile)('selects a deterministic hint from DEFAULT_EMPTY_HINTS', () => {
     const source = readSource(EMPTY_STATE_PATH);
     expect(source).toMatch(/export (function|const) (Conversation)?EmptyState\b/);
-    expect(source).toContain('setInterval');
-    expect(source).toContain('session-hint-text');
-    expect(source).toMatch(/hint/i);
+    expect(source).toContain('DEFAULT_EMPTY_HINTS');
+    expect(source).toContain('hintIndexForSession');
+    expect(source).toContain('data-testid="session-hint-text"');
+    expect(source).toContain('animate-onboarding-word-reveal');
   });
 });
 
