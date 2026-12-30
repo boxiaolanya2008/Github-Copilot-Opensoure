@@ -63,17 +63,21 @@ afterEach(() => {
 });
 
 describe('resolveGithubOAuthConfig', () => {
-  it('returns null values and source null when nothing is configured', () => {
-    expect(oauthConfig.resolveGithubOAuthConfig(db)).toEqual({ clientId: null, clientSecret: null, source: null });
-    expect(oauthConfig.getGithubOAuthStatus(db)).toEqual({
-      configured: false,
-      clientIdConfigured: false,
-      clientSecretConfigured: false,
-      source: null,
+  it('uses the built-in OAuth app when env and settings are absent', () => {
+    expect(oauthConfig.resolveGithubOAuthConfig(db)).toEqual({
+      clientId: oauthConfig.DEFAULT_OAUTH_CLIENT_ID,
+      clientSecret: oauthConfig.DEFAULT_OAUTH_CLIENT_SECRET,
+      source: 'builtin',
     });
+    expect(oauthConfig.DEFAULT_OAUTH_CLIENT_ID).toBe('Ov23liT9zxGqEEvcIdbS');
+    expect(oauthConfig.DEFAULT_OAUTH_CLIENT_SECRET).toBe('a17d1b4f6beae26784eda03ed387ff4bd0e0bf05');
+    const status = oauthConfig.getGithubOAuthStatus(db);
+    expect(status).toEqual({ configured: true, clientIdConfigured: true, clientSecretConfigured: true, source: 'builtin' });
+    expect(JSON.stringify(status)).not.toContain(oauthConfig.DEFAULT_OAUTH_CLIENT_ID);
+    expect(JSON.stringify(status)).not.toContain(oauthConfig.DEFAULT_OAUTH_CLIENT_SECRET);
   });
 
-  it('reads credentials from settings when env is absent', () => {
+  it('prefers settings over builtin and env over settings', () => {
     setSettings({ 'github.oauthClientId': ' settings-id ', 'github.oauthClientSecret': ' settings-secret ' });
     expect(oauthConfig.resolveGithubOAuthConfig(db)).toEqual({
       clientId: 'settings-id',
@@ -81,10 +85,7 @@ describe('resolveGithubOAuthConfig', () => {
       source: 'settings',
     });
     expect(oauthConfig.getGithubOAuthStatus(db)).toMatchObject({ configured: true, source: 'settings' });
-  });
 
-  it('prefers env over settings', () => {
-    setSettings({ 'github.oauthClientId': 'settings-id', 'github.oauthClientSecret': 'settings-secret' });
     process.env[ENV_ID] = ' env-id ';
     process.env[ENV_SECRET] = 'env-secret';
     expect(oauthConfig.resolveGithubOAuthConfig(db)).toEqual({
@@ -100,17 +101,14 @@ describe('resolveGithubOAuthConfig', () => {
     expect(oauthConfig.resolveGithubOAuthConfig(db)).toMatchObject({ clientId: 'settings-id', source: 'settings' });
   });
 
-  it('reports partial configuration without exposing secret values', () => {
+  it('never exposes configured credential values through the status object', () => {
     process.env[ENV_ID] = 'env-id';
-    const status = oauthConfig.getGithubOAuthStatus(db);
-    expect(status).toEqual({ configured: false, clientIdConfigured: true, clientSecretConfigured: false, source: 'env' });
-    expect(Object.keys(status).sort()).toEqual(['clientIdConfigured', 'clientSecretConfigured', 'configured', 'source']);
-
     process.env[ENV_SECRET] = 'super-secret-value';
-    const full = auth.getGithubOAuthStatus(db);
-    expect(full.configured).toBe(true);
-    expect(JSON.stringify(full)).not.toContain('super-secret-value');
-    expect(JSON.stringify(full)).not.toContain('env-id');
+    const status = auth.getGithubOAuthStatus(db);
+    expect(status).toEqual({ configured: true, clientIdConfigured: true, clientSecretConfigured: true, source: 'env' });
+    expect(Object.keys(status).sort()).toEqual(['clientIdConfigured', 'clientSecretConfigured', 'configured', 'source']);
+    expect(JSON.stringify(status)).not.toContain('super-secret-value');
+    expect(JSON.stringify(status)).not.toContain('env-id');
   });
 });
 
@@ -127,10 +125,11 @@ describe('browser OAuth authorize URL and token exchange', () => {
     expect(url.searchParams.get('scope')).toBe('repo read:user user:email read:org notifications');
   });
 
-  it('throws github_oauth_not_configured when client id is missing', () => {
-    expect(() => auth.buildGithubOAuthAuthorizeUrl(db, { redirectUri: 'http://127.0.0.1/cb', state: 's' })).toThrowError(
-      expect.objectContaining({ code: 'github_oauth_not_configured' }),
+  it('uses the built-in client id when env is absent', () => {
+    const url = new URL(
+      auth.buildGithubOAuthAuthorizeUrl(db, { redirectUri: 'http://127.0.0.1/cb', state: 's' }),
     );
+    expect(url.searchParams.get('client_id')).toBe(oauthConfig.DEFAULT_OAUTH_CLIENT_ID);
   });
 
   it('exchanges the code with client_id, client_secret, code and redirect_uri', async () => {
@@ -192,11 +191,15 @@ describe('browser OAuth authorize URL and token exchange', () => {
     });
   });
 
-  it('rejects exchange when the client secret is missing', async () => {
-    process.env[ENV_ID] = 'my-client-id';
-    await expect(auth.exchangeGithubOAuthCode(db, { code: 'c', redirectUri: 'http://127.0.0.1/cb' })).rejects.toMatchObject({
-      code: 'github_oauth_not_configured',
-    });
+  it('exchanges the code with the built-in credentials when env is absent', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ access_token: 'gho_builtin' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const token = await auth.exchangeGithubOAuthCode(db, { code: 'code-1', redirectUri: 'http://127.0.0.1/cb' });
+    expect(token).toBe('gho_builtin');
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = new URLSearchParams(String(init.body));
+    expect(body.get('client_id')).toBe(oauthConfig.DEFAULT_OAUTH_CLIENT_ID);
+    expect(body.get('client_secret')).toBe(oauthConfig.DEFAULT_OAUTH_CLIENT_SECRET);
   });
 });
 
@@ -276,10 +279,12 @@ describe('account OAuth commands', () => {
     expect(JSON.stringify(status)).not.toContain('settings-id');
   });
 
-  it('throws github_oauth_not_configured from github_oauth_start when credentials are missing', async () => {
+  it('starts github_oauth_start with the built-in app when no env is set', async () => {
     const { registry, invoke } = createRegistry();
     accounts.registerCommands(registry, { db, broadcast: () => undefined });
-    await expect(invoke('github_oauth_start', {})).rejects.toMatchObject({ code: 'github_oauth_not_configured' });
+    const started = (await invoke('github_oauth_start', {})) as { authorizeUrl: string };
+    expect(new URL(started.authorizeUrl).searchParams.get('client_id')).toBe(oauthConfig.DEFAULT_OAUTH_CLIENT_ID);
+    expect(await invoke('cancel_github_auth')).toEqual({ cancelled: true });
   });
 
   it('is safe to start and cancel repeatedly and logout cleans up the flow', async () => {

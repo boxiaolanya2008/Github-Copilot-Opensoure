@@ -173,7 +173,54 @@ async function checkLoginGate(baseUrl) {
   const entryHasSecrets = /Ov23li|a17d1b4f/i.test(signIn.text) || /Ov23li|a17d1b4f/i.test(entry.text) || /Ov23li|a17d1b4f/i.test(paths.text);
   record('served login modules contain no hardcoded OAuth client id', !entryHasSecrets, entryHasSecrets ? 'client id literal detected' : 'clean');
 
+  const clientSecretPattern = /Ov23li[A-Za-z0-9]+|a17d1b4f[0-9a-f]*/i;
+  const secretHits = collectSourceFiles(frontendDir).concat(collectSourceFiles(path.join(root, 'shared', 'src'))).filter((file) => {
+    const ext = path.extname(file);
+    if (!['.ts', '.tsx', '.js', '.jsx', '.json'].includes(ext)) return false;
+    return clientSecretPattern.test(fs.readFileSync(file, 'utf8'));
+  });
+  record(
+    'frontend and shared sources contain no hardcoded OAuth client id/secret',
+    secretHits.length === 0,
+    secretHits.length === 0 ? 'clean' : `found in ${secretHits.map((file) => path.relative(root, file)).join(', ')}`,
+  );
+
+  const oauthConfigPath = path.join(root, 'backend', 'src', 'github', 'oauthConfig.ts');
+  const oauthConfigSource = fs.existsSync(oauthConfigPath) ? fs.readFileSync(oauthConfigPath, 'utf8') : '';
+  const hasBuiltinDefaults =
+    /DEFAULT_OAUTH_CLIENT_ID\s*=\s*['"]Ov23li[A-Za-z0-9]+['"]/.test(oauthConfigSource) &&
+    /DEFAULT_OAUTH_CLIENT_SECRET\s*=\s*['"]a17d1b4f[0-9a-f]+['"]/.test(oauthConfigSource) &&
+    /['"]builtin['"]/.test(oauthConfigSource);
+  record(
+    'backend embeds built-in default OAuth credentials',
+    hasBuiltinDefaults,
+    hasBuiltinDefaults ? 'DEFAULT_OAUTH_CLIENT_ID/SECRET present' : 'built-in defaults missing',
+  );
+
+  const statusSource = oauthConfigSource.slice(oauthConfigSource.indexOf('export function getGithubOAuthStatus'));
+  const statusExposesValues = /\b(?:clientId|clientSecret)\s*:/.test(statusSource);
+  record(
+    'oauth status response only exposes configured flags and source',
+    hasBuiltinDefaults && !statusExposesValues && statusSource.includes('configured:'),
+    statusExposesValues ? 'status object exposes credential values' : 'status shape is boolean-only',
+  );
+
   return results;
+}
+
+function collectSourceFiles(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const files = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const absolute = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === 'node_modules' || entry.name === 'dist') continue;
+      files.push(...collectSourceFiles(absolute));
+    } else {
+      files.push(absolute);
+    }
+  }
+  return files;
 }
 
 async function main() {
