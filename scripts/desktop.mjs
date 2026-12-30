@@ -17,7 +17,7 @@ const HELP = `Usage: node scripts/desktop.mjs [options] [-- <electron args>]
 Start the Copilot rebuild as an Electron desktop app.
 
 Options:
-  --dev            Start Vite (scripts/dev.mjs) + backend, then open the window on http://localhost:5173
+  --dev            Delegate to scripts/dev.mjs (desktop dev mode: dev.mjs -> dev-desktop.mjs -> desktop.mjs)
   --no-build       Skip the automatic "npm run build" when frontend/dist is missing
   --help, -h       Show this help
 
@@ -62,29 +62,6 @@ function runCommand(command, args, options = {}) {
   });
 }
 
-function waitForHttp(url, timeoutMs) {
-  const deadline = Date.now() + timeoutMs;
-  return new Promise((resolvePromise) => {
-    const attempt = async () => {
-      try {
-        const response = await fetch(url, { method: 'GET' });
-        if (response.ok || response.status < 500) {
-          resolvePromise(true);
-          return;
-        }
-      } catch {
-        // Vite dev server is not ready yet.
-      }
-      if (Date.now() >= deadline) {
-        resolvePromise(false);
-        return;
-      }
-      setTimeout(attempt, 300);
-    };
-    attempt();
-  });
-}
-
 const electronPath = loadElectronPath();
 if (!electronPath) {
   console.error('[desktop] Electron is not installed (package "electron" was not found in node_modules).');
@@ -123,27 +100,29 @@ async function main() {
   const env = { ...process.env };
 
   if (dev) {
-    const frontendUrl = env.FRONTEND_URL || env.COPILOT_DESKTOP_FRONTEND_URL || 'http://localhost:5173';
-    env.FRONTEND_URL = frontendUrl;
-    console.log('[desktop] starting Vite + backend via scripts/dev.mjs');
+    console.log('[desktop] delegating to scripts/dev.mjs (desktop dev mode)');
     devChild = spawn(process.execPath, [resolve(root, 'scripts', 'dev.mjs')], {
       cwd: root,
       stdio: 'inherit',
       env,
     });
-    devChild.once('exit', (code, signal) => {
-      if (!shuttingDown) {
-        console.error(`[desktop] dev server exited (code=${code ?? 'null'} signal=${signal ?? 'null'})`);
-        shutdown(code ?? 1);
-      }
-    });
-    const ready = await waitForHttp(frontendUrl, 60000);
-    if (!ready) {
-      console.error(`[desktop] timed out waiting for ${frontendUrl}; is the Vite dev server running?`);
+    devChild.once('error', (error) => {
+      console.error(`[desktop] failed to start scripts/dev.mjs: ${error.message}`);
       shutdown(1);
-      return;
-    }
-  } else if (!env.FRONTEND_URL && !env.COPILOT_DESKTOP_FRONTEND_URL) {
+    });
+    devChild.once('exit', (code, signal) => {
+      if (shuttingDown) return;
+      if (signal) {
+        shutdown(0);
+        return;
+      }
+      if (code !== 0) console.error(`[desktop] dev launcher exited with code ${code ?? 'null'}`);
+      shutdown(code ?? 1);
+    });
+    return;
+  }
+
+  if (!env.FRONTEND_URL && !env.COPILOT_DESKTOP_FRONTEND_URL) {
     const indexHtml = resolve(root, 'frontend', 'dist', 'index.html');
     if (!existsSync(indexHtml) && !skipBuild) {
       console.log('[desktop] frontend/dist is missing, building the frontend (npm run build)...');
