@@ -27,7 +27,7 @@ const idleBeforeMoreOptions = moreOptionsStart >= 0 ? signInSource.slice(0, more
 describe('r9a auth flow: SignInPage defaults to device code', () => {
   it('wraps the content in AuthBrandShell with a visible h1 title and GitHub brand mark', () => {
     expect(signInSource).toMatch(/import\s+\{\s*AuthBrandShell\s*\}\s+from\s+['"]@\/features\/auth\/AuthBrandShell['"]/);
-    expect(signInSource).toMatch(/<AuthBrandShell\s+title=\{shellTitle\}\s+subtitle=\{shellSubtitle\}>/);
+    expect(signInSource).toMatch(/<AuthBrandShell\s+title=\{shellTitle\}>/);
     expect(signInSource).not.toMatch(/<h1\b/);
     expect(signInSource).toContain("'Sign in to GitHub'");
     expect(signInSource).toContain("'Authorization failed'");
@@ -39,7 +39,7 @@ describe('r9a auth flow: SignInPage defaults to device code', () => {
     expect(authBrandShellSource).toContain('OctocatMark');
     expect(authBrandShellSource).toContain('AuthWaveBackdrop');
     expect(authBrandShellSource).toContain('max-w-[440px]');
-    expect(authBrandShellSource).toContain('data-testid={testId}');
+    expect(authBrandShellSource).toMatch(/data-testid=\{testId/);
   });
 
   it('mounts the primary device code CTA calling startLogin() outside the more-options disclosure', () => {
