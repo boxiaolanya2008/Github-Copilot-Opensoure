@@ -51,6 +51,11 @@ const PRIMARY_BUTTON_CLASS =
 const DEFAULT_BUTTON_CLASS =
   'inline-flex items-center justify-center gap-1.5 rounded-medium border border-button-default-rest bg-button-default-rest px-3 py-1.5 text-body-ui leading-body-ui text-button-default-rest transition-colors hover:bg-button-default-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
 
+function isJsonText(text: string): boolean {
+  const trimmed = text.trim();
+  return (trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'));
+}
+
 function parseArguments(content: string, rawArguments: unknown): Record<string, unknown> | null {
   if (rawArguments && typeof rawArguments === 'object' && !Array.isArray(rawArguments)) {
     return rawArguments as Record<string, unknown>;
@@ -144,8 +149,8 @@ export function ToolApprovalCard({ message, className, onApprove, onDeny }: Tool
   const copy = actionCopyFor(toolKey, mcpServerName);
   const command = readString(args, ['command', 'cmd', 'script']);
   const path = readString(args, ['path', 'file_path', 'filePath', 'file', 'filename']);
-  const description = readString(args, ['description', 'title']);
-  const argsText = args ? JSON.stringify(args, null, 2) : typeof message.arguments === 'string' ? message.arguments : '';
+  const content = message.content.trim();
+  const summary = !command && !path && content && !isJsonText(content) ? content : '';
   const state = decision ?? stateFromStatus(message.status);
   const pending = state === 'pending';
   const busy = submitting !== null;
@@ -202,49 +207,36 @@ export function ToolApprovalCard({ message, className, onApprove, onDeny }: Tool
             {chip.label}
           </span>
         </div>
-        <div className="flex flex-col gap-2 border-t border-muted px-3 py-2">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-body-small text-muted">
-            <span className="min-w-0 truncate font-mono text-default" title={message.toolName}>
-              {message.toolName || toolLabel}
-            </span>
-            {description ? <span className="min-w-0 truncate">{description}</span> : null}
+        {command || path || summary ? (
+          <div className="flex flex-col gap-2 border-t border-muted px-3 py-2">
+            {command ? (
+              <pre
+                data-testid="tool-approval-command"
+                data-selectable="true"
+                className="whitespace-pre-wrap break-all rounded-medium bg-muted px-3 py-2 font-mono text-code-block leading-code-block text-default"
+              >
+                <span className="select-none text-muted">$ </span>
+                {command}
+              </pre>
+            ) : null}
+            {path ? (
+              <div
+                data-testid="tool-approval-file"
+                className="flex min-w-0 items-baseline gap-2 rounded-medium bg-muted px-3 py-2 text-body-small"
+              >
+                <span className="shrink-0 text-muted">{fileSummaryLabel}</span>
+                <span className="min-w-0 truncate font-mono text-default" title={path}>
+                  {baseName(path)}
+                </span>
+              </div>
+            ) : null}
+            {summary ? (
+              <p data-testid="tool-approval-summary" data-selectable="true" className="break-words text-body-small text-default">
+                {summary}
+              </p>
+            ) : null}
           </div>
-          {command ? (
-            <pre
-              data-testid="tool-approval-command"
-              data-selectable="true"
-              className="whitespace-pre-wrap break-all rounded-medium bg-muted px-3 py-2 font-mono text-code-block leading-code-block text-default"
-            >
-              <span className="select-none text-muted">$ </span>
-              {command}
-            </pre>
-          ) : null}
-          {path ? (
-            <div
-              data-testid="tool-approval-file"
-              className="flex min-w-0 items-baseline gap-2 rounded-medium bg-muted px-3 py-2 text-body-small"
-            >
-              <span className="shrink-0 text-muted">{fileSummaryLabel}</span>
-              <span className="min-w-0 truncate font-mono text-default" title={path}>
-                {baseName(path)}
-              </span>
-            </div>
-          ) : null}
-          {!command && !path && argsText ? (
-            <pre
-              data-testid="tool-approval-arguments"
-              data-selectable="true"
-              className="whitespace-pre-wrap break-all rounded-medium bg-muted px-3 py-2 font-mono text-code-block leading-code-block text-default"
-            >
-              {argsText}
-            </pre>
-          ) : null}
-          {!command && !path && !argsText && message.content.trim() ? (
-            <p data-testid="tool-approval-summary" data-selectable="true" className="break-words text-body-small text-default">
-              {message.content}
-            </p>
-          ) : null}
-        </div>
+        ) : null}
         {pending ? (
           <div className="flex flex-col gap-1.5 border-t border-muted px-3 py-2" role="group" aria-label="Tool approval actions">
             <div className="flex items-center gap-2">
