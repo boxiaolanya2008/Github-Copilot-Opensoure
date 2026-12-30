@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ChevronRightIcon, ErrorIcon, McpIcon } from './icons';
-import { formatTimestamp } from './format';
+import { useState } from 'react';
+import { ErrorIcon, McpIcon } from './icons';
 import type { ConversationMessage } from './types';
 
 export interface ToolCardProps {
@@ -202,17 +201,11 @@ export function McpToolCard({ message, className }: ToolCardProps) {
   const isMcp = isMcpRecord(message);
   const running = message.status === 'running' || message.status === 'streaming';
   const failed = message.status === 'failed' || message.status === 'error' || message.success === false;
-  const cancelled = message.status === 'cancelled' || message.status === 'interrupted';
-
-  useEffect(() => {
-    if (failed) setOpen(true);
-  }, [failed]);
 
   if (!isMcp) return null;
 
   const { serverLabel, toolLabel } = resolveIdentity(mcpMessage);
   const args = normalizeArguments(message.arguments, message.content);
-  const argsText = args ? JSON.stringify(args, null, 2) : typeof message.arguments === 'string' ? message.arguments : '';
   const preview = argumentPreview(args);
   const { output, error } = extractResult(message.result ?? mcpMessage.derivedDisplayResult);
   const rawError = failed ? (message.error ?? error ?? output ?? '') : '';
@@ -225,14 +218,12 @@ export function McpToolCard({ message, className }: ToolCardProps) {
     ''
   ).trim();
   const progress = parseMcpProgress(progressText);
-  const statusLabel = running ? 'Running' : failed ? 'Failed' : cancelled ? 'Cancelled' : 'Completed';
-  const statusClass = running ? 'text-muted' : failed || cancelled ? 'text-danger' : 'text-muted';
   const emptyResultText = running ? 'Running...' : failed ? 'No error details' : 'No output';
   const labelText = serverLabel ? `${serverLabel} · ${toolLabel}` : toolLabel;
   const runningProgressLabel = running && progress?.details ? progress.details : null;
   const displayLabel = runningProgressLabel ?? labelText;
   const contextText = failed ? errorText : preview;
-  const hasDetails = (running && !!progressText) || argsText.length > 0;
+  const hasDetails = running && !!progressText;
   const dataStatus = running ? 'running' : failed ? 'failed' : message.status ?? 'complete';
 
   return (
@@ -282,24 +273,6 @@ export function McpToolCard({ message, className }: ToolCardProps) {
                 </span>
               ) : null}
             </span>
-            <span className="ml-auto flex shrink-0 items-center gap-2">
-              <span
-                data-testid="tool-call-status"
-                className={`inline-flex shrink-0 items-center gap-1 text-caption tabular-nums ${statusClass}`}
-              >
-                {running ? (
-                  <svg className="size-3 shrink-0 animate-spin" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                    <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
-                    <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  </svg>
-                ) : null}
-                <span>{statusLabel}</span>
-              </span>
-              {message.createdAt ? (
-                <span className="shrink-0 text-caption text-muted tabular-nums">{formatTimestamp(message.createdAt)}</span>
-              ) : null}
-              <ChevronRightIcon size={12} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
-            </span>
           </button>
           {open ? (
             <div
@@ -309,32 +282,17 @@ export function McpToolCard({ message, className }: ToolCardProps) {
               {hasDetails ? (
                 <div className={`px-3 py-2 ${content ? 'border-b border-muted' : ''}`}>
                   <dl className="min-w-0 space-y-2">
-                    {running && progressText ? (
-                      <div className="min-w-0" data-testid="tool-call-progress">
-                        <dt className="mb-1 text-body-small text-muted">Progress</dt>
-                        <dd className="min-w-0">
-                          <span
-                            className="block break-all text-body-ui leading-body-ui text-muted"
-                            data-selectable="true"
-                          >
-                            {progressText}
-                          </span>
-                        </dd>
-                      </div>
-                    ) : null}
-                    {argsText.length > 0 ? (
-                      <div className="min-w-0" data-testid="tool-call-arguments">
-                        <dt className="mb-1 text-body-small text-muted">Arguments</dt>
-                        <dd className="min-w-0">
-                          <pre
-                            className="max-h-40 min-w-0 overflow-auto whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default"
-                            data-selectable="true"
-                          >
-                            {argsText}
-                          </pre>
-                        </dd>
-                      </div>
-                    ) : null}
+                    <div className="min-w-0" data-testid="tool-call-progress">
+                      <dt className="mb-1 text-body-small text-muted">Progress</dt>
+                      <dd className="min-w-0">
+                        <span
+                          className="block break-all text-body-ui leading-body-ui text-muted"
+                          data-selectable="true"
+                        >
+                          {progressText}
+                        </span>
+                      </dd>
+                    </div>
                   </dl>
                 </div>
               ) : null}

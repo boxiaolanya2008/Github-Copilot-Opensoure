@@ -40,13 +40,18 @@ export function ViewTool({ message, className }: ToolCardProps): JSX.Element;
 - 行头按钮：`data-disclosure-row-button`、`aria-expanded`、`aria-label`（`View <displayPath>` / `View file`）、`title` 为完整路径。
 - 展开体：头部（`filename` + `:range`，可点击派发 `conversation:file-open`）、截断提示、`tool-call-output`、`tool-call-meta`。
 - 元信息：`Started`、`Duration`、`Files N`（目录）/`Lines N`（文件）、`Output`（字节）。
+- R6-02 增补：文件模式按原版代码查看器显示行号（左侧 `data-line-number` 槽，起始行取 `view_range[0]`，默认 `1`），
+  保留 18 行/1200 字符截断、`view-truncation-notice` 与 `Show more`/`Show less`；结果对象无正文字段时不再 `JSON.stringify`
+  成原始 JSON，改为空内容走空态。导出 `parseListingEntries(toolName, result, content, failed)` 与 `FolderIcon`，
+  供 `ToolCallRow` 的 `list_dir` 通用卡片（`generic-tool-call`，标题 `List dir`）复用同一套目录项解析与图标，
+  避免重复实现，同时不渲染参数 JSON/重复头部。
 
 ## 4. 依赖与边界
 
 - 依赖：`./icons`（`ChevronRightIcon`/`ErrorIcon`/`FileIcon`/`ToolIcon`，目录图标为本地 SVG）、`./format`（`formatFullTimestamp`）、
   `./types`（`ToolCardProps`）。
-- 不修改 `types.ts` / `index.ts` / `SearchTools.tsx` / `ToolApprovalCard.tsx`；`ToolCallRow.tsx` 仅在 R5-24 做了一处最小改动
-  （兜底 `VIEW_TOOLS` 移除列表类工具名，见 §2），不改其通用卡片渲染逻辑。
+- 不修改 `types.ts` / `index.ts` / `SearchTools.tsx` / `ToolApprovalCard.tsx`；`ToolCallRow.tsx` 在 R5-24 移除兜底列表类工具名，
+  R6-02 仅清理其参数 JSON 块与对象结果 JSON 兜底，并复用本文件的 `parseListingEntries`/`FolderIcon` 渲染 `list_dir` 目录项。
 - `ToolCardShell` 已由 R5-02 合入；本组件仍保留 R5-03 的本地折叠行头/展开容器实现，未改接 `ToolCardShell`（避免改变
   `ViewTool` 既有结构与 testid）。
 - `list_dir` 非原版工具名（原版无内置规则），R5-24 起按原版未知工具走 `generic-tool-call`（标题 `List dir`）；`(empty directory)` 为任务指定的空目录文案（原版 bundle 无此字面量，原版空态为 `No content`），
@@ -58,3 +63,5 @@ export function ViewTool({ message, className }: ToolCardProps): JSX.Element;
 - `npx vitest run tests/conversation-tools.test.ts tests/conversation-components.test.ts` → 2 files passed，33 passed / 17 skipped（R5-24 复验）。
 - R5-24：`resolveToolCard` 对 `toolName: 'list_dir'` 返回 `null`，`ToolCallRow` 的 `VIEW_TOOLS` 不再命中，落入通用卡片
   （`generic-tool-call`，`humanizeToolName('list_dir')` = `List dir`）；`view`/`read`/`read_file` 仍由 `ViewTool` 渲染单个 `View .` 头。
+- R6-02：`ViewTool` 文件模式加行号、移除未知对象结果 JSON 序列化，并导出 `parseListingEntries`/`FolderIcon` 供 `ToolCallRow`
+  渲染 `list_dir` 目录项（`directory-listing`）；复验 `tsc --noEmit` 退出码 0，2 个测试文件 33 passed / 17 skipped（2026-12-30）。

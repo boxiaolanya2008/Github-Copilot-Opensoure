@@ -1079,17 +1079,6 @@ export function QuestionToolCard({ message, className, onAnswer }: QuestionToolC
       : multiMode
         ? `Asked ${questions.length} questions`
         : 'Asked user:';
-  const statusLabel =
-    phase === 'waiting'
-      ? 'Waiting'
-      : phase === 'failed'
-        ? 'Failed'
-        : phase === 'cancelled'
-          ? 'Cancelled'
-          : phase === 'skipped'
-            ? 'Skipped'
-            : 'Answered';
-
   const entriesForDisplay: AnswerEntry[] | null = parsedResult
     ? parsedResult.entries
     : submitted
@@ -1282,7 +1271,6 @@ export function QuestionToolCard({ message, className, onAnswer }: QuestionToolC
     <div
       className={`flex min-w-0 w-full flex-col gap-2 ${className ?? ''}`}
       data-testid="question-tool-card"
-      data-question-state={phase}
       data-tool-name={message.toolName ?? 'ask_user'}
     >
       <div
@@ -1316,12 +1304,6 @@ export function QuestionToolCard({ message, className, onAnswer }: QuestionToolC
             </span>
           </span>
           <span className="ml-auto flex shrink-0 items-center gap-2">
-            <span
-              className={`shrink-0 text-caption tabular-nums ${failed ? 'text-danger' : 'text-muted'}`}
-              data-testid="question-status"
-            >
-              {statusLabel}
-            </span>
             <ChevronRightIcon size={12} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
           </span>
         </button>

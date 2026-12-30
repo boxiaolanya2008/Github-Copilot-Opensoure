@@ -144,13 +144,11 @@ export function TodoList({ items, className }: TodoListProps) {
       {items.map((item, index) => {
         const status = effectiveStatus(item);
         const title = todoTitleOf(item);
-        const active = status === 'in_progress';
         return (
           <li
             key={item.id ?? `${index}-${title}`}
             data-todo-status={status}
-            data-todo-active={active ? '' : undefined}
-            className={`flex items-start gap-2 rounded-small px-1 py-0.5 ${active ? 'bg-control-transparent-hover' : ''}`.trim()}
+            className="flex items-start gap-2 px-1 py-0.5"
           >
             <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center">
               <StatusIcon status={status} />

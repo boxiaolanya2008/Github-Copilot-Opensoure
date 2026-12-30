@@ -91,3 +91,18 @@
 ```bash
 npx tsc --noEmit -p frontend/tsconfig.json
 ```
+
+## 5. R6-03 干净卡片收敛
+
+原版复核文件（只读）：`useConversationTaskOpener-Bff7rtj7.js`（`bce`/`xce` 搜索卡、`Az`/`jz` 通用卡、`ZD` 图标、
+`mn` 详情面板）、`useWebSocketTransport-B_zITPWP.js`（`Ive={maxChars:1200,maxLines:18}`、`Rve` 夹紧、`pa`/`Ime` MCP/通用标题）、
+`launch-CI2b2JVZ.js`（`ov` webFetch、`cv` webSearch 文案）、`Conversation-DTjFx5aJ.js`（时间线壳层，无卡片渲染）、
+`StartupPermissionPrompt-B3VSX06M.js`（`un` 折叠行、`mn` 详情面板、`Ht` Raw 按钮）、
+`mcpElicitation-DL28TcbS.js`（仅 MCP elicitation 表单，与搜索/Web 卡片无关）。
+
+原版触发行为「图标 + 标题/上下文」，没有状态胶囊、时间戳、chevron，也不因失败自动展开、不在折叠行下方渲染
+错误预览段落。本次从 `SearchTool` 与 `WebTool` 中删除重建版新增的 `StatusChip`（`tool-call-status`）、
+`formatTimestamp` 时间戳、`ChevronRightIcon`、折叠态 `…`、失败自动展开的 `useEffect` 与 `tool-call-error-preview`
+段落。保留：搜索 `Pattern/Query/Path/Glob` 字段（原版 `xce` 有）、`Raw search/glob output` 切换、结果文件/行/片段；
+Web 的 URL/标题/内容摘要与搜索结果列表；失败时展开面板内以 `text-danger` 展示错误正文。
+编辑按钮/展开面板 `tool-call-output`、`search-tool-call`、`web-tool-call`、`data-tool-kind` 等 testid 不变。

@@ -12,11 +12,13 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type {
   ComposerAttachment,
   ComposerAttachmentKind,
   ComposerMode,
   ComposerTriggerState,
+  ComposerWorkspaceOption,
   MessageComposerProps,
 } from './types';
 import {
@@ -43,7 +45,12 @@ import { SlashCommandMenu, type SlashCommandOption } from './SlashCommandMenu';
 import { useAutoGrow } from './useAutoGrow';
 import { useComposerModels } from './useComposerModels';
 import { useWorkspaceOptions } from './useWorkspaces';
-import { useWorkspacePickerComponent } from './workspacePickerLoader';
+import {
+  WorkspaceSwitcherMenu,
+  createNewSession,
+  createSessionInWorkspace,
+  loadWorkspacePickerApi,
+} from './WorkspaceSwitcherMenu';
 import {
   ArrowUpIcon,
   CheckIcon,
@@ -179,6 +186,7 @@ export function MessageComposer({
   const [activeIndex, setActiveIndex] = useState(0);
   const [openMenu, setOpenMenu] = useState<'add' | 'model' | 'mode' | 'environment' | 'workspace' | null>(null);
   const [workspaceDialogOpen, setWorkspaceDialogOpen] = useState(false);
+  const [workspaceActionError, setWorkspaceActionError] = useState<string | null>(null);
   const [isFocusWithin, setIsFocusWithin] = useState(false);
   const [isDropTarget, setIsDropTarget] = useState(false);
 
@@ -188,11 +196,11 @@ export function MessageComposer({
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const hintId = useId();
   const { textareaRef, resize } = useAutoGrow(value, minRows);
+  const navigate = useNavigate();
 
-  const pickerComponent = useWorkspacePickerComponent();
   const workspaceDialogComponent = useWorkspacePickerDialogComponent();
   const activeWorkspaceId = workspaceId !== undefined ? workspaceId : internalWorkspaceId;
-  const usesCustomPicker = Boolean(workspacePicker) || pickerComponent !== null;
+  const usesCustomPicker = Boolean(workspacePicker);
   const fallbackWorkspaces = useWorkspaceOptions(showFooter && !footerStart && !usesCustomPicker);
 
   useEffect(() => {
@@ -426,6 +434,66 @@ export function MessageComposer({
     if (workspaceId === undefined) setInternalWorkspaceId(nextWorkspaceId);
     onWorkspaceChange?.(nextWorkspaceId);
     setOpenMenu(null);
+    setWorkspaceActionError(null);
+  };
+
+  const startSessionInWorkspace = useCallback(
+    async (workspace: ComposerWorkspaceOption | null) => {
+      setWorkspaceActionError(null);
+      try {
+        const sessionId = workspace ? await createSessionInWorkspace(workspace) : await createNewSession();
+        navigate(`/chats/${sessionId}`, {
+          state: workspace ? { workspaceId: workspace.id, workspacePath: workspace.path } : undefined,
+        });
+      } catch (createError) {
+        const message = createError instanceof Error ? createError.message : String(createError);
+        setWorkspaceActionError(message);
+        if (workspace) {
+          navigate(`/new?workspace=${encodeURIComponent(workspace.id)}`, {
+            state: { workspaceId: workspace.id, workspacePath: workspace.path },
+          });
+        }
+      }
+    },
+    [navigate],
+  );
+
+  const handleWorkspacePick = (workspace: ComposerWorkspaceOption) => {
+    handleWorkspaceSelect(workspace.id);
+    void startSessionInWorkspace(workspace);
+  };
+
+  const handleNewSessionInWorkspace = () => {
+    const workspace = activeWorkspaceId
+      ? fallbackWorkspaces.workspaces.find((option) => option.id === activeWorkspaceId) ?? {
+          id: activeWorkspaceId,
+          name: activeWorkspaceId,
+        }
+      : null;
+    setOpenMenu(null);
+    void startSessionInWorkspace(workspace);
+  };
+
+  const handleOpenFolderMenu = async () => {
+    setOpenMenu(null);
+    setWorkspaceActionError(null);
+    const api = await loadWorkspacePickerApi();
+    if (api?.pickLocalFolder && api.openPickerWorkspaceByPath) {
+      try {
+        const picked = await api.pickLocalFolder({ title: 'Open folder' });
+        if (picked.path) {
+          const opened = await api.openPickerWorkspaceByPath(picked.path);
+          fallbackWorkspaces.reload();
+          handleWorkspacePick({ id: opened.id, name: opened.name, path: opened.path });
+          return;
+        }
+        if (picked.cancelled) return;
+      } catch {
+        // The native folder picker is unavailable; fall back to the workspace dialog below.
+      }
+    }
+    if (WorkspacePickerDialog) setWorkspaceDialogOpen(true);
+    else folderInputRef.current?.click();
   };
 
   const handleEnvironmentSelect = (nextEnvironmentId: string) => {
@@ -439,7 +507,6 @@ export function MessageComposer({
   const selectedModelLabel = selectedModel?.label ?? (modelCatalog.loading ? 'Loading models…' : 'No models configured');
   const selectedEnvironment = environmentOptions.find((option) => option.id === environmentId) ?? environmentOptions[0];
   const selectedWorkspace = fallbackWorkspaces.workspaces.find((workspace) => workspace.id === activeWorkspaceId);
-  const DynamicWorkspacePicker = pickerComponent;
   const WorkspacePickerDialog = workspaceDialogComponent;
   const canSend = !disabled && !busy && value.trim().length > 0;
   const stopping = busy && Boolean(onStop);
@@ -669,82 +736,69 @@ export function MessageComposer({
             <div className="flex min-w-0 items-center gap-1">
               {footerStart ?? (
                 <>
-                  {workspacePicker ??
-                    (DynamicWorkspacePicker ? (
-                      <DynamicWorkspacePicker value={activeWorkspaceId ?? null} onChange={handleWorkspaceSelect} />
-                    ) : (
-                      <div className="relative">
-                        <button
-                          type="button"
-                          data-testid="composer-workspace-button"
-                          aria-label={`Workspace: ${selectedWorkspace?.name ?? 'New session'}`}
-                          aria-haspopup="menu"
-                          aria-expanded={openMenu === 'workspace'}
-                          onClick={() => setOpenMenu(openMenu === 'workspace' ? null : 'workspace')}
-                          className="flex h-7 max-w-48 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                  {workspacePicker ?? (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        data-testid="composer-workspace-button"
+                        aria-label={`Workspace: ${selectedWorkspace?.name ?? 'New session'}`}
+                        aria-haspopup="menu"
+                        aria-expanded={openMenu === 'workspace'}
+                        onClick={() => setOpenMenu(openMenu === 'workspace' ? null : 'workspace')}
+                        className="flex h-7 max-w-48 cursor-pointer items-center gap-1 rounded-medium border-0 bg-transparent px-2 text-body-small text-default hover:bg-control-transparent-hover focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                      >
+                        <FolderIcon size={16} />
+                        <span className="truncate">{selectedWorkspace?.name ?? 'New session'}</span>
+                      </button>
+                      <ComposerMenu
+                        open={openMenu === 'workspace'}
+                        onClose={() => setOpenMenu(null)}
+                        side="top"
+                        align="start"
+                        ariaLabel="Workspace"
+                        className="w-72"
+                      >
+                        <ComposerMenuItem
+                          role="menuitemradio"
+                          ariaChecked={!activeWorkspaceId}
+                          active={!activeWorkspaceId}
+                          leadingVisual={!activeWorkspaceId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
+                          onSelect={() => handleWorkspaceSelect(null)}
                         >
-                          <FolderIcon size={16} />
-                          <span className="truncate">{selectedWorkspace?.name ?? 'New session'}</span>
-                        </button>
-                        <ComposerMenu
-                          open={openMenu === 'workspace'}
-                          onClose={() => setOpenMenu(null)}
-                          side="top"
-                          align="start"
-                          ariaLabel="Workspace"
-                          className="w-72"
+                          New session
+                        </ComposerMenuItem>
+                        <WorkspaceSwitcherMenu
+                          workspaces={fallbackWorkspaces.workspaces}
+                          activeWorkspaceId={activeWorkspaceId}
+                          loading={fallbackWorkspaces.loading}
+                          error={fallbackWorkspaces.error}
+                          actionError={workspaceActionError}
+                          onSelectWorkspace={handleWorkspacePick}
+                          onNewSessionInWorkspace={handleNewSessionInWorkspace}
+                          onBrowseFolders={() => {
+                            setOpenMenu(null);
+                            if (WorkspacePickerDialog) setWorkspaceDialogOpen(true);
+                            else folderInputRef.current?.click();
+                          }}
+                        />
+                        <div className="my-1 border-t border-muted" role="separator" />
+                        <ComposerMenuItem
+                          leadingVisual={<FolderIcon size={16} />}
+                          onSelect={() => void handleOpenFolderMenu()}
                         >
-                          <ComposerMenuItem
-                            role="menuitemradio"
-                            ariaChecked={!activeWorkspaceId}
-                            active={!activeWorkspaceId}
-                            leadingVisual={!activeWorkspaceId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />}
-                            onSelect={() => handleWorkspaceSelect(null)}
-                          >
-                            New session
-                          </ComposerMenuItem>
-                          {fallbackWorkspaces.loading ? <MenuNote>Loading workspaces…</MenuNote> : null}
-                          {fallbackWorkspaces.error ? <MenuNote tone="danger">{fallbackWorkspaces.error}</MenuNote> : null}
-                          {!fallbackWorkspaces.loading && !fallbackWorkspaces.error && fallbackWorkspaces.workspaces.length === 0 ? (
-                            <MenuNote>No workspaces yet. Open a folder from Workspaces to add one.</MenuNote>
-                          ) : null}
-                          {fallbackWorkspaces.workspaces.map((workspace) => (
-                            <ComposerMenuItem
-                              key={workspace.id}
-                              role="menuitemradio"
-                              ariaChecked={workspace.id === activeWorkspaceId}
-                              active={workspace.id === activeWorkspaceId}
-                              description={workspace.path}
-                              leadingVisual={
-                                workspace.id === activeWorkspaceId ? <CheckIcon size={16} /> : <span className="inline-block size-3.5" />
-                              }
-                              onSelect={() => handleWorkspaceSelect(workspace.id)}
-                            >
-                              {workspace.name}
-                            </ComposerMenuItem>
-                          ))}
-                          <div className="my-1 border-t border-muted" role="separator" />
-                          <ComposerMenuItem
-                            leadingVisual={<FolderIcon size={16} />}
-                            onSelect={() => {
-                              setOpenMenu(null);
-                              if (WorkspacePickerDialog) setWorkspaceDialogOpen(true);
-                              else folderInputRef.current?.click();
-                            }}
-                          >
-                            Open folder…
-                          </ComposerMenuItem>
-                        </ComposerMenu>
-                        {WorkspacePickerDialog ? (
-                          <WorkspacePickerDialog
-                            open={workspaceDialogOpen}
-                            value={activeWorkspaceId ?? null}
-                            onClose={() => setWorkspaceDialogOpen(false)}
-                            onSelect={(workspace) => handleWorkspaceSelect(workspace.id)}
-                          />
-                        ) : null}
-                      </div>
-                    ))}
+                          Open folder…
+                        </ComposerMenuItem>
+                      </ComposerMenu>
+                      {WorkspacePickerDialog ? (
+                        <WorkspacePickerDialog
+                          open={workspaceDialogOpen}
+                          value={activeWorkspaceId ?? null}
+                          onClose={() => setWorkspaceDialogOpen(false)}
+                          onSelect={(workspace) => handleWorkspacePick(workspace)}
+                        />
+                      ) : null}
+                    </div>
+                  )}
                   {environmentOptions.length > 0 ? (
                     <div className="relative">
                       <button

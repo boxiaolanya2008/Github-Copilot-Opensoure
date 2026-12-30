@@ -59,3 +59,7 @@ npx tsc --noEmit -p frontend/tsconfig.json
 ```
 
 四个文件无类型错误；`toolRegistry.tsx` 对 `McpElicitationDialogProps` 的既有报错由对应 owner 处理。
+
+## R6-03 更新
+
+`McpToolCard` 已移除状态胶囊（`tool-call-status`）、时间戳、chevron、展开面板的 `Arguments` 原始 JSON 块（`tool-call-arguments`）与失败自动展开；折叠行只显示图标 + `server · tool` 标签 + 参数/错误上下文，展开只显示 `Progress`（运行中）与结果输出/空态。详见 `docs/research/56-mcp-plan-cards.md` §4。

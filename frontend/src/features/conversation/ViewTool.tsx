@@ -62,6 +62,7 @@ interface ParsedArguments {
   path: string;
   range: string;
   explicitDirectory: boolean | null;
+  startLine: number;
 }
 
 interface ParsedResult {
@@ -103,7 +104,8 @@ function parseArguments(message: ToolCardProps['message']): ParsedArguments {
     if (typeof flag === 'boolean') explicitDirectory = flag;
   }
   const range = rangeLabel(args, 0);
-  return { path, range, explicitDirectory };
+  const startLine = positiveInt(Array.isArray(args?.view_range) ? args?.view_range[0] : null) ?? 1;
+  return { path, range, explicitDirectory, startLine };
 }
 
 function positiveInt(value: unknown): number | null {
@@ -306,12 +308,32 @@ function extractFromRecord(record: Record<string, unknown>, failed: boolean, mes
     const nested = extractResult({ ...message, result: record.result }, failed);
     return { ...nested, error: error || nested.error, explicitDirectory: explicitDirectory ?? nested.explicitDirectory };
   }
-  if (error) return { text: '', error, entries: null, explicitDirectory, hasContentField: false };
-  try {
-    return { text: JSON.stringify(record, null, 2), error: '', entries: null, explicitDirectory, hasContentField: false };
-  } catch {
-    return { text: '', error: '', entries: null, explicitDirectory, hasContentField: false };
-  }
+  return { text: '', error, entries: null, explicitDirectory, hasContentField: false };
+}
+
+export function parseListingEntries(
+  toolName: string | undefined,
+  result: unknown,
+  content: string | undefined,
+  failed = false,
+): DirectoryEntry[] | null {
+  if (!LISTING_TOOLS.has(normalizeToolName(toolName))) return null;
+  const parsed = extractResult(
+    {
+      id: '',
+      role: 'tool',
+      kind: 'tool_call',
+      content: content ?? '',
+      toolName,
+      result,
+      success: !failed,
+      status: failed ? 'failed' : 'completed',
+    },
+    failed,
+  );
+  if (parsed.entries) return parsed.entries;
+  const text = parsed.text || (failed ? parsed.error : '');
+  return entriesFromText(text);
 }
 
 function normalizeToolName(name: string | undefined): string {
@@ -329,7 +351,7 @@ function openFile(path: string, messageId: string) {
   window.dispatchEvent(new CustomEvent('conversation:file-open', { detail: { path, messageId } }));
 }
 
-function FolderIcon({ size = 12, className }: { size?: number; className?: string }) {
+export function FolderIcon({ size = 12, className }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
       <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
@@ -347,6 +369,7 @@ export function ViewTool({ message, className }: ToolCardProps) {
   const toolName = normalizeToolName(message.toolName);
   const isListingTool = LISTING_TOOLS.has(toolName);
   const path = args.path;
+  const startLine = args.startLine;
   const displayPath = path || 'unknown';
   const name = path ? baseName(path) : 'unknown';
   const lines = parsed.text ? parsed.text.replace(/\r\n/g, '\n').split('\n').length : 0;
@@ -392,6 +415,10 @@ export function ViewTool({ message, className }: ToolCardProps) {
   const outputText = isDirectory ? entries.map((entry) => `${entry.name}${entry.isDir ? '/' : ''}`).join('\n') : normalized;
   const clamped = clampText(isDirectory ? entries.map((entry) => entry.name).join('\n') : normalized);
   const visibleEntries = isDirectory && clamped.isClamped && !expanded ? entries.slice(0, MAX_LINES) : entries;
+  const fileLines = useMemo(() => {
+    const text = clamped.isClamped && !expanded ? clamped.text : normalized;
+    return text.split('\n');
+  }, [clamped.isClamped, clamped.text, expanded, normalized]);
 
   const meta: string[] = [];
   if (message.startedAt ?? message.createdAt) meta.push(`Started ${formatFullTimestamp(message.startedAt ?? message.createdAt)}`);
@@ -492,7 +519,18 @@ export function ViewTool({ message, className }: ToolCardProps) {
                 className={clamped.isClamped && !expanded ? 'h-auto max-h-44 overflow-auto px-3 py-2' : 'h-auto overflow-auto px-3 py-2'}
               >
                 <pre className="min-w-0 whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default">
-                  {clamped.isClamped && !expanded ? clamped.text : normalized}
+                  {fileLines.map((line, index) => (
+                    <div key={`line-${index}`} className="flex">
+                      <span
+                        aria-hidden="true"
+                        data-line-number=""
+                        className="w-8 shrink-0 select-none pr-3 text-right text-muted"
+                      >
+                        {startLine + index}
+                      </span>
+                      <span className="min-w-0 flex-1 whitespace-pre-wrap break-all">{line || '\u00a0'}</span>
+                    </div>
+                  ))}
                 </pre>
               </div>
             ) : null}

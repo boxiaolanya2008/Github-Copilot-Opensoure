@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ChevronRightIcon, ToolIcon } from './icons';
-import { formatTimestamp } from './format';
+import { useState } from 'react';
+import { ToolIcon } from './icons';
 import type { ToolCardProps } from './types';
 
 const TRIGGER_CLASS =
@@ -138,31 +137,6 @@ function parseSearchResults(value: unknown): WebSearchResult[] {
   return results;
 }
 
-function statusLabelOf(status: string | undefined, success: boolean | undefined, running: boolean): string {
-  if (running) return 'Running';
-  if (status === 'failed' || status === 'error' || success === false) return 'Failed';
-  if (status === 'cancelled' || status === 'interrupted') return 'Cancelled';
-  return 'Completed';
-}
-
-function StatusChip({ label, tone }: { label: string; tone: 'running' | 'failed' | 'muted' }) {
-  const toneClass = tone === 'failed' ? 'text-danger' : 'text-muted';
-  return (
-    <span
-      data-testid="tool-call-status"
-      className={`inline-flex shrink-0 items-center gap-1 text-caption tabular-nums ${toneClass}`}
-    >
-      {tone === 'running' ? (
-        <svg className="size-3 shrink-0 animate-spin" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
-          <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
-      ) : null}
-      <span>{label}</span>
-    </span>
-  );
-}
-
 export function WebTool({ message, className }: ToolCardProps) {
   const [open, setOpen] = useState(false);
   const [showMore, setShowMore] = useState(false);
@@ -173,11 +147,6 @@ export function WebTool({ message, className }: ToolCardProps) {
 
   const running = message.status === 'running' || message.status === 'streaming';
   const failed = message.status === 'failed' || message.status === 'error' || message.success === false;
-  const cancelled = message.status === 'cancelled' || message.status === 'interrupted';
-
-  useEffect(() => {
-    if (failed) setOpen(true);
-  }, [failed]);
 
   const extracted = extractOutput(message.result);
   const resultRecord = parseRecord(message.result);
@@ -186,9 +155,6 @@ export function WebTool({ message, className }: ToolCardProps) {
     extracted.timeout ||
     (failed && /timeout/i.test(readString(resultRecord, ['code', 'status', 'reason']))) ||
     (failed && TIMEOUT_RE.test(errorText));
-
-  const statusLabel = statusLabelOf(message.status, message.success, running);
-  const statusTone = running ? 'running' : failed || cancelled ? 'failed' : 'muted';
 
   if (isSearch) {
     const query = readString(args, ['query', 'q', 'search_query', 'text']);
@@ -226,22 +192,7 @@ export function WebTool({ message, className }: ToolCardProps) {
           <span className="min-w-0 truncate" title={query || undefined}>
             {titleText}
           </span>
-          {running ? <span className="shrink-0 text-disabled">…</span> : null}
-          <span className="ml-auto flex shrink-0 items-center gap-2">
-            <StatusChip label={statusLabel} tone={statusTone} />
-            {message.createdAt ? (
-              <span className="shrink-0 text-caption text-muted tabular-nums">
-                {formatTimestamp(message.createdAt)}
-              </span>
-            ) : null}
-            <ChevronRightIcon size={12} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
-          </span>
         </button>
-        {failed && (errorText || timeout) && !open ? (
-          <p className="mt-0.5 truncate pl-6 text-caption text-danger" data-testid="tool-call-error-preview">
-            {createElementError(errorText, timeout)}
-          </p>
-        ) : null}
         {open ? (
           <div
             className="mb-2 mt-1 w-full overflow-hidden rounded-medium border border-muted bg-default"
@@ -375,22 +326,7 @@ export function WebTool({ message, className }: ToolCardProps) {
         <span className="min-w-0 truncate" title={url || undefined}>
           {titleText}
         </span>
-        {running ? <span className="shrink-0 text-disabled">…</span> : null}
-        <span className="ml-auto flex shrink-0 items-center gap-2">
-          <StatusChip label={statusLabel} tone={statusTone} />
-          {message.createdAt ? (
-            <span className="shrink-0 text-caption text-muted tabular-nums">
-              {formatTimestamp(message.createdAt)}
-            </span>
-          ) : null}
-          <ChevronRightIcon size={12} className={`shrink-0 transition-transform ${open ? 'rotate-90' : ''}`} />
-        </span>
       </button>
-      {failed && (errorText || timeout) && !open ? (
-        <p className="mt-0.5 truncate pl-6 text-caption text-danger" data-testid="tool-call-error-preview">
-          {createElementError(errorText, timeout)}
-        </p>
-      ) : null}
       {open ? (
         <div
           className="mb-2 mt-1 w-full overflow-hidden rounded-medium border border-muted bg-default"

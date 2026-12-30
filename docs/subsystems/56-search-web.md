@@ -61,3 +61,9 @@
 ```bash
 npx tsc --noEmit -p frontend/tsconfig.json
 ```
+
+## 6. R6-03 干净卡片
+
+- 折叠行只保留图标、标题/查询上下文（原版 `un` 结构），已移除状态胶囊 `tool-call-status`、时间戳、chevron、折叠态 `…`、失败自动展开与折叠态错误预览段落。
+- 搜索展开仍显示查询字段（Pattern/Query/Path/Glob）与匹配结果文件/行/片段；Web 展开显示 URL/标题/内容摘要（或搜索结果列表）；失败时在 `tool-call-output` 内以 `text-danger` 展示错误正文。
+- 原版依据与复核文件清单见 `docs/research/56-search-web.md` §5。

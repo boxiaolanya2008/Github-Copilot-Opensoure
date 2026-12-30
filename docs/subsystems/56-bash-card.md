@@ -69,9 +69,8 @@ export default BashTool;
 
 - `Started`：`formatStartedAt` → `Dec 30, 2026 · 3:04 PM`（en-US 12 小时制，原版 `Ng` 格式）。
 - `Duration`：原版 `Mie`：`52ms` / `1.2s` / `1m 0s` / `2m 5s` / `1h 2m`；优先 `completedAt - startedAt`，否则 `message.durationMs`。
-- `Working directory`：仅当参数含独立 `cwd`（重建扩展）。
 - `Output`：`N B` / `N.N KB|MB|GB|TB`（UTF-8 字节数）。
-- `Exit code`：失败或非零退出码时显示（重建扩展，原版仅在后台进程空态展示）。
+- R6-03：`Working directory` 与 `Exit code` 已从 UI 与解析中移除（原版无）。
 - 夹紧：>18 行或 >1200 字符时卡片内截断并显示 `Raw command output` 按钮；弹窗展示完整输出。
 
 ## 7. 与原版差异
@@ -79,6 +78,8 @@ export default BashTool;
 见 `docs/research/56-bash-card.md` §3：无 deferred/materialize RPC（Raw 弹窗直接展示完整输出）、无后台任务 store、
 无 autoApproval/Sandbox、命令不做 shiki 高亮、无 ANSI 解析、无自动滚底、默认折叠、`Working directory`/`Exit code`/
 `durationMs` 回退为重建扩展。
+
+R6-03 起已移除 `Working directory` / `Exit code` 两个非原版页脚项（原版 `qie` 页脚只含 Started / Duration / Stored output|Output / Sandbox），`cwd` 不再参与展示；卡片只展示 `$ 命令` 与输出。
 
 ## 8. 验证
 

@@ -124,20 +124,6 @@ export function countPlanProgress(source: unknown): { total: number; completed: 
   return { total, completed };
 }
 
-function extractError(result: unknown): string {
-  if (result === null || result === undefined) return '';
-  if (typeof result === 'string') return result.trim();
-  if (typeof result === 'object' && !Array.isArray(result)) {
-    const record = result as Record<string, unknown>;
-    for (const key of ['error', 'message', 'detail']) {
-      if (typeof record[key] === 'string' && (record[key] as string).trim().length > 0) {
-        return (record[key] as string).trim();
-      }
-    }
-  }
-  return '';
-}
-
 function isPlanTool(toolName: string | undefined): boolean {
   const key = (toolName ?? '').trim().toLowerCase();
   return (
@@ -180,8 +166,7 @@ export function PlanToolCard({ message, className }: ToolCardProps) {
         ? 'Updating'
         : 'No checklist items';
   const trailing = failed ? null : summary;
-  const errorText = failed ? extractError(message.result) || extractError(message.content) || 'No error details' : '';
-  const emptyText = running ? 'Updating' : failed ? '' : 'No checklist items';
+  const emptyText = running ? 'Updating' : 'No checklist items';
 
   const toggle = () => {
     userToggled.current = true;
@@ -229,25 +214,11 @@ export function PlanToolCard({ message, className }: ToolCardProps) {
             className={`shrink-0 text-muted transition-transform ${open ? 'rotate-90' : ''}`}
           />
         </button>
-        {errorText && !open ? (
-          <p className="mt-0.5 truncate pl-6 text-caption text-danger" data-testid="plan-tool-card-error-preview">
-            {errorText}
-          </p>
-        ) : null}
         {open ? (
           <div
             className="mt-1 w-full overflow-hidden rounded-medium border border-muted bg-default px-3 py-2"
             data-testid="plan-tool-card-panel"
           >
-            {errorText ? (
-              <pre
-                className="select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-danger"
-                data-testid="plan-tool-card-error"
-                data-selectable="true"
-              >
-                {errorText}
-              </pre>
-            ) : null}
             {total > 0 ? (
               <>
                 <div className="mb-1 flex items-center justify-between gap-2 text-body-ui text-muted">
@@ -263,7 +234,7 @@ export function PlanToolCard({ message, className }: ToolCardProps) {
                 </div>
                 <TodoList items={items} />
               </>
-            ) : errorText ? null : (
+            ) : (
               <p className="text-body-small text-muted" data-testid="plan-tool-card-empty">
                 {emptyText}
               </p>
