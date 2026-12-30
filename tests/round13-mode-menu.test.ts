@@ -25,26 +25,25 @@ function readSource(path: string): string {
   return readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
 }
 
-describe('round-13 compact Mode menu geometry (用户图37)', () => {
+describe('round-13 compact Mode menu geometry (用户图37, tightened to round-15 图41 dp)', () => {
   it('shrinks width, radius, title, rows and footer to the compact spec', () => {
-    expect(MODE_MENU_WIDTH).toBeGreaterThanOrEqual(300);
+    expect(MODE_MENU_WIDTH).toBeGreaterThanOrEqual(260);
     expect(MODE_MENU_WIDTH).toBeLessThanOrEqual(320);
-    expect(MODE_MENU_RADIUS).toBeGreaterThanOrEqual(12);
-    expect(MODE_MENU_RADIUS).toBeLessThanOrEqual(14);
-    expect(MODE_MENU_PANEL_PADDING_X).toBeGreaterThanOrEqual(8);
-    expect(MODE_MENU_PANEL_PADDING_X).toBeLessThanOrEqual(12);
-    expect(MODE_MENU_TITLE_HEIGHT).toBeGreaterThanOrEqual(26);
+    expect(MODE_MENU_RADIUS).toBe(12);
+    expect(MODE_MENU_PANEL_PADDING_X).toBeGreaterThanOrEqual(6);
+    expect(MODE_MENU_PANEL_PADDING_X).toBeLessThanOrEqual(10);
+    expect(MODE_MENU_TITLE_HEIGHT).toBeGreaterThanOrEqual(22);
     expect(MODE_MENU_TITLE_HEIGHT).toBeLessThanOrEqual(28);
-    expect(MODE_MENU_ITEM_MIN_HEIGHT).toBeGreaterThanOrEqual(56);
+    expect(MODE_MENU_ITEM_MIN_HEIGHT).toBeGreaterThanOrEqual(46);
     expect(MODE_MENU_ITEM_MIN_HEIGHT).toBeLessThanOrEqual(60);
-    expect(MODE_MENU_FOOTER_HEIGHT).toBeGreaterThanOrEqual(40);
+    expect(MODE_MENU_FOOTER_HEIGHT).toBeGreaterThanOrEqual(34);
     expect(MODE_MENU_FOOTER_HEIGHT).toBeLessThanOrEqual(44);
   });
 
-  it('keeps the shared shell padding plus panel inset within a 14-16px horizontal total', () => {
+  it('keeps the shared shell padding plus panel inset within a 12-16px horizontal total', () => {
     const shellInset = 6;
     const total = MODE_MENU_PANEL_PADDING_X + shellInset;
-    expect(total).toBeGreaterThanOrEqual(14);
+    expect(total).toBeGreaterThanOrEqual(12);
     expect(total).toBeLessThanOrEqual(16);
   });
 });
@@ -92,8 +91,8 @@ describe('round-13 ModeMenuPanel rendering contract', () => {
     expect(html).toContain(`height:${MODE_MENU_TITLE_HEIGHT}px`);
     expect(html).toContain(`min-height:${MODE_MENU_ITEM_MIN_HEIGHT}px`);
     expect(html).toContain(`min-height:${MODE_MENU_FOOTER_HEIGHT}px`);
-    expect(html).toContain('font-size:13px;line-height:17px');
-    expect(html).toContain('font-size:12px;line-height:16px');
+    expect(html).toContain('font-size:12px;line-height:15px');
+    expect(html).toContain('font-size:11px;line-height:14px');
   });
 });
 
