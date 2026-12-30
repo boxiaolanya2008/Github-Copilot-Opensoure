@@ -6,6 +6,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { CommandRegistry } from '../registry';
 import {
   SESSION_COLLECTION,
+  SESSION_EVENTS,
+  SESSION_READ_STATES_KV_KEY,
   normalizeSessionRecord,
   sortSessionsByUpdatedAt,
   type SessionRecord,
@@ -16,6 +18,7 @@ import {
   WORKSPACE_EVENTS,
   type WorkspaceChangedFileStatus,
   type WorkspaceChangesSnapshot,
+  type WorkspaceDeleteResult,
   type WorkspaceDiskUsage,
   type WorkspaceFileEntry,
   type WorkspaceLayout,
@@ -164,6 +167,13 @@ function writeOne(db: DatabaseSync, record: WorkspaceRecord): void {
 
 function removeOne(db: DatabaseSync, id: string): void {
   db.prepare(`DELETE FROM records WHERE collection = ? AND id = ?`).run(WORKSPACE_COLLECTION, id);
+}
+
+function writeSessionRecord(db: DatabaseSync, session: SessionRecord): void {
+  db.prepare(
+    `INSERT INTO records (collection, id, data, updated_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(collection, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`,
+  ).run(SESSION_COLLECTION, session.id, JSON.stringify(session), session.updatedAt);
 }
 
 function toSummary(record: WorkspaceRecord): WorkspaceSummary {
@@ -594,12 +604,59 @@ export function registerCommands(
     return { workspace_id: id, closed: true, name: record.name };
   });
 
+  /**
+   * Deleting a workspace keeps its sessions and only clears their `workspaceId` link,
+   * matching the original app where session history survives and the folder stays on disk.
+   */
+  const detachWorkspaceSessions = (workspaceId: string): SessionRecord[] => {
+    const detached: SessionRecord[] = [];
+    for (const session of readWorkspaceSessions(db)) {
+      if (session.workspaceId !== workspaceId) continue;
+      const updated: SessionRecord = { ...session, updatedAt: nowIso() };
+      delete updated.workspaceId;
+      delete updated.workspaceName;
+      delete updated.workspacePath;
+      writeSessionRecord(db, updated);
+      detached.push(updated);
+    }
+    if (detached.length === 0) return detached;
+    try {
+      const rawStates = db.prepare(`SELECT value FROM kv WHERE key = ?`).get(SESSION_READ_STATES_KV_KEY) as { value: string } | undefined;
+      if (!rawStates) return detached;
+      const states: unknown = JSON.parse(rawStates.value);
+      const record = states && typeof states === 'object' && !Array.isArray(states) ? (states as Record<string, unknown>) : null;
+      if (!record || !detached.some((session) => Object.prototype.hasOwnProperty.call(record, session.id))) return detached;
+      const next = { ...record };
+      for (const session of detached) delete next[session.id];
+      db.prepare(`INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(
+        SESSION_READ_STATES_KV_KEY,
+        JSON.stringify(next),
+      );
+    } catch {
+      // Read-state storage is optional for detaching; a malformed value is left untouched.
+    }
+    return detached;
+  };
+
   const handleDelete = (params: Record<string, unknown>) => {
     const id = requireId(params);
     const record = requireRecord(db, id);
+    const detached = detachWorkspaceSessions(id);
     removeOne(db, id);
-    broadcast({ type: WORKSPACE_EVENTS.deleted, workspace_id: id });
-    return { workspace_id: id, deleted: true, name: record.name };
+    const detachedSessionIds = detached.map((session) => session.id);
+    broadcast({ type: WORKSPACE_EVENTS.deleted, workspace_id: id, detached_session_ids: detachedSessionIds });
+    for (const session of detached) broadcast({ type: SESSION_EVENTS.updated, session_id: session.id, session });
+    if (detached.length > 0) broadcast({ type: SESSION_EVENTS.changed });
+    const result: WorkspaceDeleteResult = {
+      workspace_id: id,
+      workspaceId: id,
+      name: record.name,
+      deleted: true,
+      detachedSessionIds,
+      detachedSessionCount: detachedSessionIds.length,
+      filesDeleted: false,
+    };
+    return result;
   };
   register(WORKSPACE_COMMANDS.remove, handleDelete);
   register(WORKSPACE_COMMANDS.deleteWorkspace, handleDelete);

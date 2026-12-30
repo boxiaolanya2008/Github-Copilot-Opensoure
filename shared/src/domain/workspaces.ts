@@ -501,3 +501,80 @@ export interface WorkspaceLayout {
   splitRatio?: number;
   isRightPanelOpen?: boolean;
 }
+
+/**
+ * Result of `delete_workspace` / `workspaces.delete`.
+ * The backend only removes the record; the directory on disk is never touched.
+ * Sessions that belonged to the workspace are kept and detached (their `workspaceId` is cleared),
+ * mirroring the original app where deleting a session keeps history and the folder stays on the machine.
+ */
+export interface WorkspaceDeleteResult {
+  workspace_id: string;
+  workspaceId: string;
+  name: string;
+  deleted: true;
+  /** Sessions detached from the deleted workspace (ids, order preserved). */
+  detachedSessionIds: string[];
+  detachedSessionCount: number;
+  /** Always false: the workspace folder is not removed from the machine. */
+  filesDeleted: false;
+}
+
+/**
+ * Confirmation shown before a workspace is removed, following the original "Remove repository" wording:
+ * the folder stays on the machine, only the workspace record goes away.
+ */
+export interface WorkspaceDeleteConfirmation {
+  title: string;
+  body: string;
+  actionLabel: string;
+  description: string;
+  danger: true;
+  detachedSessionCount: number;
+  affectsSessions: boolean;
+}
+
+export const WORKSPACE_DELETE_NOTE = 'The folder on your machine is not removed.';
+export const WORKSPACE_DELETE_TITLE = 'Remove workspace?';
+export const WORKSPACE_DELETE_ACTION_LABEL = 'Remove workspace';
+
+export function workspaceDeleteDetachedSessionCount(workspace: WorkspaceSummary | null | undefined): number {
+  if (!workspace) return 0;
+  if (typeof workspace.sessionCount === 'number') return Math.max(0, workspace.sessionCount);
+  if (Array.isArray(workspace.sessionIds)) return workspace.sessionIds.length;
+  return workspace.sessionId ? 1 : 0;
+}
+
+export function workspaceDeleteAffectsSessions(workspace: WorkspaceSummary | null | undefined): boolean {
+  return workspaceDeleteDetachedSessionCount(workspace) > 0;
+}
+
+export function buildWorkspaceDeleteConfirmation(
+  workspace: Pick<WorkspaceSummary, 'name' | 'displayPath' | 'sessionId' | 'sessionIds' | 'sessionCount'> & {
+    path?: string;
+  },
+): WorkspaceDeleteConfirmation {
+  const detachedSessionCount = workspaceDeleteDetachedSessionCount(workspace as WorkspaceSummary);
+  const path = workspace.path ?? workspace.displayPath;
+  const sessionsLine =
+    detachedSessionCount === 1
+      ? 'Its 1 session is kept and shown outside this workspace.'
+      : detachedSessionCount > 1
+        ? `Its ${detachedSessionCount} sessions are kept and shown outside this workspace.`
+        : '';
+  const body = [
+    `Removes ${workspace.name} from the sidebar. ${WORKSPACE_DELETE_NOTE} (${path})`,
+    sessionsLine,
+  ]
+    .filter((part) => part.length > 0)
+    .join(' ');
+  return {
+    title: WORKSPACE_DELETE_TITLE,
+    body,
+    actionLabel: WORKSPACE_DELETE_ACTION_LABEL,
+    description: WORKSPACE_DELETE_NOTE,
+    danger: true,
+    detachedSessionCount,
+    affectsSessions: detachedSessionCount > 0,
+  };
+}
