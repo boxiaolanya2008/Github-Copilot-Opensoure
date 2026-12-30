@@ -134,13 +134,6 @@ export default function SignInPage() {
         : phase === 'success'
           ? 'Authorization complete'
           : 'Sign in to GitHub';
-  const shellSubtitle =
-    phase === 'idle' ? (
-      <>
-        <span className="text-default font-medium">{BRAND_NAME}</span>
-        {BRAND_TAGLINE}
-      </>
-    ) : undefined;
 
   let content: JSX.Element;
 
@@ -231,6 +224,10 @@ export default function SignInPage() {
     content = (
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-4">
+          <p className="text-body-ui text-muted">
+            <span className="text-default font-medium">{BRAND_NAME}</span>
+            {BRAND_TAGLINE}
+          </p>
           <div className="flex flex-col gap-3">
             {defaultAccount ? (
               <>
@@ -296,7 +293,7 @@ export default function SignInPage() {
 
   return (
     <div className="min-h-full" data-testid="sign-in-page">
-      <AuthBrandShell title={shellTitle} subtitle={shellSubtitle}>
+      <AuthBrandShell title={shellTitle}>
         {content}
       </AuthBrandShell>
     </div>
