@@ -142,18 +142,19 @@ describe('R10-01 status menu structure', () => {
     expect(source).toMatch(/setContextOpen\(false\);\s*setSubmenu\(null\);/);
   });
 
-  it('anchors the context popover to the right and keeps the context row without a fixed label column', () => {
+  it('anchors the context popover to the right and reuses UsageSummary for the full context + token rows', () => {
     expect(source).toMatch(/const CONTEXT_POPOVER_CLASS =\s*\n?\s*'[^']*right-0/);
     expect(source).toContain('`${CONTEXT_POPOVER_CLASS} ${contextHasData ? POPOVER_WIDE_CLASS : POPOVER_NARROW_CLASS}`');
     expect(source).toContain('data-testid="status-context-popover"');
-    expect(source).not.toContain('grid-cols-[6.5rem_1fr]');
-    expect(source).toContain('data-testid="usage-context-row"');
-    expect(source).toContain('flex items-start gap-x-3');
-    expect(source).toMatch(/>Context<\/span>/);
-    expect(source).toContain('justify-between gap-x-2');
-    expect(source).toContain('<UsageSummary');
+    expect(source).toContain('<UsageSummary usage={normalizedUsage}');
+    expect(source).not.toContain('ContextUsageSection');
+    expect(source).not.toContain('buildContextSegments');
+    expect(source).not.toContain('ContextSegment');
+    expect(source).not.toContain('tokensOnlyUsage');
     expect(source).toContain('status-context-ring');
     expect(source).toContain('Context usage unavailable');
+    expect(source).toContain('Loading context usage…');
+    expect(source).toContain('status-context-retry');
   });
 
   it('hides Effort/Context rows when no data is supplied', () => {
