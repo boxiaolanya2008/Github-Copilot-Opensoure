@@ -1,0 +1,556 @@
+{
+  "baseUrl": "http://localhost:5449",
+  "backendPort": 7916,
+  "startedAt": "2026-12-30T05:29:11.747Z",
+  "checks": {
+    "chat": {
+      "loaded": true,
+      "cardsCollapsed": [
+        {
+          "label": "Thought for 1s",
+          "expanded": "false",
+          "testid": "assistant-reasoning-progress",
+          "announcement": "reasoning",
+          "hasDiffInput": false,
+          "hasMeta": false,
+          "hasRawArguments": false,
+          "hasOutput": false,
+          "hasResult": false,
+          "hasShowInputSummary": false,
+          "hasJsonBlock": false,
+          "text": "Thought for 1s",
+          "rect": {
+            "left": 576,
+            "top": 139,
+            "right": 1300,
+            "bottom": 159,
+            "width": 724,
+            "height": 20
+          }
+        },
+        {
+          "label": "Create index.html +12",
+          "expanded": "false",
+          "testid": "edit-tool-call",
+          "announcement": "file-create",
+          "hasDiffInput": false,
+          "hasMeta": false,
+          "hasRawArguments": false,
+          "hasOutput": false,
+          "hasResult": false,
+          "hasShowInputSummary": false,
+          "hasJsonBlock": false,
+          "text": "Create index.html +12",
+          "rect": {
+            "left": 576,
+            "top": 167,
+            "right": 1300,
+            "bottom": 187,
+            "width": 724,
+            "height": 20
+          }
+        },
+        {
+          "label": "Edit app.ts -2 +3",
+          "expanded": "false",
+          "testid": "edit-tool-call",
+          "announcement": "file-edit",
+          "hasDiffInput": false,
+          "hasMeta": false,
+          "hasRawArguments": false,
+          "hasOutput": false,
+          "hasResult": false,
+          "hasShowInputSummary": false,
+          "hasJsonBlock": false,
+          "text": "Edit app.ts -2 +3",
+          "rect": {
+            "left": 576,
+            "top": 187,
+            "right": 1300,
+            "bottom": 207,
+            "width": 724,
+            "height": 20
+          }
+        },
+        {
+          "label": "Delete old.ts",
+          "expanded": "false",
+          "testid": "delete-tool-call",
+          "announcement": "file-delete",
+          "hasDiffInput": false,
+          "hasMeta": false,
+          "hasRawArguments": false,
+          "hasOutput": false,
+          "hasResult": false,
+          "hasShowInputSummary": false,
+          "hasJsonBlock": false,
+          "text": "Delete old.ts",
+          "rect": {
+            "left": 576,
+            "top": 207,
+            "right": 1300,
+            "bottom": 227,
+            "width": 724,
+            "height": 20
+          }
+        },
+        {
+          "label": "Bash npm test -- --run",
+          "expanded": "false",
+          "testid": "bash-tool-call",
+          "announcement": "cli-command",
+          "hasDiffInput": false,
+          "hasMeta": false,
+          "hasRawArguments": false,
+          "hasOutput": false,
+          "hasResult": false,
+          "hasShowInputSummary": false,
+          "hasJsonBlock": false,
+          "text": "Bash npm test -- --run",
+          "rect": {
+            "left": 576,
+            "top": 227,
+            "right": 1300,
+            "bottom": 247,
+            "width": 724,
+            "height": 20
+          }
+        },
+        {
+          "label": "List dir path: . Completed 17:00",
+          "expanded": "false",
+          "testid": "generic-tool-call",
+          "announcement": "tool-call",
+          "hasDiffInput": false,
+          "hasMeta": false,
+          "hasRawArguments": false,
+          "hasOutput": false,
+          "hasResult": false,
+          "hasShowInputSummary": false,
+          "hasJsonBlock": false,
+          "text": "List dir path: . Completed 17:00",
+          "rect": {
+            "left": 576,
+            "top": 255,
+            "right": 1300,
+            "bottom": 275,
+            "width": 724,
+            "height": 20
+          }
+        }
+      ],
+      "sidebar": {
+        "present": true,
+        "groups": [
+          {
+            "name": "1t-code",
+            "iconVariant": "folder",
+            "expanded": "true",
+            "hasNewSessionButton": true,
+            "newSessionLabel": "New session in 1t-code",
+            "sessionRows": [
+              "Round 6 tool cards QA",
+              "Refactor sidebar grouping"
+            ],
+            "sessionRowCount": 3
+          },
+          {
+            "name": "chinese-ghapp",
+            "iconVariant": "folder",
+            "expanded": "false",
+            "hasNewSessionButton": true,
+            "newSessionLabel": "New session in chinese-ghapp",
+            "sessionRows": [],
+            "sessionRowCount": 0
+          }
+        ],
+        "hasContextInSidebar": false,
+        "sidebarTextSample": "Quick links New My Copilot Pull requests Security Automations Customize Get started Onboarding More Projects 1 1t-code C chinese-ghapp Sessions Sessions 1t-code Round 6 tool cards QA Refactor sidebar grouping chinese-ghapp Q @qa-viewer"
+      },
+      "chatComposer": {
+        "present": true,
+        "textSample": "No model provider configured. Add an API key in Settings → Model providers. Open Settings → Model providers Steer this session… Enter to send · Shift+Enter for new line sess_r6_cards/claude-sonnet-4.5 Interactive",
+        "workspaceButton": false,
+        "modelButton": false,
+        "modeButton": null,
+        "workspaceSwitcher": null,
+        "hasContextIndicator": false,
+        "buttons": [
+          {
+            "testid": "chat-open-model-settings",
+            "ariaLabel": null,
+            "text": "Open Settings → Model providers"
+          },
+          {
+            "testid": null,
+            "ariaLabel": "Add context & more",
+            "text": ""
+          },
+          {
+            "testid": null,
+            "ariaLabel": "Send message",
+            "text": ""
+          }
+        ]
+      },
+      "contextRpc": {
+        "ok": true,
+        "sample": "{\"version\":1,\"session_id\":\"sess_r6_cards\",\"model\":\"claude-sonnet-4.5\",\"contextWindow\":200000,\"limit\":200000,\"inputTokenLimit\":200000,\"used\":840,\"currentTokens\":840,\"remaining\":199160,\"percentage\":0.42,\"compactThreshold\":160000,\"compactThresholdPercentage\":80,\"warningThreshold\":150000,\"status\":\"ok\",\"shouldCompact\":false,\"breakdown\":{\"system\":0,\"tools\":506,\"messages\":334,\"files\":0,\"free\":199160},\"tokenUsage\":null,\"source\":\"estimated\",\"updatedAt\":\"2026-12-30T05:29:18.698Z\"}"
+      },
+      "sidebarExpanded": {
+        "present": true,
+        "groups": [
+          {
+            "name": "1t-code",
+            "iconVariant": "folder",
+            "expanded": "true",
+            "hasNewSessionButton": true,
+            "newSessionLabel": "New session in 1t-code",
+            "sessionRows": [
+              "Round 6 tool cards QA",
+              "Refactor sidebar grouping"
+            ],
+            "sessionRowCount": 3
+          },
+          {
+            "name": "chinese-ghapp",
+            "iconVariant": "folder",
+            "expanded": "true",
+            "hasNewSessionButton": true,
+            "newSessionLabel": "New session in chinese-ghapp",
+            "sessionRows": [
+              "Fix login redirect loop",
+              "Chinese copy review"
+            ],
+            "sessionRowCount": 3
+          }
+        ],
+        "hasContextInSidebar": false,
+        "sidebarTextSample": "Quick links New My Copilot Pull requests Security Automations Customize Get started Onboarding More Projects 1 1t-code C chinese-ghapp Sessions Sessions 1t-code Round 6 tool cards QA Refactor sidebar grouping chinese-ghapp Fix login redirect loop Chinese copy review Q @qa-viewer"
+      },
+      "sseResources": [
+        "http://localhost:5449/src/protocol/sseClient.ts"
+      ],
+      "sidebarNewSession": {
+        "clicked": true,
+        "url": "/new?workspace=ws_r6_ghapp",
+        "hasTextarea": true,
+        "workspaceTriggerLabel": "Workspace: New session",
+        "workspaceTriggerText": "New session"
+      },
+      "expanded": {
+        "Create index.html": {
+          "clicked": true,
+          "found": true,
+          "expanded": "true",
+          "testid": "edit-tool-call",
+          "hasDiffInput": false,
+          "hasMeta": false,
+          "hasRawArguments": false,
+          "hasShowInputSummary": false,
+          "hasJsonBlock": false,
+          "diffLineClasses": [
+            "relative bg-diffBlob-addLine",
+            "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign",
+            "relative bg-diffBlob-addLine",
+            "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign",
+            "relative bg-diffBlob-addLine",
+            "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign",
+            "relative bg-diffBlob-addLine",
+            "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign"
+          ],
+          "text": "Create index.html +12 index.html + <!doctype html> + <html lang=\"en\"> + <head> + <meta charset=\"utf-8\" /> + <title>Landing</title> + </head> + <body> + <main> + <h1>Hello</h1> + </main> + </body> + </html>"
+        },
+        "Edit app.ts": {
+          "clicked": true,
+          "found": true,
+          "expanded": "true",
+          "testid": "edit-tool-call",
+          "hasDiffInput": false,
+          "hasMeta": false,
+          "hasRawArguments": false,
+          "hasShowInputSummary": false,
+          "hasJsonBlock": false,
+          "diffLineClasses": [
+            "relative bg-diffBlob-delLine",
+            "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-delSign",
+            "relative bg-diffBlob-delLine",
+            "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-delSign",
+            "relative bg-diffBlob-addLine",
+            "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign",
+            "relative bg-diffBlob-addLine",
+            "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign"
+          ],
+          "text": "Edit app.ts -2 +3 app.ts - export const app = 'old'; - const debug = true; + export const app = 'new'; + const debug = false; + export const ready = true;"
+        },
+        "Delete old.ts": {
+          "clicked": true,
+          "found": true,
+          "expanded": "true",
+          "testid": "delete-tool-call",
+          "hasDiffInput": false,
+          "hasMeta": false,
+          "hasRawArguments": false,
+          "hasShowInputSummary": false,
+          "hasJsonBlock": false,
+          "diffLineClasses": [],
+          "text": "Delete old.ts Deleted src/old.ts Deleted file"
+        },
+        "Bash": {
+          "clicked": true,
+          "found": true,
+          "expanded": "true",
+          "testid": "bash-tool-call",
+          "hasDiffInput": false,
+          "hasMeta": true,
+          "hasRawArguments": false,
+          "hasShowInputSummary": false,
+          "hasJsonBlock": false,
+          "diffLineClasses": [],
+          "text": "Bash $ npm test -- --run Test Files 3 passed (3) Tests 24 passed (24) Started Dec 30, 2026 · 5:00 PM Output 46 B"
+        },
+        "List dir": {
+          "clicked": true,
+          "found": true,
+          "expanded": "true",
+          "testid": "generic-tool-call",
+          "hasDiffInput": false,
+          "hasMeta": true,
+          "hasRawArguments": false,
+          "hasShowInputSummary": false,
+          "hasJsonBlock": false,
+          "diffLineClasses": [],
+          "text": "List dir path: . Completed 17:00 README.md src/ index.html Output 26 B"
+        }
+      },
+      "createExpanded": {
+        "found": true,
+        "expanded": "true",
+        "testid": "edit-tool-call",
+        "hasDiffInput": false,
+        "hasMeta": false,
+        "hasRawArguments": false,
+        "hasShowInputSummary": false,
+        "hasJsonBlock": false,
+        "diffLineClasses": [
+          "relative bg-diffBlob-addLine",
+          "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign",
+          "relative bg-diffBlob-addLine",
+          "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign",
+          "relative bg-diffBlob-addLine",
+          "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign",
+          "relative bg-diffBlob-addLine",
+          "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign"
+        ],
+        "text": "Create index.html +12 index.html + <!doctype html> + <html lang=\"en\"> + <head> + <meta charset=\"utf-8\" /> + <title>Landing</title> + </head> + <body> + <main> + <h1>Hello</h1> + </main> + </body> + </html>"
+      },
+      "editExpanded": {
+        "found": true,
+        "expanded": "true",
+        "testid": "edit-tool-call",
+        "hasDiffInput": false,
+        "hasMeta": false,
+        "hasRawArguments": false,
+        "hasShowInputSummary": false,
+        "hasJsonBlock": false,
+        "diffLineClasses": [
+          "relative bg-diffBlob-delLine",
+          "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-delSign",
+          "relative bg-diffBlob-delLine",
+          "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-delSign",
+          "relative bg-diffBlob-addLine",
+          "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign",
+          "relative bg-diffBlob-addLine",
+          "flex h-full w-4 shrink-0 items-center justify-center text-center select-none text-diffBlob-addSign"
+        ],
+        "text": "Edit app.ts -2 +3 app.ts - export const app = 'old'; - const debug = true; + export const app = 'new'; + const debug = false; + export const ready = true;"
+      },
+      "bashExpanded": {
+        "found": true,
+        "expanded": "true",
+        "testid": "bash-tool-call",
+        "hasDiffInput": false,
+        "hasMeta": true,
+        "hasRawArguments": false,
+        "hasShowInputSummary": false,
+        "hasJsonBlock": false,
+        "diffLineClasses": [],
+        "text": "Bash $ npm test -- --run Test Files 3 passed (3) Tests 24 passed (24) Started Dec 30, 2026 · 5:00 PM Output 46 B"
+      },
+      "listDirExpanded": {
+        "found": true,
+        "expanded": "true",
+        "testid": "generic-tool-call",
+        "hasDiffInput": false,
+        "hasMeta": true,
+        "hasRawArguments": false,
+        "hasShowInputSummary": false,
+        "hasJsonBlock": false,
+        "diffLineClasses": [],
+        "text": "List dir path: . Completed 17:00 README.md src/ index.html Output 26 B"
+      }
+    },
+    "newComposer": {
+      "ready": true,
+      "footer": {
+        "workspaceTrigger": {
+          "testid": null,
+          "ariaLabel": "Workspace: New session",
+          "ariaHaspopup": "menu",
+          "text": "New session"
+        },
+        "modelButton": {
+          "testid": "composer-model-button",
+          "ariaLabel": "Model: No models configured",
+          "ariaHaspopup": "menu",
+          "text": "No models configured"
+        },
+        "modeButton": {
+          "testid": null,
+          "ariaLabel": "Mode: Interactive",
+          "ariaHaspopup": "menu",
+          "text": "Interactive"
+        },
+        "hasContextIndicator": false,
+        "contextButtons": [],
+        "footerButtons": [
+          {
+            "testid": null,
+            "ariaLabel": "Workspace: New session",
+            "ariaHaspopup": "menu",
+            "text": "New session"
+          },
+          {
+            "testid": "composer-model-button",
+            "ariaLabel": "Model: No models configured",
+            "ariaHaspopup": "menu",
+            "text": "No models configured"
+          },
+          {
+            "testid": null,
+            "ariaLabel": "Mode: Interactive",
+            "ariaHaspopup": "menu",
+            "text": "Interactive"
+          }
+        ]
+      },
+      "workspaceOpened": true,
+      "workspaceMenu": {
+        "present": true,
+        "textSample": "Where to work Recent workspaces 1t-code C:\\Users\\31702\\AppData\\Local\\Temp\\r6qa\\1t-code New session chinese-ghapp C:\\Users\\31702\\AppData\\Local\\Temp\\r6qa\\chinese-ghapp New session Workspace folders Open folder Browse folders... Clone repository Create new workspace",
+        "optionCount": 8,
+        "options": [
+          {
+            "role": "option",
+            "text": "1t-code C:\\Users\\31702\\AppData\\Local\\Temp\\r6qa\\1t-code"
+          },
+          {
+            "role": null,
+            "text": "New session"
+          },
+          {
+            "role": "option",
+            "text": "chinese-ghapp C:\\Users\\31702\\AppData\\Local\\Temp\\r6qa\\chinese-ghapp"
+          },
+          {
+            "role": null,
+            "text": "New session"
+          },
+          {
+            "role": "menuitem",
+            "text": "Open folder"
+          },
+          {
+            "role": null,
+            "text": "Browse folders..."
+          },
+          {
+            "role": "menuitem",
+            "text": "Clone repository"
+          },
+          {
+            "role": "menuitem",
+            "text": "Create new workspace"
+          }
+        ],
+        "hasNewSessionInWorkspace": false,
+        "hasWorkwhere": true,
+        "hasWorkspaceFolders": true,
+        "hasOpenFolder": true,
+        "workspaceEntries": [
+          "1t-code C:\\Users\\31702\\AppData\\Local\\Temp\\r6qa\\1t-code",
+          "chinese-ghapp C:\\Users\\31702\\AppData\\Local\\Temp\\r6qa\\chinese-ghapp"
+        ]
+      },
+      "modeOpened": true,
+      "modeMenu": {
+        "present": true,
+        "textSample": "Interactive Step-by-step collaboration Plan Plan first, execute when ready Autopilot End-to-end execution without interruption",
+        "options": [
+          {
+            "text": "Interactive Step-by-step collaboration",
+            "checked": "true"
+          },
+          {
+            "text": "Plan Plan first, execute when ready",
+            "checked": "false"
+          },
+          {
+            "text": "Autopilot End-to-end execution without interruption",
+            "checked": "false"
+          }
+        ]
+      },
+      "modePicked": true,
+      "afterModePick": {
+        "modeTriggerLabel": "Mode: Autopilot",
+        "modeTriggerText": "Autopilot",
+        "inputAriaLabel": "Delegate a task or paste a URL. Use / for commands, & sessions, # issues…"
+      },
+      "workspaceReopened": true,
+      "workspacePicked": true,
+      "afterWorkspacePick": {
+        "triggerLabel": "Workspace: 1t-code",
+        "triggerText": "1t-code",
+        "url": "/new",
+        "inputAriaLabel": "Delegate a task or paste a URL. Use / for commands, & sessions, # issues…"
+      },
+      "pickerNewSessionAction": {
+        "present": true,
+        "found": true,
+        "actionText": "New session"
+      },
+      "afterPickerNewSession": {
+        "triggerLabel": "Workspace: chinese-ghapp",
+        "triggerText": "chinese-ghapp",
+        "url": "/new"
+      }
+    }
+  },
+  "consoleErrors": {
+    "chat-cards": [],
+    "new-composer": []
+  },
+  "sse": {
+    "backendPort": 7916,
+    "/events": {
+      "status": 200,
+      "contentType": "text/event-stream; charset=utf-8",
+      "body": "retry: 3000\n\n: connected\n\n"
+    },
+    "/sse": {
+      "status": 200,
+      "contentType": "text/event-stream; charset=utf-8",
+      "body": "retry: 3000\n\n: connected\n\n"
+    },
+    "unauth": {
+      "status": 401,
+      "contentType": "application/json; charset=utf-8",
+      "body": "{\"error\":\"Invalid or missing token\",\"error_code\":\"unauthorized\"}"
+    }
+  },
+  "networkSse": [
+    "GET http://localhost:5449/events?token=dev-token&ws_port=5449"
+  ],
+  "finishedAt": "2026-12-30T05:29:49.054Z"
+}
