@@ -45,7 +45,6 @@ interface OAuthOverrideFormProps {
 }
 
 function OAuthOverrideForm({ savedClientId, savedSecret, onConfigChanged }: OAuthOverrideFormProps) {
-  const [open, setOpen] = useState(false);
   const [clientIdDraft, setClientIdDraft] = useState('');
   const [secretDraft, setSecretDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -99,52 +98,44 @@ function OAuthOverrideForm({ savedClientId, savedSecret, onConfigChanged }: OAut
 
   return (
     <div className="mt-4 max-w-[520px]" data-subsetting-id="oauth-custom-override">
-      <SettingsButton
-        variant="invisible"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {open ? '▾' : '▸'} Use a custom GitHub OAuth App
-      </SettingsButton>
-      {open && (
-        <div className="mt-2 flex flex-col gap-3 rounded-medium border border-muted p-4">
-          <p className="text-body-small text-muted">
-            Override the OAuth App configured by the app with your own GitHub OAuth App on this device. Leave these empty
-            to keep using the app configuration.
-          </p>
-          <SettingsTextInput
-            label="Custom OAuth client ID"
-            value={clientIdDraft}
-            placeholder="Your GitHub OAuth App client ID"
-            autoComplete="off"
-            spellCheck={false}
-            hint="Not a secret. Only enter a value to override the app configuration."
-            onValueChange={setClientIdDraft}
-          />
-          <SettingsTextInput
-            label="Custom OAuth client secret"
-            value={secretDraft}
-            placeholder="Enter a client secret"
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            hint="Only used by the local backend to exchange GitHub OAuth codes for tokens. Stored locally on this device and never shown again."
-            onValueChange={setSecretDraft}
-          />
-          <div className="flex items-center gap-1">
-            <SettingsButton variant="primary" disabled={!canSave} onClick={() => void save()}>
-              {saving ? 'Saving…' : 'Save override'}
+      <h3 className="text-body-ui leading-body-ui font-semibold text-default">Use a custom GitHub OAuth App</h3>
+      <p className="mt-0.5 text-body-ui text-muted">
+        Override the OAuth App configured by the app with your own GitHub OAuth App on this device. Leave these empty to
+        keep using the app configuration.
+      </p>
+      <div className="mt-3 flex flex-col gap-3 rounded-medium border border-muted p-4">
+        <SettingsTextInput
+          label="Custom OAuth client ID"
+          value={clientIdDraft}
+          placeholder="Your GitHub OAuth App client ID"
+          autoComplete="off"
+          spellCheck={false}
+          hint="Not a secret. Only enter a value to override the app configuration."
+          onValueChange={setClientIdDraft}
+        />
+        <SettingsTextInput
+          label="Custom OAuth client secret"
+          value={secretDraft}
+          placeholder="Enter a client secret"
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          hint="Only used by the local backend to exchange GitHub OAuth codes for tokens. Stored locally on this device and never shown again."
+          onValueChange={setSecretDraft}
+        />
+        <div className="flex items-center gap-1">
+          <SettingsButton variant="primary" disabled={!canSave} onClick={() => void save()}>
+            {saving ? 'Saving…' : 'Save override'}
+          </SettingsButton>
+          {hasSavedOverride && (
+            <SettingsButton variant="invisible" disabled={saving} onClick={() => void clear()}>
+              Clear override
             </SettingsButton>
-            {hasSavedOverride && (
-              <SettingsButton variant="invisible" disabled={saving} onClick={() => void clear()}>
-                Clear override
-              </SettingsButton>
-            )}
-          </div>
-          {statusMessage && <InlineBanner tone="info">{statusMessage}</InlineBanner>}
-          {error && <InlineBanner tone="error">{error}</InlineBanner>}
+          )}
         </div>
-      )}
+        {statusMessage && <InlineBanner tone="info">{statusMessage}</InlineBanner>}
+        {error && <InlineBanner tone="error">{error}</InlineBanner>}
+      </div>
     </div>
   );
 }
