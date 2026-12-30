@@ -1,0 +1,2038 @@
+{
+  "startedAt": "2026-12-30T13:29:17.295Z",
+  "commit": "659a9ee",
+  "baseUrl": "http://127.0.0.1:5462",
+  "authBaseUrl": "http://127.0.0.1:5461",
+  "qaDir": "C:\\Users\\31702\\AppData\\Local\\Temp\\r9finalqa",
+  "checks": {
+    "signIn": {
+      "checks": {
+        "loaded": true,
+        "idle": {
+          "url": "/sign-in",
+          "pageTestId": true,
+          "shellTestId": true,
+          "shellRect": {
+            "left": 580,
+            "top": 338,
+            "right": 1020,
+            "bottom": 662,
+            "width": 440,
+            "height": 325
+          },
+          "cardRect": {
+            "left": 580,
+            "top": 338,
+            "right": 1020,
+            "bottom": 662,
+            "width": 440,
+            "height": 325
+          },
+          "h1": [
+            {
+              "text": "Sign in to GitHub",
+              "srOnly": false,
+              "visible": true,
+              "rect": {
+                "left": 653,
+                "top": 371,
+                "right": 806,
+                "bottom": 403,
+                "width": 153,
+                "height": 32
+              }
+            }
+          ],
+          "primary": {
+            "text": "Sign in with device code",
+            "rect": {
+              "left": 613,
+              "top": 482,
+              "right": 801,
+              "bottom": 522,
+              "width": 188,
+              "height": 40
+            },
+            "visible": true
+          },
+          "primaryButtons": [
+            {
+              "text": "Sign in with device code",
+              "testid": "sign-in-primary-device",
+              "variant": "primary"
+            },
+            {
+              "text": "",
+              "testid": null,
+              "variant": "primary"
+            },
+            {
+              "text": "",
+              "testid": "sign-in-enterprise",
+              "variant": "default"
+            },
+            {
+              "text": "",
+              "testid": null,
+              "variant": "primary"
+            },
+            {
+              "text": "",
+              "testid": null,
+              "variant": "invisible"
+            }
+          ],
+          "detailsMore": {
+            "open": false,
+            "summaryText": "Other sign-in options"
+          },
+          "browserLoginInMore": true,
+          "browserLoginVisible": true,
+          "octocat": {
+            "tag": "svg",
+            "testid": "auth-octocat-mark",
+            "rect": {
+              "left": 613,
+              "top": 371,
+              "right": 645,
+              "bottom": 403,
+              "width": 32,
+              "height": 32
+            },
+            "viewBox": "0 0 16 16"
+          },
+          "wave": {
+            "children": 6,
+            "svgCount": 3,
+            "rect": {
+              "left": 0,
+              "top": 0,
+              "right": 1600,
+              "bottom": 1000,
+              "width": 1600,
+              "height": 1000
+            },
+            "animation": "none"
+          },
+          "svgCount": 5,
+          "bodyText": "Sign in to GitHub GitHub, the fastest way from idea to done. Run sessions in parallel, track your progress, and keep your work moving. Sign in with device code Sign-in opens your default browser. Authorize the app there, then return here to continue. Other sign-in options"
+        },
+        "darkTone": {
+          "tone": "dark",
+          "bg": "rgba(0, 0, 0, 0)"
+        },
+        "moreOpened": {
+          "open": true,
+          "text": "Other sign-in options Sign in with GitHub in browser Sign in to GitHub Enterprise Cloud (*.ghe.com) Cloud sign-in Cloud sync Optional. Cloud sync keeps projects, workflows, and cloud runs in sync across devices. It uses your GitHub account, so sign in with GitHub first. Sign in with GitHub Connect cloud sync in browser instead",
+          "browserLoginVisible": true
+        },
+        "clickPrimary": {
+          "clicked": true,
+          "via": "sign-in-primary-device"
+        },
+        "deviceCode": {
+          "hasCode": true,
+          "viewTestIds": [
+            "sign-in-page",
+            "sign-in-device-region",
+            "account-device-code-view",
+            "account-device-code-live-region",
+            "device-code-step-1",
+            "device-code-card",
+            "device-code-step-2",
+            "device-code-step-3",
+            "device-code-status",
+            "device-code-copy-status"
+          ],
+          "steps": [
+            {
+              "n": 1,
+              "text": "Copy code ABCD-1234",
+              "rect": {
+                "left": 613,
+                "top": 452,
+                "right": 987,
+                "bottom": 534,
+                "width": 374,
+                "height": 82
+              }
+            },
+            {
+              "n": 2,
+              "text": "2 Open GitHub",
+              "rect": {
+                "left": 613,
+                "top": 550,
+                "right": 987,
+                "bottom": 574,
+                "width": 374,
+                "height": 24
+              }
+            },
+            {
+              "n": 3,
+              "text": "3 Authorize",
+              "rect": {
+                "left": 613,
+                "top": 590,
+                "right": 987,
+                "bottom": 614,
+                "width": 374,
+                "height": 24
+              }
+            }
+          ],
+          "card": {
+            "rect": {
+              "left": 649,
+              "top": 480,
+              "right": 840,
+              "bottom": 534,
+              "width": 191,
+              "height": 54
+            },
+            "text": "ABCD-1234"
+          },
+          "copyLink": null,
+          "openButton": null,
+          "statusText": "Copying code to clipboard…",
+          "headingText": "Sign in to GitHub",
+          "bodyText": "Sign in to GitHub Authorize with GitHub.com in your browser using a device code. Couldn't copy the code automatically Your default browser opens automatically. Enter this code to authorize the app, then return here to continue. Copy code ABCD-1234 2 Open GitHub 3 Authorize Copying code to clipboard… Cancel"
+        },
+        "codeReady": true,
+        "consoleErrors": []
+      },
+      "failed": false
+    },
+    "main": {
+      "checks": {
+        "signInRedirect": {
+          "pathname": "/",
+          "search": "",
+          "hasSignInPage": false
+        },
+        "settingsLoaded": true,
+        "sidebar": {
+          "count": 22,
+          "items": [
+            {
+              "text": "General",
+              "rowRect": {
+                "left": 349,
+                "top": 231,
+                "right": 572,
+                "bottom": 263,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors bg-control-transparent-selected text-default focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 239,
+                "right": 373,
+                "bottom": 255,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 239,
+                "right": 373,
+                "bottom": 255,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-default",
+              "labelRect": {
+                "left": 381,
+                "top": 237,
+                "right": 564,
+                "bottom": 256,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 231,
+              "height": 32
+            },
+            {
+              "text": "Notifications",
+              "rowRect": {
+                "left": 349,
+                "top": 265,
+                "right": 572,
+                "bottom": 297,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 273,
+                "right": 373,
+                "bottom": 289,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 273,
+                "right": 373,
+                "bottom": 289,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 271,
+                "right": 564,
+                "bottom": 290,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 265,
+              "height": 32
+            },
+            {
+              "text": "Accounts",
+              "rowRect": {
+                "left": 349,
+                "top": 299,
+                "right": 572,
+                "bottom": 331,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 307,
+                "right": 373,
+                "bottom": 323,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 307,
+                "right": 373,
+                "bottom": 323,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 305,
+                "right": 564,
+                "bottom": 324,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 299,
+              "height": 32
+            },
+            {
+              "text": "GitHub",
+              "rowRect": {
+                "left": 349,
+                "top": 333,
+                "right": 572,
+                "bottom": 365,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 341,
+                "right": 373,
+                "bottom": 357,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 341,
+                "right": 373,
+                "bottom": 357,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 339,
+                "right": 564,
+                "bottom": 358,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 333,
+              "height": 32
+            },
+            {
+              "text": "Managed settings",
+              "rowRect": {
+                "left": 349,
+                "top": 367,
+                "right": 572,
+                "bottom": 399,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 375,
+                "right": 373,
+                "bottom": 391,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 375,
+                "right": 373,
+                "bottom": 391,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 373,
+                "right": 564,
+                "bottom": 392,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 367,
+              "height": 32
+            },
+            {
+              "text": "Sessions",
+              "rowRect": {
+                "left": 349,
+                "top": 401,
+                "right": 572,
+                "bottom": 433,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 409,
+                "right": 373,
+                "bottom": 425,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 409,
+                "right": 373,
+                "bottom": 425,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 407,
+                "right": 564,
+                "bottom": 426,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 401,
+              "height": 32
+            },
+            {
+              "text": "Themes",
+              "rowRect": {
+                "left": 349,
+                "top": 435,
+                "right": 572,
+                "bottom": 467,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 443,
+                "right": 373,
+                "bottom": 459,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 443,
+                "right": 373,
+                "bottom": 459,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 441,
+                "right": 564,
+                "bottom": 460,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 435,
+              "height": 32
+            },
+            {
+              "text": "Accessibility",
+              "rowRect": {
+                "left": 349,
+                "top": 469,
+                "right": 572,
+                "bottom": 501,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 477,
+                "right": 373,
+                "bottom": 493,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 477,
+                "right": 373,
+                "bottom": 493,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 475,
+                "right": 564,
+                "bottom": 494,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 469,
+              "height": 32
+            },
+            {
+              "text": "Voice dictation",
+              "rowRect": {
+                "left": 349,
+                "top": 503,
+                "right": 572,
+                "bottom": 535,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 511,
+                "right": 373,
+                "bottom": 527,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 511,
+                "right": 373,
+                "bottom": 527,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 509,
+                "right": 564,
+                "bottom": 528,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 503,
+              "height": 32
+            },
+            {
+              "text": "Computer Use Preview",
+              "rowRect": {
+                "left": 349,
+                "top": 537,
+                "right": 572,
+                "bottom": 569,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 545,
+                "right": 373,
+                "bottom": 561,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 545,
+                "right": 373,
+                "bottom": 561,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 543,
+                "right": 503,
+                "bottom": 562,
+                "width": 122,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 537,
+              "height": 32
+            },
+            {
+              "text": "Network",
+              "rowRect": {
+                "left": 349,
+                "top": 571,
+                "right": 572,
+                "bottom": 603,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 579,
+                "right": 373,
+                "bottom": 595,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 579,
+                "right": 373,
+                "bottom": 595,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 577,
+                "right": 564,
+                "bottom": 596,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 571,
+              "height": 32
+            },
+            {
+              "text": "Companion devices",
+              "rowRect": {
+                "left": 349,
+                "top": 605,
+                "right": 572,
+                "bottom": 637,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 613,
+                "right": 373,
+                "bottom": 629,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 613,
+                "right": 373,
+                "bottom": 629,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 611,
+                "right": 564,
+                "bottom": 630,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 605,
+              "height": 32
+            },
+            {
+              "text": "Model providers",
+              "rowRect": {
+                "left": 349,
+                "top": 639,
+                "right": 572,
+                "bottom": 671,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 647,
+                "right": 373,
+                "bottom": 663,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 647,
+                "right": 373,
+                "bottom": 663,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 645,
+                "right": 564,
+                "bottom": 664,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 639,
+              "height": 32
+            },
+            {
+              "text": "Cloud Projects Preview",
+              "rowRect": {
+                "left": 349,
+                "top": 673,
+                "right": 572,
+                "bottom": 705,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 681,
+                "right": 373,
+                "bottom": 697,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 681,
+                "right": 373,
+                "bottom": 697,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 679,
+                "right": 503,
+                "bottom": 698,
+                "width": 122,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 673,
+              "height": 32
+            },
+            {
+              "text": "Experimental",
+              "rowRect": {
+                "left": 349,
+                "top": 713,
+                "right": 572,
+                "bottom": 745,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 721,
+                "right": 373,
+                "bottom": 737,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 721,
+                "right": 373,
+                "bottom": 737,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 719,
+                "right": 564,
+                "bottom": 738,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 713,
+              "height": 32
+            },
+            {
+              "text": "ExP & settings Dev",
+              "rowRect": {
+                "left": 349,
+                "top": 747,
+                "right": 572,
+                "bottom": 779,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 755,
+                "right": 373,
+                "bottom": 771,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 755,
+                "right": 373,
+                "bottom": 771,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 753,
+                "right": 524,
+                "bottom": 772,
+                "width": 143,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 747,
+              "height": 32
+            },
+            {
+              "text": "Environments",
+              "rowRect": {
+                "left": 349,
+                "top": 781,
+                "right": 572,
+                "bottom": 813,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 789,
+                "right": 373,
+                "bottom": 805,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 789,
+                "right": 373,
+                "bottom": 805,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 787,
+                "right": 564,
+                "bottom": 806,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 781,
+              "height": 32
+            },
+            {
+              "text": "Agency Staff",
+              "rowRect": {
+                "left": 349,
+                "top": 815,
+                "right": 572,
+                "bottom": 847,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 823,
+                "right": 373,
+                "bottom": 839,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 823,
+                "right": 373,
+                "bottom": 839,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 821,
+                "right": 520,
+                "bottom": 840,
+                "width": 139,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 815,
+              "height": 32
+            },
+            {
+              "text": "Debug tools Dev",
+              "rowRect": {
+                "left": 349,
+                "top": 849,
+                "right": 572,
+                "bottom": 881,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 857,
+                "right": 373,
+                "bottom": 873,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 857,
+                "right": 373,
+                "bottom": 873,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 855,
+                "right": 524,
+                "bottom": 874,
+                "width": 143,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 849,
+              "height": 32
+            },
+            {
+              "text": "MCP servers",
+              "rowRect": {
+                "left": 349,
+                "top": 889,
+                "right": 572,
+                "bottom": 921,
+                "width": 223,
+                "height": 32
+              },
+              "rowClass": "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+              "iconSlotRect": {
+                "left": 357,
+                "top": 897,
+                "right": 373,
+                "bottom": 913,
+                "width": 16,
+                "height": 16
+              },
+              "iconRect": {
+                "left": 357,
+                "top": 897,
+                "right": 373,
+                "bottom": 913,
+                "width": 16,
+                "height": 16
+              },
+              "iconSlotClass": "flex size-4 shrink-0 items-center justify-center text-muted",
+              "labelRect": {
+                "left": 381,
+                "top": 895,
+                "right": 564,
+                "bottom": 914,
+                "width": 183,
+                "height": 20
+              },
+              "labelX": 381,
+              "iconX": 357,
+              "gap": 8,
+              "top": 889,
+              "height": 32
+            }
+          ],
+          "rowPitchDeltas": [
+            34,
+            34,
+            34,
+            34,
+            34,
+            34,
+            34,
+            34,
+            34,
+            34,
+            34,
+            34,
+            34,
+            40,
+            34,
+            34,
+            34,
+            34,
+            40,
+            34,
+            34
+          ],
+          "heights": [
+            32
+          ],
+          "rowClasses": [
+            "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors bg-control-transparent-selected text-default focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default",
+            "flex h-8 w-full items-center gap-2 rounded-medium px-2 text-left text-body-ui transition-colors text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default"
+          ],
+          "slotClasses": [
+            "flex size-4 shrink-0 items-center justify-center text-default",
+            "flex size-4 shrink-0 items-center justify-center text-muted"
+          ],
+          "iconSizes": [
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              16,
+              16
+            ]
+          ]
+        },
+        "openModelProviders": true,
+        "modelProvidersLoaded": true,
+        "providerFormOpened": true,
+        "providerForm": {
+          "displayLabelRect": {
+            "left": 614,
+            "top": 389,
+            "right": 912,
+            "bottom": 409,
+            "width": 298,
+            "height": 20
+          },
+          "displayInputRect": {
+            "left": 614,
+            "top": 413,
+            "right": 912,
+            "bottom": 445,
+            "width": 298,
+            "height": 32
+          },
+          "selectRect": {
+            "left": 928,
+            "top": 413,
+            "right": 1226,
+            "bottom": 445,
+            "width": 298,
+            "height": 32
+          },
+          "selectTag": "BUTTON",
+          "selectLabelText": "Add model provider",
+          "topDiff": 0,
+          "heightDiff": 0,
+          "horizontalGap": 16,
+          "descriptionRect": {
+            "left": 614,
+            "top": 457,
+            "right": 1226,
+            "bottom": 475,
+            "width": 612,
+            "height": 18
+          },
+          "descriptionText": "Hosted models over the Chat Completions API.",
+          "descriptionInGridCell": false,
+          "descriptionBelowGrid": 12,
+          "descriptionOverlapsSelect": false,
+          "gridClass": "grid grid-cols-1 gap-x-4 gap-y-3 @md:grid-cols-2 @md:items-start",
+          "gridChildren": [
+            {
+              "tag": "DIV",
+              "rect": {
+                "left": 614,
+                "top": 389,
+                "right": 912,
+                "bottom": 445,
+                "width": 298,
+                "height": 56
+              },
+              "text": "Display name"
+            },
+            {
+              "tag": "DIV",
+              "rect": {
+                "left": 928,
+                "top": 389,
+                "right": 1226,
+                "bottom": 445,
+                "width": 298,
+                "height": 56
+              },
+              "text": "Add model provider OpenAI"
+            }
+          ],
+          "formRect": {
+            "left": 601,
+            "top": 345,
+            "right": 1239,
+            "bottom": 906,
+            "width": 638,
+            "height": 562
+          },
+          "formText": "Add model provider Display name Add model provider OpenAI Hosted models over the Chat Completions API. Base URL Include the OpenAI-compatible root, e.g. \"https://api.openai.com/v1\" or \"https://api.together.xyz/v1\". API key Stored locally in SQLite and never shown again in full. Models Sync from the endpoint or add one by ID. Refresh catalog Enabled Enabled Add provider Cancel"
+        },
+        "catalogPrepare": {
+          "filledBaseUrl": true,
+          "clickedRefresh": true
+        },
+        "catalogDialogOpened": true,
+        "catalogDefault": {
+          "itemCount": 5,
+          "checkedCount": 5,
+          "countText": "5 of 5 selected",
+          "buttons": [
+            {
+              "text": "Select all",
+              "testid": "model-catalog-select-all"
+            },
+            {
+              "text": "Clear all",
+              "testid": "model-catalog-clear-all"
+            }
+          ],
+          "searchPlaceholder": "Search models…",
+          "heading": "",
+          "itemTexts": [
+            "gpt-4.1",
+            "gpt-4.5-preview",
+            "gpt-4o",
+            "gpt-4o-mini",
+            "o3-mini"
+          ]
+        },
+        "catalogSearch": {
+          "ok": true
+        },
+        "catalogFiltered": {
+          "itemCount": 2,
+          "itemTexts": [
+            "gpt-4o-mini",
+            "o3-mini"
+          ],
+          "countText": "5 of 5 selected"
+        },
+        "catalogAfterClearAll": {
+          "checkedCount": 0,
+          "countText": "3 of 5 selected"
+        },
+        "catalogAfterSelectAll": {
+          "checkedCount": 2,
+          "countText": "5 of 5 selected"
+        },
+        "catalogCancel": {
+          "dialogClosed": true,
+          "modelsValue": ""
+        },
+        "catalogReopened": true,
+        "catalogAfterClearAllUnfiltered": {
+          "checkedCount": 0,
+          "countText": "0 of 5 selected"
+        },
+        "catalogConfirm": {
+          "dialogClosed": true,
+          "modelsValue": "gpt-4o-mini"
+        },
+        "chatLoaded": true,
+        "chat": {
+          "hasBar": true,
+          "barText": "Idle gpt-4o-mini Interactive",
+          "barTestIds": [
+            "conversation-status-dot",
+            "conversation-status-label",
+            "conversation-status-model-button",
+            "conversation-status-model",
+            "conversation-status-mode",
+            "status-context-ring"
+          ],
+          "bodyHasUuidLike": false,
+          "noModelText": false,
+          "modelButton": {
+            "text": "gpt-4o-mini",
+            "rect": {
+              "left": 603,
+              "top": 965,
+              "right": 702,
+              "bottom": 991,
+              "width": 98,
+              "height": 26
+            }
+          },
+          "contextRing": {
+            "aria": "1% context used. Show context usage",
+            "rect": {
+              "left": 773,
+              "top": 964,
+              "right": 801,
+              "bottom": 992,
+              "width": 28,
+              "height": 28
+            }
+          },
+          "copyButtons": [
+            {
+              "aria": "Copy user message",
+              "testid": null,
+              "rect": {
+                "left": 1278,
+                "top": 107,
+                "right": 1300,
+                "bottom": 125,
+                "width": 22,
+                "height": 18
+              },
+              "parentTestid": null
+            },
+            {
+              "aria": "Copy assistant message",
+              "testid": null,
+              "rect": {
+                "left": 576,
+                "top": 292,
+                "right": 598,
+                "bottom": 310,
+                "width": 22,
+                "height": 18
+              },
+              "parentTestid": "assistant-message-actions"
+            },
+            {
+              "aria": "Copy assistant message",
+              "testid": null,
+              "rect": {
+                "left": 576,
+                "top": 389,
+                "right": 598,
+                "bottom": 407,
+                "width": 22,
+                "height": 18
+              },
+              "parentTestid": "assistant-message-actions"
+            }
+          ],
+          "copyCount": 3,
+          "assistantTexts": 3,
+          "assistantActionCount": 2,
+          "rowCount": 4,
+          "times": [
+            {
+              "text": "3:11",
+              "rect": {
+                "left": 1248,
+                "top": 107,
+                "right": 1270,
+                "bottom": 125,
+                "width": 22,
+                "height": 18
+              },
+              "parentTestid": null,
+              "rowTop": 62
+            },
+            {
+              "text": "3:11",
+              "rect": {
+                "left": 610,
+                "top": 292,
+                "right": 632,
+                "bottom": 310,
+                "width": 22,
+                "height": 18
+              },
+              "parentTestid": null,
+              "rowTop": 197
+            },
+            {
+              "text": "3:11",
+              "rect": {
+                "left": 610,
+                "top": 389,
+                "right": 632,
+                "bottom": 407,
+                "width": 22,
+                "height": 18
+              },
+              "parentTestid": null,
+              "rowTop": 346
+            }
+          ],
+          "thought": [
+            {
+              "text": "Thought for 20s",
+              "rect": {
+                "left": 598,
+                "top": 141,
+                "right": 689,
+                "bottom": 161,
+                "width": 91,
+                "height": 20
+              },
+              "className": "min-w-0 truncate",
+              "parentText": "Thought for 20s"
+            }
+          ],
+          "groups": [
+            {
+              "text": "List dir: workspace root and 3 other tool calls +93",
+              "rect": {
+                "left": 576,
+                "top": 169,
+                "right": 1300,
+                "bottom": 189,
+                "width": 724,
+                "height": 20
+              }
+            }
+          ],
+          "listDirCards": [],
+          "tree": null,
+          "createCard": null,
+          "createCopyButtons": null,
+          "assistantParagraphs": [
+            {
+              "br": 0,
+              "p": 0,
+              "emptyParas": 0,
+              "text": "Thought for 20s",
+              "html": 2179
+            },
+            {
+              "br": 1,
+              "p": 2,
+              "emptyParas": 0,
+              "text": "The repository uses a small TypeScript app. Single newline stays on its own line. Second paragraph after several blank lines. 3:11",
+              "html": 2480
+            },
+            {
+              "br": 0,
+              "p": 1,
+              "emptyParas": 0,
+              "text": "All checks pass and index.html is ready. 3:11",
+              "html": 2540
+            }
+          ],
+          "bodyTextSample": "Audit the repository, inspect the config, run the tests and create the landing page. 3:11 Thought for 20s List dir: workspace root and 3 other tool calls +93 The repository uses a small TypeScript app. Single newline stays on its own line. Second paragraph after several blank lines. 3:11 Edit app.ts -2 +3 All checks pass and index.html is ready. 3:11"
+        },
+        "contextPopover": {
+          "text": "Context 1% 128K",
+          "rect": {
+            "left": 481,
+            "top": 892,
+            "right": 801,
+            "bottom": 956,
+            "width": 320,
+            "height": 64
+          },
+          "role": "dialog"
+        },
+        "modelMenu": {
+          "role": "menu",
+          "text": "Model gpt-4o-mini Effort Default Context 128K",
+          "items": [
+            {
+              "text": "Model gpt-4o-mini",
+              "role": "menuitem",
+              "checked": null
+            },
+            {
+              "text": "Effort Default",
+              "role": "menuitem",
+              "checked": null
+            },
+            {
+              "text": "Context 128K",
+              "role": "menuitem",
+              "checked": null
+            }
+          ],
+          "rect": {
+            "left": 603,
+            "top": 851,
+            "right": 827,
+            "bottom": 957,
+            "width": 224,
+            "height": 106
+          }
+        },
+        "modelSubmenu": {
+          "opened": true,
+          "rect": {
+            "left": 831,
+            "top": 778,
+            "right": 1119,
+            "bottom": 957,
+            "width": 288,
+            "height": 179
+          },
+          "searchTestId": true,
+          "placeholder": "Search models",
+          "optionCount": 4,
+          "options": [
+            {
+              "text": "✓ gpt-4o-mini QA Local",
+              "checked": "true"
+            },
+            {
+              "text": "gpt-4.1 QA Local",
+              "checked": "false"
+            },
+            {
+              "text": "o3-mini QA Local",
+              "checked": "false"
+            },
+            {
+              "text": "gpt-4o QA Local",
+              "checked": "false"
+            }
+          ]
+        },
+        "animation": {
+          "before": {
+            "mounted": false,
+            "clipState": null,
+            "gridClass": null,
+            "inlineRows": null,
+            "computedRows": null,
+            "transitionProperty": null,
+            "transitionDuration": null,
+            "innerClass": null,
+            "panelHeight": null,
+            "chevronClass": "flex items-center transition-transform duration-150 ease-out motion-reduce:transition-none text-muted",
+            "expanded": "false"
+          },
+          "at40": {
+            "mounted": true,
+            "clipState": "open",
+            "gridClass": "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+            "inlineRows": "0fr",
+            "computedRows": "0px",
+            "transitionProperty": "grid-template-rows",
+            "transitionDuration": "0.2s",
+            "innerClass": "min-h-0 overflow-hidden",
+            "panelHeight": 128,
+            "chevronClass": "flex items-center transition-transform duration-150 ease-out motion-reduce:transition-none text-muted rotate-90",
+            "expanded": "true"
+          },
+          "at120": {
+            "mounted": true,
+            "clipState": "open",
+            "gridClass": "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+            "inlineRows": "0fr",
+            "computedRows": "0px",
+            "transitionProperty": "grid-template-rows",
+            "transitionDuration": "0.2s",
+            "innerClass": "min-h-0 overflow-hidden",
+            "panelHeight": 128,
+            "chevronClass": "flex items-center transition-transform duration-150 ease-out motion-reduce:transition-none text-muted rotate-90",
+            "expanded": "true"
+          },
+          "at570": {
+            "mounted": true,
+            "clipState": "open",
+            "gridClass": "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+            "inlineRows": "0fr",
+            "computedRows": "0px",
+            "transitionProperty": "grid-template-rows",
+            "transitionDuration": "0.2s",
+            "innerClass": "min-h-0 overflow-hidden",
+            "panelHeight": 128,
+            "chevronClass": "flex items-center transition-transform duration-150 ease-out motion-reduce:transition-none text-muted rotate-90",
+            "expanded": "true"
+          },
+          "at970": {
+            "mounted": true,
+            "clipState": "open",
+            "gridClass": "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+            "inlineRows": "0fr",
+            "computedRows": "0px",
+            "transitionProperty": "grid-template-rows",
+            "transitionDuration": "0.2s",
+            "innerClass": "min-h-0 overflow-hidden",
+            "panelHeight": 128,
+            "chevronClass": "flex items-center transition-transform duration-150 ease-out motion-reduce:transition-none text-muted rotate-90",
+            "expanded": "true"
+          },
+          "closing60": {
+            "mounted": true,
+            "clipState": "closed",
+            "gridClass": "grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none",
+            "inlineRows": "0fr",
+            "computedRows": "0px",
+            "transitionProperty": "grid-template-rows",
+            "transitionDuration": "0.2s",
+            "innerClass": "min-h-0 overflow-hidden",
+            "panelHeight": 128,
+            "chevronClass": "flex items-center transition-transform duration-150 ease-out motion-reduce:transition-none text-muted",
+            "expanded": "false"
+          },
+          "closedAfter": {
+            "mounted": false,
+            "clipState": null,
+            "gridClass": null,
+            "inlineRows": null,
+            "computedRows": null,
+            "transitionProperty": null,
+            "transitionDuration": null,
+            "innerClass": null,
+            "panelHeight": null,
+            "chevronClass": "flex items-center transition-transform duration-150 ease-out motion-reduce:transition-none text-muted",
+            "expanded": "false"
+          },
+          "gridRulePresent": true
+        },
+        "afterExpand": {
+          "tree": {
+            "text": "README.md package.json src app.ts features parser.ts styles app.css assets logo.png tsconfig.json",
+            "nodes": 11,
+            "rect": {
+              "left": 613,
+              "top": 230,
+              "right": 1287,
+              "bottom": 494,
+              "width": 675,
+              "height": 264
+            }
+          },
+          "hasTree": true
+        },
+        "createCardAfter": {
+          "text": "Create index.html +93 Create index.html +93 Started Dec 31, 2026 · 3:11 AM Duration 1s Lines 93 Output 3.6 KB",
+          "hasPlus93": true,
+          "copyControls": [
+            {
+              "testid": "write-copy-button",
+              "aria": "Copy file contents",
+              "text": ""
+            }
+          ]
+        },
+        "animationAfterPaint": {
+          "inlineRows": "1fr",
+          "computedRows": "2151.69px",
+          "clipState": "open"
+        },
+        "composer": {
+          "found": true,
+          "tag": "TEXTAREA",
+          "textareaAriaLabel": "Steer this session…",
+          "placeholderText": "Steer this session…",
+          "placeholderTestId": true,
+          "mentionButton": {
+            "aria": "Repository file or folder…",
+            "text": "@",
+            "rect": {
+              "left": 597,
+              "top": 925,
+              "right": 625,
+              "bottom": 953,
+              "width": 28,
+              "height": 28
+            },
+            "bg": "rgba(0, 0, 0, 0)",
+            "disabled": false
+          },
+          "voiceButton": {
+            "aria": "Start voice recording",
+            "text": "",
+            "rect": {
+              "left": 1243,
+              "top": 925,
+              "right": 1271,
+              "bottom": 953,
+              "width": 28,
+              "height": 28
+            },
+            "bg": "rgba(0, 0, 0, 0)",
+            "disabled": false
+          },
+          "sendButton": null,
+          "chips": [],
+          "addContextButton": null,
+          "modelButton": null,
+          "footer": null
+        },
+        "typeMention": {
+          "ok": true
+        },
+        "libraryMenuDirect": {
+          "text": "No results found.",
+          "optionCount": 0,
+          "options": [],
+          "hasCustomScrollbar": true,
+          "rect": {
+            "left": 570,
+            "top": 875,
+            "right": 1306,
+            "bottom": 905,
+            "width": 736,
+            "height": 30
+          }
+        },
+        "libraryWorkspaceSpa": {
+          "pathname": "/chats/sess_r9_chat",
+          "hasComposer": true
+        },
+        "libraryMenuWorkspace": {
+          "text": "assets features src src styles src app.css src/styles app.ts src logo.png assets package.json parser.ts src/features README.md tsconfig.json",
+          "optionCount": 11,
+          "options": [
+            {
+              "text": "assets",
+              "iconKind": "folder"
+            },
+            {
+              "text": "features src",
+              "iconKind": "folder"
+            },
+            {
+              "text": "src",
+              "iconKind": "folder"
+            },
+            {
+              "text": "styles src",
+              "iconKind": "folder"
+            },
+            {
+              "text": "app.css src/styles",
+              "iconKind": "css"
+            },
+            {
+              "text": "app.ts src",
+              "iconKind": "ts"
+            },
+            {
+              "text": "logo.png assets",
+              "iconKind": "image"
+            },
+            {
+              "text": "package.json",
+              "iconKind": "json"
+            },
+            {
+              "text": "parser.ts src/features",
+              "iconKind": "ts"
+            },
+            {
+              "text": "README.md",
+              "iconKind": "md"
+            },
+            {
+              "text": "tsconfig.json",
+              "iconKind": "json"
+            }
+          ],
+          "hasCustomScrollbar": true,
+          "rect": {
+            "left": 570,
+            "top": 625,
+            "right": 1306,
+            "bottom": 905,
+            "width": 736,
+            "height": 280
+          }
+        },
+        "scrollLoaded": true,
+        "scrollSetup": {
+          "scrollHeight": 4793,
+          "clientHeight": 956,
+          "scrollTop": 0,
+          "selection": ""
+        },
+        "scrollAfterWheelDown": {
+          "scrollTop": 2400,
+          "buttons": [],
+          "nearBottom": false
+        },
+        "scrollAfterReveal": {
+          "scrollTop": 2400,
+          "buttons": [
+            {
+              "aria": "Scroll to bottom",
+              "testid": null,
+              "rect": {
+                "left": 924,
+                "top": 869,
+                "right": 956,
+                "bottom": 901,
+                "width": 32,
+                "height": 32
+              }
+            }
+          ]
+        },
+        "scrollStability": {
+          "scrollTop": 2400
+        },
+        "scrollAtBottom": {
+          "scrollTop": 3837,
+          "distance": 0
+        },
+        "pullsLoaded": true,
+        "pulls": {
+          "headerRect": {
+            "left": 280,
+            "top": 0,
+            "right": 1600,
+            "bottom": 48,
+            "width": 1320,
+            "height": 48
+          },
+          "h1Rect": {
+            "left": 296,
+            "top": 9,
+            "right": 412,
+            "bottom": 39,
+            "width": 116,
+            "height": 30
+          },
+          "createRect": {
+            "left": 1443,
+            "top": 10,
+            "right": 1584,
+            "bottom": 38,
+            "width": 141,
+            "height": 28
+          },
+          "searchRect": {
+            "left": 296,
+            "top": 57,
+            "right": 1377,
+            "bottom": 85,
+            "width": 1081,
+            "height": 28
+          },
+          "tabRect": {
+            "left": 1385,
+            "top": 56,
+            "right": 1584,
+            "bottom": 86,
+            "width": 199,
+            "height": 30
+          },
+          "overlapSearchTabs": false,
+          "overlapTabsCreate": false,
+          "overlapSearchCreate": false,
+          "overlapTabsHeader": false,
+          "createInsideHeader": true,
+          "searchInsideHeader": false,
+          "tabs": [
+            {
+              "text": "Open",
+              "selected": "true",
+              "rect": {
+                "left": 1388,
+                "top": 59,
+                "right": 1433,
+                "bottom": 83,
+                "width": 46,
+                "height": 24
+              }
+            },
+            {
+              "text": "Closed",
+              "selected": "false",
+              "rect": {
+                "left": 1435,
+                "top": 59,
+                "right": 1488,
+                "bottom": 83,
+                "width": 53,
+                "height": 24
+              }
+            },
+            {
+              "text": "Merged",
+              "selected": "false",
+              "rect": {
+                "left": 1490,
+                "top": 59,
+                "right": 1549,
+                "bottom": 83,
+                "width": 59,
+                "height": 24
+              }
+            },
+            {
+              "text": "All",
+              "selected": "false",
+              "rect": {
+                "left": 1551,
+                "top": 59,
+                "right": 1581,
+                "bottom": 83,
+                "width": 30,
+                "height": 24
+              }
+            }
+          ],
+          "itemCount": 3,
+          "items": [
+            "Add round-9 visual polish for the composer #42 3 qa-org/sample-app feat/r9-visual → main opened by q",
+            "Fix session scroll jump on wheel #41 1 qa-org/sample-app fix/scroll → main opened by qa-viewer",
+            "Draft: directory tree rendering for tool cards #40 qa-org/sample-app feat/dir-tree → main opened by "
+          ],
+          "viewportWidth": 1600,
+          "pageScrollWidth": 1600
+        },
+        "pullsNarrow": {
+          "viewportWidth": 1180,
+          "pageScrollWidth": 1180,
+          "headerRect": {
+            "left": 280,
+            "top": 0,
+            "right": 1180,
+            "bottom": 48,
+            "width": 900,
+            "height": 48
+          },
+          "createRect": {
+            "left": 1023,
+            "top": 10,
+            "right": 1164,
+            "bottom": 38,
+            "width": 141,
+            "height": 28
+          },
+          "searchRect": {
+            "left": 296,
+            "top": 57,
+            "right": 957,
+            "bottom": 85,
+            "width": 661,
+            "height": 28
+          },
+          "tabRect": {
+            "left": 965,
+            "top": 56,
+            "right": 1164,
+            "bottom": 86,
+            "width": 199,
+            "height": 30
+          },
+          "searchParentClass": "relative flex min-w-48 flex-1 basis-48 items-center",
+          "overlapSearchTabs": false,
+          "overlapTabsCreate": false,
+          "overflowViewport": false
+        },
+        "pullTabClick": {
+          "clicked": true,
+          "selected": "true",
+          "itemCount": 1,
+          "items": [
+            "Animate disclosure panels with grid rows #38 4 qa-org/sample-app feat/animation → main opened by qa-"
+          ]
+        },
+        "consoleErrors": []
+      },
+      "failed": false
+    }
+  },
+  "consoleErrors": {
+    "auth": [],
+    "settings": [],
+    "chat": [],
+    "scroll": [],
+    "pulls": []
+  },
+  "servers": {
+    "portsUp": [
+      true,
+      true
+    ],
+    "viteUp": [
+      true,
+      true
+    ]
+  },
+  "finishedAt": "2026-12-30T13:31:12.211Z"
+}
