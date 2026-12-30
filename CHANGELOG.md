@@ -2,6 +2,28 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.5.0] - 2026-12-30 — 第五轮收敛：默认桌面端（Electron）、斜杠命令菜单与对话工具卡片按原版重做
+
+### Added
+- **Electron 桌面壳（S57）**：新增 `desktop/`（主进程 `main.cjs` + `preload.cjs`）：单实例锁（`requestSingleInstanceLock`，`second-instance` 转发参数）、`myapp://` 深链（`second-instance` / macOS `open-url` 解析后转给渲染进程与后端回调）、安全窗口配置（`contextIsolation: true`、`nodeIntegration: false`、宽 1280×800 / 最小 960×600）、自动拉起本地后端并加载构建后的前端；`preload` 仅通过 `contextBridge` 暴露最小 `window.copilotDesktop` API。
+- **桌面启动与构建脚本**：`scripts/desktop.mjs`（`npm run desktop` / `desktop:dev`）、`scripts/dev-desktop.mjs`（后端 7801 + Vite 5173 + Electron 窗口的桌面开发启动器）、`scripts/desktop-build.mjs`（桌面前端构建与相对资源路径检查）；`package.json` 的 `start` 默认启动桌面端。网页版保留：`npm run dev -- --web`（或 `node scripts/dev.mjs --web`）、`npm run dev:frontend` / `dev:backend`、`npm run start:backend`。
+- **第五轮视觉 QA（S58）**：`docs/research/58-visual-qa-round5.md`、`docs/subsystems/58-visual-qa-round5.md` 与 `docs/qa/round5/` 核对清单与截图（随对应分支合并登记）。
+
+### Fixed
+- **斜杠命令菜单（S56）**：按原版 JS/CSS 重做菜单布局，命令名与描述各占独立行、补齐 `line-height`/`min-height` 与间距，修复截图中的文字重叠与选中项错位；按原版 bundle 补齐斜杠命令数据（`/review`、`/mcp`、`/pr-open`、`/pr-merge`、`/pr-request-changes`、`/pr-approve`、`/pr-review-comment`、`/rubber-duck`、`/clear`、`/reset`、`/new`、`/rename`、`/fork`、`/merge-to-parent` 等）及过滤匹配规则。
+- **对话工具卡片（S56）**：按原版 JS/CSS 全面重做——统一 `ToolCardShell` 外壳与通用行（标题/状态/耗时/chevron）；View / `list_dir` / `read` 目录与文件查看卡片；Create / write / edit / delete 文件卡片；Bash 命令卡片；Search 与 Web 工具卡片；Diff 与 FileChanges 视图；MCP、Plan、Approval 与 Question 卡片。
+- **对话布局（S56）**：修复 composer 吸附底部遮挡最后一条消息与工具卡片的问题，时间线底部留白/流式布局保证内容完整可滚动可见。
+- **消息与 Markdown 视觉（S56）**：消息气泡、思考/推理折叠行（`ThoughtRow` / `ReasoningBlock`）、Markdown 代码块/表格/引用/列表排版按原版对齐。
+
+### Changed
+- `tools/audit-coverage.mjs`：`DOMAINS` 登记 S56 `conversation-tools`（`docs/research/56-*.md`、`docs/subsystems/56-*.md` 多文件按编号归入）、S57 `desktop-shell`（`57-desktop-shell` / `57-desktop-runtime`）、S58 `visual-qa-round5`；重生成 `docs/COVERAGE.md` 与 `docs/INDEX.md`（尚未合并的文档如实保留 `missing`）。
+- `README.md` / `README-ZH.md`：运行方式更新为默认 `npm start` 启动桌面端（Electron），补充网页模式命令与桌面构建说明。
+- `docs/ISSUES.md` / `docs/PR.md` 追加第五轮记录（本任务先行登记，其余由协调者合并后统一登记）。
+
+### Notes
+- 本轮各任务的 Issue / PR 编号由协调者合并后统一登记至 `docs/ISSUES.md` 与 `docs/PR.md`；S56–S58 的 research/subsystem 文档随对应分支合并后，重跑 `node tools/audit-coverage.mjs --write --write-index` 即转为 `complete`。
+- `package.json` 由桌面壳任务（R5-14）持有，版本号同步为 3.5.0 由该任务或协调者合并时完成。
+
 ## [3.4.0] - 2026-12-30 — 第四轮收敛：内置默认 GitHub OAuth App、对话区组件完整还原与文档登记
 
 ### Added

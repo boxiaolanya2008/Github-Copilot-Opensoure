@@ -124,3 +124,4 @@ stay in `open` status until pushed.
 | #218 | R4-10: restore MCP tool card and elicitation dialog | closed | P1 | 2026-12-30 | MCP 工具卡片与 elicitation 交互，docs 54-conv-tool-mcp。PR #221。 |
 | #222 | feat: R4-22 restore question/ask-user tool card | closed | P1 | 2026-12-30 | ask_user 提问工具卡片。PR #223。 |
 | #224 | R4-11: restore diff and file changes tool cards | closed | P1 | 2026-12-30 | diff 与文件变更卡片，docs 54-conv-tool-diff。PR #225。 |
+| #232 | R5-20: 第五轮文档登记收尾（S56–S58、CHANGELOG 3.5.0、桌面端/对话工具说明） | closed | P2 | 2026-12-30 | audit-coverage DOMAINS 登记 S56/S57/S58，重生成 COVERAGE/INDEX；CHANGELOG [3.5.0]；README/README-ZH 更新默认桌面端启动、--web 网页模式与桌面构建说明；LICENSE/AGENTS.md/CLAUDE.md 核对。PR #233。 |

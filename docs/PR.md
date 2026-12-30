@@ -124,3 +124,4 @@
 | #221 | feat: R4-10 restore MCP tool card and elicitation dialog | feat/r4-10-conv-tool-mcp | merged | 2026-12-30 | — | Closes #218；MCP 工具卡片与 elicitation 交互，docs 54-conv-tool-mcp。 |
 | #223 | feat: R4-22 restore question/ask-user tool card | feat/r4-22-conv-questions | merged | 2026-12-30 | — | Closes #222；ask_user 提问工具卡片。 |
 | #225 | feat: R4-11 restore diff and file changes tool cards | feat/r4-11-conv-tool-diff | merged | 2026-12-30 | — | Closes #224；diff 与文件变更卡片，docs 54-conv-tool-diff。 |
+| #233 | chore: R5-20 register desktop and conversation tool domains, update changelog | feat/r5-20-conventions5 | merged | 2026-12-30 | — | Closes #232；audit S56–S58 登记，CHANGELOG 3.5.0，README/README-ZH 桌面端默认运行说明。 |
