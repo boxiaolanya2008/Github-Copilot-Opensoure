@@ -434,7 +434,14 @@ export function applyChatEvent(messages: ChatMessage[], sessionId: string, event
       const delta = readString(data, ['deltaContent', 'delta', 'content', 'text']) ?? '';
       if (delta.length === 0) return fragments.length > 0 ? { messages: next, running: true } : { running: true };
       next = upsertMessage(next, messageId, (existing) => {
-        if (existing && existing.status && existing.status !== 'streaming') return existing;
+        if (
+          existing &&
+          existing.status &&
+          existing.status !== 'streaming' &&
+          (existing.role !== 'assistant' || existing.kind !== 'text')
+        ) {
+          return existing;
+        }
         return {
           ...(existing ?? { id: messageId, role: 'assistant', content: '', kind: 'text' }),
           role: 'assistant',
