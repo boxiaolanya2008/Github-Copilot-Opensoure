@@ -223,3 +223,6 @@ details 与上方内容之间 `mt-5` 或外层 `gap-5` + details `border-t borde
 9. **01 修订 f61a406 后已无分歧**：01 已按本文定稿更新根/卡片/波浪 class、Octocat 路径、设备码 20px/0.12em 与卡片 `p-4`，
    主 CTA 文案定稿 `Sign in with device code`（无外链图标）、可见 h1 `Sign in to GitHub`；并确认 `md:px-6` 亦不存在
    （本文 §2/§9.2 已更正初稿误判）。
+10. **01 commit 118c182 已同步最终波浪动效**（局部 `<style>` + `@keyframes auth-wave-drift/float` + `.auth-wave-animated` +
+    reduced-motion `animation: none`，rAF 撤回），与本文件 §5 及 03 的 `94-login-review-2.md`（9526f73）一致；
+    01 写根元素带 `data-animated`，03 将其定为可选（写了不冲突，不写不阻断验收）。
