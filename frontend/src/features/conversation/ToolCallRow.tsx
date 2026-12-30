@@ -3,7 +3,8 @@ import { renderRegisteredTool } from './toolRegistry';
 import { ToolCardShell, type ToolStatusKind } from './ToolCardShell';
 import { FileIcon, SearchIcon, TerminalIcon, ToolIcon } from './icons';
 import { FolderIcon, parseListingEntries } from './ViewTool';
-import { capitalizeFirst, truncateCommand } from './format';
+import { capitalizeFirst } from './format';
+import { describeToolCall, parseToolArguments, readArgumentString } from './toolTitles';
 
 const BASH_TOOLS = new Set(['bash', 'shell', 'terminal', 'command', 'run_command', 'execute', 'powershell', 'cmd']);
 const EDIT_TOOLS = new Set(['edit', 'write', 'write_file', 'create_file', 'apply_patch', 'str_replace_editor', 'create']);
@@ -42,50 +43,11 @@ export interface ToolCallRowProps {
 }
 
 function parseArguments(content: string | undefined, args: unknown): Record<string, unknown> | null {
-  if (args && typeof args === 'object' && !Array.isArray(args)) return args as Record<string, unknown>;
-  const text = typeof args === 'string' ? args : content;
-  if (!text) return null;
-  const trimmed = text.trim();
-  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return null;
-  try {
-    const parsed: unknown = JSON.parse(trimmed);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
+  return parseToolArguments(args, content);
 }
 
 function readString(record: Record<string, unknown> | null, keys: string[]): string {
-  if (!record) return '';
-  for (const key of keys) {
-    const value = record[key];
-    if (typeof value === 'string' && value.trim().length > 0) return value.trim();
-  }
-  return '';
-}
-
-function baseName(path: string): string {
-  const normalized = path.replace(/\\/g, '/');
-  const index = normalized.lastIndexOf('/');
-  return index === -1 ? normalized : normalized.slice(index + 1) || normalized;
-}
-
-function humanizeToolName(toolName: string): string {
-  const spaced = toolName.replace(/[_-]+/g, ' ').trim();
-  return spaced.length > 0 ? capitalizeFirst(spaced) : '';
-}
-
-function summarizeArguments(args: Record<string, unknown> | null): string {
-  if (!args) return '';
-  for (const key of ['query', 'title', 'body']) {
-    const value = readString(args, [key]);
-    if (value) return truncateCommand(value);
-  }
-  for (const [key, value] of Object.entries(args)) {
-    if (typeof value === 'string' && value.trim().length > 0) return `${key}: ${truncateCommand(value.trim())}`;
-    if (typeof value === 'number' || typeof value === 'boolean') return `${key}: ${String(value)}`;
-  }
-  return '';
+  return readArgumentString(record, keys);
 }
 
 function clampText(value: string): { text: string; isClamped: boolean } {
@@ -248,6 +210,7 @@ export function ToolCallRow({
   const pattern = readString(args, ['pattern', 'query', 'regex', 'text']);
   const variant = variantOf(toolKey, labelOverride);
   const isCreate = CREATE_TOOLS.has(toolKey);
+  const toolInfo = describeToolCall(toolName, args);
 
   const announce = (() => {
     if (variant === 'bash') return 'cli-command';
@@ -271,8 +234,8 @@ export function ToolCallRow({
   const label = (() => {
     if (labelOverride) return <span className="min-w-0 truncate">{labelOverride}</span>;
     if (variant === 'bash') {
-      const title = description ? capitalizeFirst(description) : 'Bash';
-      const preview = !open && command ? truncateCommand(command) : '';
+      const title = description ? capitalizeFirst(description) : toolKey === 'powershell' ? 'PowerShell' : 'Bash';
+      const preview = !open ? toolInfo.summary : '';
       return (
         <span className="flex h-[1lh] min-w-0 items-baseline gap-2">
           <span className="min-w-0 truncate">{title}</span>
@@ -283,21 +246,26 @@ export function ToolCallRow({
       );
     }
     if (variant === 'edit') {
-      const target = path || 'unknown file';
+      if (!path) {
+        return <span className="min-w-0 truncate">{isCreate ? 'Create unknown file' : 'Edit unknown file'}</span>;
+      }
       return (
-        <span className="min-w-0 truncate">
-          {isCreate ? 'Create ' : 'Edit '}
-          {baseName(target)}
+        <span className="min-w-0 truncate" title={path}>
+          {toolInfo.label}
         </span>
       );
     }
     if (variant === 'search') {
       return (
         <span className="flex min-w-0 items-center gap-1">
-          <span className="shrink-0">Searched</span>
           <span className="min-w-0 max-w-[250px] truncate" title={pattern || undefined}>
-            {pattern || 'pattern missing'}
+            {toolInfo.label}
           </span>
+          {toolInfo.summary ? (
+            <span className="min-w-0 max-w-[250px] truncate text-body-ui leading-body-ui text-disabled" title={toolInfo.summary}>
+              {toolInfo.summary}
+            </span>
+          ) : null}
         </span>
       );
     }
@@ -305,12 +273,12 @@ export function ToolCallRow({
       const target = path || 'unknown file';
       return (
         <span className="min-w-0 truncate" title={target}>
-          View {baseName(target)}
+          {path ? toolInfo.label : `View ${target}`}
         </span>
       );
     }
-    const name = humanizeToolName(toolName ?? '') || 'Tool call';
-    const summary = running ? '' : summarizeArguments(args);
+    const name = toolInfo.label;
+    const summary = toolInfo.summary;
     return (
       <span className="flex min-w-0 flex-1 items-center gap-1">
         <span className="min-w-0 shrink-0 truncate">{name}</span>
