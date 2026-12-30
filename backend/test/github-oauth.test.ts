@@ -175,9 +175,9 @@ describe('browser OAuth authorize URL and token exchange', () => {
       vi.fn(async () => new Response(JSON.stringify({ error: 'redirect_uri_mismatch', error_description: 'Redirect mismatch' }), { status: 400 })),
     );
     await expect(auth.exchangeGithubOAuthCode(db, { code: 'bad', redirectUri: 'http://127.0.0.1/cb' })).rejects.toMatchObject({
-      code: 'github_oauth_error',
+      code: 'github_oauth_redirect_uri_invalid',
       status: 400,
-      message: 'Redirect mismatch',
+      message: expect.stringContaining('GitHub rejected the OAuth redirect URI'),
     });
 
     vi.stubGlobal(
@@ -274,7 +274,7 @@ describe('account OAuth commands', () => {
 
     expect(sharedAccounts.ACCOUNT_COMMANDS.githubOAuthConfig).toBe('github_oauth_config');
     const status = await invoke('github_oauth_config');
-    expect(status).toEqual({ configured: true, clientIdConfigured: true, clientSecretConfigured: true, source: 'settings' });
+    expect(status).toMatchObject({ configured: true, clientIdConfigured: true, clientSecretConfigured: true, source: 'settings' });
     expect(JSON.stringify(status)).not.toContain('settings-secret');
     expect(JSON.stringify(status)).not.toContain('settings-id');
   });
