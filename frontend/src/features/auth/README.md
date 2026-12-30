@@ -28,7 +28,7 @@ GitHub 登录与账户管理 UI，逐字对照 bundle 的 `AccountAuthFlow-B_TBG
 成功后按 `onboardingStore.hasCompletedOnboarding` 跳转 `/onboarding` 或返回目标页；已有默认账户时显示 `Continue as @<login>` 与
 `Use a different account`（设备码）。浏览器 OAuth（`GitHubBrowserLogin`）、企业主机表单（`EnterpriseAccountForm` / `*.ghe.com`，
 `Sign in to GitHub Enterprise Cloud (*.ghe.com)`）与 `@/features/cloudAuth/CloudBrowserLogin` 收在
-`Other sign-in options`（`details[data-testid="sign-in-more-options"]`）作为次要入口；卡片有可见 `h1` `Sign in to GitHub` 与 GitHub mark。
+`Other sign-in options`（`details[data-testid="sign-in-more-options"]`）作为次要入口；页面使用 `AuthBrandShell` 包裹，按态传 `title`（`Sign in to GitHub` / `Authorization failed` / `Sign in to GitHub Enterprise Cloud (*.ghe.com)` / `Authorization complete`），由壳渲染可见 `h1`、OctocatMark 与 AuthWaveBackdrop。
 `useDeviceLoginPolling.ts` 额外导出纯函数 `describeDeviceLoginError(message, hostLabel)`，把设备码过期/请求失败等错误映射为 bundle 文案。
 页面文案与状态映射见 `docs/research/94-auth-flow.md`（早期记录见 `docs/research/07-auth.md`）。
 
