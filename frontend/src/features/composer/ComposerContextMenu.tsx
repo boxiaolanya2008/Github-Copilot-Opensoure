@@ -33,16 +33,31 @@ export interface ContextUsageWindow {
   bufferTokens?: number;
 }
 
+export interface ContextUsageBreakdownLike {
+  system?: number;
+  tools?: number;
+  messages?: number;
+  files?: number;
+  free?: number;
+  buffer?: number;
+}
+
+// Accepts the `get_session_usage` snapshot (feat/r6-11 shared/src/domain/context.ts ContextUsageSnapshot),
+// the original session `contextWindow`/`tokenUsage` records, and flat ConversationUsage aliases.
 export interface ContextUsageLike extends ContextTokenUsage, ContextUsageWindow {
   percentage?: number;
+  used?: number;
+  limit?: number;
+  remaining?: number;
+  breakdown?: ContextUsageBreakdownLike;
   inputTokens?: number;
   outputTokens?: number;
   cachedTokens?: number;
   reasoningTokens?: number;
   contextTokens?: number;
   contextLimit?: number;
-  tokenUsage?: ContextTokenUsage;
-  contextWindow?: ContextUsageWindow & { percentage?: number };
+  tokenUsage?: ContextTokenUsage | null;
+  contextWindow?: number | (ContextUsageWindow & { percentage?: number });
 }
 
 export interface ComposerContextMenuProps {
@@ -68,16 +83,18 @@ function isFiniteNumber(value: unknown): value is number {
 
 function normalizeContextUsage(raw: ContextUsageLike | null | undefined): ConversationUsage | null {
   if (!raw) return null;
-  const tokens = raw.tokenUsage;
-  const contextWindow = raw.contextWindow;
+  const tokens = raw.tokenUsage ?? undefined;
+  const contextWindow = typeof raw.contextWindow === 'object' && raw.contextWindow !== null ? raw.contextWindow : undefined;
+  const windowLimit = typeof raw.contextWindow === 'number' ? raw.contextWindow : undefined;
+  const breakdown = raw.breakdown;
   const pick = (...values: Array<number | undefined>) => values.find(isFiniteNumber);
   const inputTokens = pick(tokens?.totalInputTokens, raw.inputTokens, raw.totalInputTokens);
   const outputTokens = pick(tokens?.totalOutputTokens, raw.outputTokens, raw.totalOutputTokens);
   const cachedTokens = pick(tokens?.totalCachedTokens, raw.cachedTokens, raw.totalCachedTokens);
   const reasoningTokens = pick(tokens?.totalReasoningTokens, raw.reasoningTokens, raw.totalReasoningTokens);
-  const contextTokens = pick(contextWindow?.currentTokens, raw.contextTokens, raw.currentTokens);
-  const tokenLimit = pick(contextWindow?.tokenLimit, raw.contextLimit, raw.tokenLimit);
-  const inputTokenLimit = pick(contextWindow?.inputTokenLimit, raw.inputTokenLimit, raw.contextLimit);
+  const contextTokens = pick(contextWindow?.currentTokens, raw.used, raw.contextTokens, raw.currentTokens);
+  const tokenLimit = pick(raw.limit, contextWindow?.tokenLimit, windowLimit, raw.contextLimit, raw.tokenLimit);
+  const inputTokenLimit = pick(raw.inputTokenLimit, contextWindow?.inputTokenLimit, windowLimit);
   const normalized: ConversationUsage = {
     inputTokens,
     outputTokens,
@@ -87,11 +104,11 @@ function normalizeContextUsage(raw: ContextUsageLike | null | undefined): Conver
     contextLimit: tokenLimit,
     inputTokenLimit,
     percentage: pick(raw.percentage, contextWindow?.percentage),
-    systemTokens: pick(contextWindow?.systemTokens, raw.systemTokens),
-    toolDefinitionsTokens: pick(contextWindow?.toolDefinitionsTokens, raw.toolDefinitionsTokens),
+    systemTokens: pick(breakdown?.system, contextWindow?.systemTokens, raw.systemTokens),
+    toolDefinitionsTokens: pick(breakdown?.tools, contextWindow?.toolDefinitionsTokens, raw.toolDefinitionsTokens),
     mcpToolsTokens: pick(contextWindow?.mcpToolsTokens, raw.mcpToolsTokens),
-    conversationTokens: pick(contextWindow?.conversationTokens, raw.conversationTokens),
-    bufferTokens: pick(contextWindow?.bufferTokens, raw.bufferTokens),
+    conversationTokens: pick(breakdown?.messages, contextWindow?.conversationTokens, raw.conversationTokens),
+    bufferTokens: pick(breakdown?.buffer, raw.bufferTokens, contextWindow?.bufferTokens),
   };
   return normalized;
 }

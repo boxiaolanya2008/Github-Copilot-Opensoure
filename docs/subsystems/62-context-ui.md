@@ -13,7 +13,7 @@
 
 | 文件 | 导出 | 说明 |
 |---|---|---|
-| `frontend/src/features/composer/ComposerContextMenu.tsx` | `ComposerContextMenu`（默认/具名）、`ComposerContextMenuProps`、`ContextUsageLike`、`ContextTokenUsage`、`ContextUsageWindow`、`CONTEXT_USAGE_COMMAND`、`fetchContextUsage`、`useContextUsage` | 底栏触发按钮 + Usage 弹层 + `get_session_usage` 数据钩子 |
+| `frontend/src/features/composer/ComposerContextMenu.tsx` | `ComposerContextMenu`（默认/具名）、`ComposerContextMenuProps`、`ContextUsageLike`、`ContextTokenUsage`、`ContextUsageWindow`、`ContextUsageBreakdownLike`、`CONTEXT_USAGE_COMMAND`、`fetchContextUsage`、`useContextUsage` | 底栏触发按钮 + Usage 弹层 + `get_session_usage` 数据钩子 |
 | `frontend/src/features/conversation/UsageSummary.tsx` | `UsageSummary`（默认/具名）、`UsageSummaryProps`、`ConversationUsage`、`USAGE_ACTION_ROW_CLASS`、`formatTokenCount`、`formatContextLimit`、`formatUsagePercent`、`usagePercentToneClass` | 原版 `Fh` 结构：Tokens 行 + Context 折叠计量与分项 |
 
 ## 3. 组件契约
@@ -33,13 +33,12 @@ interface ComposerContextMenuProps {
 }
 
 interface ContextUsageLike {
-  // 与 @shared/domain/context ContextUsage（get_session_usage）结构兼容
-  totalInputTokens?: number; totalOutputTokens?: number;
-  totalCachedTokens?: number; totalReasoningTokens?: number;
-  currentTokens?: number; tokenLimit?: number; inputTokenLimit?: number;
-  systemTokens?: number; toolDefinitionsTokens?: number; mcpToolsTokens?: number;
-  conversationTokens?: number; bufferTokens?: number; percentage?: number;
-  // 也接受扁平别名与 tokenUsage/contextWindow 嵌套
+  // get_session_usage 快照（shared/src/domain/context.ts ContextUsageSnapshot）
+  used?: number; limit?: number; inputTokenLimit?: number; percentage?: number;
+  currentTokens?: number; contextWindow?: number | { tokenLimit?: number; inputTokenLimit?: number; currentTokens?: number; ... };
+  breakdown?: { system?: number; tools?: number; messages?: number; files?: number; free?: number; buffer?: number };
+  bufferTokens?: number; tokenUsage?: { totalInputTokens?: number; totalOutputTokens?: number; totalCachedTokens?: number; totalReasoningTokens?: number } | null;
+  // 也接受原版会话记录（contextWindow/tokenUsage）与扁平 ConversationUsage 别名
 }
 ```
 

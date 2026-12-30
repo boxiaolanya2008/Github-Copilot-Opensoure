@@ -28,8 +28,9 @@
 
 ### `frontend/src/features/composer/ComposerContextMenu.tsx`（新建）
 
-- 常量 `CONTEXT_USAGE_COMMAND = 'get_session_usage'`；类型 `ContextTokenUsage`、`ContextUsageWindow`、`ContextUsageLike`（兼容原版 `tokenUsage` / `contextWindow` 嵌套结构与扁平字段；与 w6-context-usage 的 `@shared/domain/context` `ContextUsage` 结构兼容，合并后可直接传入 props；该共享模块尚未合入本分支，故本地声明并在此注明）。
-- `fetchContextUsage(sessionId)`：调用 `wsInvoke('get_session_usage', { session_id })`。
+- 常量 `CONTEXT_USAGE_COMMAND = 'get_session_usage'`；类型 `ContextTokenUsage`、`ContextUsageWindow`、`ContextUsageBreakdownLike`、`ContextUsageLike`。`ContextUsageLike` 接受 w6-context-usage（R6-11，`shared/src/domain/context.ts` `ContextUsageSnapshot`）的 `get_session_usage` 快照字段（`used`、`limit`、`inputTokenLimit`、`percentage`、`currentTokens`、`contextWindow`（数字）、`breakdown.{system,tools,messages,files,free,buffer}`、`bufferTokens`、`tokenUsage.total*`），也兼容原版会话记录的 `contextWindow` / `tokenUsage` 嵌套结构与扁平 `ConversationUsage` 字段；该共享模块合并后可直接传 props。
+  - 映射：`contextTokens ← currentTokens ?? used`，`contextLimit ← limit ?? contextWindow.tokenLimit ?? contextWindow(数字)`，`inputTokenLimit ← inputTokenLimit`，`systemTokens ← breakdown.system`，`toolDefinitionsTokens ← breakdown.tools`，`conversationTokens ← breakdown.messages`，`bufferTokens ← breakdown.buffer ?? bufferTokens`，`percentage ← percentage`，`inputTokens/outputTokens/cachedTokens/reasoningTokens ← tokenUsage.total*`。`breakdown.free` 不单独使用（由 `free-space` 分段公式按 `limit - currentTokens - buffer` 计算）。
+- `fetchContextUsage(sessionId)`：调用 `wsInvoke('get_session_usage', { session_id })`，响应即上述快照。
 - `useContextUsage(sessionId, enabled)`：返回 `{ usage, loading, error, refresh }`，带请求序号防竞态。
 - `ComposerContextMenu` props：`{ usage?, loading?, error?, onRefresh?, onCompact?, compacting?, sessionId?, className? }`。
   - 受控：传入 `usage`（含 `null`）或 `onRefresh` 时使用 props 数据；否则自行以 `sessionStore.activeSessionId` 或 `sessionId` 拉取。
