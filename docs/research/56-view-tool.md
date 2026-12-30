@@ -120,3 +120,22 @@ basename 为根文档名（`README`、`Makefile` 等）或内容含代码特征�
 - 原版证据范围：`useConversationTaskOpener-Bff7rtj7.js`（`Qce`/`D2`/`k2`/`Zce`/`Xce`/`w2`/`x2`/`JD`/`qie`）、
   `useWebSocketTransport-B_zITPWP.js`（`uhe`/`Qme`/`phe`/`Ive`/`fhe`/`Yme`/`kfe`）、
   `StartupPermissionPrompt-B3VSX06M.js`（`nr`/`tr`/`er`/`mn`/`Ht`）。
+
+## 6. R6-02 查看类卡片整理（2026-12-30）
+
+用户截图 #12/#13 抱怨查看类/通用卡片出现原始 JSON 参数、`arguments` 键值对与对象字段原样展示。本次对照原版
+`useConversationTaskOpener-Bff7rtj7.js`（`Qce`/`D2`/`k2`/`Zce`/`w2`/`x2`/`O2`）、`StartupPermissionPrompt-B3VSX06M.js`
+（`mn`/`nr`/`tr`/`er`/`Ht`）、`useWebSocketTransport-B_zITPWP.js`（`uhe`/`Qme`/`phe`/`Ive`/`fhe`/`Yme`/`kfe`）、
+`Conversation-DTjFx5aJ.js`（工具行容器/`data-disclosure-row-button` 委托）、`sessionDisclosure-CTf4nkfc.js`（仅侧栏嵌套会话
+disclosure，不参与工具卡片）与 `frontend/src/styles/original/app-base.part*.css`（`rounded-medium`/`border-muted`/`bg-default`/
+`max-h-44` token）后做了以下收敛：
+
+| 项目 | 原版依据 | R6-02 实现 |
+|---|---|---|
+| 文件内容行号 | `k2` 的 `useCodeViewer` 走 `eC` 代码查看器（`fileStartLine` = `view_range[0]`，`maxLines: 18`，`truncationStyle: 'link'`） | `ViewTool` 文件模式改为带行号渲染：每行左侧 `data-line-number` 槽（起始行 `view_range[0] ?? 1`，`select-none`），行文本保留 `whitespace-pre-wrap break-all`；仍保留 18 行/1200 字符截断、`view-truncation-notice`、`Show more`/`Show less` |
+| 结果对象兜底 | `D2`/`Xee` 只取结果文本/截断提示；`_T` 无内容时走 `emptyMessage` | 删除 `ViewTool` 中 `JSON.stringify(record, null, 2)` 兜底；无 `content`/`output`/`text`/`contents`/`entries`/`result`/`error` 时输出为空，走 `No content` 等空态 |
+| `list_dir` 通用卡片 | 原版无 `list_dir` 注册项，未知工具走通用 `Az` 卡片（标题 `Vme` → `List dir`），展开体 `_T` 只渲染输出/空态，不重复头部 | `ViewTool` 导出 `parseListingEntries(toolName, result, content, failed)` 与 `FolderIcon`；`ToolCallRow` 通用分支对 `LISTING_TOOLS` 解析结果目录项，渲染 `directory-listing`（文件夹/文件图标 + 名称，目录追加 `/`），超过 18 项折叠 `Raw output/Show less`，空目录 `(empty directory)`；不渲染 `Arguments` JSON，不再有 `Output` 字段名与重复头部 |
+| 参数展示 | `Az` 头行只用 `Hj` 生成单条 `key: value` 折叠摘要；detail 的 `Arguments` JSON 行属于原版展开体但在本任务明确移除 | `ToolCallRow` 删除 `tool-call-arguments` 参数块与 `Output` 标题；通用头行摘要按 `Hj` 规则取 `query`/`title`/`body` 或首个标量参数字段（`key: value`，`max-w-[250px] truncate text-disabled`） |
+
+验证（R6-02）：`npx tsc --noEmit -p frontend/tsconfig.json` 退出码 0；
+`npx vitest run tests/conversation-tools.test.ts tests/conversation-components.test.ts` → 2 files passed，33 passed / 17 skipped。
