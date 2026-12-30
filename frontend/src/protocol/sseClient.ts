@@ -71,6 +71,46 @@ let manualClose = false;
 let connectionToken = 0;
 let disabledUrl: string | null = null;
 
+let pendingMessages: SseMessage[] = [];
+let flushScheduled = false;
+let flushRafId: number | null = null;
+
+function deliverPendingMessages(): void {
+  flushScheduled = false;
+  if (flushRafId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(flushRafId);
+  flushRafId = null;
+  if (pendingMessages.length === 0) return;
+  const batch = pendingMessages;
+  pendingMessages = [];
+  for (const message of batch) {
+    for (const handler of [...messageHandlers]) {
+      try {
+        handler(message);
+      } catch (err) {
+        console.error('[SSE] Handler error for', message.event.type, err);
+      }
+    }
+  }
+}
+
+function scheduleFlush(): void {
+  if (flushScheduled) return;
+  flushScheduled = true;
+  if (typeof requestAnimationFrame === 'function') {
+    flushRafId = requestAnimationFrame(() => {
+      flushRafId = null;
+      deliverPendingMessages();
+    });
+    return;
+  }
+  if (typeof queueMicrotask === 'function') queueMicrotask(deliverPendingMessages);
+  else setTimeout(deliverPendingMessages, 0);
+}
+
+export function flushSseMessages(): void {
+  deliverPendingMessages();
+}
+
 export function createSseParser(onFrame: (frame: SseFrame) => void): SseParser {
   let buffer = '';
   let dataLines: string[] = [];
@@ -274,13 +314,8 @@ function emitFrame(frame: SseFrame): void {
   if (!event) return;
   const message: SseMessage = { event, frame };
   if (frame.id !== undefined) message.id = frame.id;
-  for (const handler of messageHandlers) {
-    try {
-      handler(message);
-    } catch (err) {
-      console.error('[SSE] Handler error for', event.type, err);
-    }
-  }
+  pendingMessages.push(message);
+  scheduleFlush();
 }
 
 function buildRequestUrl(url: string, since: string | null): string {
@@ -430,6 +465,7 @@ function attachEventSource(source: EventSource, token: number): void {
 }
 
 function closeInternal(manual: boolean): void {
+  deliverPendingMessages();
   if (manual) manualClose = true;
   connectionToken += 1;
   clearTimers();

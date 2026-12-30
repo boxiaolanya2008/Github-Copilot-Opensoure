@@ -67,7 +67,8 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ error: 'Not Found' }));
   });
-  const wss = new WebSocketServer({ server: httpServer });
+  httpServer.on('connection', (socket) => socket.setNoDelay(true));
+  const wss = new WebSocketServer({ server: httpServer, perMessageDeflate: false });
   const sockets = new Map<string, WebSocket>();
   const instanceId = randomUUID();
 

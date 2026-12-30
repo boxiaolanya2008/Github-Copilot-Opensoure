@@ -77,8 +77,10 @@ export function createSseHub(options: SseHubOptions): SseHub {
   let closed = false;
 
   const write = (connection: SseConnection, chunk: string): void => {
-    if (connection.res.writableEnded || connection.res.destroyed) return;
-    connection.res.write(chunk);
+    const { res } = connection;
+    if (res.writableEnded || res.destroyed) return;
+    res.socket?.setNoDelay(true);
+    res.write(chunk);
   };
 
   const removeConnection = (connection: SseConnection): void => {
@@ -125,6 +127,7 @@ export function createSseHub(options: SseHubOptions): SseHub {
       'X-Accel-Buffering': 'no',
       ...CORS_HEADERS,
     });
+    res.socket?.setNoDelay(true);
     res.flushHeaders?.();
 
     const connection: SseConnection = {
