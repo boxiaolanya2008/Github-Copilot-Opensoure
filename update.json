@@ -1,0 +1,9 @@
+{
+  "version": "3.12.0",
+  "url": "Copilot-Desktop-Setup-3.12.0.exe",
+  "sha256": "22ea88b364bf6afec0bd9059717dbb9fe21feab2df5188ae466b17c79339a707",
+  "sha512": "NUaLhGpVtYKTGs1H2LCGN8+upUFMg7DUziEljHXxyxg5jD/RYUpt0anoqrycHNIo0ZgB/RB1ggEwwM4sem5jSQ==",
+  "notes": "Round 18: custom provider headers, workspace/session context menus with icons, edit message with code revert, context popover spacing, repo token arrows, status bar cleanup.",
+  "publishedAt": "2026-12-30T17:18:13.118Z",
+  "channel": "stable"
+}
