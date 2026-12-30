@@ -330,15 +330,6 @@ export function ToolCallRow({
   const listingClamped = listingEntries !== null && listingEntries.length > OUTPUT_MAX_LINES;
   const visibleEntries =
     listingEntries && listingClamped && !showRaw ? listingEntries.slice(0, OUTPUT_MAX_LINES) : listingEntries ?? [];
-  const emptyResultText = running
-    ? 'Running...'
-    : failed
-      ? 'No error details'
-      : variant === 'view'
-        ? 'No content'
-        : listingEntries !== null
-          ? '(empty directory)'
-          : 'No output';
   const statusLabel = statusLabelOf(status, success, running);
   const displayName = toolName?.trim() || 'Tool call';
 
@@ -356,7 +347,8 @@ export function ToolCallRow({
   if (output.length > 0) metaItems.push({ label: 'Output', value: formatByteSize(byteLength(output)) });
 
   const hasCommand = variant === 'bash';
-  const firstSectionIsOutput = !hasCommand;
+  const hasResultContent = Boolean(displayError || displayOutput || hasListing);
+  const hasBodyContent = hasCommand || hasResultContent;
 
   return (
     <ToolCardShell
@@ -378,90 +370,93 @@ export function ToolCallRow({
       toolName={toolName}
       toolStatus={running ? 'running' : failed ? 'failed' : status ?? 'complete'}
     >
-      {hasCommand ? (
-        <div className="px-3 py-2" data-selectable="true">
-          <pre className="whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default">
-            <span className="select-none text-muted">$ </span>
-            {command || '(no command provided)'}
-          </pre>
-        </div>
-      ) : null}
-      <div
-        className={`px-3 py-2 ${firstSectionIsOutput ? '' : 'border-t border-muted'}`.trim()}
-        data-testid="tool-call-result"
-      >
-        {outputClamped ? (
-          <div className="mb-1 flex justify-end">
-            <button
-              type="button"
-              data-testid="tool-call-raw-output"
-              aria-label={`Raw ${displayName} output`}
-              aria-pressed={showRaw}
-              onClick={() => setShowRaw((value) => !value)}
-              className="shrink-0 cursor-pointer rounded-small text-caption text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus-default"
-            >
-              {showRaw ? 'Show less' : 'Raw output'}
-            </button>
-          </div>
-        ) : null}
-        {hasListing ? (
-          <div
-            data-testid="directory-listing"
-            data-selectable="true"
-            className={`py-1 ${clampClass}`.trim()}
-          >
-            {visibleEntries.map((entry, index) => (
-              <div
-                key={`${entry.name}:${index}`}
-                className="flex items-center gap-2 py-0.5 font-mono text-code-block leading-code-block"
-              >
-                <span aria-hidden="true" className="inline-flex shrink-0 text-muted">
-                  {entry.isDir ? <FolderIcon size={12} /> : <FileIcon size={12} />}
-                </span>
-                <span className="min-w-0 truncate text-default">
-                  {entry.name}
-                  {entry.isDir ? '/' : ''}
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : null}
-        {displayError ? (
-          <pre
-            data-testid="tool-call-error"
-            className={`select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-danger ${clampClass}`.trim()}
-            data-selectable="true"
-          >
-            {displayError}
-          </pre>
-        ) : null}
-        {!hasListing && displayOutput ? (
-          <pre
-            className={`select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block ${
-              failed ? 'text-danger' : 'text-muted'
-            } ${clampClass}`.trim()}
-            data-selectable="true"
-          >
-            {displayOutput}
-          </pre>
-        ) : null}
-        {!errorText && !output && !hasListing ? (
-          <p className="text-body-ui leading-body-ui text-muted">{emptyResultText}</p>
-        ) : null}
-      </div>
-      {metaItems.length > 0 ? (
-        <dl
-          data-testid="tool-call-meta"
-          data-agent-transcript-ancillary=""
-          className="flex flex-wrap gap-x-4 gap-y-1 border-t border-muted px-3 py-2 text-body-small text-muted"
-        >
-          {metaItems.map((item) => (
-            <div key={item.label} className="flex min-w-0 items-baseline gap-1">
-              <dt className="shrink-0 text-muted">{item.label}</dt>
-              <dd className="min-w-0 break-words text-default">{item.value}</dd>
+      {hasBodyContent ? (
+        <>
+          {hasCommand ? (
+            <div className="px-3 py-2" data-selectable="true">
+              <pre className="whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-default">
+                <span className="select-none text-muted">$ </span>
+                {command || '(no command provided)'}
+              </pre>
             </div>
-          ))}
-        </dl>
+          ) : null}
+          {hasResultContent ? (
+            <div
+              className={`px-3 py-2 ${hasCommand ? 'border-t border-muted' : ''}`.trim()}
+              data-testid="tool-call-result"
+            >
+              {outputClamped ? (
+                <div className="mb-1 flex justify-end">
+                  <button
+                    type="button"
+                    data-testid="tool-call-raw-output"
+                    aria-label={`Raw ${displayName} output`}
+                    aria-pressed={showRaw}
+                    onClick={() => setShowRaw((value) => !value)}
+                    className="shrink-0 cursor-pointer rounded-small text-caption text-accent hover:underline focus-visible:outline-2 focus-visible:outline-focus-default"
+                  >
+                    {showRaw ? 'Show less' : 'Raw output'}
+                  </button>
+                </div>
+              ) : null}
+              {hasListing ? (
+                <div
+                  data-testid="directory-listing"
+                  data-selectable="true"
+                  className={`py-1 ${clampClass}`.trim()}
+                >
+                  {visibleEntries.map((entry, index) => (
+                    <div
+                      key={`${entry.name}:${index}`}
+                      className="flex items-center gap-2 py-0.5 font-mono text-code-block leading-code-block"
+                    >
+                      <span aria-hidden="true" className="inline-flex shrink-0 text-muted">
+                        {entry.isDir ? <FolderIcon size={12} /> : <FileIcon size={12} />}
+                      </span>
+                      <span className="min-w-0 truncate text-default">
+                        {entry.name}
+                        {entry.isDir ? '/' : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              {displayError ? (
+                <pre
+                  data-testid="tool-call-error"
+                  className={`select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block text-danger ${clampClass}`.trim()}
+                  data-selectable="true"
+                >
+                  {displayError}
+                </pre>
+              ) : null}
+              {!hasListing && displayOutput ? (
+                <pre
+                  className={`select-text whitespace-pre-wrap break-all font-mono text-code-block leading-code-block ${
+                    failed ? 'text-danger' : 'text-muted'
+                  } ${clampClass}`.trim()}
+                  data-selectable="true"
+                >
+                  {displayOutput}
+                </pre>
+              ) : null}
+            </div>
+          ) : null}
+          {metaItems.length > 0 ? (
+            <dl
+              data-testid="tool-call-meta"
+              data-agent-transcript-ancillary=""
+              className="flex flex-wrap gap-x-4 gap-y-1 border-t border-muted px-3 py-2 text-body-small text-muted"
+            >
+              {metaItems.map((item) => (
+                <div key={item.label} className="flex min-w-0 items-baseline gap-1">
+                  <dt className="shrink-0 text-muted">{item.label}</dt>
+                  <dd className="min-w-0 break-words text-default">{item.value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </>
       ) : null}
     </ToolCardShell>
   );

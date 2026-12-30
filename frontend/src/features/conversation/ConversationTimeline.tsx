@@ -45,7 +45,59 @@ export interface ConversationTimelineProps {
 }
 
 function isToolMessage(message: ConversationMessage): boolean {
-  return message.role === 'tool' || message.kind === 'tool_call' || message.kind === 'tool_result';
+  return message.role === 'tool' || message.kind === 'tool_call';
+}
+
+function toolCallKeyOf(message: ConversationMessage): string | undefined {
+  if (message.toolCallId) return message.toolCallId;
+  if (message.id.startsWith('tool:')) return message.id.slice('tool:'.length);
+  return undefined;
+}
+
+function mergeToolResultIntoCall(call: ConversationMessage, result: ConversationMessage): ConversationMessage {
+  const merged: ConversationMessage = { ...call };
+  if (merged.toolName === undefined && result.toolName) merged.toolName = result.toolName;
+  if (merged.result === undefined) {
+    if (result.result !== undefined) merged.result = result.result;
+    else if (result.output !== undefined) merged.result = result.output;
+  }
+  if (merged.success === undefined && result.success !== undefined) merged.success = result.success;
+  if (merged.status === undefined && result.status !== undefined) merged.status = result.status;
+  if (merged.error === undefined && result.error !== undefined) merged.error = result.error;
+  if (merged.output === undefined && result.output !== undefined) merged.output = result.output;
+  if (merged.exitCode === undefined && result.exitCode !== undefined) merged.exitCode = result.exitCode;
+  if (merged.durationMs === undefined && result.durationMs !== undefined) merged.durationMs = result.durationMs;
+  if (merged.startedAt === undefined && result.startedAt !== undefined) merged.startedAt = result.startedAt;
+  if (merged.completedAt === undefined && result.completedAt !== undefined) merged.completedAt = result.completedAt;
+  return merged;
+}
+
+function mergeToolResultRows(messages: ConversationMessage[]): ConversationMessage[] {
+  const callKeys = new Set<string>();
+  for (const message of messages) {
+    if (message.kind === 'tool_result') continue;
+    if (!isToolMessage(message)) continue;
+    const key = toolCallKeyOf(message);
+    if (key) callKeys.add(key);
+  }
+  const resultsByKey = new Map<string, ConversationMessage>();
+  for (const message of messages) {
+    if (message.kind !== 'tool_result') continue;
+    const key = message.toolCallId ?? toolCallKeyOf(message) ?? message.id;
+    if (callKeys.has(key)) resultsByKey.set(key, message);
+  }
+  const merged: ConversationMessage[] = [];
+  for (const message of messages) {
+    if (message.kind === 'tool_result') continue;
+    if (!isToolMessage(message)) {
+      merged.push(message);
+      continue;
+    }
+    const key = toolCallKeyOf(message);
+    const result = key ? resultsByKey.get(key) : undefined;
+    merged.push(result ? mergeToolResultIntoCall(message, result) : message);
+  }
+  return merged;
 }
 
 function isThoughtMessage(message: ConversationMessage): boolean {
@@ -158,7 +210,7 @@ function ToolCallMessage({ message }: { message: ConversationMessage }) {
       toolName={message.toolName}
       content={message.content}
       arguments={message.arguments}
-      result={message.result}
+      result={message.result ?? message.output}
       success={message.success}
       status={message.status}
       createdAt={message.createdAt}
@@ -184,7 +236,8 @@ export function ConversationTimeline({
   const toolListRefs = useRef(new Map<string, HTMLDivElement>());
 
   const visibleLimit = Math.max(0, maxVisibleToolCalls);
-  const groupedMessages = useMemo(() => groupTimelineMessages(messages), [messages]);
+  const timelineMessages = useMemo(() => mergeToolResultRows(messages), [messages]);
+  const groupedMessages = useMemo(() => groupTimelineMessages(timelineMessages), [timelineMessages]);
 
   useEffect(() => {
     if (!pendingFocus) return;
@@ -200,7 +253,7 @@ export function ConversationTimeline({
     setPendingFocus(null);
   }, [pendingFocus, expandedToolLists]);
 
-  if (loading && messages.length === 0) {
+  if (loading && timelineMessages.length === 0) {
     return (
       <div
         className={`flex min-h-full flex-1 items-center justify-center py-6 pr-6 pl-5 ${className ?? ''}`.trim()}
@@ -212,7 +265,7 @@ export function ConversationTimeline({
     );
   }
 
-  if (error && messages.length === 0) {
+  if (error && timelineMessages.length === 0) {
     return (
       <div
         className={`flex min-h-full flex-1 flex-col items-center justify-center gap-2 py-6 pr-6 pl-5 ${className ?? ''}`.trim()}
@@ -225,7 +278,7 @@ export function ConversationTimeline({
     );
   }
 
-  if (!loading && messages.length === 0) {
+  if (!loading && timelineMessages.length === 0) {
     return (
       <div className={`w-full pt-[10px] pb-6 ${className ?? ''}`.trim()}>
         <EmptyState
@@ -243,7 +296,7 @@ export function ConversationTimeline({
     );
   }
 
-  const lastMessage = messages[messages.length - 1];
+  const lastMessage = timelineMessages[timelineMessages.length - 1];
   const lastMessageIsError = isErrorMessage(lastMessage);
   const showStreamingRow = streaming && lastMessage !== undefined && lastMessage.role !== 'assistant';
 
@@ -359,7 +412,7 @@ export function ConversationTimeline({
             </div>
           </div>
         ) : null}
-        {error && messages.length > 0 ? (
+        {error && timelineMessages.length > 0 ? (
           <div className="pr-6 pl-5" data-conversation-row-layout="">
             <div
               role="alert"
