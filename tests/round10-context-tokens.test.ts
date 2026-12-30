@@ -68,7 +68,7 @@ describe('round-10 UsageSummary Tokens block contract', () => {
   });
 
   it('keeps Tokens and Context on the same aligned label/value grid', () => {
-    expect(usageSource).toMatch(/const ROW_CLASS = 'grid grid-cols-\[6\.5rem_1fr\] items-start gap-x-3'/);
+    expect(usageSource).toMatch(/const ROW_CLASS = 'grid grid-cols-\[4\.5rem_minmax\(0,1fr\)\] items-start gap-x-2'/);
     expect(usageSource).toContain('<div className={ROW_CLASS} data-testid="usage-tokens">');
     expect(usageSource).toContain('<div ref={rowContainerRef} className={ROW_CLASS} data-testid="usage-context-row">');
     expect(usageSource).toMatch(/<dt className=\{ROW_LABEL_CLASS\}>Context<\/dt>/);
@@ -78,7 +78,7 @@ describe('round-10 UsageSummary Tokens block contract', () => {
   it('right-aligns breakdown percentages and token counts', () => {
     expect(usageSource).toMatch(/w-10 shrink-0 text-right tabular-nums[\s\S]*?formatUsagePercent\(segment\.percent\)/);
     expect(usageSource).toMatch(/w-14 shrink-0 text-right tabular-nums[\s\S]*?segment\.tokensLabel/);
-    expect(usageSource).toMatch(/min-w-0 flex-1 truncate[\s\S]*?segment\.label/);
+    expect(usageSource).toMatch(/min-w-0 flex-1 whitespace-nowrap[\s\S]*?segment\.label/);
   });
 
   it('preserves existing props and exports used by callers', () => {
