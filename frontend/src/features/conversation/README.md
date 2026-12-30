@@ -67,5 +67,25 @@ wired to real `session_event` streaming through `features/chats/chatEvents.ts`.
 - `PermissionPrompt.tsx` (`PermissionPrompt`) — permission prompt.
 - `index.ts` — barrel exporting timeline, legacy rows, all tool cards, message-level components, registry and types.
 
+### Round 9 additions (S95)
+
+- `useConversationScroll.ts` — `computeConversationScrollState` / `canAutoFollow` pure helpers and
+  `useConversationScroll({ sessionId, contentRef })` (`scrollRef`, `atBottomRef`, `showScrollToBottom`,
+  `scrollToBottom`, `handleScroll`, `handleWheel`); auto-follow only when the user is at the bottom and
+  resets once per session change. Mounted by `pages/ChatDetailPage.tsx` together with `ConversationStatusBar`.
+- `DirectoryTree.tsx` — `buildDirectoryTree(entries)` and the recursive `DirectoryTree` component
+  (`directory-listing` / `directory-tree` test ids, collapsible folders, 18-row clamp with Show more/Show less).
+  Used by `ViewTool.tsx` for `list_dir` and other listing tools.
+- `icons.tsx` — icon size constants, default ≥14px (`size-3.5`) matching the original `Conversation-*` chunk.
+- `ToolCardShell.tsx` / `ToolCallGroup.tsx` / `toolDisclosureStore.ts` — `grid-template-rows` 0fr↔1fr expand/collapse
+  animation (`transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none`).
+- `MessageBubble.tsx` / `MessageActions.tsx` / `MarkdownLite.tsx` — one copy button + timestamp per assistant message,
+  single-newline `<br>` and collapsed blank lines.
+- `ViewTool.tsx` / `ToolCallRow.tsx` / `WriteFileTool.tsx` — directory tree output and `Create <name>` + `+N` stat.
+- `DiffToolCard.tsx` / `FileChangesTool.tsx` — `DiffStat` (`+insertions` / `-deletions`) with a single copy control.
+- `ConversationStatusBar.tsx` / `UsageSummary.tsx` belong to round-9 A domain (S94); B domain only mounts them in
+  `ChatDetailPage.tsx`.
+
 See `docs/research/09-conversation.md`, `docs/subsystems/09-conversation.md`,
-`docs/research/54-conv-registry.md` and `docs/subsystems/54-conv-registry.md`.
+`docs/research/54-conv-registry.md`, `docs/subsystems/54-conv-registry.md`,
+`docs/research/95-r9b-conversation-composer.md` and `docs/subsystems/95-r9b-conversation-composer.md`.

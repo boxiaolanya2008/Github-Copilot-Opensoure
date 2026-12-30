@@ -78,3 +78,22 @@ wired to real backend commands for models and workspaces.
 - [useAutoGrow.ts](useAutoGrow.ts) — textarea auto-grow hook
 - [composerIcons.tsx](composerIcons.tsx) — inline icons
 - [types.ts](types.ts) — shared types
+
+## Round 9 additions (S95)
+
+- [fileTypeIcons.tsx](fileTypeIcons.tsx) — `resolveFileTypeIcon(name)` mapping file names/extensions to 16px icons
+  with `data-file-icon-kind` (image, json, html, css, js, ts, md, py, rs, go, java, kt, c, cpp, cs, rb, php, sh,
+  yml, toml, xml, sql, txt, csv, lock, env, dat, exe, zip, pdf, folder, default).
+- [useMentionItems.ts](useMentionItems.ts) — loads workspace files/folders (read-only `listWorkspaceDirectory`) into
+  `ComposerMentionItem[]` with loading/error/reload and a depth limit; consumed by `MessageComposer`.
+- [LibraryMenu.tsx](LibraryMenu.tsx) — `Library` picker portal with file type icons, secondary paths, highlighted
+  option (`role=option` / `aria-selected`), ↑↓ Enter/Tab Esc keyboard navigation and a custom scrollbar
+  (`custom-scrollbar-thumb`).
+- [MessageComposer.tsx](MessageComposer.tsx) — `@` mention integration with `useMentionItems` + `LibraryMenu`,
+  `@` / `+` buttons, Background and Artifacts `<count>` chips, `Steer this session…` placeholder only when empty,
+  microphone and black circular send button, `ComposerFooter` model · mode status row.
+- [mentions.ts](mentions.ts) — `findComposerTrigger` / `applyTriggerSelection` fixed for `@` / `#` / `&` after
+  line start, whitespace, newline or selection replacement.
+- `ComposerContextMenu.tsx` and `useComposerModels.ts` are owned by round-9 A domain (S94) and unchanged here.
+
+See `docs/research/95-r9b-conversation-composer.md` and `docs/subsystems/95-r9b-conversation-composer.md`.
