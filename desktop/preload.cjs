@@ -81,6 +81,14 @@ function startDragging() {
   ipcRenderer.send('copilot:window-drag');
 }
 
+function revealItem(targetPath) {
+  return ipcRenderer.invoke('copilot:reveal-item', targetPath);
+}
+
+function openPath(targetPath) {
+  return ipcRenderer.invoke('copilot:open-path', targetPath);
+}
+
 function checkForUpdates(options) {
   return ipcRenderer.invoke('copilot:update-check', options && typeof options === 'object' ? options : {});
 }
@@ -126,6 +134,8 @@ contextBridge.exposeInMainWorld('copilotDesktop', {
   openExternal,
   toggleMaximize,
   startDragging,
+  revealItem,
+  openPath,
   onDeepLink,
   getAppVersion,
   checkForUpdates,

@@ -393,6 +393,16 @@ function registerIpcHandlers() {
     platform: process.platform,
   }));
   ipcMain.handle('copilot:app-version', () => app.getVersion());
+  ipcMain.handle('copilot:reveal-item', (_event, targetPath) => {
+    if (typeof targetPath !== 'string' || targetPath.trim().length === 0) return false;
+    shell.showItemInFolder(targetPath);
+    return true;
+  });
+  ipcMain.handle('copilot:open-path', async (_event, targetPath) => {
+    if (typeof targetPath !== 'string' || targetPath.trim().length === 0) return { ok: false, error: 'Path must be a non-empty string' };
+    const error = await shell.openPath(targetPath);
+    return error ? { ok: false, error } : { ok: true };
+  });
   registerUpdateIpc(ipcMain, createUpdateController());
 }
 
