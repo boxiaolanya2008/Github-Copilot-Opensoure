@@ -1,70 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRightIcon, DeleteFileIcon, FileIcon, ToolIcon } from './icons';
 import type { ToolCardProps } from './types';
+import {
+  DiffLines,
+  ToolMetaFooter,
+  baseName,
+  buildDeleteRows,
+  extractToolError,
+  isMessageStreaming,
+  readArgumentPath,
+  readArgumentString,
+  readToolArguments,
+} from './WriteFileTool';
 
 export const DELETE_FILE_TOOLS = new Set(['delete', 'delete_file', 'deletefile', 'remove', 'remove_file', 'removefile', 'rm', 'unlink']);
 
 const ROW_CLASS =
   'group flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
-const ROW_LINE_CLASS = 'flex h-full min-w-0 w-full items-center font-mono text-[12px] leading-[20px]';
-const SIGN_CLASS = 'flex h-full w-4 shrink-0 items-center justify-center text-center select-none';
-const ROW_STYLE = { height: 20, contentVisibility: 'auto', containIntrinsicSize: 'auto 20px' } as const;
-
-function parseJsonRecord(text: string): Record<string, unknown> | null {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  const unfenced = trimmed.startsWith('```')
-    ? trimmed.replace(/^```[a-zA-Z0-9_-]*\s*\n?/, '').replace(/\n?```$/, '').trim()
-    : trimmed;
-  if (!unfenced.startsWith('{')) return null;
-  try {
-    const parsed: unknown = JSON.parse(unfenced);
-    if (typeof parsed === 'string') return parseJsonRecord(parsed);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
-
-function hasFileKeys(record: Record<string, unknown>): boolean {
-  return ['file_path', 'filePath', 'path', 'file', 'filename', 'target'].some((key) => key in record);
-}
-
-function unwrapRecord(record: Record<string, unknown>): Record<string, unknown> {
-  if (hasFileKeys(record)) return record;
-  for (const key of ['arguments', 'args', 'input']) {
-    const nested = record[key];
-    const unwrapped = typeof nested === 'string' ? parseJsonRecord(nested) : parseRecord(nested);
-    if (unwrapped) return unwrapped;
-  }
-  return record;
-}
-
-function parseRecord(value: unknown): Record<string, unknown> | null {
-  if (value && typeof value === 'object' && !Array.isArray(value)) return unwrapRecord(value as Record<string, unknown>);
-  if (typeof value !== 'string') return null;
-  const parsed = parseJsonRecord(value);
-  return parsed ? unwrapRecord(parsed) : null;
-}
-
-function parseArguments(message: ToolCardProps['message']): Record<string, unknown> | null {
-  return parseRecord(message.arguments) ?? parseRecord(message.content);
-}
-
-function readPath(args: Record<string, unknown> | null): string {
-  if (!args) return '';
-  for (const key of ['file_path', 'filePath', 'path', 'file', 'filename', 'target', 'name']) {
-    const value = args[key];
-    if (typeof value === 'string' && value.trim().length > 0) return value.trim();
-  }
-  return '';
-}
 
 function readRemovedContent(args: Record<string, unknown> | null): string {
   if (!args) return '';
+  const text = readArgumentString(args, ['old_content', 'content', 'contents', 'text']);
+  if (text) return text;
   for (const key of ['old_content', 'content', 'contents', 'text']) {
     const value = args[key];
-    if (typeof value === 'string') return value;
     if (value !== undefined && value !== null && typeof value === 'object') {
       try {
         return JSON.stringify(value, null, 2);
@@ -76,79 +35,29 @@ function readRemovedContent(args: Record<string, unknown> | null): string {
   return '';
 }
 
-function baseName(path: string): string {
-  const normalized = path.replace(/\\/g, '/');
-  const index = normalized.lastIndexOf('/');
-  return index === -1 ? normalized : normalized.slice(index + 1) || normalized;
-}
-
-function splitLines(text: string): string[] {
-  if (text.length === 0) return [];
-  const normalized = text.replace(/\r\n/g, '\n');
-  const lines = normalized.split('\n');
-  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-  return lines;
-}
-
-function extractError(result: unknown, failed: boolean, message: ToolCardProps['message']): string {
-  if (!failed) return '';
-  if (typeof message.error === 'string' && message.error.trim().length > 0) return message.error;
-  if (typeof result === 'string' && result.trim().length > 0) return result;
-  if (result && typeof result === 'object' && !Array.isArray(result)) {
-    const record = result as Record<string, unknown>;
-    if (typeof record.error === 'string' && record.error.trim().length > 0) return record.error;
-    for (const key of ['output', 'content', 'text', 'message']) {
-      if (typeof record[key] === 'string' && (record[key] as string).trim().length > 0) return record[key] as string;
-    }
-    if (record.result !== undefined && record.result !== result) return extractError(record.result, failed, message);
-  }
-  if (typeof message.content === 'string' && message.content.trim().length > 0) return message.content;
-  return '';
-}
-
-function DeletedLines({ lines }: { lines: string[] }) {
-  return (
-    <div className="font-mono text-[12px]">
-      {lines.map((line, index) => (
-        <div key={index} className="relative bg-diffBlob-delLine" style={ROW_STYLE}>
-          <span aria-hidden="true" className="diff-change-outline" />
-          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] bg-diffBlob-deletionNum" />
-          <div className={ROW_LINE_CLASS}>
-            <div className={`${SIGN_CLASS} text-diffBlob-delSign`}>-</div>
-            <div className="h-full min-w-0 flex-1 overflow-x-clip overflow-y-hidden" data-diff-scroll-clip="">
-              <div data-diff-scroll-content="">
-                <div
-                  className="h-full min-w-max flex-1 whitespace-pre text-default cursor-text leading-[20px]"
-                  data-selectable="true"
-                  data-select-all-text="true"
-                >
-                  <span className="inline-block w-max shrink-0">{line.length > 0 ? line : ' '}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function DeleteFileTool({ message, className }: ToolCardProps) {
-  const args = parseArguments(message);
-  const path = readPath(args);
+  const parsed = readToolArguments(message);
+  const args = parsed.args;
+  const path = readArgumentPath(args);
   const displayPath = path || 'unknown file';
   const name = path ? baseName(path) : 'unknown file';
   const status = message.status;
   const running = status === 'running' || status === 'streaming';
+  const streaming = isMessageStreaming(message);
   const failed = status === 'failed' || status === 'error' || message.success === false || message.isError === true;
   const removed = readRemovedContent(args);
-  const lines = splitLines(removed);
-  const error = extractError(message.result, failed, message);
+  const rows = useMemo(() => buildDeleteRows(removed, path), [removed, path]);
+  const error = extractToolError(message.result, failed, message);
   const [open, setOpen] = useState(false);
+  const userToggled = useRef(false);
 
   useEffect(() => {
     if (failed) setOpen(true);
   }, [failed]);
+
+  useEffect(() => {
+    if (streaming && removed.length > 0 && !userToggled.current) setOpen(true);
+  }, [streaming, removed.length]);
 
   return (
     <div
@@ -156,13 +65,17 @@ export function DeleteFileTool({ message, className }: ToolCardProps) {
       data-testid="delete-tool-call"
       data-a11y-chat-announcement="file-delete"
       data-status={running ? 'running' : failed ? 'failed' : 'completed'}
+      data-streaming={streaming ? 'true' : undefined}
     >
       <button
         type="button"
         data-disclosure-row-button=""
         aria-expanded={open}
         aria-label={path ? `Delete ${displayPath}` : 'Delete file'}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          userToggled.current = true;
+          setOpen((value) => !value);
+        }}
         className={ROW_CLASS}
         {...(open ? { 'data-panel-open': '' } : {})}
       >
@@ -183,9 +96,9 @@ export function DeleteFileTool({ message, className }: ToolCardProps) {
         <span className="min-w-0 truncate" title={displayPath}>
           Delete {name}
         </span>
-        {lines.length > 0 && !failed && !running ? (
+        {rows.length > 0 && !failed && !running ? (
           <span className="inline-flex items-center gap-1 whitespace-nowrap text-body-ui leading-body-ui shrink-0">
-            <span className="text-danger">-{lines.length}</span>
+            <span className="text-danger">-{rows.length}</span>
           </span>
         ) : null}
         {running ? <span className="shrink-0 text-disabled">…</span> : null}
@@ -217,10 +130,10 @@ export function DeleteFileTool({ message, className }: ToolCardProps) {
                       </span>
                     </span>
                   </div>
-                  {lines.length > 0 && !failed ? (
+                  {rows.length > 0 && !failed && !running ? (
                     <div className="flex shrink-0 items-center gap-1">
                       <span className="inline-flex items-center gap-1 whitespace-nowrap text-body-ui leading-body-ui">
-                        <span className="text-danger">-{lines.length}</span>
+                        <span className="text-danger">-{rows.length}</span>
                       </span>
                     </div>
                   ) : null}
@@ -231,7 +144,7 @@ export function DeleteFileTool({ message, className }: ToolCardProps) {
                   <div className="min-w-0" data-selectable="true">
                     <div className="flex h-full flex-col bg-default">
                       <div className="isolate overflow-x-hidden overflow-y-auto">
-                        <DeletedLines lines={lines} />
+                        <DiffLines rows={rows} />
                       </div>
                     </div>
                   </div>
@@ -240,6 +153,7 @@ export function DeleteFileTool({ message, className }: ToolCardProps) {
               {!failed && !removed ? (
                 <p className="px-3 py-2 text-body-ui leading-body-ui text-muted">{running ? 'Loading…' : 'Deleted file'}</p>
               ) : null}
+              <ToolMetaFooter message={message} lines={rows.length} outputText={removed} />
             </div>
           </div>
         </div>

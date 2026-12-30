@@ -1,6 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRightIcon, CreateFileIcon, FileIcon, ToolIcon } from './icons';
 import type { ToolCardProps } from './types';
+import {
+  DiffLines,
+  MAX_VISIBLE_DIFF_LINES,
+  ToolMetaFooter,
+  baseName,
+  computeDiffRows,
+  extractToolError,
+  isMessageStreaming,
+  readArgumentPath,
+  readArgumentString,
+  readToolArguments,
+  type WriteDiffLine,
+} from './WriteFileTool';
 
 export const EDIT_FILE_TOOLS = new Set([
   'edit',
@@ -16,136 +29,13 @@ export const EDIT_FILE_TOOLS = new Set([
 
 const ROW_CLASS =
   'group flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
-const ROW_LINE_CLASS = 'flex h-full min-w-0 w-full items-center font-mono text-[12px] leading-[20px]';
-const SIGN_CLASS = 'flex h-full w-4 shrink-0 items-center justify-center text-center select-none';
-const ROW_STYLE = { height: 20, contentVisibility: 'auto', containIntrinsicSize: 'auto 20px' } as const;
 const SHOW_FULL_DIFF_CLASS =
   'w-full cursor-pointer border-muted border-t bg-[color-mix(in_srgb,var(--background-color-muted)_55%,var(--background-color-default))] px-3 py-2 text-center text-caption leading-caption text-muted hover:bg-muted hover:text-default focus-visible:bg-muted focus-visible:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
-const MAX_DIFF_LINES = 600;
-const MAX_VISIBLE_ROWS = 200;
 
-function parseJsonRecord(text: string): Record<string, unknown> | null {
-  const trimmed = text.trim();
-  if (!trimmed) return null;
-  const unfenced = trimmed.startsWith('```')
-    ? trimmed.replace(/^```[a-zA-Z0-9_-]*\s*\n?/, '').replace(/\n?```$/, '').trim()
-    : trimmed;
-  if (!unfenced.startsWith('{')) return null;
-  try {
-    const parsed: unknown = JSON.parse(unfenced);
-    if (typeof parsed === 'string') return parseJsonRecord(parsed);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
-
-function hasFileKeys(record: Record<string, unknown>): boolean {
-  return ['file_path', 'filePath', 'path', 'file', 'filename', 'old_string', 'new_string', 'patch'].some((key) => key in record);
-}
-
-function unwrapRecord(record: Record<string, unknown>): Record<string, unknown> {
-  if (hasFileKeys(record)) return record;
-  for (const key of ['arguments', 'args', 'input']) {
-    const nested = record[key];
-    const unwrapped = typeof nested === 'string' ? parseJsonRecord(nested) : parseRecord(nested);
-    if (unwrapped) return unwrapped;
-  }
-  return record;
-}
-
-function parseRecord(value: unknown): Record<string, unknown> | null {
-  if (value && typeof value === 'object' && !Array.isArray(value)) return unwrapRecord(value as Record<string, unknown>);
-  if (typeof value !== 'string') return null;
-  const parsed = parseJsonRecord(value);
-  return parsed ? unwrapRecord(parsed) : null;
-}
-
-function parseArguments(message: ToolCardProps['message']): { args: Record<string, unknown> | null; raw: unknown } {
-  const args = parseRecord(message.arguments) ?? parseRecord(message.content);
-  const raw = message.arguments !== undefined ? message.arguments : message.content;
-  return { args, raw };
-}
-
-function readString(args: Record<string, unknown> | null, keys: string[]): string {
-  if (!args) return '';
-  for (const key of keys) {
-    const value = args[key];
-    if (typeof value === 'string') return value;
-  }
-  return '';
-}
-
-function baseName(path: string): string {
-  const normalized = path.replace(/\\/g, '/');
-  const index = normalized.lastIndexOf('/');
-  return index === -1 ? normalized : normalized.slice(index + 1) || normalized;
-}
-
-function splitLines(text: string): string[] {
-  if (text.length === 0) return [];
-  const normalized = text.replace(/\r\n/g, '\n');
-  const lines = normalized.split('\n');
-  if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
-  return lines;
-}
-
-interface DiffLine {
-  type: 'same' | 'add' | 'remove';
-  text: string;
-}
-
-interface DiffResult {
-  lines: DiffLine[];
-  insertions: number;
-  deletions: number;
-}
-
-function computeDiff(oldText: string, newText: string): DiffResult {
-  const a = splitLines(oldText).slice(0, MAX_DIFF_LINES);
-  const b = splitLines(newText).slice(0, MAX_DIFF_LINES);
-  if (a.length === 0) return { lines: b.map((text) => ({ type: 'add', text })), insertions: b.length, deletions: 0 };
-  if (b.length === 0) return { lines: a.map((text) => ({ type: 'remove', text })), insertions: 0, deletions: a.length };
-  const rows = a.length + 1;
-  const cols = b.length + 1;
-  const table = new Uint32Array(rows * cols);
-  for (let i = a.length - 1; i >= 0; i -= 1) {
-    for (let j = b.length - 1; j >= 0; j -= 1) {
-      table[i * cols + j] =
-        a[i] === b[j] ? table[(i + 1) * cols + j + 1] + 1 : Math.max(table[(i + 1) * cols + j], table[i * cols + j + 1]);
-    }
-  }
-  const lines: DiffLine[] = [];
-  let i = 0;
-  let j = 0;
-  let insertions = 0;
-  let deletions = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      lines.push({ type: 'same', text: a[i] });
-      i += 1;
-      j += 1;
-    } else if (table[(i + 1) * cols + j] >= table[i * cols + j + 1]) {
-      lines.push({ type: 'remove', text: a[i] });
-      deletions += 1;
-      i += 1;
-    } else {
-      lines.push({ type: 'add', text: b[j] });
-      insertions += 1;
-      j += 1;
-    }
-  }
-  while (i < a.length) {
-    lines.push({ type: 'remove', text: a[i] });
-    deletions += 1;
-    i += 1;
-  }
-  while (j < b.length) {
-    lines.push({ type: 'add', text: b[j] });
-    insertions += 1;
-    j += 1;
-  }
-  return { lines, insertions, deletions };
+interface StreamingEditFields {
+  streaming?: unknown;
+  partialArguments?: unknown;
+  argumentsDelta?: unknown;
 }
 
 interface PatchFile {
@@ -155,9 +45,18 @@ interface PatchFile {
   deletions: number;
 }
 
+function readEditArguments(message: ToolCardProps['message']): ReturnType<typeof readToolArguments> {
+  const fields = message as unknown as StreamingEditFields;
+  if (fields.partialArguments !== undefined && fields.partialArguments !== null && fields.partialArguments !== '') {
+    const parsed = readToolArguments(message);
+    if (parsed.args) return parsed;
+  }
+  return readToolArguments(message);
+}
+
 function patchText(args: Record<string, unknown> | null, rawArguments: unknown, content: string): string {
   if (args) {
-    const input = readString(args, ['patch', 'input', 'diff']);
+    const input = readArgumentString(args, ['patch', 'input', 'diff']);
     if (input) return input;
   }
   if (typeof rawArguments === 'string' && rawArguments.includes('***')) return rawArguments;
@@ -183,88 +82,45 @@ function parsePatch(patch: string): PatchFile[] {
   return files;
 }
 
-function patchDiffLines(patch: string): DiffLine[] {
-  const lines: DiffLine[] = [];
+function patchDiffLines(patch: string): WriteDiffLine[] {
+  const rows: WriteDiffLine[] = [];
+  let oldLine = 1;
+  let newLine = 1;
   for (const rawLine of patch.replace(/\r\n/g, '\n').split('\n')) {
     if (rawLine.startsWith('***') || rawLine.startsWith('@@') || rawLine.startsWith('diff --git')) continue;
     if (rawLine.startsWith('+++') || rawLine.startsWith('---')) continue;
-    if (rawLine.startsWith('+')) lines.push({ type: 'add', text: rawLine.slice(1) });
-    else if (rawLine.startsWith('-')) lines.push({ type: 'remove', text: rawLine.slice(1) });
-    else lines.push({ type: 'same', text: rawLine.startsWith(' ') ? rawLine.slice(1) : rawLine });
-  }
-  return lines;
-}
-
-function extractError(result: unknown, failed: boolean, message: ToolCardProps['message']): string {
-  if (!failed) return '';
-  if (typeof message.error === 'string' && message.error.trim().length > 0) return message.error;
-  if (typeof result === 'string' && result.trim().length > 0) return result;
-  if (result && typeof result === 'object' && !Array.isArray(result)) {
-    const record = result as Record<string, unknown>;
-    if (typeof record.error === 'string' && record.error.trim().length > 0) return record.error;
-    for (const key of ['output', 'content', 'text', 'message']) {
-      if (typeof record[key] === 'string' && (record[key] as string).trim().length > 0) return record[key] as string;
+    if (rawLine.startsWith('+')) {
+      rows.push({ type: 'add', text: rawLine.slice(1), newLineNumber: newLine });
+      newLine += 1;
+    } else if (rawLine.startsWith('-')) {
+      rows.push({ type: 'del', text: rawLine.slice(1), oldLineNumber: oldLine });
+      oldLine += 1;
+    } else {
+      rows.push({
+        type: 'context',
+        text: rawLine.startsWith(' ') ? rawLine.slice(1) : rawLine,
+        oldLineNumber: oldLine,
+        newLineNumber: newLine,
+      });
+      oldLine += 1;
+      newLine += 1;
     }
-    if (record.result !== undefined && record.result !== result) return extractError(record.result, failed, message);
   }
-  if (typeof message.content === 'string' && message.content.trim().length > 0) return message.content;
-  return '';
-}
-
-function DiffLines({ lines }: { lines: DiffLine[] }) {
-  return (
-    <div className="font-mono text-[12px]">
-      {lines.map((line, index) => {
-        const sign = line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' ';
-        const isChange = line.type !== 'same';
-        const lineClass = line.type === 'add' ? 'bg-diffBlob-addLine' : line.type === 'remove' ? 'bg-diffBlob-delLine' : 'bg-default';
-        const signClass =
-          line.type === 'add' ? 'text-diffBlob-addSign' : line.type === 'remove' ? 'text-diffBlob-delSign' : 'text-muted';
-        const accentClass =
-          line.type === 'add' ? 'bg-diffBlob-additionNum' : line.type === 'remove' ? 'bg-diffBlob-deletionNum' : '';
-        const previous = lines[index - 1]?.type;
-        const next = lines[index + 1]?.type;
-        return (
-          <div
-            key={index}
-            className={`relative ${lineClass}`}
-            style={ROW_STYLE}
-            data-diff-change-start={isChange && previous !== line.type ? '' : undefined}
-            data-diff-change-end={isChange && next !== 'add' && next !== 'remove' ? '' : undefined}
-          >
-            {isChange ? <span aria-hidden="true" className="diff-change-outline" /> : null}
-            {accentClass ? (
-              <span aria-hidden="true" className={`pointer-events-none absolute inset-y-0 left-0 z-10 w-[3px] ${accentClass}`} />
-            ) : null}
-            <div className={ROW_LINE_CLASS}>
-              <div className={`${SIGN_CLASS} ${signClass}`}>{sign}</div>
-              <div className="h-full min-w-0 flex-1 overflow-x-clip overflow-y-hidden" data-diff-scroll-clip="">
-                <div data-diff-scroll-content="">
-                  <div
-                    className="h-full min-w-max flex-1 whitespace-pre text-default cursor-text leading-[20px]"
-                    data-selectable="true"
-                    data-select-all-text="true"
-                  >
-                    <span className="inline-block w-max shrink-0">{line.text.length > 0 ? line.text : ' '}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
+  return rows;
 }
 
 export function EditFileTool({ message, className }: ToolCardProps) {
-  const { args, raw } = parseArguments(message);
+  const parsed = readEditArguments(message);
+  const args = parsed.args;
   const toolKey = (message.toolName ?? '').trim().toLowerCase().replace(/-/g, '_');
   const status = message.status;
   const running = status === 'running' || status === 'streaming';
+  const streaming = isMessageStreaming(message);
   const failed = status === 'failed' || status === 'error' || message.success === false || message.isError === true;
   const [open, setOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  const userToggled = useRef(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (failed) setOpen(true);
@@ -272,18 +128,38 @@ export function EditFileTool({ message, className }: ToolCardProps) {
 
   const isPatch = toolKey === 'apply_patch' || toolKey === 'patch';
   const patch = isPatch ? patchText(args, message.arguments, message.content) : '';
-  const patchFiles = patch ? parsePatch(patch) : [];
-  const patchLines = patch ? patchDiffLines(patch) : [];
-  const path = readString(args, ['file_path', 'filePath', 'path', 'file', 'filename', 'target']) || (patchFiles.length === 1 ? patchFiles[0].path : '');
-  const oldString = readString(args, ['old_string', 'old_str', 'oldString', 'oldText', 'old_content']);
-  const newString = readString(args, ['new_string', 'new_str', 'newString', 'newText', 'new_content']);
+  const patchFiles = useMemo(() => (patch ? parsePatch(patch) : []), [patch]);
+  const patchLines = useMemo(() => (patch ? patchDiffLines(patch) : []), [patch]);
+  const path =
+    readArgumentPath(args) || (patchFiles.length === 1 ? patchFiles[0].path : '');
+  const oldString = readArgumentString(args, ['old_string', 'old_str', 'oldString', 'oldText', 'old_content']);
+  const newString = readArgumentString(args, ['new_string', 'new_str', 'newString', 'newText', 'new_content']);
   const hasStrings = oldString.length > 0 || newString.length > 0;
-  const diff = computeDiff(oldString, newString);
+  const computed = useMemo(
+    () => (isPatch ? { rows: [] as WriteDiffLine[], stats: { insertions: 0, deletions: 0 } } : computeDiffRows(oldString, newString, path)),
+    [isPatch, oldString, newString, path],
+  );
   const patchInsertions = patchFiles.reduce((total, file) => total + file.insertions, 0);
   const patchDeletions = patchFiles.reduce((total, file) => total + file.deletions, 0);
-  const insertions = isPatch && patchFiles.length > 0 ? patchInsertions : diff.insertions;
-  const deletions = isPatch && patchFiles.length > 0 ? patchDeletions : diff.deletions;
-  const error = extractError(message.result, failed, message);
+  const insertions = isPatch && patchFiles.length > 0 ? patchInsertions : computed.stats.insertions;
+  const deletions = isPatch && patchFiles.length > 0 ? patchDeletions : computed.stats.deletions;
+  const error = extractToolError(message.result, failed, message);
+  const allLines: WriteDiffLine[] = isPatch ? patchLines : computed.rows;
+  const hasContent = isPatch ? patch.length > 0 : hasStrings;
+  const showDiff = hasContent && !failed;
+
+  useEffect(() => {
+    if (streaming && hasContent && !userToggled.current) setOpen(true);
+  }, [streaming, hasContent]);
+
+  useEffect(() => {
+    if (!open || !streaming) return;
+    const element = scrollRef.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [open, streaming, allLines.length]);
+
+  const visibleLines = showAll ? allLines : allLines.slice(0, MAX_VISIBLE_DIFF_LINES);
+  const truncated = visibleLines.length < allLines.length;
 
   const title = (() => {
     if (isPatch) {
@@ -301,12 +177,7 @@ export function EditFileTool({ message, className }: ToolCardProps) {
   })();
 
   const announcement = title.verb === 'Create' ? 'file-create' : 'file-edit';
-  const hasContent = isPatch ? patch.length > 0 : hasStrings;
-  const showDiff = hasContent && !failed;
-
-  const allLines: DiffLine[] = isPatch ? patchLines : diff.lines;
-  const visibleLines = showAll ? allLines : allLines.slice(0, MAX_VISIBLE_ROWS);
-  const truncated = visibleLines.length < allLines.length;
+  const outputText = isPatch ? patch : `${oldString}\n${newString}`;
 
   return (
     <div
@@ -314,13 +185,17 @@ export function EditFileTool({ message, className }: ToolCardProps) {
       data-testid="edit-tool-call"
       data-a11y-chat-announcement={announcement}
       data-status={running ? 'running' : failed ? 'failed' : 'completed'}
+      data-streaming={streaming ? 'true' : undefined}
     >
       <button
         type="button"
         data-disclosure-row-button=""
         aria-expanded={open}
         aria-label={path ? `Edit ${path}` : 'Edit file'}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          userToggled.current = true;
+          setOpen((value) => !value);
+        }}
         className={ROW_CLASS}
         {...(open ? { 'data-panel-open': '' } : {})}
       >
@@ -377,16 +252,23 @@ export function EditFileTool({ message, className }: ToolCardProps) {
                         </span>
                       </span>
                     </div>
+                    {!running && (insertions > 0 || deletions > 0) ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-body-ui leading-body-ui">
+                        {deletions > 0 ? <span className="text-danger">-{deletions}</span> : null}
+                        {insertions > 0 ? <span className="text-success">+{insertions}</span> : null}
+                      </span>
+                    ) : null}
                   </div>
                 </div>
                 <div className="relative w-full" data-testid="tool-call-output">
                   <div className="min-w-0" data-selectable="true">
                     <div className="flex h-full flex-col bg-default">
                       <div
+                        ref={scrollRef}
                         className="isolate overflow-x-hidden overflow-y-auto"
-                        style={truncated ? { maxHeight: MAX_VISIBLE_ROWS * 20 } : undefined}
+                        style={truncated ? { maxHeight: MAX_VISIBLE_DIFF_LINES * 20 } : undefined}
                       >
-                        <DiffLines lines={visibleLines} />
+                        <DiffLines rows={visibleLines} />
                       </div>
                       {truncated ? (
                         <button type="button" onClick={() => setShowAll(true)} className={SHOW_FULL_DIFF_CLASS}>
@@ -396,6 +278,7 @@ export function EditFileTool({ message, className }: ToolCardProps) {
                     </div>
                   </div>
                 </div>
+                <ToolMetaFooter message={message} lines={allLines.length} outputText={outputText} />
               </div>
             ) : null}
           </div>
