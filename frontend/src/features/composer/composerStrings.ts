@@ -26,10 +26,10 @@ export const APPROVE_ALL_LABEL = 'Approve all';
 export const MODE_MENU_CHEVRON = '›';
 export const MODE_SHORTCUT_ID = 'prompt-composer.mode.cycle';
 
-// Round-15 dp geometry (user reference 图41): 272px wide, 12px radius, 12px total horizontal inset
+// Round-15 dp geometry (user reference 图41): 280px wide, 12px radius, 12px total horizontal inset
 // (6px shared menu shell plus 6px panel inset), 24px title, 48px option rows, 36px footer; matches the
 // status bar model/context submenus.
-export const MODE_MENU_WIDTH = 272;
+export const MODE_MENU_WIDTH = 280;
 export const MODE_MENU_RADIUS = 12;
 export const MODE_MENU_PANEL_PADDING_X = 6;
 export const MODE_MENU_TITLE_HEIGHT = 24;

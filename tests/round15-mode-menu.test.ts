@@ -29,8 +29,8 @@ function readSource(path: string): string {
 }
 
 describe('round-15 Mode menu dp geometry (用户图41)', () => {
-  it('matches the status bar submenu dp: 272px panel, 12px radius, 12px total inset', () => {
-    expect(MODE_MENU_WIDTH).toBe(272);
+  it('matches the status bar submenu dp: 280px panel, 12px radius, 12px total inset', () => {
+    expect(MODE_MENU_WIDTH).toBe(280);
     expect(MODE_MENU_WIDTH).toBeGreaterThanOrEqual(260);
     expect(MODE_MENU_WIDTH).toBeLessThanOrEqual(280);
     expect(MODE_MENU_RADIUS).toBe(12);
