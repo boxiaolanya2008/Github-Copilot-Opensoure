@@ -23,6 +23,7 @@ const CANONICAL_EVENT_TYPES: Record<string, string> = {
   reasoning_delta: 'assistant.reasoning_delta',
   reasoning: 'assistant.reasoning',
   tool_call: 'tool.execution_start',
+  tool_delta: 'tool.arguments_delta',
   tool_update: 'tool.execution_update',
   tool_result: 'tool.execution_complete',
   plan_update: 'plan.updated',
@@ -267,6 +268,12 @@ export function normalizeConversationMessage(
   };
   const argumentsValue = readValue(raw, ['arguments', 'args']);
   if (argumentsValue !== undefined) message.arguments = argumentsValue;
+  const partialArguments = readString(raw, ['partialArguments', 'partial_arguments']);
+  if (partialArguments !== undefined) message.partialArguments = partialArguments;
+  const streamingValue = readBoolean(raw, ['streaming']);
+  if (streamingValue !== undefined) message.streaming = streamingValue;
+  const outputDelta = readString(raw, ['outputDelta', 'output_delta']);
+  if (outputDelta !== undefined) message.outputDelta = outputDelta;
   const resultValue = readValue(raw, ['result', 'output']);
   if (resultValue !== undefined) message.result = resultValue;
   if (typeof raw.success === 'boolean') message.success = raw.success;
@@ -606,6 +613,172 @@ function updateToolMessage(
   return next;
 }
 
+const ARGUMENT_DELTA_KEYS = [
+  'argumentsDelta',
+  'arguments_delta',
+  'deltaArguments',
+  'delta_arguments',
+  'partialJson',
+  'partial_json',
+  'partialArguments',
+  'partial_arguments',
+  'argumentsPartial',
+  'arguments_partial',
+  'inputJson',
+  'input_json',
+  'deltaContent',
+];
+
+interface ArgumentFragment {
+  text: string;
+  replace: boolean;
+}
+
+function isSettledToolStatus(status: string | undefined): boolean {
+  return status === 'complete' || status === 'failed' || status === 'cancelled';
+}
+
+function stringifyArguments(value: unknown): string {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+
+function readArgumentFragment(data: Record<string, unknown>, allowContentDelta: boolean): ArgumentFragment | undefined {
+  for (const key of ARGUMENT_DELTA_KEYS) {
+    const value = data[key];
+    if (typeof value === 'string') return { text: value, replace: false };
+  }
+  if (allowContentDelta) {
+    for (const key of ['delta', 'content', 'deltaText']) {
+      const value = data[key];
+      if (typeof value === 'string') return { text: value, replace: false };
+    }
+  }
+  for (const key of ['arguments', 'args', 'input']) {
+    const value = data[key];
+    if (typeof value === 'string') return { text: value, replace: false };
+    if (value !== undefined && value !== null) return { text: stringifyArguments(value), replace: true };
+  }
+  return undefined;
+}
+
+function readToolFragments(data: Record<string, unknown>): Array<Record<string, unknown>> {
+  const fragments: Array<Record<string, unknown>> = [];
+  for (const key of [
+    'toolCalls',
+    'tool_calls',
+    'toolUse',
+    'tool_use',
+    'toolCallDelta',
+    'tool_call_delta',
+    'toolArguments',
+    'tool_arguments',
+  ]) {
+    const value = data[key];
+    if (Array.isArray(value)) {
+      value.forEach((entry) => {
+        if (isRecord(entry)) fragments.push(entry);
+      });
+    } else if (isRecord(value)) {
+      fragments.push(value);
+    }
+  }
+  if (Array.isArray(data.content)) {
+    data.content.forEach((entry) => {
+      if (isRecord(entry) && (entry.type === 'tool_use' || entry.type === 'tool_call')) fragments.push(entry);
+    });
+  }
+  return fragments;
+}
+
+function applyToolArgumentFragment(
+  messages: ConversationMessage[],
+  sessionId: string,
+  toolCallId: string,
+  toolName: string | undefined,
+  fragment: ArgumentFragment,
+  timestamp: string,
+): ConversationMessage[] {
+  const fallback: ConversationMessage = {
+    id: `tool:${toolCallId}`,
+    role: 'tool',
+    content: '',
+    kind: 'tool_call',
+    toolCallId,
+    ...(toolName ? { toolName } : {}),
+    sessionId,
+    createdAt: timestamp,
+    status: 'running',
+    toolPhase: 'running',
+  };
+  return updateToolMessage(
+    messages,
+    toolCallId,
+    (existing) => {
+      if (isSettledToolStatus(existing.status)) return existing;
+      const base = fragment.replace ? fragment.text : `${existing.partialArguments ?? ''}${fragment.text}`;
+      return {
+        ...existing,
+        role: 'tool',
+        kind: existing.kind ?? 'tool_call',
+        content: base,
+        arguments: base,
+        partialArguments: base,
+        streaming: true,
+        ...(toolName && !existing.toolName ? { toolName } : {}),
+        toolCallId,
+        status: 'running',
+        toolPhase: 'running',
+        sessionId,
+        startedAt: existing.startedAt ?? timestamp,
+        createdAt: existing.createdAt ?? timestamp,
+      };
+    },
+    fallback,
+  );
+}
+
+function applyToolFragments(
+  messages: ConversationMessage[],
+  sessionId: string,
+  fragments: Array<Record<string, unknown>>,
+  defaults: { turnId: string; timestamp: string },
+): ConversationMessage[] {
+  let next = messages;
+  fragments.forEach((fragmentRecord, position) => {
+    const toolCallId =
+      readString(fragmentRecord, ['toolCallId', 'tool_call_id', 'callId', 'call_id', 'id']) ??
+      `call:${defaults.turnId}:${readNumber(fragmentRecord, ['index']) ?? position}`;
+    const toolName = readString(fragmentRecord, ['toolName', 'tool_name', 'name']);
+    const fragment = readArgumentFragment(fragmentRecord, true);
+    if (!fragment) return;
+    next = applyToolArgumentFragment(next, sessionId, toolCallId, toolName, fragment, defaults.timestamp);
+  });
+  return next;
+}
+
+function resolveCompletedArguments(
+  existing: ConversationMessage | undefined,
+  data: Record<string, unknown>,
+): { arguments?: unknown; content: string } {
+  const finalArgs = readValue(data, ['arguments', 'args', 'input']);
+  if (finalArgs !== undefined) {
+    return { arguments: finalArgs, content: typeof finalArgs === 'string' ? finalArgs : JSON.stringify(finalArgs) };
+  }
+  const partial = existing?.partialArguments;
+  if (partial !== undefined) {
+    try {
+      return { arguments: JSON.parse(partial), content: partial };
+    } catch {
+      return { arguments: partial, content: partial };
+    }
+  }
+  return { content: existing?.content ?? '' };
+}
+
 function planItemsFromArguments(args: unknown): ConversationPlanItem[] | undefined {
   if (isRecord(args)) return normalizePlanItems(readValue(args, ['todos', 'items', 'plan', 'steps']));
   if (typeof args === 'string') {
@@ -700,9 +873,16 @@ export function applySessionEvent(
     case 'message_delta': {
       const messageId =
         readString(data, ['messageId', 'message_id']) ?? `assistant:${readString(data, ['turnId', 'turn_id']) ?? 'live'}`;
+      const fragments = readToolFragments(data);
+      let next = fragments.length > 0
+        ? applyToolFragments(messages, sessionId, fragments, {
+            turnId: readString(data, ['turnId', 'turn_id']) ?? 'live',
+            timestamp,
+          })
+        : messages;
       const delta = readString(data, ['deltaContent', 'delta', 'text', 'content']) ?? '';
-      if (delta.length === 0) return { messages, streaming: true };
-      const next = upsertMessage(messages, messageId, (existing) => {
+      if (delta.length === 0) return { messages: next, streaming: true };
+      next = upsertMessage(next, messageId, (existing) => {
         if (existing && existing.status && existing.status !== 'streaming') return existing;
         return {
           ...(existing ?? { id: messageId, role: 'assistant', content: '', kind: 'text' }),
@@ -872,10 +1052,12 @@ export function applySessionEvent(
         ...(existing ?? { id, role: 'tool', content, kind: 'tool_call' }),
         role: 'tool',
         kind: 'tool_call',
-        content,
+        content: args !== undefined ? content : existing?.partialArguments ?? content,
         toolName: toolName ?? existing?.toolName,
         toolCallId,
-        arguments: args ?? existing?.arguments,
+        arguments: args ?? existing?.arguments ?? existing?.partialArguments,
+        partialArguments: args !== undefined ? undefined : existing?.partialArguments,
+        streaming: true,
         status: 'running',
         toolPhase: 'running',
         success: undefined,
@@ -887,6 +1069,19 @@ export function applySessionEvent(
         ...(turnId ? { turnId } : {}),
         ...(parentToolCallId ? { parentToolCallId } : {}),
       }));
+      return { messages: next, streaming: true };
+    }
+    case 'tool.arguments_delta':
+    case 'tool.parameters_delta':
+    case 'assistant.tool_call_delta':
+    case 'tool_delta': {
+      const toolCallId =
+        readString(data, ['toolCallId', 'tool_call_id', 'callId', 'call_id']) ??
+        `call:${readString(data, ['turnId', 'turn_id']) ?? 'live'}:0`;
+      const toolName = readString(data, ['toolName', 'tool_name', 'name']);
+      const fragment = readArgumentFragment(data, true);
+      if (!fragment) return { messages, streaming: true };
+      const next = applyToolArgumentFragment(messages, sessionId, toolCallId, toolName, fragment, timestamp);
       return { messages: next, streaming: true };
     }
     case 'tool.execution_complete':
@@ -929,8 +1124,13 @@ export function applySessionEvent(
             message.durationMs ??
             readNumber(data, ['durationMs', 'duration_ms']) ??
             durationBetween(message.startedAt, completedAt);
+          const completedArguments = resolveCompletedArguments(message, data);
           return {
             ...message,
+            ...(completedArguments.content.length > 0 ? { content: completedArguments.content } : {}),
+            ...(completedArguments.arguments !== undefined ? { arguments: completedArguments.arguments } : {}),
+            partialArguments: undefined,
+            streaming: false,
             success,
             status,
             toolPhase,
@@ -953,20 +1153,27 @@ export function applySessionEvent(
       if (!toolCallId) return { messages };
       const progress = readString(data, ['message', 'progress', 'progressMessage', 'progress_message', 'text']);
       const structured = isRecord(data.structured) ? data.structured : undefined;
-      const chunk = structured ? readString(structured, ['output', 'chunk', 'content', 'delta', 'text']) : undefined;
+      const chunk =
+        (structured ? readString(structured, ['output', 'chunk', 'content', 'delta', 'text']) : undefined) ??
+        readString(data, ['outputDelta', 'output_delta']);
       const statusRaw = readString(data, ['status', 'state']);
       const toolName = readString(data, ['toolName', 'tool_name', 'name']);
-      const next = updateToolMessage(messages, toolCallId, (message) => {
-        const settled = message.status === 'complete' || message.status === 'failed' || message.status === 'cancelled';
-        if (settled) return message;
+      const fragment = readArgumentFragment(data, false);
+      let next = messages;
+      if (fragment) {
+        next = applyToolArgumentFragment(next, sessionId, toolCallId, toolName, fragment, timestamp);
+      }
+      next = updateToolMessage(next, toolCallId, (message) => {
+        if (isSettledToolStatus(message.status)) return message;
         const status = statusRaw === 'complete' || statusRaw === 'failed' || statusRaw === 'cancelled' ? statusRaw : 'running';
         return {
           ...message,
           ...(toolName && !message.toolName ? { toolName } : {}),
           ...(progress ? { progress } : {}),
-          ...(chunk ? { output: `${message.output ?? ''}${chunk}` } : {}),
+          ...(chunk ? { output: `${message.output ?? ''}${chunk}`, outputDelta: chunk } : {}),
           status,
           toolPhase: status,
+          streaming: status === 'running',
         };
       });
       return { messages: next, streaming: true };
@@ -975,12 +1182,16 @@ export function applySessionEvent(
       const toolCallId = readString(data, ['toolCallId', 'tool_call_id', 'callId', 'call_id']);
       if (!toolCallId) return { messages };
       const progress = readString(data, ['message', 'progress', 'progressMessage', 'progress_message', 'text']);
-      const next = updateToolMessage(messages, toolCallId, (message) => ({
-        ...message,
-        status: message.status === 'complete' || message.status === 'failed' ? message.status : 'running',
-        toolPhase: message.toolPhase === 'complete' || message.toolPhase === 'failed' ? message.toolPhase : 'running',
-        ...(progress ? { progress } : {}),
-      }));
+      const next = updateToolMessage(messages, toolCallId, (message) => {
+        if (isSettledToolStatus(message.status)) return message;
+        return {
+          ...message,
+          status: 'running',
+          toolPhase: 'running',
+          streaming: true,
+          ...(progress ? { progress } : {}),
+        };
+      });
       return { messages: next, streaming: true };
     }
     case 'tool.shell_output':
@@ -989,12 +1200,17 @@ export function applySessionEvent(
       if (!toolCallId) return { messages };
       const chunk = readString(data, ['output', 'chunk', 'content', 'delta', 'text']);
       if (!chunk) return { messages };
-      const next = updateToolMessage(messages, toolCallId, (message) => ({
-        ...message,
-        status: message.status === 'complete' || message.status === 'failed' ? message.status : 'running',
-        toolPhase: message.toolPhase === 'complete' || message.toolPhase === 'failed' ? message.toolPhase : 'running',
-        output: `${message.output ?? ''}${chunk}`,
-      }));
+      const next = updateToolMessage(messages, toolCallId, (message) => {
+        if (isSettledToolStatus(message.status)) return message;
+        return {
+          ...message,
+          status: 'running',
+          toolPhase: 'running',
+          streaming: true,
+          output: `${message.output ?? ''}${chunk}`,
+          outputDelta: chunk,
+        };
+      });
       return { messages: next, streaming: true };
     }
     case 'plan.updated':
@@ -1018,8 +1234,12 @@ export function applySessionEvent(
         status === 'cancelled'
       ) {
         const settled = messages.map((message) =>
-          message.status === 'running' || message.status === 'streaming'
-            ? { ...message, status: status === 'error' ? 'failed' : message.status === 'running' ? 'complete' : 'interrupted' }
+          message.status === 'running' || message.status === 'streaming' || message.streaming
+            ? {
+                ...message,
+                status: status === 'error' ? 'failed' : message.status === 'running' ? 'complete' : message.status === 'streaming' ? 'interrupted' : message.status,
+                streaming: false,
+              }
             : message,
         );
         return { messages: settled, streaming: false };
@@ -1029,9 +1249,9 @@ export function applySessionEvent(
     case 'assistant.turn_end':
     case 'turn_end': {
       const settled = messages.map((message) => {
-        if (message.status === 'running') return { ...message, status: 'complete', success: message.success ?? true };
+        if (message.status === 'running') return { ...message, status: 'complete', streaming: false, success: message.success ?? true };
         if (message.status === 'streaming' && (message.kind === 'reasoning' || message.kind === 'thought')) {
-          return { ...message, status: 'complete', completedAt: message.completedAt ?? timestamp };
+          return { ...message, status: 'complete', streaming: false, completedAt: message.completedAt ?? timestamp };
         }
         return message;
       });
@@ -1113,11 +1333,11 @@ export function applySessionEvent(
     case 'cancelled': {
       const interrupted = eventType === 'session.abort' || eventType === 'abort' || data.interrupted === true;
       const settled = messages.map((message) => {
-        if (message.status === 'running') return { ...message, status: 'complete', success: message.success ?? true };
+        if (message.status === 'running') return { ...message, status: 'complete', streaming: false, success: message.success ?? true };
         if (message.status === 'streaming') {
-          return { ...message, status: interrupted ? 'interrupted' : 'complete' };
+          return { ...message, status: interrupted ? 'interrupted' : 'complete', streaming: false };
         }
-        return message;
+        return message.streaming ? { ...message, streaming: false } : message;
       });
       return { messages: settled, streaming: false };
     }

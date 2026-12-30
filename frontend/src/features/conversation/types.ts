@@ -69,6 +69,9 @@ export interface ConversationMessage {
   toolName?: string;
   toolCallId?: string;
   arguments?: unknown;
+  partialArguments?: string;
+  streaming?: boolean;
+  outputDelta?: string;
   result?: unknown;
   success?: boolean;
   status?: string;
