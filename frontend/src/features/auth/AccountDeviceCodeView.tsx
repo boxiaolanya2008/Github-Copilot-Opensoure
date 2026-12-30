@@ -123,6 +123,27 @@ const DEVICE_CODE_DESCRIPTION =
 
 type FlowStage = 'copying' | 'copied' | 'opening' | 'opened' | 'waiting';
 
+export type DeviceCodeStepState = 'active' | 'complete' | 'pending';
+
+export const DEVICE_CODE_STEPS = [
+  { id: 1, label: 'Copy code' },
+  { id: 2, label: 'Open GitHub' },
+  { id: 3, label: 'Authorize' },
+] as const;
+
+export function resolveStepStates(stage: FlowStage): DeviceCodeStepState[] {
+  switch (stage) {
+    case 'copying':
+    case 'copied':
+      return ['active', 'pending', 'pending'];
+    case 'opening':
+      return ['complete', 'active', 'pending'];
+    case 'opened':
+    case 'waiting':
+      return ['complete', 'complete', 'active'];
+  }
+}
+
 function randomDeviceCode(): string {
   const char = () => CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
   return `${char()}${char()}${char()}${char()}-${char()}${char()}${char()}${char()}`;
@@ -245,37 +266,74 @@ export function AccountDeviceCodeView({ deviceCode, verificationUri, hostLabel, 
         ? "Couldn't copy the code automatically"
         : CODE_COPIED_MESSAGE;
 
+  const stepStates = resolveStepStates(stage);
+
   return (
-    <div className="flex flex-col gap-5 animate-fade-in">
+    <div className="flex flex-col gap-5 animate-fade-in" data-testid="account-device-code-view">
       <div aria-live="polite" className="sr-only" data-testid="account-device-code-live-region" />
-      <p id={descriptionId} className="text-body-small text-muted">
-        {DEVICE_CODE_DESCRIPTION}
-      </p>
-      <div className="self-start">
-        <button
-          type="button"
-          onClick={() => void handleCopy()}
-          disabled={!deviceCode}
-          aria-describedby={descriptionId}
-          aria-label={codeLabel}
-          title={copied ? 'Copied!' : 'Copy to clipboard'}
-          className="group inline-flex items-center gap-2 cursor-pointer rounded-medium px-3 py-2 -mx-3 -my-2 transition-colors hover:bg-button-invisible-hover active:bg-button-invisible-active disabled:cursor-default disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
-        >
-          <span
-            aria-hidden="true"
-            className={`font-mono text-[20px] leading-none font-medium tracking-[0.12em] transition-colors duration-300 ${
-              settled ? 'text-default' : 'text-muted'
-            }`}
+      <ol className="grid grid-cols-3 gap-2" aria-label="Device code sign-in steps">
+        {DEVICE_CODE_STEPS.map((step, index) => {
+          const stepState = stepStates[index];
+          return (
+            <li
+              key={step.id}
+              data-testid={`device-code-step-${step.id}`}
+              data-state={stepState}
+              aria-current={stepState === 'active' ? 'step' : undefined}
+              className={`flex min-w-0 flex-col gap-1 rounded-medium border p-2 text-body-small transition-colors ${
+                stepState === 'active'
+                  ? 'border-accent bg-accent-muted text-default'
+                  : stepState === 'complete'
+                    ? 'border-muted bg-muted text-default'
+                    : 'border-muted text-muted'
+              }`}
+            >
+              <span className="flex items-center gap-1.5 font-semibold">
+                <span
+                  aria-hidden="true"
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-muted text-body-small"
+                >
+                  {stepState === 'complete' ? <CheckIcon size={12} /> : step.id}
+                </span>
+                <span className="min-w-0 truncate">{step.label}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <div
+        data-testid="device-code-card"
+        className="flex flex-col gap-3 rounded-medium border border-muted bg-default p-4"
+      >
+        <p id={descriptionId} className="text-body-small text-muted">
+          {DEVICE_CODE_DESCRIPTION}
+        </p>
+        <div className="self-start">
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            disabled={!deviceCode}
+            aria-describedby={descriptionId}
+            aria-label={codeLabel}
+            title={copied ? 'Copied!' : 'Copy to clipboard'}
+            className="group inline-flex items-center gap-2 cursor-pointer rounded-medium px-3 py-2 -mx-3 -my-2 transition-colors hover:bg-button-invisible-hover active:bg-button-invisible-active disabled:cursor-default disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
           >
-            {display}
-          </span>
-          <span className="relative w-4 h-4">
-            <CheckIcon size={16} className={`absolute inset-0 text-default transition-opacity duration-200 ${copied ? 'opacity-100' : 'opacity-0'}`} />
-            <CopyIcon size={16} className={`absolute inset-0 text-muted transition-opacity duration-200 ${copied ? 'opacity-0' : 'opacity-100'}`} />
-          </span>
-        </button>
+            <span
+              aria-hidden="true"
+              className={`font-mono text-[20px] leading-none font-medium tracking-[0.12em] transition-colors duration-300 ${
+                settled ? 'text-default' : 'text-muted'
+              }`}
+            >
+              {display}
+            </span>
+            <span className="relative w-4 h-4">
+              <CheckIcon size={16} className={`absolute inset-0 text-default transition-opacity duration-200 ${copied ? 'opacity-100' : 'opacity-0'}`} />
+              <CopyIcon size={16} className={`absolute inset-0 text-muted transition-opacity duration-200 ${copied ? 'opacity-0' : 'opacity-100'}`} />
+            </span>
+          </button>
+        </div>
       </div>
-      <div className="flex flex-col gap-2 text-body-small" aria-live="polite">
+      <div className="flex flex-col gap-2 text-body-small" aria-live="polite" data-testid="device-code-status">
         <div className="flex items-center gap-2 text-muted">
           {copyIcon}
           <span>{copyTextMessage}</span>
@@ -314,6 +372,7 @@ export function AccountDeviceCodeView({ deviceCode, verificationUri, hostLabel, 
           <Button
             variant="primary"
             size="small"
+            data-testid="device-code-open"
             onClick={() => openVerificationUri(verificationUri)}
             disabled={!verificationUri}
             aria-label="Open browser. Opens in a new browser tab."
@@ -326,6 +385,7 @@ export function AccountDeviceCodeView({ deviceCode, verificationUri, hostLabel, 
             <Button
               variant="default"
               size="small"
+              data-testid="device-code-copy-link"
               onClick={() => void handleCopyLink()}
               leadingVisual={linkCopyCount > 0 ? <CheckIcon size={14} /> : <CopyIcon size={14} />}
             >
