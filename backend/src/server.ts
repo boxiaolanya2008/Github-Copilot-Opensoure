@@ -1,6 +1,6 @@
 import { WebSocketServer, type WebSocket } from 'ws';
 import { randomUUID } from 'node:crypto';
-import type { IncomingMessage } from 'node:http';
+import { createServer, type IncomingMessage } from 'node:http';
 import {
   RESPONSE_FRAME_TYPE,
   SERVER_HELLO_EVENT,
@@ -9,18 +9,22 @@ import {
   type CommandFailure,
 } from '@copilot-rebuild/shared';
 import type { CommandRegistry } from './registry';
+import { createSseHub } from './sse';
 
 export interface ServerOptions {
   port: number;
   token: string;
   registry: CommandRegistry;
   host?: string;
+  sseReplayLimit?: number;
+  sseHeartbeatMs?: number;
 }
 
 export interface RunningServer {
   port: number;
   broadcast: (payload: unknown) => void;
   connectionCount: () => number;
+  sseConnectionCount: () => number;
   close: () => Promise<void>;
 }
 
@@ -53,11 +57,22 @@ function buildFailure(requestId: string, err: unknown): CommandFailure {
 }
 
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
-  const wss = new WebSocketServer({ port: options.port, host: options.host ?? '127.0.0.1' });
+  const sse = createSseHub({
+    token: options.token,
+    replayLimit: options.sseReplayLimit,
+    heartbeatMs: options.sseHeartbeatMs,
+  });
+  const httpServer = createServer((req, res) => {
+    if (sse.handleRequest(req, res)) return;
+    res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.end(JSON.stringify({ error: 'Not Found' }));
+  });
+  const wss = new WebSocketServer({ server: httpServer });
   const sockets = new Map<string, WebSocket>();
   const instanceId = randomUUID();
 
   const broadcast = (payload: unknown) => {
+    sse.broadcast(payload);
     const text = JSON.stringify(payload);
     for (const socket of sockets.values()) {
       if (socket.readyState === socket.OPEN) socket.send(text);
@@ -149,22 +164,35 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   });
 
   await new Promise<void>((resolve, reject) => {
-    wss.once('listening', () => resolve());
-    wss.once('error', reject);
+    const onError = (err: Error) => reject(err);
+    httpServer.once('error', onError);
+    httpServer.listen(options.port, options.host ?? '127.0.0.1', () => {
+      httpServer.off('error', onError);
+      resolve();
+    });
   });
 
-  const address = wss.address();
+  const address = httpServer.address();
   const port = typeof address === 'object' && address ? address.port : options.port;
 
   return {
     port,
     broadcast,
     connectionCount: () => sockets.size,
+    sseConnectionCount: () => sse.connectionCount(),
     close: () =>
       new Promise<void>((resolve) => {
         for (const socket of sockets.values()) socket.terminate();
         sockets.clear();
-        wss.close(() => resolve());
+        sse.close();
+        let pending = 2;
+        const done = () => {
+          pending -= 1;
+          if (pending === 0) resolve();
+        };
+        wss.close(done);
+        httpServer.close(done);
+        httpServer.closeAllConnections?.();
       }),
   };
 }
