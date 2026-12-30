@@ -1,0 +1,28 @@
+{
+  "zh": {
+    "intro": {
+      "title": "GitHub Copilot Desktop · 重建版",
+      "subtitle": "本地优先的 AI 编程工作台",
+      "durationSec": 2.5
+    },
+    "outro": {
+      "headline": "npm start 即刻体验",
+      "repo": "boxiaolanya2008/github-app-opensoure",
+      "license": "1Titan Open Source License 1.0",
+      "durationSec": 4
+    }
+  },
+  "en": {
+    "intro": {
+      "title": "GitHub Copilot Desktop · Rebuilt",
+      "subtitle": "A local-first AI coding workbench",
+      "durationSec": 2.5
+    },
+    "outro": {
+      "headline": "Run npm start to try it now",
+      "repo": "boxiaolanya2008/github-app-opensoure",
+      "license": "1Titan Open Source License 1.0",
+      "durationSec": 4
+    }
+  }
+}
