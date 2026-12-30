@@ -97,13 +97,25 @@ describe('round-6 tool cards avoid raw JSON argument dumps', () => {
 describe('round-6 SSE client', () => {
   const SSE_CLIENT = findByName(FRONTEND_SRC, 'sseClient.ts');
 
-  it.skipIf(!SSE_CLIENT)('sseClient.ts exists and implements EventSource with Last-Event-ID framing', () => {
+  it.skipIf(!SSE_CLIENT)('sseClient.ts parses SSE frames from a fetch stream with Last-Event-ID framing', () => {
+    const source = readSource(SSE_CLIENT as string);
+    expect(source).toMatch(/export (async )?function|export const/);
+    expect(source).toMatch(/text\/event-stream/);
+    expect(source).toMatch(/Last-Event-ID/);
+    expect(source).toMatch(/lastEventId/);
+    expect(source).toMatch(/getReader\(\)/);
+    expect(source).toMatch(/TextDecoder/);
+    expect(source).toMatch(/createSseParser/);
+    expect(source).toMatch(/onSseStatus/);
+    expect(source).toMatch(/onSseMessage/);
+  });
+
+  it.skipIf(!SSE_CLIENT)('sseClient.ts keeps an EventSource fallback and listens for server events', () => {
     const source = readSource(SSE_CLIENT as string);
     expect(source).toMatch(/EventSource/);
-    expect(source).toMatch(/Last-Event-ID/);
-    expect(source).toMatch(/text\/event-stream/);
-    expect(source).toMatch(/addEventListener\(\s*['"](message|error|open|event)['"]/);
-    expect(source).toMatch(/export (async )?function|export const/);
+    expect(source).toMatch(/addEventListener\(\s*['"]server_event['"]/);
+    expect(source).toMatch(/onmessage\s*=/);
+    expect(source).toMatch(/onerror\s*=/);
   });
 
   it.skipIf(!SSE_CLIENT)('sseClient handles reconnection and cleanup', () => {
