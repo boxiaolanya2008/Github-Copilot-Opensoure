@@ -91,10 +91,18 @@ const DOMAINS = [
   [63, 'full-audit', '第六轮全量审计报告'],
   [64, 'visual-qa-round6', '第六轮视觉 QA'],
   [65, 'composer-controls', '第六轮 Composer 控件与指定工作区新建会话（多文件按编号归入）'],
+  [66, 'login-persist', '登录持久化（cookie / Electron partition / SQLite 恢复）'],
+  [67, 'account-menu', '账户菜单向上展开'],
+  [68, ['remove-projects', 'thinking'], '移除 Projects 分区与思考过程显示修复'],
+  [69, 'tool-results', '移除工具下方重复结果行'],
+  [70, 'composer-controls', 'Composer 底栏可点击控件（工作区 / 模型 / 模式 / 上下文）与指定工作区新建会话'],
+  [71, 'system-prompt', '原版系统提示词提取与接入'],
+  [72, 'desktop-default', '默认桌面端启动（网页版仅 --web）'],
+  [73, 'worktree-cleanup', 'worktree 清理脚本'],
 ].map(([id, slug, title]) => ({
   id,
   code: String(id).padStart(2, '0'),
-  slug,
+  slugs: Array.isArray(slug) ? slug : [slug],
   title,
   member: `redo-${String(id).padStart(2, '0')}`,
 }));
@@ -377,9 +385,14 @@ function scanDocs(dir, pattern) {
   for (const file of fs.readdirSync(dir).sort()) {
     const m = file.match(pattern);
     if (!m) continue;
+    const numericId = Number(m[1]);
     const slugPart = file.replace(/\.md$/i, '').replace(/^\d{2}[-_.]/, '');
-    const matched = DOMAINS.find((d) => d.slug === slugPart);
-    const id = matched ? matched.id : Number(m[1]);
+    const slugMatches = DOMAINS.filter((d) => d.slugs.includes(slugPart));
+    const matched =
+      slugMatches.find((d) => d.id === numericId) ??
+      slugMatches[0] ??
+      DOMAINS.find((d) => d.id === numericId);
+    const id = matched ? matched.id : numericId;
     if (!found.has(id)) found.set(id, []);
     found.get(id).push(file);
   }
@@ -577,7 +590,7 @@ function renderIndex(result) {
   lines.push(`| S90 | ${docCell('docs/COVERAGE.md', 'COVERAGE.md')} | ${docState('docs/COVERAGE.md')} | 资产到领域覆盖矩阵、类别统计、哈希 chunk 解析、未归类清单（\`tools/audit-coverage.mjs\`） |`);
   lines.push(`| S91 | ${docCell('docs/ISSUES.md', 'ISSUES.md')} | ${docState('docs/ISSUES.md')} | Issue 记录 |`);
   lines.push(`| S92 | ${docCell('docs/PR.md', 'PR.md')} | ${docState('docs/PR.md')} | Pull Request 记录 |`);
-  lines.push(`| S93 | ${docCell('docs/PLAN.md', 'PLAN.md')} | ${docState('docs/PLAN.md')} | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛 / S59–S65 第六轮收敛） |`);
+  lines.push(`| S93 | ${docCell('docs/PLAN.md', 'PLAN.md')} | ${docState('docs/PLAN.md')} | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛 / S59–S65 第六轮收敛 / S66–S73 第七轮收敛） |`);
   lines.push(`| S94 | ${docCell('docs/SPEC.md', 'SPEC.md')} | ${docState('docs/SPEC.md')} | v2 保真契约与线协议规格 |`);
   lines.push('');
   lines.push(`## 领域登记表（S01–S${lastCode}）`);

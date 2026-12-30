@@ -2,6 +2,31 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.7.0] - 2026-12-30 — 第七轮收敛：登录持久化、账户菜单、思考/工具显示修复、Composer 控件与系统提示词
+
+### Added
+- **登录持久化（S66 / `66-login-persist`）**：登录态通过 cookie、Electron 持久分区（persistent partition）与本地 SQLite 恢复，重启应用后无需重新登录即可恢复已有会话与账户。
+- **Composer 底栏控件（S70 / `70-composer-controls`）**：底栏的工作区、模型、模式与上下文用量均为可点击控件并向上弹出选择菜单，接入 `MessageComposer` 与 `NewSessionPage` 的 `?workspace=` 指定工作区新建会话。
+- **原版系统提示词（S71 / `71-system-prompt`）**：从原版 bundle 提取系统提示词并接入后端 LLM 会话请求；设置页可查看/复制系统提示词。
+- **worktree 清理脚本（S73 / `73-worktree-cleanup`）**：新增 `scripts/cleanup-worktrees.mjs`（默认 dry-run，`--apply` 执行，支持 `--merged-only` / `--branches-only` / `--yes`，以 `git worktree list --porcelain` 为唯一输入且永不触碰主工作树），配套 `docs/research/73-worktree-cleanup.md` 与 `docs/subsystems/73-worktree-cleanup.md`。
+- **默认桌面端启动（S72 / `72-desktop-default`）**：`npm start` / `npm run dev` 默认启动 Electron 桌面端；网页版仅在显式传入 `--web` 时启用。
+
+### Fixed
+- **账户菜单向上展开（S67 / `67-account-menu`）**：侧栏底部账户菜单改为向上展开，避免被窗口底部裁剪。
+- **移除 Projects 分区（S68 / `68-remove-projects`）**：侧栏删除 Projects 分区与 Project 入口，保留 Sessions 与工作区选择。
+- **思考过程显示（S68 / `68-thinking`）**：修复思考过程（thinking）折叠行显示与内容截断问题。
+- **移除工具下方重复结果行（S69 / `69-tool-results`）**：工具卡片下方不再重复显示同一份工具结果。
+
+### Changed
+- `tools/audit-coverage.mjs`：`DOMAINS` 登记 S66 `login-persist`、S67 `account-menu`、S68 `remove-projects` / `thinking`（按编号归入，支持多 slug）、S69 `tool-results`、S70 `composer-controls`、S71 `system-prompt`、S72 `desktop-default`、S73 `worktree-cleanup`；文档扫描在同 slug 多领域时优先匹配文件编号前缀；重生成 `docs/COVERAGE.md` 与 `docs/INDEX.md`（未合并文档如实保留 `missing`）。
+- `frontend/src/i18n/catalog.ts`：新增 `loginPersist`、`accountMenu`、`composerControls`、`systemPrompt`、`worktree` 五个分组，文案逐字来自 bundle 或注明 GitHub 风格英文；`docs/research/27-i18n.md` 增补 §14。
+- `README.md` / `README-ZH.md`：第七轮变更说明（登录持久化、账户菜单、Projects 分区移除、思考/工具显示修复、Composer 控件、系统提示词、默认桌面端启动与 `--web` 网页模式、`scripts/cleanup-worktrees.mjs` 清理说明）。
+- `docs/ISSUES.md` / `docs/PR.md` 追加第七轮记录（本任务先行登记）。
+- 新增 `tests/r7-conventions.test.ts` 断言 `docs/INDEX.md` 含 S66–S73、CHANGELOG 3.7.0、轮次文档与清理脚本存在。
+
+### Notes
+- 本轮各任务的 Issue / PR 编号由协调者合并后统一登记至 `docs/ISSUES.md` 与 `docs/PR.md`；S66–S73 的 research/subsystem 文档随对应分支合并后，重跑 `node tools/audit-coverage.mjs --write --write-index` 即转为 `complete`。
+
 ## [3.6.0] - 2026-12-30 — 第六轮收敛：工具卡片去冗余、SSE 事件流、侧栏工作区分组与上下文用量
 
 ### Added

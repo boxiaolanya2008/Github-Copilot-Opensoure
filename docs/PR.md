@@ -151,3 +151,4 @@
 | #235 | feat: R5-16 make desktop the default dev/start runtime | feat/r5-16-desktop-dev-scripts | merged | 2026-12-30 | — | 第五轮合并。 |
 | #231 | docs: R4-33 record round-4 issues, PRs and regenerate index | feat/r4-fix-docs | merged | 2026-12-30 | — | 第五轮合并。 |
 | #282 | chore: R6-19 register round-6 domains and update changelog/conventions | feat/r6-19-conventions | open | 2026-12-30 | — | Closes #281；audit-coverage 登记 S59–S65 并重生成 COVERAGE/INDEX，CHANGELOG 3.6.0，README/README-ZH 第六轮说明，package.json 3.6.0；`node tools/audit-coverage.mjs --write --write-index` 通过。 |
+| local:R7-10 | chore: R7-10 register round-7 domains, i18n and docs conventions | feat/r7-10-conventions | open | 2026-12-30 | — | audit-coverage 登记 S66–S73 并重生成 COVERAGE/INDEX；CHANGELOG 3.7.0；README/README-ZH 第七轮说明；i18n 新增 28 条（21 条 bundle 逐字 + 7 条注明）；docs/research/27-i18n.md §14；tests/r7-conventions.test.ts 通过。 |
