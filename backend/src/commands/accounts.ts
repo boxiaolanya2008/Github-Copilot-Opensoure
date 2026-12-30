@@ -27,7 +27,15 @@ import {
 import { randomUUID } from 'node:crypto';
 import { openSystemBrowser } from '../cloud/browser';
 import { startOAuthCallbackServer, type OAuthCallbackServer } from '../github/oauthCallbackServer';
-import { getGithubOAuthStatus, resolveGithubOAuthConfig } from '../github/oauthConfig';
+import {
+  GithubOAuthRedirectUriError,
+  OAUTH_REDIRECT_URI_INVALID_CODE,
+  getGithubOAuthConfigStatus,
+  isGithubOAuthBrowserAvailable,
+  resolveGithubOAuthConfig,
+  resolveGithubOAuthRedirectConfig,
+  type GithubOAuthRedirectConfig,
+} from '../github/oauthConfig';
 import {
   ACCOUNT_COMMANDS,
   ACCOUNT_EVENTS,
@@ -76,8 +84,20 @@ interface PendingOAuthFlow {
   server: OAuthCallbackServer;
   status: 'pending' | 'authorized' | 'error';
   message?: string;
+  errorCode?: string;
   account?: Account;
   createdAt: number;
+}
+
+function resolveOAuthRedirectConfig(): GithubOAuthRedirectConfig {
+  try {
+    return resolveGithubOAuthRedirectConfig();
+  } catch (caught) {
+    if (caught instanceof GithubOAuthRedirectUriError) {
+      throw new GithubAuthError(caught.message, OAUTH_REDIRECT_URI_INVALID_CODE);
+    }
+    throw caught;
+  }
 }
 
 function commandError(message: string, code: string): Error & { code: string } {
@@ -395,16 +415,22 @@ export function registerCommands(registry: CommandRegistry, deps: AccountDepende
     const rawHost = params.host;
     const host = normalizeGithubHost(rawHost);
     const state = randomUUID();
+    const redirectConfig = resolveOAuthRedirectConfig();
     let callbackServer: OAuthCallbackServer;
     try {
-      callbackServer = await startOAuthCallbackServer({ port: Number(process.env.GITHUB_OAUTH_CALLBACK_PORT) || 0 });
+      callbackServer = await startOAuthCallbackServer({ port: redirectConfig.callbackPort, path: redirectConfig.callbackPath });
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : String(caught);
-      throw commandError(`Could not start the local OAuth callback server: ${message}`, 'github_oauth_callback_failed');
+      throw commandError(
+        `Could not start the local OAuth callback server on 127.0.0.1:${redirectConfig.callbackPort}: ${message}. ` +
+          `Free that port or set GITHUB_OAUTH_CALLBACK_PORT / GITHUB_OAUTH_REDIRECT_URI to a callback registered on the GitHub OAuth App, or sign in with the device code flow instead.`,
+        'github_oauth_callback_failed',
+      );
     }
+    const redirectUri = redirectConfig.redirectUri;
     let authorizeUrl: string;
     try {
-      authorizeUrl = buildGithubOAuthAuthorizeUrl(db, { redirectUri: callbackServer.redirectUri, state, host });
+      authorizeUrl = buildGithubOAuthAuthorizeUrl(db, { redirectUri, state, host });
     } catch (caught) {
       await callbackServer.close();
       throw caught;
@@ -412,7 +438,7 @@ export function registerCommands(registry: CommandRegistry, deps: AccountDepende
     const flow: PendingOAuthFlow = {
       state,
       host,
-      redirectUri: callbackServer.redirectUri,
+      redirectUri,
       authorizeUrl,
       server: callbackServer,
       status: 'pending',
@@ -450,26 +476,31 @@ export function registerCommands(registry: CommandRegistry, deps: AccountDepende
       } catch (caught) {
         flow.status = 'error';
         flow.message = caught instanceof Error ? caught.message : String(caught);
+        flow.errorCode = caught instanceof GithubAuthError ? caught.code : undefined;
         broadcastLoginFailed(flow.message);
       } finally {
         await callbackServer.close();
       }
     })();
 
-    return { started: true, authorizeUrl, state, redirectUri: callbackServer.redirectUri, opened, host };
+    return { started: true, authorizeUrl, state, redirectUri, opened, host };
   });
 
   registerIfAbsent(ACCOUNT_COMMANDS.githubOAuthStatus, () => {
+    const browserAvailable = isGithubOAuthBrowserAvailable();
     if (!oauthFlow) return { status: 'idle' as const };
     return {
       status: oauthFlow.status === 'authorized' ? ('authorized' as const) : oauthFlow.status === 'error' ? ('error' as const) : ('pending' as const),
       account: oauthFlow.account,
       message: oauthFlow.message,
       host: oauthFlow.host,
+      redirectUri: oauthFlow.redirectUri,
+      browserAvailable,
+      errorCode: oauthFlow.errorCode,
     };
   });
 
-  registerIfAbsent(ACCOUNT_COMMANDS.githubOAuthConfig, () => getGithubOAuthStatus(db));
+  registerIfAbsent(ACCOUNT_COMMANDS.githubOAuthConfig, () => getGithubOAuthConfigStatus(db));
 
   registerIfAbsent(ACCOUNT_COMMANDS.removeAccount, (params) => handleRemoveAccount(String(params.account_id ?? params.accountId ?? '')));
   registerIfAbsent(ACCOUNT_COMMANDS.removeAccountAlias, (params) => handleRemoveAccount(String(params.account_id ?? params.id ?? params.accountId ?? '')));
