@@ -32,6 +32,7 @@ export interface PickerRepository {
 export interface WorkspacePickerProps {
   value: string | null;
   onChange: (workspaceId: string | null, workspace?: PickerWorkspace | null) => void;
+  onNewSession?: (workspaceId: string) => void;
   className?: string;
   disabled?: boolean;
   placement?: 'top' | 'bottom';

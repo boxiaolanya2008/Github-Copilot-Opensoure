@@ -10,6 +10,7 @@ export interface WorkspacePickerDialogProps {
   open: boolean;
   onClose: () => void;
   onSelect: (workspace: PickerWorkspace, path: string) => void;
+  onNewSession?: (workspaceId: string) => void;
   value?: string | null;
 }
 
@@ -20,7 +21,7 @@ function activeModalElement(): HTMLElement | null {
   return document.querySelector<HTMLElement>('[role="dialog"][aria-modal="true"]');
 }
 
-export function WorkspacePickerDialog({ open, onClose, onSelect, value = null }: WorkspacePickerDialogProps) {
+export function WorkspacePickerDialog({ open, onClose, onSelect, onNewSession, value = null }: WorkspacePickerDialogProps) {
   const navigate = useNavigate();
   const returnFocusRef = useRef<HTMLElement | null>(null);
 
@@ -72,6 +73,14 @@ export function WorkspacePickerDialog({ open, onClose, onSelect, value = null }:
     [onSelect, onClose],
   );
 
+  const handleNewSession = useCallback(
+    (workspaceId: string) => {
+      onNewSession?.(workspaceId);
+      onClose();
+    },
+    [onNewSession, onClose],
+  );
+
   const handleConnectGithub = useCallback(() => {
     prepareSettingsTab('account');
     onClose();
@@ -94,6 +103,7 @@ export function WorkspacePickerDialog({ open, onClose, onSelect, value = null }:
           value={value}
           onSelect={handleSelect}
           onConnectGithub={handleConnectGithub}
+          onNewSession={onNewSession ? handleNewSession : undefined}
           showHeading={false}
           maxHeightClassName="max-h-[min(560px,70vh)]"
         />
