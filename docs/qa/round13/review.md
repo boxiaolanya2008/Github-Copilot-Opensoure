@@ -44,7 +44,7 @@ Reviewer: r13-review. Scope: visual + behavioural verification of R13-01..R13-05
 
 - In chat deep-link, home, and a stale session (`workspaceId: ws_deleted` + valid `workspacePath`): typing `@` opens Library with **9 options** for the seeded workspace — `src`, `src/app.ts`, `src/components`, `src/components/Button.tsx`, `docs`, `docs/guides`, `docs/guides/setup.md`, `package.json`, `README.md`; `workspaceNotFound=false` in all three cases (screens: `chat-library.png`, `home-library.png`, `stale-chat-library.png`).
 - Source: backend `findWorkspaceByReference` / `requireFilesRecord` resolves `list_files` by id, path, displayPath, name or repo name; `workspaceStore.resolveMentionWorkspaceId` skips stale ids and falls back to active/recent; `useMentionItems` waits for `loadWorkspaces()` and shows `Workspace not found.` only when nothing resolves, with reload/retry in `LibraryMenu`.
-- Known follow-up (stated by r13-library-workspace, not in its files_owned): `NewSessionPage` does not pass the current `WorkspacePicker` value as `workspaceId` to `MessageComposer`; resolution relies on store/active/recent fallback. Tracked by R15-03.
+- Known follow-up (stated by r13-library-workspace, not in its files_owned): `NewSessionPage` does not pass the current `WorkspacePicker` value as `workspaceId` to `MessageComposer`; resolution relies on store/active/recent fallback. Followed up by R15-03 (`feat/r15-03-newsession-workspace`, merged via PR #517); not re-verified in this capture.
 
 ### 7. R13-05 — image attachments sent to the model with original base64/mime — 通过（源码+单测；在线模型端到端未实测）
 
@@ -56,20 +56,18 @@ Reviewer: r13-review. Scope: visual + behavioural verification of R13-01..R13-05
   - `MessageComposer` `canSend` requires non-empty text (`value.trim().length > 0`), so an image-only message cannot be sent.
   - No live-provider end-to-end request capture; verification uses mocked fetch/unit tests. Dark theme, narrow viewport, the 150ms hover-close delay timing, submenu keyboard navigation, truncated large repos, and R13-04's retry button click are not covered by the capture script.
 
-## Test status on merged master (bc95461)
+## Test status on merged master
 
-`npx vitest run`: 97 files — **1277 passed, 4 failed, 19 skipped**.
+On `bc95461` (capture base) `npx vitest run` gave 97 files — 1277 passed, 4 failed, 19 skipped. All 4 failures were stale source-text assertions after the R13-03/R13-04 merge, reported in board #388:
 
-The 4 failures are all stale source-text assertions, not runtime regressions:
-
-| Test | Cause | Owner / status |
+| Test | Cause | Resolution |
 | --- | --- | --- |
-| `tests/round13-composer-at.test.ts:88` | asserts `workspaceId: workspaceId ?? undefined`, but R13-04 changed `MessageComposer.tsx:365-368` to `workspaceId: activeWorkspaceId ?? undefined` | reported to @r13-composer-at via board #388 |
-| `tests/round10-composer-at.test.ts:69` | same assertion | reported to @r13-composer-at via board #388 |
-| `tests/r9b-integration.test.ts:259` | asserts an `@` button exists in `MessageComposer.tsx`; R13-03 removed it | reported to @r13-composer-at / @指挥官 via board #388 |
-| `tests/round12-mode-menu.test.ts` | asserts R13-02 values (`MODE_MENU_WIDTH=320` etc.); R15-02 changed them to 272/24/48/36/6 | reported to @r15-mode-menu / @指挥官 via board #388 |
+| `tests/round13-composer-at.test.ts:88` | asserted `workspaceId: workspaceId ?? undefined`; R13-04 changed `MessageComposer.tsx:365-368` to `workspaceId: activeWorkspaceId ?? undefined` | fixed by r13-composer-at e8e2375 / PR #520, synced on master 08e703a |
+| `tests/round10-composer-at.test.ts:69` | same assertion | same fix |
+| `tests/r9b-integration.test.ts:259` | asserted an `@` button exists in `MessageComposer.tsx`; R13-03 removed it | same fix (asserts no preset button, manual `@` trigger kept, microphone kept) |
+| `tests/round12-mode-menu.test.ts` | asserted R13-02 values (`MODE_MENU_WIDTH=320` etc.); R15-02 changed them | fixed on master 5415126 (r15-mode-menu) |
 
-Targeted run of the six R13 test files: 51 passed, 2 failed (the two composer-at assertions above).
+Re-verified on master `08e703a` (includes PR #520 and R15-01/R15-03): `npx vitest run` = **98 files, 1285 passed, 19 skipped, 0 failed**.
 
 Typecheck: `frontend` (`tsc --noEmit`), `backend`, `shared` all pass.
 
