@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
   accountStore,
@@ -18,12 +19,25 @@ export interface AccountSwitcherMenuProps {
   align?: 'start' | 'end';
 }
 
+const SWITCHER_MENU_WIDTH = 280;
+const SWITCHER_MENU_GAP = 4;
+const SWITCHER_VIEWPORT_MARGIN = 8;
+
+interface SwitcherPosition {
+  left: number;
+  top?: number;
+  bottom?: number;
+}
+
 export function AccountSwitcherMenu({ onManageAccounts, align = 'start' }: AccountSwitcherMenuProps) {
   const navigate = useNavigate();
   const accounts = useAccountStore((state) => state.accounts);
   const [open, setOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
+  const [position, setPosition] = useState<SwitcherPosition | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -35,7 +49,9 @@ export function AccountSwitcherMenu({ onManageAccounts, align = 'start' }: Accou
   useEffect(() => {
     if (!open) return;
     const handler = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpen(false);
@@ -47,6 +63,40 @@ export function AccountSwitcherMenu({ onManageAccounts, align = 'start' }: Accou
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPosition(null);
+      return;
+    }
+    const place = () => {
+      const trigger = triggerRef.current;
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const height = menuRef.current?.offsetHeight ?? 0;
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+      const anchorLeft = align === 'start' ? rect.left : rect.right - SWITCHER_MENU_WIDTH;
+      const left = Math.max(
+        SWITCHER_VIEWPORT_MARGIN,
+        Math.min(anchorLeft, viewportWidth - SWITCHER_MENU_WIDTH - SWITCHER_VIEWPORT_MARGIN),
+      );
+      const spaceAbove = rect.top - SWITCHER_MENU_GAP;
+      const spaceBelow = viewportHeight - rect.bottom - SWITCHER_MENU_GAP;
+      if (height > 0 && spaceAbove < height && spaceBelow >= height) {
+        setPosition({ left, top: rect.bottom + SWITCHER_MENU_GAP });
+      } else {
+        setPosition({ left, bottom: viewportHeight - rect.top + SWITCHER_MENU_GAP });
+      }
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open, align]);
 
   const defaultAccount = pickDefaultGitHubAccount(accounts);
 
@@ -77,12 +127,13 @@ export function AccountSwitcherMenu({ onManageAccounts, align = 'start' }: Accou
   };
 
   return (
-    <div className="relative" ref={menuRef}>
+    <div className="relative" ref={rootRef}>
       <div aria-live="polite" className="sr-only">
         {announcement}
       </div>
       {defaultAccount ? (
         <button
+          ref={triggerRef}
           type="button"
           aria-haspopup="menu"
           aria-expanded={open}
@@ -104,12 +155,21 @@ export function AccountSwitcherMenu({ onManageAccounts, align = 'start' }: Accou
         </button>
       )}
 
-      {open && defaultAccount && (
+      {open &&
+        defaultAccount &&
+        typeof document !== 'undefined' &&
+        createPortal(
         <div
+          ref={menuRef}
           role="menu"
-          className={`absolute top-full z-raised mt-1 w-[280px] rounded-large surface-overlay text-default p-1 shadow-large ${
-            align === 'end' ? 'right-0' : 'left-0'
-          }`}
+          data-side="top"
+          data-align={align}
+          className="fixed z-raised flex w-[280px] flex-col rounded-large surface-overlay text-default p-1 shadow-large"
+          style={
+            position
+              ? ({ left: position.left, top: position.top, bottom: position.bottom } as CSSProperties)
+              : { left: 0, top: 0, visibility: 'hidden' }
+          }
         >
           <div className="px-2 py-1.5 text-caption text-muted">Connected accounts</div>
           {accounts.map((account) => (
@@ -161,7 +221,8 @@ export function AccountSwitcherMenu({ onManageAccounts, align = 'start' }: Accou
           >
             Sign out
           </button>
-        </div>
+        </div>,
+        document.body,
       )}
 
       <AddAccountDialog open={addOpen} onClose={() => setAddOpen(false)} />
