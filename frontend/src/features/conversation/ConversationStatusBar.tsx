@@ -191,10 +191,15 @@ const INDICATOR_STATUSES: Record<string, StreamingIndicatorStatus> = {
 const ROOT_CLASS = 'relative flex w-full min-w-0 items-center gap-2 text-body-small leading-body-small text-muted';
 const BUTTON_CLASS =
   'inline-flex shrink-0 items-center gap-1 rounded-medium border border-muted bg-default px-2 py-0.5 text-body-small text-default transition-colors hover:bg-control-transparent-hover disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
+// Model and mode triggers stay borderless and transparent so they blend into the status bar.
+const GHOST_BUTTON_CLASS =
+  'inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-medium px-1.5 py-0.5 text-body-small text-muted transition-colors hover:bg-control-transparent-hover hover:text-default disabled:cursor-default disabled:text-muted disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default';
 const TRIGGER_CLASS =
   'inline-flex size-7 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-focus-default data-popup-open:bg-control-transparent-hover';
-const MENU_CONTAINER_CLASS = 'absolute bottom-full right-0 z-overlay mb-2 flex items-start gap-1';
-const MODE_MENU_CONTAINER_CLASS = 'absolute bottom-full right-0 z-overlay mb-2 flex items-start';
+const MENU_CONTAINER_CLASS = 'absolute bottom-full right-0 z-overlay mb-2';
+const MENU_ANCHOR_CLASS = 'relative';
+const SUBMENU_POSITION_CLASS = 'absolute top-0 right-full z-overlay mr-1';
+const MODE_MENU_CONTAINER_CLASS = 'absolute bottom-full right-0 z-overlay mb-2';
 const MENU_PANEL_CLASS =
   'flex max-h-[calc(100vh-2rem)] flex-col overflow-y-auto rounded-large surface-floating !p-0 shadow-[var(--shadow-floating-border-medium)]';
 const MENU_ROW_CLASS =
@@ -203,15 +208,23 @@ const CONTEXT_POPOVER_CLASS =
   'absolute bottom-full right-0 z-overlay mb-2 max-h-[calc(100vh-2rem)] overflow-y-auto rounded-large surface-floating !gap-0 !p-0 shadow-[var(--shadow-floating-border-medium)]';
 const POPOVER_WIDE_CLASS = 'w-80 max-w-none';
 const POPOVER_NARROW_CLASS = 'w-48 max-w-none';
-const MENU_PANEL_STYLE: CSSProperties = { width: 430, maxWidth: 'calc(100vw - 16px)', borderRadius: 16 };
-const MODE_PANEL_STYLE: CSSProperties = { width: 430, maxWidth: 'calc(100vw - 16px)', borderRadius: 16 };
+const MENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };
+// Width is owned by ModeMenuPanel; only the viewport cap stays here.
+const MODE_PANEL_STYLE: CSSProperties = { maxWidth: 'calc(100vw - 16px)', borderRadius: 16 };
 // ModeMenuPanel carries 14px horizontal padding; 6px here brings the total inset to the figure 30 20px spec.
 const MODE_PANEL_INSET_STYLE: CSSProperties = { padding: '8px 6px' };
-const SUBMENU_PANEL_STYLE: CSSProperties = { width: 360, maxWidth: 'calc(100vw - 16px)', borderRadius: 16 };
+const SUBMENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };
 const POPOVER_STYLE: CSSProperties = { borderRadius: 16 };
-const PRIMARY_LIST_STYLE: CSSProperties = { padding: '12px 12px', gap: 4 };
-const SUBMENU_LIST_STYLE: CSSProperties = { padding: '8px 4px' };
-const MENU_ROW_STYLE: CSSProperties = { minHeight: 44, padding: '10px 8px', gap: 8, borderRadius: 8 };
+const PRIMARY_LIST_STYLE: CSSProperties = { padding: '6px', gap: 2 };
+const SUBMENU_LIST_STYLE: CSSProperties = { padding: '4px' };
+const MENU_ROW_STYLE: CSSProperties = {
+  minHeight: 32,
+  padding: '6px 8px',
+  gap: 6,
+  borderRadius: 6,
+  fontSize: 13,
+  lineHeight: '18px',
+};
 const SUBMENU_HOVER_CLOSE_DELAY_MS = 150;
 const DOT_CLASS = 'size-2 shrink-0 rounded-full';
 const SEARCH_INPUT_CLASS =
@@ -821,7 +834,7 @@ export function ConversationStatusBar({
           aria-label={`Model: ${modelLabel}`}
           title={modelLabel}
           onClick={toggleModelMenu}
-          className={BUTTON_CLASS}
+          className={GHOST_BUTTON_CLASS}
         >
           <span data-testid="conversation-status-model" className="min-w-0 truncate">
             {modelLabel}
@@ -832,260 +845,261 @@ export function ConversationStatusBar({
           <div
             data-testid="conversation-status-menu"
             className={MENU_CONTAINER_CLASS}
-            style={{ flexDirection: 'row-reverse' }}
             onMouseEnter={cancelSubmenuClose}
             onMouseLeave={scheduleSubmenuClose}
           >
-            <div
-              ref={primaryMenuRef}
-              id={modelMenuId}
-              role="menu"
-              aria-label="Model"
-              data-testid="conversation-status-model-menu"
-              className={MENU_PANEL_CLASS}
-              style={MENU_PANEL_STYLE}
-              onKeyDown={handlePrimaryMenuKeyDown}
-            >
-              <div className="flex flex-col" style={PRIMARY_LIST_STYLE}>
-                <button
-                  type="button"
-                  role="menuitem"
-                  aria-haspopup="menu"
-                  aria-expanded={submenu === 'model'}
-                  data-testid="conversation-status-menu-model"
-                  onMouseEnter={() => openSubmenuOnHover('model')}
-                  onClick={() => setSubmenu((current) => (current === 'model' ? null : 'model'))}
-                  className={MENU_ROW_CLASS}
-                  style={MENU_ROW_STYLE}
-                >
-                  <span className="shrink-0">Model</span>
-                  <span className="ml-auto min-w-0 truncate pl-2 text-muted">{modelLabel}</span>
-                  <ChevronRightGlyph />
-                </button>
-                {showEffortRow ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-haspopup="menu"
-                    aria-expanded={submenu === 'effort'}
-                    data-testid="conversation-status-menu-effort"
-                    onMouseEnter={() => openSubmenuOnHover('effort')}
-                    onClick={() => setSubmenu((current) => (current === 'effort' ? null : 'effort'))}
-                    className={MENU_ROW_CLASS}
-                    style={MENU_ROW_STYLE}
-                  >
-                    <span className="shrink-0">Effort</span>
-                    <span className="ml-auto min-w-0 truncate pl-2 text-muted">{effortLabel}</span>
-                    <ChevronRightGlyph />
-                  </button>
-                ) : null}
-                {showContextRow ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    aria-haspopup="menu"
-                    aria-expanded={submenu === 'context'}
-                    data-testid="conversation-status-menu-context"
-                    onMouseEnter={() => openSubmenuOnHover('context')}
-                    onClick={() => setSubmenu((current) => (current === 'context' ? null : 'context'))}
-                    className={MENU_ROW_CLASS}
-                    style={MENU_ROW_STYLE}
-                  >
-                    <span className="shrink-0">Context</span>
-                    <span className="ml-auto min-w-0 truncate pl-2 text-muted">{contextWindowLabel}</span>
-                    <ChevronRightGlyph />
-                  </button>
-                ) : null}
-                {catalog.error ? (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    data-testid="conversation-status-menu-retry"
-                    onClick={() => catalog.reload()}
-                    className={MENU_ROW_CLASS}
-                    style={MENU_ROW_STYLE}
-                  >
-                    <span className="min-w-0 flex-1 truncate">Retry</span>
-                  </button>
-                ) : null}
-              </div>
-            </div>
-            {submenu === 'model' ? (
+            <div className={MENU_ANCHOR_CLASS}>
               <div
-                ref={submenuRef}
+                ref={primaryMenuRef}
+                id={modelMenuId}
                 role="menu"
                 aria-label="Model"
-                data-testid="conversation-status-model-submenu"
-                onKeyDown={handleSubmenuKeyDown}
+                data-testid="conversation-status-model-menu"
                 className={MENU_PANEL_CLASS}
-                style={SUBMENU_PANEL_STYLE}
+                style={MENU_PANEL_STYLE}
+                onKeyDown={handlePrimaryMenuKeyDown}
               >
-                <div className="border-b border-muted" style={{ padding: '10px 12px' }}>
-                  <input
-                    ref={searchInputRef}
-                    type="search"
-                    role="searchbox"
-                    value={modelQuery}
-                    onChange={(event) => setModelQuery(event.target.value)}
-                    onKeyDown={handleSearchKeyDown}
-                    placeholder="Search models"
-                    aria-label="Search models"
-                    data-testid="conversation-status-model-search"
-                    className={SEARCH_INPUT_CLASS}
-                  />
-                </div>
-                <div className="mx-1 flex flex-col" style={SUBMENU_LIST_STYLE}>
-                  {hasModels ? (
-                    filteredModels.length > 0 ? (
-                      filteredModels.map((option) => {
-                        const checked = option.id === activeModelId;
-                        return (
-                          <button
-                            key={option.id}
-                            type="button"
-                            role="menuitemradio"
-                            aria-checked={checked}
-                            data-testid="conversation-status-model-option"
-                            data-model-id={option.id}
-                            title={option.description ?? option.label}
-                            onClick={() => handleSelectModel(option.id)}
-                            className={MENU_ROW_CLASS}
-                            style={MENU_ROW_STYLE}
-                          >
-                            <span aria-hidden="true" className="w-4 shrink-0 text-default">
-                              {checked ? '✓' : ''}
-                            </span>
-                            <ModelGlyph />
-                            <span className="min-w-0 flex-1 truncate pl-1">{option.label}</span>
-                            {option.providerName ? (
-                              <span className="shrink-0 text-muted">{option.providerName}</span>
-                            ) : null}
-                          </button>
-                        );
-                      })
-                    ) : (
-                      <p role="status" className="px-2 py-1 text-body-small text-muted">
-                        No models found
-                      </p>
-                    )
-                  ) : (
-                    <p role="status" aria-busy={catalog.loading || undefined} className="px-2 py-1 text-body-small text-muted">
-                      {emptyMenuMessage}
-                    </p>
-                  )}
-                  {!hasModels && !catalog.loading && onOpenModelSettings ? (
+                <div className="flex flex-col" style={PRIMARY_LIST_STYLE}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    aria-haspopup="menu"
+                    aria-expanded={submenu === 'model'}
+                    data-testid="conversation-status-menu-model"
+                    onMouseEnter={() => openSubmenuOnHover('model')}
+                    onClick={() => setSubmenu((current) => (current === 'model' ? null : 'model'))}
+                    className={MENU_ROW_CLASS}
+                    style={MENU_ROW_STYLE}
+                  >
+                    <span className="shrink-0">Model</span>
+                    <span className="ml-auto min-w-0 truncate pl-2 text-muted">{modelLabel}</span>
+                    <ChevronRightGlyph />
+                  </button>
+                  {showEffortRow ? (
                     <button
                       type="button"
                       role="menuitem"
-                      data-testid="conversation-status-open-model-settings"
-                      onClick={handleOpenModelSettings}
+                      aria-haspopup="menu"
+                      aria-expanded={submenu === 'effort'}
+                      data-testid="conversation-status-menu-effort"
+                      onMouseEnter={() => openSubmenuOnHover('effort')}
+                      onClick={() => setSubmenu((current) => (current === 'effort' ? null : 'effort'))}
                       className={MENU_ROW_CLASS}
                       style={MENU_ROW_STYLE}
                     >
-                      <span className="min-w-0 flex-1 truncate">Open Settings → Model providers</span>
+                      <span className="shrink-0">Effort</span>
+                      <span className="ml-auto min-w-0 truncate pl-2 text-muted">{effortLabel}</span>
+                      <ChevronRightGlyph />
+                    </button>
+                  ) : null}
+                  {showContextRow ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      aria-haspopup="menu"
+                      aria-expanded={submenu === 'context'}
+                      data-testid="conversation-status-menu-context"
+                      onMouseEnter={() => openSubmenuOnHover('context')}
+                      onClick={() => setSubmenu((current) => (current === 'context' ? null : 'context'))}
+                      className={MENU_ROW_CLASS}
+                      style={MENU_ROW_STYLE}
+                    >
+                      <span className="shrink-0">Context</span>
+                      <span className="ml-auto min-w-0 truncate pl-2 text-muted">{contextWindowLabel}</span>
+                      <ChevronRightGlyph />
+                    </button>
+                  ) : null}
+                  {catalog.error ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-testid="conversation-status-menu-retry"
+                      onClick={() => catalog.reload()}
+                      className={MENU_ROW_CLASS}
+                      style={MENU_ROW_STYLE}
+                    >
+                      <span className="min-w-0 flex-1 truncate">Retry</span>
                     </button>
                   ) : null}
                 </div>
               </div>
-            ) : null}
-            {submenu === 'effort' && showEffortRow ? (
-              <div
-                ref={submenuRef}
-                role="menu"
-                aria-label="Effort"
-                data-testid="conversation-status-effort-submenu"
-                onKeyDown={handleSubmenuKeyDown}
-                className={MENU_PANEL_CLASS}
-                style={SUBMENU_PANEL_STYLE}
-              >
-                <div className="mx-1 flex flex-col" style={SUBMENU_LIST_STYLE}>
-                  <button
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={activeEffort === null}
-                    data-testid="conversation-status-effort-default"
-                    onClick={() => handleSelectEffort(null)}
-                    className={MENU_ROW_CLASS}
-                    style={MENU_ROW_STYLE}
-                  >
-                    <span aria-hidden="true" className="w-4 shrink-0 text-default">
-                      {activeEffort === null ? '✓' : ''}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">Default</span>
-                  </button>
-                  {effortChoices.map((option) => {
-                    const checked = activeEffort === option;
-                    return (
+              {submenu === 'model' ? (
+                <div
+                  ref={submenuRef}
+                  role="menu"
+                  aria-label="Model"
+                  data-testid="conversation-status-model-submenu"
+                  onKeyDown={handleSubmenuKeyDown}
+                  className={`${MENU_PANEL_CLASS} ${SUBMENU_POSITION_CLASS}`}
+                  style={SUBMENU_PANEL_STYLE}
+                >
+                  <div className="border-b border-muted" style={{ padding: '8px' }}>
+                    <input
+                      ref={searchInputRef}
+                      type="search"
+                      role="searchbox"
+                      value={modelQuery}
+                      onChange={(event) => setModelQuery(event.target.value)}
+                      onKeyDown={handleSearchKeyDown}
+                      placeholder="Search models"
+                      aria-label="Search models"
+                      data-testid="conversation-status-model-search"
+                      className={SEARCH_INPUT_CLASS}
+                    />
+                  </div>
+                  <div className="mx-1 flex flex-col" style={SUBMENU_LIST_STYLE}>
+                    {hasModels ? (
+                      filteredModels.length > 0 ? (
+                        filteredModels.map((option) => {
+                          const checked = option.id === activeModelId;
+                          return (
+                            <button
+                              key={option.id}
+                              type="button"
+                              role="menuitemradio"
+                              aria-checked={checked}
+                              data-testid="conversation-status-model-option"
+                              data-model-id={option.id}
+                              title={option.description ?? option.label}
+                              onClick={() => handleSelectModel(option.id)}
+                              className={MENU_ROW_CLASS}
+                              style={MENU_ROW_STYLE}
+                            >
+                              <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                                {checked ? '✓' : ''}
+                              </span>
+                              <ModelGlyph />
+                              <span className="min-w-0 flex-1 truncate pl-1">{option.label}</span>
+                              {option.providerName ? (
+                                <span className="shrink-0 text-muted">{option.providerName}</span>
+                              ) : null}
+                            </button>
+                          );
+                        })
+                      ) : (
+                        <p role="status" className="px-2 py-1 text-body-small text-muted">
+                          No models found
+                        </p>
+                      )
+                    ) : (
+                      <p role="status" aria-busy={catalog.loading || undefined} className="px-2 py-1 text-body-small text-muted">
+                        {emptyMenuMessage}
+                      </p>
+                    )}
+                    {!hasModels && !catalog.loading && onOpenModelSettings ? (
                       <button
-                        key={option}
                         type="button"
-                        role="menuitemradio"
-                        aria-checked={checked}
-                        data-testid="conversation-status-effort-option"
-                        data-effort={option}
-                        onClick={() => handleSelectEffort(option)}
+                        role="menuitem"
+                        data-testid="conversation-status-open-model-settings"
+                        onClick={handleOpenModelSettings}
                         className={MENU_ROW_CLASS}
                         style={MENU_ROW_STYLE}
                       >
-                        <span aria-hidden="true" className="w-4 shrink-0 text-default">
-                          {checked ? '✓' : ''}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{formatEffortLabel(option)}</span>
+                        <span className="min-w-0 flex-1 truncate">Open Settings → Model providers</span>
                       </button>
-                    );
-                  })}
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            ) : null}
-            {submenu === 'context' && showContextRow ? (
-              <div
-                ref={submenuRef}
-                role="menu"
-                aria-label="Context"
-                data-testid="conversation-status-context-submenu"
-                onKeyDown={handleSubmenuKeyDown}
-                className={MENU_PANEL_CLASS}
-                style={SUBMENU_PANEL_STYLE}
-              >
-                <div className="mx-1 flex flex-col" style={SUBMENU_LIST_STYLE}>
-                  <button
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={selectedContextWindow === null}
-                    data-testid="conversation-status-context-default"
-                    onClick={() => handleSelectContextWindow(null)}
-                    className={MENU_ROW_CLASS}
-                    style={MENU_ROW_STYLE}
-                  >
-                    <span aria-hidden="true" className="w-4 shrink-0 text-default">
-                      {selectedContextWindow === null ? '✓' : ''}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">Default</span>
-                  </button>
-                  {contextWindowChoices.map((option) => {
-                    const checked = selectedContextWindow === option;
-                    return (
-                      <button
-                        key={option}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={checked}
-                        data-testid="conversation-status-context-option"
-                        data-context-window={option}
-                        onClick={() => handleSelectContextWindow(option)}
-                        className={MENU_ROW_CLASS}
-                        style={MENU_ROW_STYLE}
-                      >
-                        <span aria-hidden="true" className="w-4 shrink-0 text-default">
-                          {checked ? '✓' : ''}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{formatContextWindowLabel(option)}</span>
-                      </button>
-                    );
-                  })}
+              ) : null}
+              {submenu === 'effort' && showEffortRow ? (
+                <div
+                  ref={submenuRef}
+                  role="menu"
+                  aria-label="Effort"
+                  data-testid="conversation-status-effort-submenu"
+                  onKeyDown={handleSubmenuKeyDown}
+                  className={`${MENU_PANEL_CLASS} ${SUBMENU_POSITION_CLASS}`}
+                  style={SUBMENU_PANEL_STYLE}
+                >
+                  <div className="mx-1 flex flex-col" style={SUBMENU_LIST_STYLE}>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={activeEffort === null}
+                      data-testid="conversation-status-effort-default"
+                      onClick={() => handleSelectEffort(null)}
+                      className={MENU_ROW_CLASS}
+                      style={MENU_ROW_STYLE}
+                    >
+                      <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                        {activeEffort === null ? '✓' : ''}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">Default</span>
+                    </button>
+                    {effortChoices.map((option) => {
+                      const checked = activeEffort === option;
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={checked}
+                          data-testid="conversation-status-effort-option"
+                          data-effort={option}
+                          onClick={() => handleSelectEffort(option)}
+                          className={MENU_ROW_CLASS}
+                          style={MENU_ROW_STYLE}
+                        >
+                          <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                            {checked ? '✓' : ''}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">{formatEffortLabel(option)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            ) : null}
+              ) : null}
+              {submenu === 'context' && showContextRow ? (
+                <div
+                  ref={submenuRef}
+                  role="menu"
+                  aria-label="Context"
+                  data-testid="conversation-status-context-submenu"
+                  onKeyDown={handleSubmenuKeyDown}
+                  className={`${MENU_PANEL_CLASS} ${SUBMENU_POSITION_CLASS}`}
+                  style={SUBMENU_PANEL_STYLE}
+                >
+                  <div className="mx-1 flex flex-col" style={SUBMENU_LIST_STYLE}>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selectedContextWindow === null}
+                      data-testid="conversation-status-context-default"
+                      onClick={() => handleSelectContextWindow(null)}
+                      className={MENU_ROW_CLASS}
+                      style={MENU_ROW_STYLE}
+                    >
+                      <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                        {selectedContextWindow === null ? '✓' : ''}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">Default</span>
+                    </button>
+                    {contextWindowChoices.map((option) => {
+                      const checked = selectedContextWindow === option;
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={checked}
+                          data-testid="conversation-status-context-option"
+                          data-context-window={option}
+                          onClick={() => handleSelectContextWindow(option)}
+                          className={MENU_ROW_CLASS}
+                          style={MENU_ROW_STYLE}
+                        >
+                          <span aria-hidden="true" className="w-4 shrink-0 text-default">
+                            {checked ? '✓' : ''}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">{formatContextWindowLabel(option)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </div>
         ) : null}
       </span>
@@ -1102,7 +1116,7 @@ export function ConversationStatusBar({
           title={resolvedModeLabel}
           onClick={toggleModeMenu}
           onKeyDown={handleModeButtonKeyDown}
-          className={BUTTON_CLASS}
+          className={GHOST_BUTTON_CLASS}
         >
           <span className="min-w-0 truncate">{resolvedModeLabel}</span>
           <ChevronGlyph />
