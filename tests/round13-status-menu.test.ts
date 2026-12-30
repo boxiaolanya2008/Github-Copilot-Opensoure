@@ -115,6 +115,7 @@ describe('R13-01 compact menu sizing', () => {
   it('shrinks the primary and submenu panels', () => {
     expect(source).toContain("const MENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };");
     expect(source).toContain("const SUBMENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };");
+    expect(source).toMatch(/const SUBMENU_COMPACT_PANEL_STYLE: CSSProperties = \{[\s\S]*?width: 'max-content'[\s\S]*?\};/);
     expect(source).not.toMatch(/const MENU_PANEL_STYLE[^;]*width: 430/);
     expect(source).not.toMatch(/const SUBMENU_PANEL_STYLE[^;]*width: 360/);
     expect(source).toContain("const PRIMARY_LIST_STYLE: CSSProperties = { padding: '4px', gap: 2 };");

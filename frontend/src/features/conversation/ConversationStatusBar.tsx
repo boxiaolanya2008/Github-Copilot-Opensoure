@@ -221,6 +221,13 @@ const MODE_PANEL_STYLE: CSSProperties = { maxWidth: 'calc(100vw - 16px)', border
 // 6px outer inset stacks on top of ModeMenuPanel's own horizontal panel padding.
 const MODE_PANEL_INSET_STYLE: CSSProperties = { padding: '8px 6px' };
 const SUBMENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };
+// Effort/context submenus only hold short labels, so they hug their content instead of a fixed 280px panel.
+const SUBMENU_COMPACT_PANEL_STYLE: CSSProperties = {
+  width: 'max-content',
+  minWidth: 112,
+  maxWidth: 'calc(100vw - 16px)',
+  borderRadius: 12,
+};
 const POPOVER_STYLE: CSSProperties = { borderRadius: 16 };
 const PRIMARY_LIST_STYLE: CSSProperties = { padding: '4px', gap: 2 };
 const SUBMENU_LIST_STYLE: CSSProperties = { padding: '2px' };
@@ -813,6 +820,8 @@ export function ConversationStatusBar({
   const emptyMenuMessage = catalog.loading ? 'Loading models…' : 'No models configured';
   const contextWindowLabel = formatContextWindowLabel(effectiveContextWindow) || 'Default';
   const effortLabel = activeEffort ? formatEffortLabel(activeEffort) : 'Default';
+  // The backdrop-filter surface creates its own stacking context, so the root itself must outrank the sibling composer (z-raised) while a menu is open.
+  const menuOpen = modelMenuOpen || modeMenuOpen || contextOpen;
 
   return (
     <div
@@ -823,7 +832,7 @@ export function ConversationStatusBar({
       data-testid="conversation-status-bar"
       data-status={status}
       style={STATUS_BAR_SURFACE_STYLE}
-      className={`${ROOT_CLASS} ${className ?? ''}`.trim()}
+      className={`${ROOT_CLASS} ${menuOpen ? 'z-overlay' : ''} ${className ?? ''}`.replace(/\s+/g, ' ').trim()}
     >
       <span className="flex min-w-0 items-center gap-2">
         <span data-testid="conversation-status-dot" aria-hidden="true" className={`${DOT_CLASS} ${dotTone}`} />
@@ -1025,7 +1034,7 @@ export function ConversationStatusBar({
                   data-testid="conversation-status-effort-submenu"
                   onKeyDown={handleSubmenuKeyDown}
                   className={`${MENU_PANEL_CLASS} ${SUBMENU_POSITION_CLASS}`}
-                  style={SUBMENU_PANEL_STYLE}
+                  style={SUBMENU_COMPACT_PANEL_STYLE}
                 >
                   <div className="mx-1 flex flex-col" style={SUBMENU_LIST_STYLE}>
                     <button
@@ -1040,7 +1049,7 @@ export function ConversationStatusBar({
                       <span aria-hidden="true" className="w-3.5 shrink-0 text-default">
                         {activeEffort === null ? '✓' : ''}
                       </span>
-                      <span className="min-w-0 flex-1 truncate">Default</span>
+                      <span className="min-w-0 truncate">Default</span>
                     </button>
                     {effortChoices.map((option) => {
                       const checked = activeEffort === option;
@@ -1059,7 +1068,7 @@ export function ConversationStatusBar({
                           <span aria-hidden="true" className="w-3.5 shrink-0 text-default">
                             {checked ? '✓' : ''}
                           </span>
-                          <span className="min-w-0 flex-1 truncate">{formatEffortLabel(option)}</span>
+                          <span className="min-w-0 truncate">{formatEffortLabel(option)}</span>
                         </button>
                       );
                     })}
@@ -1074,7 +1083,7 @@ export function ConversationStatusBar({
                   data-testid="conversation-status-context-submenu"
                   onKeyDown={handleSubmenuKeyDown}
                   className={`${MENU_PANEL_CLASS} ${SUBMENU_POSITION_CLASS}`}
-                  style={SUBMENU_PANEL_STYLE}
+                  style={SUBMENU_COMPACT_PANEL_STYLE}
                 >
                   <div className="mx-1 flex flex-col" style={SUBMENU_LIST_STYLE}>
                     <button
@@ -1089,7 +1098,7 @@ export function ConversationStatusBar({
                       <span aria-hidden="true" className="w-3.5 shrink-0 text-default">
                         {selectedContextWindow === null ? '✓' : ''}
                       </span>
-                      <span className="min-w-0 flex-1 truncate">Default</span>
+                      <span className="min-w-0 truncate">Default</span>
                     </button>
                     {contextWindowChoices.map((option) => {
                       const checked = selectedContextWindow === option;
@@ -1108,7 +1117,7 @@ export function ConversationStatusBar({
                           <span aria-hidden="true" className="w-3.5 shrink-0 text-default">
                             {checked ? '✓' : ''}
                           </span>
-                          <span className="min-w-0 flex-1 truncate">{formatContextWindowLabel(option)}</span>
+                          <span className="min-w-0 truncate">{formatContextWindowLabel(option)}</span>
                         </button>
                       );
                     })}

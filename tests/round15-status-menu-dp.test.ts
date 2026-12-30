@@ -47,13 +47,15 @@ function renderStatusBar(extra: Record<string, unknown> = {}): string {
 describe('R15-01 compact status menu sizing (figure 40)', () => {
   const source = readSource(STATUS_BAR_PATH);
 
-  it('uses the same 280px / 12px radius dp for the primary and every submenu', () => {
+  it('uses the same 280px / 12px radius dp for the primary and model submenu, and a compact width for effort/context', () => {
     const panel = "const MENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };";
     const submenu = "const SUBMENU_PANEL_STYLE: CSSProperties = { width: 280, maxWidth: 'calc(100vw - 16px)', borderRadius: 12 };";
     expect(source).toContain(panel);
     expect(source).toContain(submenu);
+    expect(source).toContain("width: 'max-content'");
     expect(source).toContain('style={MENU_PANEL_STYLE}');
     expect(source).toContain('style={SUBMENU_PANEL_STYLE}');
+    expect(source).toContain('style={SUBMENU_COMPACT_PANEL_STYLE}');
   });
 
   it('shrinks every menu row (primary, effort, context and model) to 26px high with 12px text', () => {
