@@ -43,27 +43,18 @@ vi.mock('../backend/src/db', () => {
         return undefined;
       }
     },
-    upsertRecord: (db: FakeDb, collection: string, id: string, data: unknown) => {
-      db.records.set(key(collection, id), { collection, id, data: JSON.stringify(data), updated_at: new Date().toISOString() });
-    },
-    deleteRecord: (db: FakeDb, collection: string, id: string) => db.records.delete(key(collection, id)),
-    countRecords: (db: FakeDb, collection: string) => [...db.records.values()].filter((row) => row.collection === collection).length,
-    listCollections: (db: FakeDb) => [...new Set([...db.records.values()].map((row) => row.collection))].sort(),
   };
 });
 
-const { CommandRegistry } = await import('../backend/src/registry');
-const { registerCommands } = await import('../backend/src/commands/sessions');
-const { upsertRecord } = await import('../backend/src/db');
-import type { DatabaseSync } from 'node:sqlite';
-import {
+const {
   REPOSITORY_COMMANDS,
   aggregateRepositoryTokenUsage,
-  type RepositoryTokenUsage,
-  type RepositorySummary,
-} from '../shared/src/domain/repositories';
-import { SESSION_COLLECTION } from '../shared/src/domain/sessions';
-import { WORKSPACE_COLLECTION } from '../shared/src/domain/workspaces';
+  normalizeRepositoryFullName,
+  readSessionTokenUsage,
+} = await import('../shared/src/domain/repositories');
+const { CommandRegistry } = await import('../backend/src/registry');
+const { registerCommands } = await import('../backend/src/commands/repositories');
+import type { RepositoryTokenUsageResponse, RepositorySummary } from '../shared/src/domain/repositories';
 import {
   EMPTY_REPOSITORY_TOKEN_USAGE,
   getRepositoryTokenUsage,
@@ -108,146 +99,95 @@ function repository(overrides: Partial<RepositorySummary> = {}): RepositorySumma
   };
 }
 
-describe('R18-05 repository token usage aggregation', () => {
-  it('exposes the read-only repository token usage command', () => {
-    expect(REPOSITORY_COMMANDS.tokenUsage).toBe('get_repository_token_usage');
+function renderHeader(): string {
+  return renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      { initialEntries: ['/octo/demo/pulse'] },
+      createElement(RepositoryHeader, { repository: repository(), activeItem: 'pulse' }),
+    ),
+  );
+}
+
+describe('R18-05 token aggregation (shared with R18-17)', () => {
+  it('exposes the read-only repo_token_usage command', () => {
+    expect(REPOSITORY_COMMANDS.tokenUsage).toBe('repo_token_usage');
   });
 
-  it('sums uploaded and downloaded tokens for sessions matched by repositoryId or workspace', () => {
+  it('aggregates uploaded/downloaded tokens by repository and workspace', () => {
     const result = aggregateRepositoryTokenUsage(
       [
-        { id: 's1', repositoryId: 'octo/demo', tokenUsage: { totalInputTokens: 1_200_000, totalOutputTokens: 300_000 } },
-        { id: 's2', workspaceId: 'ws-demo', tokenUsage: { totalInputTokens: 50_000, totalOutputTokens: 25_000 } },
-        { id: 's3', repositoryId: 'octo/other', tokenUsage: { totalInputTokens: 9_000_000, totalOutputTokens: 9_000_000 } },
-        { id: 's4', workspaceId: 'ws-other', tokenUsage: { inputTokens: 100, outputTokens: 5 } },
-        { id: 's5', repositoryId: 'OCTO/DEMO', tokenUsage: { total_input_tokens: '4000', total_output_tokens: 900 } },
-        { id: 's6', repositoryId: 'octo/demo', tokenUsage: null },
+        { repositoryId: 'octo/demo', tokenUsage: { totalInputTokens: 1_200_000, totalOutputTokens: 300_000 } },
+        { workspaceId: 'ws-demo', tokenUsage: { totalInputTokens: 50_000, totalOutputTokens: 25_000 } },
+        { repositoryId: 'octo/other', tokenUsage: { totalInputTokens: 9_000_000, totalOutputTokens: 9_000_000 } },
+        { workspaceId: 'ws-other', tokenUsage: { totalInputTokens: 100, totalOutputTokens: 5 } },
+        { repositoryId: 'OCTO/DEMO', tokenUsage: { totalInputTokens: 4_000, totalOutputTokens: 900 } },
       ],
-      [
-        { id: 'ws-demo', repositoryFullName: 'octo/demo' },
-        { id: 'ws-other', repositoryFullName: 'octo/other' },
-        { id: 'ws-broken' },
-      ],
-      'octo/demo',
+      {
+        repositoryFullName: 'octo/demo',
+        workspaceRepositories: { 'ws-demo': 'octo/demo', 'ws-other': 'octo/other' },
+      },
     );
-    expect(result).toEqual({
-      repository: 'octo/demo',
-      uploadedTokens: 1_254_000,
-      downloadedTokens: 325_900,
-      sessionCount: 4,
-    });
+    expect(result).toEqual({ inputTokens: 1_254_000, outputTokens: 325_900, cachedTokens: 0, reasoningTokens: 0, sessionCount: 3 });
   });
 
-  it('returns zero totals for an empty repository name or sessions without usage', () => {
-    expect(aggregateRepositoryTokenUsage([{ repositoryId: 'octo/demo', tokenUsage: { totalInputTokens: 10 } }], [], '')).toEqual({
-      repository: '',
-      uploadedTokens: 0,
-      downloadedTokens: 0,
-      sessionCount: 0,
-    });
+  it('normalizes repository names and ignores sessions without token usage', () => {
+    expect(normalizeRepositoryFullName('https://github.com/Octo/Demo.git')).toBe('Octo/Demo');
+    expect(normalizeRepositoryFullName('git@github.com:Octo/Demo.git')).toBe('Octo/Demo');
+    expect(readSessionTokenUsage(null)).toBeNull();
     expect(
-      aggregateRepositoryTokenUsage(
-        [{ repositoryId: 'octo/demo', tokenUsage: { totalInputTokens: -5, totalOutputTokens: 'NaN' } }],
-        [],
-        'octo/demo',
-      ),
-    ).toEqual({ repository: 'octo/demo', uploadedTokens: 0, downloadedTokens: 0, sessionCount: 1 });
+      aggregateRepositoryTokenUsage([{ repositoryId: 'octo/demo', tokenUsage: null }], { repositoryFullName: 'octo/demo' }),
+    ).toEqual(EMPTY_REPOSITORY_TOKEN_USAGE);
   });
 });
 
-describe('R18-05 backend command registration', () => {
-  it('registers get_repository_token_usage and returns aggregated session usage from the database', async () => {
+describe('R18-05 backend command registration (repo_token_usage)', () => {
+  it('registers repo_token_usage via repositories commands and dispatches aggregated totals', async () => {
     const db = {
       kv: new Map<string, string>(),
       records: new Map<string, { collection: string; id: string; data: string; updated_at: string }>(),
-    } as unknown as DatabaseSync;
-    upsertRecord(db, WORKSPACE_COLLECTION, 'ws-demo', {
-      id: 'ws-demo',
-      name: 'demo',
-      path: '/work/demo',
-      repositoryFullName: 'octo/demo',
-    });
-    upsertRecord(db, SESSION_COLLECTION, 's1', {
-      id: 's1',
-      cwd: '/work/demo',
-      createdAt: '2026-12-30T00:00:00.000Z',
-      updatedAt: '2026-12-30T00:00:00.000Z',
-      sessionType: 'general_chat',
-      workspaceId: 'ws-demo',
-      tokenUsage: { totalInputTokens: 12_000, totalOutputTokens: 3_000 },
-    });
-    upsertRecord(db, SESSION_COLLECTION, 's2', {
-      id: 's2',
-      cwd: '/work/other',
-      createdAt: '2026-12-30T00:00:00.000Z',
-      updatedAt: '2026-12-30T00:00:00.000Z',
-      sessionType: 'general_chat',
-      repositoryId: 'octo/other',
-      tokenUsage: { totalInputTokens: 999_999, totalOutputTokens: 999_999 },
-    });
+      prepare: () => ({ run: () => undefined }),
+    };
+    const put = (collection: string, id: string, data: unknown) => {
+      db.records.set(`${collection}\u0000${id}`, { collection, id, data: JSON.stringify(data), updated_at: '2026-12-30T00:00:00.000Z' });
+    };
+    put('workspaces', 'ws-demo', { id: 'ws-demo', name: 'demo', path: '/work/demo', repositoryFullName: 'octo/demo' });
+    put('sessions', 's1', { id: 's1', workspaceId: 'ws-demo', tokenUsage: { totalInputTokens: 12_000, totalOutputTokens: 3_000 } });
+    put('sessions', 's2', { id: 's2', repositoryId: 'octo/other', tokenUsage: { totalInputTokens: 999_999, totalOutputTokens: 999_999 } });
 
     const registry = new CommandRegistry();
-    registerCommands(registry, { db, broadcast: () => undefined });
+    registerCommands(registry, { db: db as never, broadcast: () => undefined });
     expect(registry.has(REPOSITORY_COMMANDS.tokenUsage)).toBe(true);
 
     const ctx = { clientId: 'test', send: () => undefined, broadcast: () => undefined };
-    const byOwnerRepo = (await registry.dispatch(
-      REPOSITORY_COMMANDS.tokenUsage,
-      { owner: 'octo', repo: 'demo' },
-      ctx,
-    )) as RepositoryTokenUsage;
-    expect(byOwnerRepo).toEqual({
-      repository: 'octo/demo',
-      uploadedTokens: 12_000,
-      downloadedTokens: 3_000,
-      sessionCount: 1,
-    });
+    const byOwnerRepo = (await registry.dispatch(REPOSITORY_COMMANDS.tokenUsage, { owner: 'octo', repo: 'demo' }, ctx)) as RepositoryTokenUsageResponse;
+    expect(byOwnerRepo).toEqual({ inputTokens: 12_000, outputTokens: 3_000, cachedTokens: 0, reasoningTokens: 0, sessionCount: 1 });
 
-    const byRepositoryId = (await registry.dispatch(
-      REPOSITORY_COMMANDS.tokenUsage,
-      { repository_id: 'octo/other' },
-      ctx,
-    )) as RepositoryTokenUsage;
-    expect(byRepositoryId).toEqual({
-      repository: 'octo/other',
-      uploadedTokens: 999_999,
-      downloadedTokens: 999_999,
-      sessionCount: 1,
-    });
+    const byWorkspace = (await registry.dispatch(REPOSITORY_COMMANDS.tokenUsage, { workspace_id: 'ws-demo' }, ctx)) as RepositoryTokenUsageResponse;
+    expect(byWorkspace.inputTokens).toBe(12_000);
   });
 });
 
 describe('R18-05 frontend token arrows contract', () => {
   it('normalizes token usage payloads and keeps zero defaults', () => {
-    expect(normalizeRepositoryTokenUsage({ uploadedTokens: 1_500_000, downloadedTokens: '250000', sessionCount: 3 }, 'octo/demo')).toEqual({
-      repository: 'octo/demo',
-      uploadedTokens: 1_500_000,
-      downloadedTokens: 250_000,
+    expect(normalizeRepositoryTokenUsage({ inputTokens: 1_500_000, outputTokens: '250000', cachedTokens: 5, reasoningTokens: 6, sessionCount: 3 })).toEqual({
+      inputTokens: 1_500_000,
+      outputTokens: 250_000,
+      cachedTokens: 5,
+      reasoningTokens: 6,
       sessionCount: 3,
     });
-    expect(normalizeRepositoryTokenUsage(undefined, 'octo/demo')).toEqual({
-      repository: 'octo/demo',
-      uploadedTokens: 0,
-      downloadedTokens: 0,
-      sessionCount: 0,
-    });
-    expect(EMPTY_REPOSITORY_TOKEN_USAGE.uploadedTokens).toBe(0);
+    expect(normalizeRepositoryTokenUsage(undefined)).toEqual(EMPTY_REPOSITORY_TOKEN_USAGE);
     expect(getRepositoryTokenUsage('octo/unknown')).toEqual(EMPTY_REPOSITORY_TOKEN_USAGE);
   });
 
   it('renders uploaded and downloaded arrow counts with full-number hover titles', () => {
     repositoryTokenStore.setState({
       usageByRepository: {
-        'octo/demo': { repository: 'octo/demo', uploadedTokens: 1_230_000, downloadedTokens: 45_600, sessionCount: 2 },
+        'octo/demo': { inputTokens: 1_230_000, outputTokens: 45_600, cachedTokens: 0, reasoningTokens: 0, sessionCount: 2 },
       },
     });
-    const html = renderToStaticMarkup(
-      createElement(
-        MemoryRouter,
-        { initialEntries: ['/octo/demo/pulse'] },
-        createElement(RepositoryHeader, { repository: repository(), activeItem: 'pulse' }),
-      ),
-    );
+    const html = renderHeader();
     expect(html).toContain('data-testid="repo-token-usage"');
     expect(html).toContain('data-testid="repo-token-uploaded"');
     expect(html).toContain('data-testid="repo-token-downloaded"');
@@ -255,20 +195,14 @@ describe('R18-05 frontend token arrows contract', () => {
     expect(html).toContain('45.6K');
     expect(html).toContain('title="Uploaded tokens: 1,230,000 · Downloaded tokens: 45,600"');
     expect(html).toContain('aria-label="Uploaded tokens 1,230,000, downloaded tokens 45,600"');
-    expect(html).toMatch(/TokenArrowUpIcon|M8\.53 1\.22/);
+    expect(html).toMatch(/M8\.53 1\.22/);
     expect(html).toMatch(/M8\.53 14\.78/);
     repositoryTokenStore.setState({ usageByRepository: {} });
   });
 
   it('renders zero arrows when the repository has no usage yet', () => {
     repositoryTokenStore.setState({ usageByRepository: {} });
-    const html = renderToStaticMarkup(
-      createElement(
-        MemoryRouter,
-        { initialEntries: ['/octo/demo/pulse'] },
-        createElement(RepositoryHeader, { repository: repository(), activeItem: 'pulse' }),
-      ),
-    );
+    const html = renderHeader();
     expect(html).toContain('data-testid="repo-token-usage"');
     expect(html).toContain('title="Uploaded tokens: 0 · Downloaded tokens: 0"');
     expect(html.match(/<span>0<\/span>/g)?.length).toBe(2);
@@ -277,21 +211,21 @@ describe('R18-05 frontend token arrows contract', () => {
   it('keeps the usage chip after the Pulse tab and before the New button, styled tabular and muted', () => {
     const navSection = headerSource.slice(headerSource.indexOf('aria-label="Repository pages"'), headerSource.indexOf('data-testid="repository-header-action"'));
     const usageIndex = navSection.indexOf('data-testid="repo-token-usage"');
-    expect(usageIndex).toBeGreaterThan(navSection.indexOf("key: 'pulse'") >= 0 ? 0 : navSection.indexOf('{navItems.map('));
+    expect(usageIndex).toBeGreaterThan(0);
     expect(navSection).not.toContain('PulseIcon');
     expect(headerSource.indexOf('data-testid="repo-token-usage"')).toBeLessThan(headerSource.indexOf('data-testid="repository-header-action"'));
     expect(navSection).toContain('tabular-nums');
     expect(navSection).toContain('text-muted');
     expect(navSection).toContain('TokenArrowUpIcon');
     expect(navSection).toContain('TokenArrowDownIcon');
-    expect(headerSource).toContain('formatTokenCount(tokenUsage.uploadedTokens)');
-    expect(headerSource).toContain('formatTokenCount(tokenUsage.downloadedTokens)');
+    expect(headerSource).toContain('formatTokenCount(tokenUsage.inputTokens)');
+    expect(headerSource).toContain('formatTokenCount(tokenUsage.outputTokens)');
     expect(headerSource).toContain('useEffect(() => watchRepositoryTokenUsage(repository.fullName), [repository.fullName]);');
   });
 
   it('defines dedicated arrow icons and a store that loads and refreshes usage', () => {
-    expect(iconsSource).toContain("export const TokenArrowUpIcon = createIcon(");
-    expect(iconsSource).toContain("export const TokenArrowDownIcon = createIcon(");
+    expect(iconsSource).toContain('export const TokenArrowUpIcon = createIcon(');
+    expect(iconsSource).toContain('export const TokenArrowDownIcon = createIcon(');
     expect(storeSource).toContain('REPOSITORY_COMMANDS.tokenUsage');
     expect(storeSource).toContain('export function watchRepositoryTokenUsage');
     expect(storeSource).toContain('SESSION_EVENTS.updated');

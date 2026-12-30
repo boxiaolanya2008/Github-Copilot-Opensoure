@@ -302,17 +302,17 @@ export function RepositoryHeader({ repository, activeItem, onRefreshMetadata }: 
           <div
             data-testid="repo-token-usage"
             data-tauri-drag-region="false"
-            title={`Uploaded tokens: ${tokenUsage.uploadedTokens.toLocaleString()} · Downloaded tokens: ${tokenUsage.downloadedTokens.toLocaleString()}`}
-            aria-label={`Uploaded tokens ${tokenUsage.uploadedTokens.toLocaleString()}, downloaded tokens ${tokenUsage.downloadedTokens.toLocaleString()}`}
+            title={`Uploaded tokens: ${tokenUsage.inputTokens.toLocaleString()} · Downloaded tokens: ${tokenUsage.outputTokens.toLocaleString()}`}
+            aria-label={`Uploaded tokens ${tokenUsage.inputTokens.toLocaleString()}, downloaded tokens ${tokenUsage.outputTokens.toLocaleString()}`}
             className="flex shrink-0 items-center gap-2 px-2 py-1 text-body-small text-muted tabular-nums lining-nums"
           >
             <span className="inline-flex items-center gap-0.5" data-testid="repo-token-uploaded">
               <TokenArrowUpIcon size={12} className="shrink-0 opacity-70" aria-hidden="true" />
-              <span>{formatTokenCount(tokenUsage.uploadedTokens)}</span>
+              <span>{formatTokenCount(tokenUsage.inputTokens)}</span>
             </span>
             <span className="inline-flex items-center gap-0.5" data-testid="repo-token-downloaded">
               <TokenArrowDownIcon size={12} className="shrink-0 opacity-70" aria-hidden="true" />
-              <span>{formatTokenCount(tokenUsage.downloadedTokens)}</span>
+              <span>{formatTokenCount(tokenUsage.outputTokens)}</span>
             </span>
           </div>
         </nav>
