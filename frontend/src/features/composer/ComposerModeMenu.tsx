@@ -9,10 +9,13 @@ import {
   MODE_LABELS,
   MODE_MENU_CHEVRON,
   MODE_MENU_FOOTER_HEIGHT,
+  MODE_MENU_ITEM_DESCRIPTION_FONT_SIZE,
   MODE_MENU_ITEM_MIN_HEIGHT,
+  MODE_MENU_ITEM_TITLE_FONT_SIZE,
   MODE_MENU_PANEL_PADDING_X,
   MODE_MENU_RADIUS,
   MODE_MENU_TITLE,
+  MODE_MENU_TITLE_FONT_SIZE,
   MODE_MENU_TITLE_HEIGHT,
   MODE_MENU_WIDTH,
   MODE_ORDER,
@@ -84,14 +87,20 @@ const PANEL_PADDING: CSSProperties = {
   paddingLeft: MODE_MENU_PANEL_PADDING_X,
   paddingRight: MODE_MENU_PANEL_PADDING_X,
 };
-const TITLE_ROW_STYLE: CSSProperties = { height: MODE_MENU_TITLE_HEIGHT };
+const TITLE_ROW_STYLE: CSSProperties = { height: MODE_MENU_TITLE_HEIGHT, fontSize: MODE_MENU_TITLE_FONT_SIZE };
 const OPTION_ROW_STYLE: CSSProperties = {
   minHeight: MODE_MENU_ITEM_MIN_HEIGHT,
-  paddingTop: 6,
-  paddingBottom: 6,
+  paddingTop: 4,
+  paddingBottom: 4,
 };
-const OPTION_TITLE_STYLE: CSSProperties = { fontSize: 13, lineHeight: '17px' };
-const OPTION_DESCRIPTION_STYLE: CSSProperties = { fontSize: 12, lineHeight: '16px' };
+const OPTION_TITLE_STYLE: CSSProperties = {
+  fontSize: MODE_MENU_ITEM_TITLE_FONT_SIZE,
+  lineHeight: '15px',
+};
+const OPTION_DESCRIPTION_STYLE: CSSProperties = {
+  fontSize: MODE_MENU_ITEM_DESCRIPTION_FONT_SIZE,
+  lineHeight: '14px',
+};
 const OPTION_ROW_CLASS =
   'group group/item flex w-full shrink-0 cursor-default items-center rounded-medium px-2 py-1 text-left text-body-ui outline-none select-none data-highlighted:relative data-highlighted:z-base data-highlighted:before:absolute data-highlighted:before:inset-x-0 data-highlighted:before:inset-y-0 data-highlighted:before:z-underlay data-highlighted:before:rounded-medium data-highlighted:before:bg-control-transparent-hover data-disabled:pointer-events-none data-disabled:text-muted';
 const OPTION_ACTIVE_CLASS =
@@ -100,7 +109,10 @@ const FOOTER_DIVIDER_STYLE: CSSProperties = {
   borderTop: '1px solid var(--border-color-muted, var(--shadow-border-ring-color, #d1d9e0))',
   marginTop: 2,
 };
-const FOOTER_BUTTON_STYLE: CSSProperties = { minHeight: MODE_MENU_FOOTER_HEIGHT };
+const FOOTER_BUTTON_STYLE: CSSProperties = {
+  minHeight: MODE_MENU_FOOTER_HEIGHT,
+  fontSize: MODE_MENU_TITLE_FONT_SIZE,
+};
 const MODE_PANEL_STYLE: CSSProperties = {
   width: MODE_MENU_WIDTH,
   borderRadius: MODE_MENU_RADIUS,
