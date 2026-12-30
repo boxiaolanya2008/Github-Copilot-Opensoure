@@ -1,0 +1,126 @@
+'use strict';
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+const DEEP_LINK_EVENT = 'myapp://';
+const DEEP_LINK_CHANNEL = 'myapp-auth';
+const DEEP_LINK_STORAGE_KEY = 'myapp:auth:callback';
+
+const listeners = new Set();
+const pendingLinks = [];
+
+function toPageUrl(url) {
+  if (typeof url !== 'string' || !url.toLowerCase().startsWith('myapp://')) return null;
+  return url;
+}
+
+function deliverToPage(url) {
+  try {
+    window.dispatchEvent(new CustomEvent(DEEP_LINK_EVENT, { detail: url }));
+  } catch {
+    // CustomEvent bridging is best effort across isolated worlds.
+  }
+  try {
+    if (typeof BroadcastChannel === 'function') {
+      const channel = new BroadcastChannel(DEEP_LINK_CHANNEL);
+      channel.postMessage({ type: DEEP_LINK_CHANNEL, url });
+      channel.close();
+    }
+  } catch {
+    // BroadcastChannel is optional.
+  }
+}
+
+function receiveDeepLink(rawUrl) {
+  const url = toPageUrl(rawUrl);
+  if (!url) return;
+  if (listeners.size > 0) {
+    for (const listener of listeners) {
+      try {
+        listener(url);
+      } catch {
+        // A failing subscriber must not break delivery to others.
+      }
+    }
+    deliverToPage(url);
+    return;
+  }
+  pendingLinks.push(url);
+  try {
+    window.localStorage.setItem(DEEP_LINK_STORAGE_KEY, url);
+  } catch {
+    // Storage can be unavailable; onDeepLink replay still covers late subscribers.
+  }
+}
+
+function onDeepLink(callback) {
+  if (typeof callback !== 'function') return () => {};
+  listeners.add(callback);
+  const queued = pendingLinks.splice(0);
+  for (const url of queued) {
+    try {
+      callback(url);
+    } catch {
+      // Ignore subscriber errors.
+    }
+  }
+  return () => {
+    listeners.delete(callback);
+  };
+}
+
+function openExternal(url) {
+  return ipcRenderer.invoke('copilot:open-external', url);
+}
+
+contextBridge.exposeInMainWorld('copilotDesktop', {
+  isDesktop: true,
+  platform: process.platform,
+  openExternal,
+  onDeepLink,
+});
+
+contextBridge.exposeInMainWorld('__COPILOT_DESKTOP_SIM__', true);
+
+ipcRenderer.on('copilot:deep-link', (_event, url) => {
+  receiveDeepLink(url);
+});
+
+function isInteractiveTarget(target) {
+  if (!(target instanceof Element)) return true;
+  return Boolean(
+    target.closest(
+      'button, a, input, textarea, select, label, [contenteditable="true"], [role="button"], [role="link"], [data-tauri-drag-region="false"]',
+    ),
+  );
+}
+
+function findDragRegion(target) {
+  if (!(target instanceof Element)) return null;
+  const region = target.closest('[data-tauri-drag-region]');
+  if (!region) return null;
+  if (region.getAttribute('data-tauri-drag-region') === 'false') return null;
+  return region;
+}
+
+window.addEventListener(
+  'mousedown',
+  (event) => {
+    if (event.button !== 0 || event.defaultPrevented) return;
+    if (isInteractiveTarget(event.target)) return;
+    if (!findDragRegion(event.target)) return;
+    ipcRenderer.send('copilot:window-drag');
+  },
+  true,
+);
+
+window.addEventListener(
+  'dblclick',
+  (event) => {
+    if (event.button !== 0 || event.defaultPrevented) return;
+    if (isInteractiveTarget(event.target)) return;
+    if (!findDragRegion(event.target)) return;
+    ipcRenderer.send('copilot:window-toggle-maximize');
+  },
+  true,
+);
