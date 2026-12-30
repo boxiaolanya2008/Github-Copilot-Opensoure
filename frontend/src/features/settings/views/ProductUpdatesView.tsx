@@ -23,6 +23,7 @@ export function ProductUpdatesView() {
   const autoUpdate = useSetting<boolean>('updates.autoUpdate');
   const channelSetting = useSetting<string>('updates.channel');
   const channel = resolveUpdateChannel(channelSetting);
+  const channelOption: 'stable' | 'prerelease' = channel === 'beta' ? 'prerelease' : 'stable';
   const bridge = getUpdateBridge();
 
   const [currentVersion, setCurrentVersion] = useState<string>(APP_VERSION);
@@ -74,7 +75,7 @@ export function ProductUpdatesView() {
     }
     setBusy(true);
     try {
-      const next = await bridge.checkForUpdates();
+      const next = await bridge.checkForUpdates({ channel, autoUpdate });
       if (mounted.current) setStatus(next);
     } catch (error) {
       if (mounted.current) {
@@ -83,7 +84,23 @@ export function ProductUpdatesView() {
     } finally {
       if (mounted.current) setBusy(false);
     }
-  }, [bridge, currentVersion]);
+  }, [bridge, channel, autoUpdate, currentVersion]);
+
+  const changeAutoUpdate = useCallback(
+    async (checked: boolean) => {
+      const ok = await updateSetting('updates.autoUpdate', checked);
+      if (ok) await bridge?.setUpdatePreferences?.({ autoUpdate: checked, channel });
+    },
+    [bridge, channel],
+  );
+
+  const changeChannel = useCallback(
+    async (value: string) => {
+      const ok = await updateSetting('updates.channel', value);
+      if (ok) await bridge?.setUpdatePreferences?.({ channel: resolveUpdateChannel(value), autoUpdate });
+    },
+    [bridge, autoUpdate],
+  );
 
   const download = useCallback(async () => {
     if (!bridge?.downloadUpdate) return;
@@ -221,7 +238,7 @@ export function ProductUpdatesView() {
             label="Automatically check for updates"
             checked={autoUpdate}
             describedBy={descriptionId}
-            onCheckedChange={(checked) => void updateSetting('updates.autoUpdate', checked)}
+            onCheckedChange={(checked) => void changeAutoUpdate(checked)}
           />
         )}
       >
@@ -230,10 +247,10 @@ export function ProductUpdatesView() {
             {(descriptionId) => (
               <SettingsSelect
                 label="Update channel"
-                value={channel}
+                value={channelOption}
                 describedBy={descriptionId}
                 options={UPDATE_CHANNEL_OPTIONS}
-                onChange={(value) => void updateSetting('updates.channel', value)}
+                onChange={(value) => void changeChannel(value)}
               />
             )}
           </SettingsRow>

@@ -101,6 +101,10 @@ function compareVersions(left, right) {
   return 0;
 }
 
+function normalizeChannel(raw) {
+  return raw === 'beta' || raw === 'prerelease' || raw === 'nightly' ? 'beta' : 'stable';
+}
+
 function isUpdateAvailable(currentVersion, latestVersion, channel = 'stable') {
   const latest = parseSemver(latestVersion);
   if (!latest) return false;
@@ -359,19 +363,47 @@ function createUpdater(options = {}) {
   const apiBase = options.apiBase || GITHUB_API_BASE;
   const rawBase = options.rawBase || GITHUB_RAW_BASE;
   const getCurrentVersion = () => (typeof options.getCurrentVersion === 'function' ? options.getCurrentVersion() : options.currentVersion || '0.0.0');
-  const getChannel = () => {
-    const raw = typeof options.getChannel === 'function' ? options.getChannel() : options.channel;
-    return ALLOWED_CHANNELS.has(raw) ? raw : 'stable';
-  };
+  const loadPreferences = options.loadPreferences || (() => ({}));
+  const savePreferences = options.savePreferences || (() => {});
+  let preferences = { autoUpdate: true, channel: normalizeChannel(options.channel) };
+  try {
+    const stored = loadPreferences();
+    if (stored && typeof stored === 'object') {
+      preferences = {
+        autoUpdate: stored.autoUpdate !== false,
+        channel: normalizeChannel(stored.channel),
+      };
+    }
+  } catch {
+    // unreadable preferences fall back to defaults
+  }
+  const getChannel = () => normalizeChannel(preferences.channel);
   const getDownloadDir = () => (typeof options.getDownloadDir === 'function' ? options.getDownloadDir() : options.downloadDir || join(process.cwd(), 'updates'));
   const fetcher = options.requestText || requestText;
   const downloader = options.downloadFile || downloadFile;
   const runner = options.spawn || spawn;
   const quit = options.quit || (() => {});
   const log = options.log || (() => {});
+  const autoCheckDelayMs = options.autoCheckDelayMs ?? 3000;
+  let autoCheckTimer = null;
 
   let status = { state: 'idle', currentVersion: getCurrentVersion() };
   const listeners = new Set();
+
+  function setPreferences(next = {}) {
+    if (typeof next.autoUpdate === 'boolean') preferences.autoUpdate = next.autoUpdate;
+    if (typeof next.channel === 'string') preferences.channel = normalizeChannel(next.channel);
+    try {
+      savePreferences({ ...preferences });
+    } catch (error) {
+      log(`could not persist update preferences: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    return { ...preferences };
+  }
+
+  function getPreferences() {
+    return { ...preferences };
+  }
 
   function emit(next) {
     status = { ...status, ...next };
@@ -464,9 +496,9 @@ function createUpdater(options = {}) {
     return null;
   }
 
-  async function check() {
+  async function check(options = {}) {
     const currentVersion = getCurrentVersion();
-    const channel = getChannel();
+    const channel = options && typeof options.channel === 'string' ? normalizeChannel(options.channel) : getChannel();
     transition('checking', { currentVersion, channel, error: undefined, message: undefined, checkedAt: new Date().toISOString() });
     try {
       let manifest = await fetchReleaseManifest();
@@ -571,6 +603,22 @@ function createUpdater(options = {}) {
     }
   }
 
+  function startAutoCheck(delayMs = autoCheckDelayMs) {
+    if (autoCheckTimer) clearTimeout(autoCheckTimer);
+    autoCheckTimer = setTimeout(() => {
+      autoCheckTimer = null;
+      if (preferences.autoUpdate === false) return;
+      if (status.state !== 'idle' && status.state !== 'not-available') return;
+      check()
+        .then((result) => {
+          if (result && result.state === 'error') log(`auto check failed: ${result.error}`);
+        })
+        .catch((error) => log(`auto check failed: ${error instanceof Error ? error.message : String(error)}`));
+    }, delayMs);
+    if (autoCheckTimer && typeof autoCheckTimer.unref === 'function') autoCheckTimer.unref();
+    return autoCheckTimer;
+  }
+
   return {
     owner,
     repo,
@@ -579,6 +627,10 @@ function createUpdater(options = {}) {
     check,
     download,
     install,
+    setPreferences,
+    getChannel,
+    getPreferences,
+    startAutoCheck,
     reset: () => emit({ state: 'idle', error: undefined, progress: undefined }),
   };
 }
@@ -590,10 +642,14 @@ function registerUpdateIpc(ipcMain, updater) {
     }
   };
   updater.onStatus(broadcast);
-  ipcMain.handle('copilot:update-check', () => updater.check());
+  ipcMain.handle('copilot:update-check', (_event, options) => updater.check(options && typeof options === 'object' ? options : {}));
   ipcMain.handle('copilot:update-download', () => updater.download());
   ipcMain.handle('copilot:update-install', () => updater.install());
   ipcMain.handle('copilot:update-status', () => updater.getStatus());
+  ipcMain.handle('copilot:update-preferences', (_event, next) => {
+    if (next && typeof next === 'object') updater.setPreferences(next);
+    return updater.getPreferences();
+  });
   return broadcast;
 }
 
@@ -606,6 +662,7 @@ module.exports = {
   buildRawManifestUrls,
   parseSemver,
   compareVersions,
+  normalizeChannel,
   isUpdateAvailable,
   normalizeDigest,
   digestAlgorithm,

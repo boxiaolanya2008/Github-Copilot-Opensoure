@@ -1,10 +1,16 @@
 import type { UpdateChannel, UpdateStatus } from '@shared/domain/updates';
 import { updateStatusText } from '@shared/domain/updates';
 
+export interface UpdatePreferences {
+  autoUpdate?: boolean;
+  channel?: UpdateChannel;
+}
+
 export interface DesktopUpdateBridge {
   isDesktop?: boolean;
   getAppVersion?: () => Promise<string>;
-  checkForUpdates?: () => Promise<UpdateStatus>;
+  checkForUpdates?: (options?: UpdatePreferences) => Promise<UpdateStatus>;
+  setUpdatePreferences?: (preferences: UpdatePreferences) => Promise<UpdatePreferences>;
   downloadUpdate?: () => Promise<UpdateStatus>;
   installUpdate?: () => Promise<UpdateStatus>;
   getUpdateStatus?: () => Promise<UpdateStatus>;
@@ -27,9 +33,9 @@ export function isDesktopUpdateSupported(): boolean {
   return getUpdateBridge() !== null;
 }
 
-export const UPDATE_CHANNEL_OPTIONS: ReadonlyArray<{ value: UpdateChannel; label: string }> = [
+export const UPDATE_CHANNEL_OPTIONS: ReadonlyArray<{ value: 'stable' | 'prerelease'; label: string }> = [
   { value: 'stable', label: 'Stable' },
-  { value: 'beta', label: 'Beta' },
+  { value: 'prerelease', label: 'Beta' },
 ];
 
 export function describeUpdateStatus(status: UpdateStatus | null): string {
