@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { catalogStrings } from '../frontend/src/i18n/catalog';
+import { formatCacheHitRate } from '../frontend/src/features/conversation/UsageSummary';
 
 const ROOT = path.resolve(__dirname, '..');
 
@@ -41,9 +42,7 @@ const sessionPrefsReady =
   matches(SESSION_STORE, /reasoningEffort/) &&
   matches(SESSION_COMMANDS, /reasoningEffort|reasoning_effort/);
 const composerAtReady =
-  exists(COMPOSER) &&
-  /composer-mention-button/.test(read(COMPOSER)) &&
-  !/setTrigger\(\{\s*kind:\s*'mention',\s*trigger:\s*'@',\s*query:\s*''/.test(read(COMPOSER));
+  exists(COMPOSER) && /composer-mention-button/.test(read(COMPOSER)) && !/insertMentionTrigger/.test(read(COMPOSER));
 const oauthCustomReady =
   matches(GITHUB_SETTINGS, /Use a custom GitHub OAuth App/) && !matches(GITHUB_SETTINGS, /aria-expanded=\{open\}/);
 const i18nReady = matches(CATALOG, /cache.?hit/i);
@@ -88,10 +87,11 @@ describe.skipIf(!statusMenuReady)('R10-08 integration: status bar menu structure
 
   it('anchors the context popover and menus to the right edge instead of left-0', () => {
     const { [STATUS_BAR]: bar } = requireSources('R10-01 (r10-status-menu)', [STATUS_BAR]);
-    const popoverLine = bar.split('\n').find((line) => line.includes('POPOVER_CLASS')) ?? '';
-    expect(bar, 'popover should be right aligned').toMatch(/right-0/);
-    expect(popoverLine, 'POPOVER_CLASS should be right aligned').toMatch(/right-0/);
-    expect(popoverLine, 'POPOVER_CLASS should not anchor to the left edge').not.toMatch(/\bleft-0\b/);
+    const popoverMatch = bar.match(/const\s+CONTEXT_POPOVER_CLASS\s*=\s*'([^']*)'/);
+    expect(popoverMatch, 'ConversationStatusBar should define CONTEXT_POPOVER_CLASS').not.toBeNull();
+    const popoverClass = popoverMatch?.[1] ?? '';
+    expect(popoverClass, 'CONTEXT_POPOVER_CLASS should be right aligned').toMatch(/right-0/);
+    expect(popoverClass, 'CONTEXT_POPOVER_CLASS should not anchor to the left edge').not.toMatch(/\bleft-0\b/);
     expect(bar).toContain('status-context-popover');
     expect(bar).toContain('status-context-ring');
   });
@@ -113,14 +113,19 @@ describe.skipIf(!contextTokensReady)('R10-08 integration: UsageSummary Tokens bl
   });
 
   it('computes a cache hit rate from cachedTokens / inputTokens with a zero-input fallback', () => {
-    const sources = requireSources('R10-02 (r10-context-tokens)', [USAGE_SUMMARY, CONTEXT_MENU]);
-    const usage = `${sources[USAGE_SUMMARY]}\n${sources[CONTEXT_MENU]}`;
-    expect(usage).toMatch(/cache.?hit/i);
-    expect(usage, 'cache hit rate should divide cached tokens by input tokens').toMatch(
-      /cachedTokens\s*\/\s*inputTokens|inputTokens\s*>\s*0\s*\?[\s\S]{0,120}cachedTokens|cachedTokens\s*\/\s*[A-Za-z_$]*input/i,
-    );
-    expect(usage, 'rate formatting should be percentage with one decimal or rounded').toMatch(/toFixed\(\s*1\s*\)|Math\.round/);
-    expect(usage, 'zero input should have an explicit fallback').toMatch(/inputTokens\s*(?:===?|<=)\s*0|inputTokens\s*\?|—|–|'0%'|"0%"/);
+    const { [USAGE_SUMMARY]: usage } = requireSources('R10-02 (r10-context-tokens)', [USAGE_SUMMARY]);
+    expect(usage).toMatch(/export function formatCacheHitRate\s*\(\s*inputTokens/);
+    expect(usage).toMatch(/export function formatCacheHitLabel/);
+    expect(usage).toMatch(/Cache hit/);
+    expect(usage, 'cache hit rate should divide cached tokens by input tokens').toMatch(/\(\s*cached\s*\/\s*input\s*\)\s*\*\s*100/);
+    expect(usage, 'rate formatting should use one decimal percentage').toMatch(/toFixed\(\s*1\s*\)/);
+    expect(usage, 'zero input or cached should return null').toMatch(/input\s*<=\s*0\s*\|\|\s*cached\s*<=\s*0\s*\)\s*return null/);
+
+    expect(formatCacheHitRate(1000, 963)).toBe('96.3%');
+    expect(formatCacheHitRate(128_000, 0)).toBeNull();
+    expect(formatCacheHitRate(0, 100)).toBeNull();
+    expect(formatCacheHitRate(undefined, undefined)).toBeNull();
+    expect(formatCacheHitRate(100, 250)).toBe('100.0%');
   });
 });
 
@@ -161,9 +166,11 @@ describe.skipIf(!composerAtReady)('R10-08 integration: @ button opens Library wi
       COMPOSER,
       'frontend/src/features/composer/LibraryMenu.tsx',
     ]);
-    expect(composer).not.toMatch(/\$\{needsSpace \? ' ' : ''\}@/);
-    expect(composer).not.toMatch(/setTrigger\(\{\s*kind:\s*'mention',\s*trigger:\s*'@',\s*query:\s*''/);
-    expect(composer).toMatch(/composer-mention-button/);
+    expect(composer).not.toMatch(/insertMentionTrigger/);
+    expect(composer).toMatch(/data-testid="composer-mention-button"[\s\S]{0,400}onClick=\{toggleLibraryMenu\}/);
+    const toggleBody = composer.match(/const toggleLibraryMenu = useCallback\(\(\) => \{([\s\S]*?)\}, \[/)?.[1] ?? '';
+    expect(toggleBody, 'toggleLibraryMenu should open the Library without touching the value').toContain('setLibraryOpen(true)');
+    expect(toggleBody, 'toggleLibraryMenu should not write into the textarea value').not.toContain('setValue');
     expect(composer).toMatch(/LibraryMenu/);
     expect(composer).toMatch(/findComposerTrigger/);
   });
