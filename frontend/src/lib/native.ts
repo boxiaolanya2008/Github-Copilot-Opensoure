@@ -327,16 +327,14 @@ interface DesktopPathBridge {
   openPath?: (path: string) => Promise<{ ok?: boolean; error?: string } | boolean | void> | { ok?: boolean; error?: string } | boolean | void;
 }
 
-function desktopPathBridge(): DesktopPathBridge | null {
-  if (typeof window === 'undefined') return null;
-  return (window as Window & { copilotDesktop?: DesktopPathBridge }).copilotDesktop ?? null;
-}
+type DesktopPathWindow = Window & { copilotDesktop?: DesktopPathBridge };
 
 export async function openPathInDefaultApp(path: string): Promise<boolean> {
-  const bridge = desktopPathBridge();
+  if (typeof window === 'undefined') return false;
+  const bridge = (window as DesktopPathWindow).copilotDesktop;
   if (bridge?.openPath) {
     try {
-      const result = await bridge.openPath(path);
+      const result = await (window as DesktopPathWindow).copilotDesktop?.openPath?.(path);
       if (result === false) return false;
       if (result && typeof result === 'object' && result.ok === false) return false;
       return true;
@@ -353,10 +351,11 @@ export async function openPathInDefaultApp(path: string): Promise<boolean> {
 }
 
 export async function revealItemInFileManager(path: string): Promise<boolean> {
-  const bridge = desktopPathBridge();
+  if (typeof window === 'undefined') return false;
+  const bridge = (window as DesktopPathWindow).copilotDesktop;
   if (bridge?.revealItem) {
     try {
-      return (await bridge.revealItem(path)) !== false;
+      return (await (window as DesktopPathWindow).copilotDesktop?.revealItem?.(path)) !== false;
     } catch {
       return false;
     }
