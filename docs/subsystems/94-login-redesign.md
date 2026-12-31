@@ -31,13 +31,15 @@ export interface AuthBrandShellProps {
   footer?: React.ReactNode;
   className?: string;
   testId?: string; // 默认 'auth-shell'
+  title?: string; // 默认 'Sign in to GitHub'；渲染唯一可见 h1
 }
 export function AuthBrandShell(props: AuthBrandShellProps): JSX.Element;
 ```
 
-- 根：`data-testid={testId ?? 'auth-shell'}`，`relative isolate flex min-h-full w-full items-start justify-center overflow-y-auto bg-default px-4 py-10 text-default md:items-center md:px-6 md:py-12`。
-- 内部结构：`<AuthWaveBackdrop />` → `<main className="relative z-10 w-full max-w-[440px] rounded-large border border-muted surface-overlay p-6 shadow-floating-medium md:p-8">` → `header`（`<OctocatMark size={32} />` + 可见 `<h1>`）→ `children` 容器（`mt-6 flex flex-col gap-5`）→ 可选 `footer`。
+- 根：`data-testid={testId ?? 'auth-shell'}`，`relative isolate flex min-h-full w-full items-center justify-center overflow-y-auto overflow-x-hidden bg-default px-4 py-8 text-default`。
+- 内部结构：`<AuthWaveBackdrop />` → `<main className="relative z-10 w-full max-w-[440px] rounded-large border border-muted surface-overlay p-6 shadow-floating-medium sm:p-8">` → `header`（`<OctocatMark size={32} />` + 可见 `<h1>{title}</h1>`）→ `children` 容器（`mt-6 flex flex-col gap-5`）→ 可选 `footer`；`SignInPage` 传态标题（`Sign in to GitHub` / `Sign in to GitHub Enterprise Cloud` / `Authorization failed` / `Authorization complete`），自身不渲染 `h1`。
 - 颜色只走既有语义类，不写死颜色值。
+- 类名必须先对照 `frontend/src/styles/original/*.css` 确认存在：`max-w-[520px]`、`md:items-center`、`md:p-8`、`md:py-12`、`md:px-6`、`text-[30px]`、`tracking-[0.16em]` 等不存在（预编译 CSS 无 Tailwind 构建），禁止使用；可用清单见 research §2.1。
 
 ### 2.2 `AuthWaveBackdrop`
 
@@ -45,9 +47,9 @@ export function AuthBrandShell(props: AuthBrandShellProps): JSX.Element;
 export function AuthWaveBackdrop(props: { className?: string }): JSX.Element;
 ```
 
-- 根：`data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、`pointer-events-none fixed inset-0 -z-10 overflow-hidden`。
-- 绘制层 ≥3：底层径向光晕（cyan/violet）、中层宽幅贝塞尔波带（cyan→violet、pink→green）、前景细波描边；所有颜色为 `var(--true-color-cyan|violet|pink|green)` 或 `var(--background-color-default)`，配合 `opacity`/`stopOpacity` 0.12–0.35。
-- 动效：局部 `<style>` 定义 `@keyframes auth-wave-drift`、`@keyframes auth-wave-float`，应用元素带 `auth-wave-animated` 类；同一 `<style>` 内 `@media (prefers-reduced-motion: reduce) { .auth-wave-animated { animation: none !important; } }`。
+- 根：`data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、`pointer-events-none select-none absolute inset-0 z-0 overflow-hidden`，在卡片（`relative z-10`）之后。
+- 绘制层（R9-A-02 定稿）≥4：2 层径向柔光（cyan/violet）+ 3 条 SVG 波浪（远/中/近，cyan→violet、pink→green 等），浅色 opacity 0.18/0.16/0.12、深色 0.22/0.20/0.16，单像素叠加浅色 ≤0.30、深色 ≤0.36；所有颜色为 `var(--true-color-cyan|violet|pink|green)` 或 `var(--background-color-default)`。
+- 动效（最终定稿）：局部 `<style>` 定义 `@keyframes auth-wave-drift`/`auth-wave-float`（L1 22s、L2 16s `alternate-reverse`、L3 11s），以 `[data-auth-wave-layer="far|mid|near"]` 选择器（或 `.auth-wave-animated`）绑定；同 `<style>` 内 `@media (prefers-reduced-motion: reduce)` 关闭动画（`animation: none !important`）；根元素 `data-animated` 可选；不改 `styles/original/**`、不新增全局 CSS 文件，不用 `fixed -z-10`，不要求 rAF。死类（`blur-3xl`、`md:p-8`、未生成的 `animate-[...]`）禁用。
 - 禁止：新增 `--auth-*` 变量、颜色字面量、`<img>`/GLB 资产、拦截指针事件。
 
 ### 2.3 `OctocatMark`（`authBrandIcons.tsx`）
@@ -65,6 +67,7 @@ export function OctocatMark(props: { size?: number; className?: string }): JSX.E
 - 既有导出：`AUTO_COPY_SYNC_EVENT`、`CODE_COPIED_MESSAGE`、`useAutoCopyStatus`、`claimBrowserOpenedOnce`、`useCopyFeedback`、`AccountDeviceCodeView`；Props：`{ deviceCode, verificationUri, hostLabel, loadingCode?, onRetry? }`。
 - 状态机：`copying -(800ms)-> copied -(800ms)-> opening`；`browserReady(2500ms)` + 自动复制非 `pending` 后 `-250ms-> opened`（`claimBrowserOpenedOnce` 后打开浏览器）；`-400ms-> waiting`；`waiting` 满 `120000ms` 显示 `Issues with authorization? Try again`。
 - 根 `data-testid="account-device-code-view"`；新增 `device-code-step-1|2|3`、`device-code-card`、`device-code-status`、`device-code-open`、`device-code-copy-link`；保留 `account-device-code-live-region`。
+- 步骤条最终口径：`<ol aria-hidden="true">` 内始终渲染 step-1|2|3（`data-state="active|done|pending"` + `data-active`），仅切换状态不卸载；`h2` 仅样式；状态文本与 `Try again` 只在 `device-code-status`（`aria-live="polite"`）；代码卡片本身即复制按钮；`font-mono text-[20px] tracking-[0.12em]`（或单档 `text-[24px]`）；`prefers-reduced-motion` 时跳过 8×50ms 抖动直接就位；失败横幅用 `border-danger-muted`。
 
 ### 2.5 `SignInPage` 四态
 
@@ -76,7 +79,7 @@ export function OctocatMark(props: { size?: number; className?: string }): JSX.E
 | `success` | `Authorization complete` | `role="status"`、账户行、`Continue as @<login>` → `finishSignIn()` |
 
 - 页面外层保留 `data-testid="sign-in-page"`；`GitHubBrowserLogin` 的 import 与 JSX 挂载、`data-testid="github-browser-login"` 与 `Other sign-in options` 文案不变（`tests/login-gate-flow.test.ts`、`tests/auth-pages.test.ts` 依赖）。
-- 默认主 CTA 只触发设备码登录（`requestAccountLogin('github', host)`，不依赖 `redirect_uri`）。
+- 默认主 CTA 文案 `Sign in with device code`（`data-testid="sign-in-primary-device"`，不带外链图标），只触发设备码登录（`requestAccountLogin('github', host)`，不依赖 `redirect_uri`）。
 - 浏览器 OAuth 失败（`github_oauth_redirect_uri_invalid` 或 redirect URI 被拒）时显示 `GitHub rejected the redirect URI for this OAuth app. Sign in with device code instead.` 与 `Use device code instead` 按钮切回设备码。
 
 ## 3. 数据与主题流
@@ -104,12 +107,12 @@ export function OctocatMark(props: { size?: number; className?: string }): JSX.E
 | 品牌/设备码契约 | `npx vitest run tests/r9a-auth-brand.test.ts`（R9-A-04） |
 | 登录流程契约 | `npx vitest run tests/r9a-auth-flow.test.ts tests/auth-pages.test.ts tests/login-gate-flow.test.ts`（R9-A-05） |
 | 文案登记 | `npx vitest run tests/r9a-i18n.test.ts`（R9-A-10） |
-| 视觉指标（R9-A-12） | 浅/深色 `/sign-in` 与设备码页截图；卡片宽 440px（≥768px 时中心 x 与视口中心差 ≤2px）；背景 ≥3 层渐变；设备码字号 24px（窄屏）/30px（≥md）；375px 宽无横向滚动；`prefers-reduced-motion` 下波浪 `animation-name: none` |
+| 视觉指标（R9-A-12） | 浅/深色 `/sign-in` 与设备码页截图；卡片宽 440px（视口 ≥440px 时中心 x 与视口中心差 ≤2px）；背景 ≥4 层（2 柔光 + 3 波浪）；设备码字号 20px、`letter-spacing: 0.12em`（`text-[20px] tracking-[0.12em]`）；375px 宽无横向滚动；`prefers-reduced-motion` 下波浪 `animation-name: none`（`[data-auth-wave-layer]`/`auth-wave-animated` 规则命中） |
 | 失败场景（须如实记录） | 浏览器 OAuth redirect_uri 由 GitHub OAuth App 侧配置决定，仓库内仅做错误映射与引导改用设备码，不在报告里声称已修复 |
 
 ## 5. 风险与开放项（交给 R9-A-02 / R9-A-03 定稿）
 
-1. `SignInPage` 现有 `BRAND_TITLE_CLASS` 与 `h1` 的关系：本规范要求 `h1` 可见且唯一；若把品牌句作为 `h1`，则 `Sign in to GitHub` 作为副标题——二选一，由 R9-A-03 定稿并写入 `94-login-review-2.md`，但必须保证可见 `h1` 含 GitHub 品牌文案。
-2. 步骤 2/3 在未到达前是隐藏占位还是仅已到达渲染：本规范允许二选一，但测试与实现必须一致（建议仅渲染已到达步骤，避免读屏提前朗读未开始步骤）。
-3. `SignInPage` 是否完全用 `AuthBrandShell` 替换 `main` 容器：需保证外层 `data-testid="sign-in-page"` 仍存在（可作 `AuthBrandShell` 的 `testId` 或外层包裹）。
-4. 局部 `<style>` 波浪 keyframes 与 `tools/css-verify.mjs` 无关（该工具只校验 `frontend/src/styles/original/**`），但 `AuthWaveBackdrop` 的类名不得出现在 `tests/conversation-css.test.ts` 扫描目录中。
+1. （已定稿，见 `94-login-review-2.md` 与 board seq 113）`SignInPage` 使用可见 `h1`：idle/login 为 `Sign in to GitHub`，enterprise 为 `Sign in to GitHub Enterprise Cloud`，login 失败为 `Authorization failed`，success 为 `Authorization complete`；品牌句 `GitHub, the fastest way from idea to done…` 作为段落紧随其后。主 CTA 文案定稿 `Sign in with device code`（不带外链图标）。
+2. （已定稿，见 board seq 133）三步 `<li>` 始终渲染在 `<ol aria-hidden="true">` 中，仅切换 `data-state`/`data-active`；状态文本与 `Try again` 只在 `device-code-status` 播报。
+3. （已定稿）`SignInPage` 以 `AuthBrandShell` 作为卡片容器并传 `title`（由壳层渲染唯一 `h1`，页面自身不渲染 `h1`）；外层 `data-testid="sign-in-page"` 保留。
+4. `AuthWaveBackdrop` 不改 `frontend/src/styles/original/**`（受 `tools/css-verify.mjs` 约束），也不新增全局 CSS；其类名以既有工具类为主，不得出现在 `tests/conversation-css.test.ts` 扫描目录中。

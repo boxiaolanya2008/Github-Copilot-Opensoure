@@ -28,6 +28,7 @@ M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-
 
 - 该路径原样不含结尾 `z`，实现必须逐字复制 bundle 字符串（不要在中间改写坐标或补 `Z`）。
 - 渲染属性与 bundle 一致：`viewBox="0 0 16 16"`、`fill="currentColor"`、`aria-hidden="true"`、`width/height = size`，不设 `stroke`。
+- 证据补充：该组件在 `icons-BkU4bVZY.js` 内导出为 `Vr`（`export{... Ah as Vr ...}`），被 `App-CadoFbyw.js`、`HomeView-ChwOEFyF.js`、`OnboardingWaveCanvas-D-3YZRg8.js` 等引入；`docs/research/94-login-review-1.md` 中「icons chunk 无 GitHub mark path」的判断有误，应以本节为准（标准 octicon 路径与 bundle `nd` 坐标不同，禁止替换）。
 - `OctocatMark` 放在 `frontend/src/features/auth/authBrandIcons.tsx`，props `{ size?: number; className?: string }`，默认 `size = 16`；
   `AuthBrandShell` 头部使用 `size={32}`，颜色继承 `text-default`。
 - 该标记是 GitHub 品牌元素（不是用户头像）；`aria-hidden`，不承担可访问名称。
@@ -41,17 +42,17 @@ M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-
 
 ### 2.1 `AuthBrandShell`（`frontend/src/features/auth/AuthBrandShell.tsx`，R9-A-04 新建）
 
-- Props：`{ children: React.ReactNode; footer?: React.ReactNode; className?: string; testId?: string }`。
+- Props（R9-A-02/03 定稿）：`{ children: React.ReactNode; footer?: React.ReactNode; className?: string; testId?: string; title?: string }`；`title` 默认 `Sign in to GitHub`，`SignInPage` 按状态传入（`Sign in to GitHub` / `Sign in to GitHub Enterprise Cloud` / `Authorization failed` / `Authorization complete`），`SignInPage` 自身不再渲染 `<h1>`，由 `AuthBrandShell` 统一渲染唯一可见 `h1`。
 - 结构（DOM 契约）：
 
 ```tsx
-<div className="relative isolate flex min-h-full w-full items-start justify-center overflow-y-auto bg-default px-4 py-10 text-default md:items-center md:px-6 md:py-12" data-testid={testId ?? 'auth-shell'}>
+<div className="relative isolate flex min-h-full w-full items-center justify-center overflow-y-auto overflow-x-hidden bg-default px-4 py-8 text-default" data-testid={testId ?? 'auth-shell'}>
   <AuthWaveBackdrop />
-  <main className="relative z-10 w-full max-w-[440px] rounded-large border border-muted surface-overlay p-6 shadow-floating-medium md:p-8">
+  <main className="relative z-10 w-full max-w-[440px] rounded-large border border-muted surface-overlay p-6 shadow-floating-medium sm:p-8">
     <header className="flex flex-col gap-3">
       <div className="flex items-center gap-2 text-default">
         <OctocatMark size={32} className="shrink-0" />
-        <h1 className="text-title-medium leading-[32px] font-medium tracking-[-0.5px]">{/* 页面标题，见 §3 */}</h1>
+        <h1 className="text-title-medium leading-[32px] font-medium tracking-[-0.5px]">{title ?? 'Sign in to GitHub'}</h1>
       </div>
       {/* 品牌标题/说明段落由调用方 children 或 header 插槽提供 */}
     </header>
@@ -61,25 +62,25 @@ M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-
 </div>
 ```
 
-- 根节点必须保持 `min-h-full w-full`（嵌入路由壳层后仍撑满视口）；卡片宽度 440px、`rounded-large`、`surface-overlay`、`shadow-floating-medium`、`border-muted`、`p-6 md:p-8`。
+- 根节点必须保持 `min-h-full w-full`（嵌入路由壳层后仍撑满视口）；卡片宽度 440px、`rounded-large`、`surface-overlay`、`shadow-floating-medium`、`border-muted`、`p-6 sm:p-8`。
+- 类名可用性（已对照 `frontend/src/styles/original/*.css` 预编译结果）：`max-w-[440px]`、`p-6`、`sm:p-8`、`px-4`、`py-8`、`items-center`、`overflow-x-hidden`、`rounded-large`、`surface-overlay`、`shadow-floating-medium`、`border-muted`、`text-title-medium`、`leading-[32px]`、`text-body-ui`、`text-body-small`、`text-[20px]`、`text-[24px]`、`tracking-[0.12em]`、`max-md:flex-col`、`motion-safe:animate-fade-in` 均存在；`max-w-[520px]`、`md:items-center`、`md:p-8`、`md:py-12`、`md:px-6` 等不存在，禁止使用（写了也不生效）。
 - `h1` 必须是可见标题（不再用 `sr-only`），每个 SignInPage 状态恰好一个 `h1`；`OctocatMark` 与其同一行，左侧 8px 间距。
 - 外层 `data-testid` 默认 `auth-shell`；`SignInPage` 调用时保留外层页面 `data-testid="sign-in-page"`（可传 `testId="auth-shell"` 或在 `sign-in-page` 内嵌 `auth-shell`，二者都不能删）。
-- 不使用任何新主题变量或新颜色字面量；颜色只走既有语义类（`bg-default`、`surface-overlay`、`text-default`、`text-muted`、`border-muted`、`border-danger`、`bg-muted`、`text-danger`）。
+- 不使用任何新主题变量或新颜色字面量；颜色只走既有语义类（`bg-default`、`surface-overlay`、`text-default`、`text-muted`、`border-muted`、`border-danger-muted`、`bg-muted`、`text-danger`）；失败横幅用 `border-danger-muted`（已核实存在于 `app-base`，`border-danger` 在部分变体下过重）。
 
 ### 2.2 `AuthWaveBackdrop`（`frontend/src/features/auth/AuthWaveBackdrop.tsx`，R9-A-04 新建）
 
-- 固定背景层：`aria-hidden="true"`，`data-testid="auth-wave-backdrop"`，`className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"`；不拦截点击。
-- 至少 3 层视觉波浪/光晕（SVG `<path>`/`<ellipse>` + 径向 `radialGradient`），**只用**以下 CSS 变量作为颜色或渐变停靠点：
+- 背景层：`aria-hidden="true"`，`data-testid="auth-wave-backdrop"`，`className="pointer-events-none select-none absolute inset-0 z-0 overflow-hidden"`，位于卡片（`relative z-10`）之后；不拦截点击。
+- 至少 4 层视觉波浪/光晕（2 层径向柔光 + 3 条 SVG 波浪，R9-A-02 定稿；SVG `<path>`/`<ellipse>` + 径向 `radialGradient`），**只用**以下 CSS 变量作为颜色或渐变停靠点：
   `var(--true-color-cyan)`、`var(--true-color-violet)`、`var(--true-color-pink)`、`var(--true-color-green)`、`var(--background-color-default)`。
   可以配合 `opacity`（0.12–0.35）与 `stopOpacity` 控制存在感；禁止新增 `--auth-*` 之类的主题 token，禁止写死 `#hex`/`rgb()` 颜色。
 - 层次建议（浅/深色主题共用同一个组件，颜色随主题变量自动切换）：
   1. 底层光晕：左上 `radialGradient`（cyan 0.28 → transparent），右下 `radialGradient`（violet 0.22 → transparent），中心底色 `var(--background-color-default)`。
   2. 中层波浪：两条贯穿视口的宽幅 cubic 贝塞尔波带（cyan→violet 与 pink→green 线性渐变，opacity 0.18/0.14），置于底部 35%–45%。
   3. 前景细波：一条 2px 描边波浪（`stroke="var(--true-color-cyan)"` opacity 0.35）叠在最上，或顶部右侧小型 pink 光斑。
-- 动效：在组件内用局部 `<style>` 定义 `@keyframes auth-wave-drift`（水平位移 ±4%）与 `@keyframes auth-wave-float`（垂直位移 ±8px），应用到各层 SVG `<g>`，周期 18–26s、`ease-in-out`、`infinite`、`alternate`；局部 `<style>` 同时写
-  `@media (prefers-reduced-motion: reduce) { .auth-wave-animated { animation: none !important; } }`，使系统开启减少动态效果时完全静止（仍保留静态渐变波浪）。可选的入场淡入只用既有 `motion-safe:animate-fade-in`。
+- 动效（R9-A-02/03 最终定稿，见 board seq 144/148）：组件内局部 `<style>` 定义 `@keyframes auth-wave-drift` / `@keyframes auth-wave-float`（L1 22s、L2 16s `alternate-reverse`、L3 11s），波浪层元素用属性选择器 `[data-auth-wave-layer="far|mid|near"]` 指向（局部 style 内用 `.auth-wave-animated` / 属性选择器，不依赖未生成的任意值动画类）；同一 `<style>` 内 `@media (prefers-reduced-motion: reduce) { animation: none !important; }` 命中上述选择器；根元素 `data-animated` 改为可选。不触碰 `frontend/src/styles/original/**`（`css-verify` 不受影响），不新增全局 CSS 文件，不用 `fixed -z-10`，不要求 rAF。避免死类：`blur-3xl`、`md:p-8`、未生成的 `animate-[...]`/`motion-safe:animate-[...]`；`h-[420px]`/`w-[420px]` 存在但波浪优先用 SVG viewBox 尺寸；可用的任意值动画仅限 `animate-[fade-in_50ms|180ms|250ms|700ms_ease-out_forwards]`、`animate-[spin_3s_linear_infinite]` 等精确字符串；`animate-fade-in`、`motion-safe:animate-fade-in` 可用。
 - 性能：SVG 内不内联位图，不加载 `/assets/invertocat-wave-DMKmGklN.glb`；`preserveAspectRatio="none"` 让波浪铺满任意宽高。
-- 测试契约（`tests/r9a-auth-brand.test.ts` 可静态断言源码）：文件包含 `data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、至少 3 个 `<path` 或渐变层、包含全部四个 `--true-color-*` 变量与 `--background-color-default`、包含 `prefers-reduced-motion`，且不出现 `#[0-9a-fA-F]{3,8}` 颜色字面量与 `--auth-` 自定义变量。
+- 测试契约（`tests/r9a-auth-brand.test.ts` 可静态断言源码）：文件包含 `data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、至少 4 个绘制层（`<path`/`radialGradient` 计数）、包含全部四个 `--true-color-*` 变量与 `--background-color-default`、包含 `prefers-reduced-motion` 与 `data-animated`，且不出现 `#[0-9a-fA-F]{3,8}` 颜色字面量与 `--auth-` 自定义变量。
 
 ### 2.3 色彩与主题
 
@@ -100,8 +101,8 @@ M6.766 11.328c-2.063-.25-3.516-1.734-3.516-3.656 0-.781.281-1.625.75-2.188-.203-
 
 | 断点 | 页面容器 | 卡片 | 波浪 | 设备码字号 |
 |---|---|---|---|---|
-| `< md`（<768px） | `px-4 py-10`，顶部对齐（`items-start`） | 宽 100%，`max-w-[440px]`，`p-6` | 固定背景溢出隐藏，两层可见（关闭一条以减少绘制） | 代码 24px（`text-[24px] leading-none tracking-[0.12em]`），按钮纵向堆叠 |
-| `md+`（≥768px） | `md:px-6 md:py-12`，垂直居中（`md:items-center`） | `max-w-[440px]`，`md:p-8` | 全部 3+ 层 | 代码 28–30px，`md:text-[30px] md:tracking-[0.16em]`，操作按钮横向排列 |
+| `< md`（<768px） | `px-4 py-8`，垂直居中（`items-center`，内容超高时 `overflow-y-auto` 滚动） | 宽 100%，`max-w-[440px]`，`p-6` | `absolute inset-0 z-0` 溢出隐藏，3+ 层 | 代码 20px（`text-[20px] leading-none tracking-[0.12em]`），按钮纵向堆叠（`max-md:flex-col`，该工具类存在） |
+| `sm+`（≥640px） | `px-4 py-8` | `max-w-[440px]`，`sm:p-8` | 全部 3+ 层 | 同上，代码卡片与 `Copy link` 操作按钮横向排列 |
 | 矮屏（高度 <640px） | 容器 `overflow-y-auto`，卡片可滚动不裁切 | 同左 | 同左 | 同左 |
 
 - 所有交互按钮触控目标高度 ≥32px（`size="small"` 为 32px，主 CTA 为 `size="large"` 40px）；窄屏 `max-md:flex-col` 纵向堆叠。
@@ -142,7 +143,7 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
     {defaultAccount && (/* Continue as @login，data-testid="sign-in-continue-as" */)}
     <Button variant="primary" size="large" data-testid="sign-in-primary-device" onClick={() => startLogin()}>
       {/* 文案见下 */}
-      Sign in with GitHub
+      Sign in with device code
     </Button>
     <p className="text-body-ui text-muted">Sign-in opens your default browser. Authorize the app there, then return here to continue.</p>
   </div>
@@ -164,7 +165,7 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
 </AuthBrandShell>
 ```
 
-- 主 CTA：`data-testid="sign-in-primary-device"`，默认点击直接 `startLogin()`（设备码，`requestAccountLogin('github', host)`，**不传/不依赖 redirect_uri**）。文案二选一并登记到 i18n catalog：`Sign in with GitHub`（bundle 原文，推荐）或 `Sign in with device code`；同一页面只出现一种。
+- 主 CTA：`data-testid="sign-in-primary-device"`，默认点击直接 `startLogin()`（设备码，`requestAccountLogin('github', host)`，**不传/不依赖 redirect_uri**）。文案定稿为 `Sign in with device code`（见 board seq 113 与 `94-login-review-2.md`，i18n catalog `signIn.primaryDevice`）；页面可见 `h1` 仍为 bundle 原文 `Sign in to GitHub`。主 CTA 不带外链图标（`trailingVisual`/`leadingVisual` 均不设箭头），与浏览器跳转语义区分。
 - 已有默认账户时，主 CTA 为 `Continue as @<login>`（`data-testid="sign-in-continue-as"`，`variant="primary" size="large"`，带头像 32px），设备码按钮作为次要按钮（`variant="default"`，文案 `Sign in with device code`）或在 `Other sign-in options` 中；`Sign in with GitHub in browser` 始终保留在 `Other sign-in options` 内。
 - `GitHubBrowserLogin` 必须保持 import 与 JSX 挂载（`tests/login-gate-flow.test.ts` 断言），`data-testid="github-browser-login"` 不变。
 - 原 `Use a different account` 仅在已有账户时作为次要入口语义保留（可放在 `Other sign-in options` 的浏览器登录按钮 label），不再作为唯一主入口。
@@ -182,7 +183,7 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
   {/* h1: 失败 ? 'Authorization failed' : 'Sign in to GitHub' */}
   {failed ? (
     <>
-      <div className="animate-fade-in rounded-medium border border-danger px-3 py-2 text-body-small text-danger" role="alert">
+      <div className="animate-fade-in rounded-medium border border-danger-muted px-3 py-2 text-body-small text-danger" role="alert">
         <p data-selectable="true">{authError}</p>
       </div>
       <div className="flex items-center gap-2">
@@ -224,13 +225,15 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
 | 步骤 | `data-testid` | 标题（bundle 原文） | 覆盖的 `stage` | 说明/图标 |
 |---|---|---|---|---|
 | 1 | `device-code-step-1` | `Copy code` | `copying` | 设备码卡片（`device-code-card`）位于步骤 1 内；自动复制进行中显示 `SpinnerIcon`，失败 `CautionIcon`，成功 `CheckIcon` |
-| 2 | `device-code-step-2` | `Open GitHub` | `copied`、`opening` | `Opening ${hostLabel} in your browser…` + `SpinnerIcon`；步骤 2 一旦进入（`stage !== 'copying'`）即渲染 |
-| 3 | `device-code-step-3` | `Authorize` | `opened`、`waiting` | `Opened ${hostLabel} in your browser` + `ArrowUpRightIcon`；等待态 `SpinnerIcon` + `Waiting for authorization…`，超时后 `Issues with authorization? Try again` |
+| 2 | `device-code-step-2` | `Open GitHub` | `copied`、`opening` | 进入（`stage !== 'copying'`）后 `data-state="active"`；状态文本 `Opening ${hostLabel} in your browser…` 在 `device-code-status` 中 + `SpinnerIcon` |
+| 3 | `device-code-step-3` | `Authorize` | `opened`、`waiting` | 进入后 `data-state="active"`；状态文本 `Opened ${hostLabel} in your browser` + `ArrowUpRightIcon`；等待态 `Waiting for authorization…`，超时后 `Issues with authorization? Try again`（均在 `device-code-status`） |
 
 - 同时只能有一个步骤处于 `data-active="true"`（当前步骤）；已完成步骤 `data-state="done"`，当前 `data-state="active"`，后续 `data-state="pending"`。映射函数（可导出纯函数便于测试，命名由实现决定）：
   `copying → 1`；`copied`、`opening` → `2`；`opened`、`waiting` → `3`。
-- 每一步的结构：`<li data-testid="device-code-step-N" data-state="active|done|pending" className="flex items-start gap-3">`：左侧序号圆点（`size-6 rounded-full border` + 已完成时 `CheckIcon`，进行中 `SpinnerIcon`，待办数字），右侧 `标题` + 该步骤的状态行/操作。
-- 容器：`<ol className="flex flex-col gap-4" aria-label="Sign-in steps">`（英文 aria-label 可在 i18n catalog 登记，或用既有 `Authorize` 相关文案）。
+- 最终口径（R9-A-02/03）：`<ol aria-hidden="true">` 内始终渲染 step-1、step-2、step-3 三个 `<li>`，仅切换 `data-state` 与 `data-active`，不按 stage 卸载；步骤标题用 `<h2>` 仅作视觉样式（因 `ol` 整体 `aria-hidden`，不进入可访问树）；所有状态文本（`Opening…` / `Opened…` / `Waiting for authorization…` / `Issues with authorization? Try again` / 复制反馈）只放在 `data-testid="device-code-status"` 的 `aria-live="polite"` 区域，供读屏播报。
+- 每一步的结构：`<li data-testid="device-code-step-N" data-state="active|done|pending" data-active={step === N ? 'true' : 'false'} className="flex items-start gap-3">`：左侧序号圆点（`size-6 rounded-full border` + 已完成时 `CheckIcon`，进行中 `SpinnerIcon`，待办数字），右侧 `标题` + 该步骤的内容/操作（步骤 1 内为 `device-code-card` 复制按钮；操作按钮 `device-code-open` / `device-code-copy-link` 仍在 `stage === 'waiting'` 时渲染于步骤区之后或步骤 3 内）。
+- 容器：`<ol aria-hidden="true" className="flex flex-col gap-4">`。
+- 代码字号：`font-mono text-[20px] tracking-[0.12em]`（或单档 `text-[24px]`，R9-A-04 二选一并固定；不写 `md:` 变体死类）；`prefers-reduced-motion: reduce` 时跳过 8×50ms 抖动，直接就位显示 `deviceCode`。
 - 三段标题必须逐字出现在源码字符串中：`Copy code`、`Open GitHub`、`Authorize`（i18n catalog `signIn.steps.*`，R9-A-10 登记）。
 
 ### 4.2 DOM 结构（目标）
@@ -241,15 +244,15 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
   <p id={descriptionId} className="text-body-small text-muted">
     Your default browser opens automatically. Enter this code to authorize the app, then return here to continue.
   </p>
-  <ol className="flex flex-col gap-4" aria-label="Sign-in steps">
+  <ol aria-hidden="true" className="flex flex-col gap-4">
     <li data-testid="device-code-step-1" data-state={stepState(1)} className="flex items-start gap-3">
       <span className="...circle...">{/* 1 / CheckIcon / SpinnerIcon */}</span>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <h2 className="text-body-ui leading-body-ui font-semibold text-default">Copy code</h2>
-        <div data-testid="device-code-card" className="flex flex-wrap items-center gap-2 self-start rounded-medium border border-muted bg-muted px-3 py-2">
+        <div data-testid="device-code-card" className="flex flex-wrap items-center gap-2 self-start rounded-medium border border-muted bg-muted p-4">
           <button type="button" onClick={() => void handleCopy()} disabled={!deviceCode} aria-describedby={descriptionId}
             aria-label={codeLabel} title={copied ? 'Copied!' : 'Copy to clipboard'} className="...">
-            <span aria-hidden="true" className={`font-mono text-[24px] md:text-[30px] leading-none font-medium tracking-[0.12em] md:tracking-[0.16em] transition-colors duration-300 ${settled ? 'text-default' : 'text-muted'}`}>{display}</span>
+            <span aria-hidden="true" className={`font-mono text-[20px] leading-none font-medium tracking-[0.12em] transition-colors duration-300 ${settled ? 'text-default' : 'text-muted'}`}>{display}</span>
             {/* CopyIcon / CheckIcon 叠加 */}
           </button>
         </div>
@@ -279,7 +282,7 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
 ```
 
 - `data-testid` 清单（必须全部存在）：`account-device-code-view`（根）、`account-device-code-live-region`、`device-code-step-1|2|3`、`device-code-card`、`device-code-status`、`device-code-open`、`device-code-copy-link`。
-- 步骤 1 始终渲染；步骤 2 在 `stage` 为 `copied`/`opening`/`opened`/`waiting` 时渲染；步骤 3 在 `opened`/`waiting` 时渲染；未到达的步骤可不渲染，但到达后不得卸载已到达步骤（只切换 `data-state`）。
+- 三个步骤 `<li>` 始终渲染（`ol aria-hidden="true"`），未到达的为 `data-state="pending"`；只切换 `data-state`/`data-active`，不卸载；`device-code-status` 文本随 stage 更新并承担读屏播报（`aria-live="polite"`）。
 - `device-code-open` / `device-code-copy-link` 仅在 `stage === 'waiting'` 出现（与 bundle 一致，`stage === 'opened'` 的 400ms 内不显示）。
 - `data-testid="device-code-status"` 的文本区域保留 bundle 的 `aria-live="polite"`。
 
@@ -310,7 +313,7 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
 
 ## 5. 无障碍
 
-- 每个 SignInPage 状态恰好一个可见 `h1`（`text-title-medium`），步骤标题用 `h2`；`<main>` 为 `AuthBrandShell` 内的卡片；折叠区用原生 `<details>`/`<summary>`（键盘可操作，无需额外 role）。
+- 每个 SignInPage 状态恰好一个可见 `h1`（`text-title-medium`），由 `AuthBrandShell` 的 `title` 渲染，`SignInPage` 自身不渲染 `h1`；设备码步骤条 `ol aria-hidden="true"`（步骤 `h2` 仅样式），状态由 `device-code-status` 的 `aria-live="polite"` 播报；`<main>` 为 `AuthBrandShell` 内的卡片；折叠区用原生 `<details>`/`<summary>`（键盘可操作，无需额外 role）。
 - 颜色对比：正文 `text-default`/`text-muted` 在 `bg-default`/`surface-overlay` 上均来自既有主题对比度；波浪层 `aria-hidden` 不承载信息。
 - 焦点：所有按钮/链接保留 `focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default` 或既有 Button 组件内置焦点样式；`details` 内首个可聚焦元素在展开后可 Tab 到达。
 - 实时通知：`device-code-status` 与 `account-device-code-live-region` 使用 `aria-live="polite"`；错误横幅 `role="alert"`；成功态 `role="status"`。
@@ -324,9 +327,9 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
 ### 6.1 静态契约测试（`tests/r9a-auth-brand.test.ts`，R9-A-04）
 
 1. `authBrandIcons.tsx` 导出 `OctocatMark`；源码包含 `viewBox="0 0 16 16"`、`fill="currentColor"`、`aria-hidden="true"`；路径逐字等于 §1.1 字符串（或至少包含开头 `M6.766 11.328c-2.063-.25` 与结尾 `c.266-.265.47-.5.657-.656`，长度 721）。
-2. `AuthWaveBackdrop.tsx`：含 `data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、`prefers-reduced-motion`；出现 `var(--true-color-cyan)`、`var(--true-color-violet)`、`var(--true-color-pink)`、`var(--true-color-green)`、`var(--background-color-default)`；不少于 3 个 SVG 绘制层（`<path`/`<ellipse`/`<circle`/`radialGradient` 计数）；无 `--auth-` 新变量、无 `#rrggbb`/`rgb(` 颜色字面量、不引用 `.glb`。
-3. `AuthBrandShell.tsx`：props 含 `children`、`footer`、`className`、`testId`；默认 `data-testid="auth-shell"`；class 含 `max-w-[440px]`、`rounded-large`、`surface-overlay`、`shadow-floating-medium`、`border-muted`、`p-6`、`md:p-8`；含 `OctocatMark` 且 `size={32}`；含可见 `<h1`；包含 `<AuthWaveBackdrop`。
-4. `AccountDeviceCodeView.tsx`：六个既有导出仍存在（`AUTO_COPY_SYNC_EVENT`、`CODE_COPIED_MESSAGE`、`useAutoCopyStatus`、`claimBrowserOpenedOnce`、`useCopyFeedback`、`AccountDeviceCodeView`）；三个步骤标题字符串；`data-testid="device-code-step-1"`/`-2`/`-3`、`device-code-card`、`device-code-status`、`device-code-open`、`device-code-copy-link`、`account-device-code-view`、`account-device-code-live-region`；全部 §4.3 文案逐字存在；步骤映射纯函数对 `copying→1`、`copied→2`、`opening→2`、`opened→3`、`waiting→3` 返回预期值。
+2. `AuthWaveBackdrop.tsx`：含 `data-testid="auth-wave-backdrop"`、`aria-hidden="true"`、`prefers-reduced-motion`、`@keyframes auth-wave-drift`/`auth-wave-float`、`[data-auth-wave-layer="far|mid|near"]`（或 `.auth-wave-animated`）；`data-animated` 可选；出现 `var(--true-color-cyan)`、`var(--true-color-violet)`、`var(--true-color-pink)`、`var(--true-color-green)`、`var(--background-color-default)`；不少于 4 层（2 径向柔光 + 3 条 SVG 波浪）；无 `--auth-` 新变量、无 `#rrggbb`/`rgb(` 颜色字面量、不引用 `.glb`、不改 `styles/original/**`、不使用 `blur-3xl`/`md:p-8` 等死类。
+3. `AuthBrandShell.tsx`：props 含 `children`、`footer`、`className`、`testId`、`title`（默认 `Sign in to GitHub`）；默认 `data-testid="auth-shell"`；class 含 `max-w-[440px]`、`rounded-large`、`surface-overlay`、`shadow-floating-medium`、`border-muted`、`p-6`、`sm:p-8`；含 `OctocatMark` 且 `size={32}`；渲染唯一可见 `<h1`（取 `title`）；包含 `<AuthWaveBackdrop`。
+4. `AccountDeviceCodeView.tsx`：六个既有导出仍存在（`AUTO_COPY_SYNC_EVENT`、`CODE_COPIED_MESSAGE`、`useAutoCopyStatus`、`claimBrowserOpenedOnce`、`useCopyFeedback`、`AccountDeviceCodeView`）；三个步骤标题字符串；`<ol aria-hidden="true"`；`data-testid="device-code-step-1"`/`-2`/`-3`、`device-code-card`、`device-code-status`、`device-code-open`、`device-code-copy-link`、`account-device-code-view`、`account-device-code-live-region`；全部 §4.3 文案逐字存在；步骤映射纯函数对 `copying→1`、`copied→2`、`opening→2`、`opened→3`、`waiting→3` 返回预期值。
 5. `AccountDeviceCodeView` 保留时序常量（`800`、`1600`、`2500`、`250`、`400`、`120000` 语义）与 `useDeviceLoginPolling`。
 
 ### 6.2 流程契约测试（`tests/r9a-auth-flow.test.ts`，R9-A-05 新建/更新 `tests/auth-pages.test.ts`、`tests/login-gate-flow.test.ts`）
@@ -339,14 +342,14 @@ R9-A-05 将页面包进 `AuthBrandShell`（或保留 `sign-in-page` 外层并内
 
 ### 6.3 主观/视觉验收（R9-A-12 截图）
 
-- 浅色与深色 `/sign-in` 截图：卡片居中（≥768px）、440px 宽、可见 Octocat + `h1`、背景至少 3 层渐变波浪（cyan/violet/pink/green）且不遮挡卡片文字；主 CTA 为设备码。
-- 设备码页截图：三个步骤标题可见，当前步骤高亮；设备码卡片等宽字体 24–30px；`waiting` 时显示 `Open browser` / `Copy link`；窄屏（375px）无横向滚动。
-- `prefers-reduced-motion: reduce` 下波浪无位移（可用 computed animationName 或在报告中说明未自动测量）。
+- 浅色与深色 `/sign-in` 截图：卡片居中、440px 宽、可见 Octocat + `h1`、背景至少 4 层（2 柔光 + 3 波浪，cyan/violet/pink/green）且不遮挡卡片文字；主 CTA 为 `Sign in with device code`。
+- 设备码页截图：三个步骤标题可见，当前步骤高亮；设备码卡片等宽字体 20px、`letter-spacing: 0.12em`；`waiting` 时显示 `Open browser` / `Copy link`；窄屏（375px）无横向滚动。
+- `prefers-reduced-motion: reduce` 下波浪无位移（`[data-auth-wave-layer]` 的 `animation: none`；未自动测量则如实写明）。
 - 仍存在的未覆盖项（如浏览器 OAuth redirect_uri 需 GitHub OAuth App 侧登记）必须如实写入报告，不得声称已在仓库内修复。
 
 ## 7. 明确不做 / 边界
 
-- 不新增主题 token、不改 `frontend/src/styles/original/**`（CSS 基线受 `tools/css-verify.mjs` 约束；波浪动画只在 `AuthWaveBackdrop.tsx` 局部 `<style>` 中声明）。
+- 不新增主题 token、不改 `frontend/src/styles/original/**`（CSS 基线受 `tools/css-verify.mjs` 约束）；波浪动画只在 `AuthWaveBackdrop.tsx` 局部 `<style>` 中声明（`auth-wave-drift`/`auth-wave-float` + reduced-motion 关闭），不新增全局 CSS 文件。
 - 不修改 `AccountDeviceCodeView` 的既有导出签名、状态机时序、文案；不把设备码登录改为依赖 `redirect_uri` 或 `client_secret`。
-- 不新增与 bundle 冲突的文案；新增的 UI 标签仅限 `Copy code`、`Open GitHub`、`Authorize`、`Sign in with GitHub in browser`、`Use device code instead`、`Sign in with GitHub` / `Sign in with device code` 等已在任务 SPEC 与 i18n catalog 登记的键。
+- 不新增与 bundle 冲突的文案；新增的 UI 标签仅限 `Copy code`、`Open GitHub`、`Authorize`、`Sign in with GitHub in browser`、`Use device code instead`、`Sign in with device code`（主 CTA，定稿）等已在任务 SPEC 与 i18n catalog 登记的键；`Sign in to GitHub` 等 bundle 原文保持逐字不变。
 - 本任务（R9-A-01）只落盘文档 `docs/research/94-login-redesign.md` 与 `docs/subsystems/94-login-redesign.md`，不改代码。
