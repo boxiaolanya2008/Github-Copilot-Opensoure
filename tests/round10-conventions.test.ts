@@ -71,9 +71,15 @@ describe('round-10 documentation conventions', () => {
     expect(changelog.indexOf('## [3.10.0]')).toBeLessThan(changelog.indexOf('## [3.9.0]'));
   });
 
-  it('keeps round-10 details in CHANGELOG while README stays short', () => {
-    expect(read('CHANGELOG.md')).toContain('docs/research/98-round10.md');
-    expect(read('README.md')).toContain('docs/screenshots/');
+  it('documents round-10 changes in README.md and README-ZH.md', () => {
+    const en = read('README.md');
+    expect(en).toContain('## Round 10 changes');
+    expect(en).toContain('docs/research/98-round10.md');
+    expect(en.indexOf('## Round 10 changes')).toBeLessThan(en.indexOf('## Round 9 changes'));
+    const zh = read('README-ZH.md');
+    expect(zh).toContain('## 第十轮变更');
+    expect(zh).toContain('docs/research/98-round10.md');
+    expect(zh.indexOf('## 第十轮变更')).toBeLessThan(zh.indexOf('## 第九轮变更'));
   });
 
   it('keeps required repository convention files', () => {

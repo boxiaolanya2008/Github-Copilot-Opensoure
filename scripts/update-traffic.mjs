@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fetches GitHub repository traffic (views and clones) and renders the stats block in README.md
+// Fetches GitHub repository traffic (views and clones) and renders the stats block in README.md / README-ZH.md
 // plus a daily trend chart at docs/stats/traffic.svg. Requires a token with repo push access
 // (GITHUB_TOKEN or `gh auth token`).
 import { execFileSync } from 'node:child_process';
@@ -115,28 +115,57 @@ function renderSvg(views, clones) {
 </svg>`;
 }
 
-function renderBlock(viewsData, clonesData) {
-  const views = fillDays(viewsData.views ?? []);
-  const clones = fillDays(clonesData.clones ?? []);
+function renderBlocks(viewsData, clonesData) {
   const totalViews = Number(viewsData.count ?? 0);
   const uniqueViews = Number(viewsData.uniques ?? 0);
   const totalClones = Number(clonesData.count ?? 0);
   const uniqueClones = Number(clonesData.uniques ?? 0);
   const updated = new Date().toISOString().slice(0, 10);
-  return `${START_MARK}
-## Repo traffic
+  const en = [
+    START_MARK,
+    '## Repo traffic',
+    '',
+    '| Metric | Last 14 days | Unique |',
+    '|---|---:|---:|',
+    `| Clones | ${totalClones} | ${uniqueClones} |`,
+    `| Views | ${totalViews} | ${uniqueViews} |`,
+    '',
+    'Daily trend (GitHub only exposes the last 14 days):',
+    '',
+    '![Traffic trend](docs/stats/traffic.svg)',
+    '',
+    `_Updated ${updated} via \`scripts/update-traffic.mjs\`._`,
+    END_MARK,
+  ].join('\n');
+  const zh = [
+    START_MARK,
+    '## 仓库访问统计',
+    '',
+    '| 指标 | 最近 14 天 | 独立数 |',
+    '|---|---:|---:|',
+    `| 克隆 | ${totalClones} | ${uniqueClones} |`,
+    `| 查看 | ${totalViews} | ${uniqueViews} |`,
+    '',
+    '每日趋势（GitHub 仅提供最近 14 天）：',
+    '',
+    '![访问趋势](docs/stats/traffic.svg)',
+    '',
+    `_由 \`scripts/update-traffic.mjs\` 更新于 ${updated}。_`,
+    END_MARK,
+  ].join('\n');
+  return { 'README.md': en, 'README-ZH.md': zh };
+}
 
-| Metric | Last 14 days | Unique |
-|---|---:|---:|
-| Clones | ${totalClones} | ${uniqueClones} |
-| Views | ${totalViews} | ${uniqueViews} |
-
-Daily trend (GitHub only exposes the last 14 days):
-
-![Traffic trend](docs/stats/traffic.svg)
-
-_Updated ${updated} via \`scripts/update-traffic.mjs\`._
-${END_MARK}`;
+function applyBlock(file, block) {
+  let text = readFileSync(file, 'utf8');
+  const start = text.indexOf(START_MARK);
+  const end = text.indexOf(END_MARK);
+  if (start >= 0 && end > start) {
+    text = `${text.slice(0, start)}${block}${text.slice(end + END_MARK.length)}`;
+  } else {
+    text = `${text.trimEnd()}\n\n${block}\n`;
+  }
+  writeFileSync(file, text);
 }
 
 async function main() {
@@ -144,18 +173,8 @@ async function main() {
   mkdirSync(resolve(ROOT, 'docs/stats'), { recursive: true });
   writeFileSync(resolve(ROOT, 'docs/stats/traffic.json'), JSON.stringify({ repo: REPO, updatedAt: new Date().toISOString(), views, clones }, null, 2) + '\n');
   writeFileSync(resolve(ROOT, 'docs/stats/traffic.svg'), renderSvg(fillDays(views.views ?? []), fillDays(clones.clones ?? [])));
-  const block = renderBlock(views, clones);
-  for (const name of ['README.md']) {
-    const file = resolve(ROOT, name);
-    let text = readFileSync(file, 'utf8');
-    const start = text.indexOf(START_MARK);
-    const end = text.indexOf(END_MARK);
-    if (start >= 0 && end > start) {
-      text = text.slice(0, start) + block + text.slice(end + END_MARK.length);
-    } else {
-      text = `${text.trimEnd()}\n\n${block}\n`;
-    }
-    writeFileSync(file, text);
+  for (const [name, block] of Object.entries(renderBlocks(views, clones))) {
+    applyBlock(resolve(ROOT, name), block);
   }
   console.log(`updated traffic stats: views=${views.count} (${views.uniques} unique), clones=${clones.count} (${clones.uniques} unique)`);
 }

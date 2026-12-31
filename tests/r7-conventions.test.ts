@@ -60,13 +60,17 @@ describe('round-7 documentation conventions', () => {
     expect(changelog).toContain('cleanup-worktrees.mjs');
   });
 
-  it('keeps the user-facing READMEs short with screenshots and records round-7 details in CHANGELOG', () => {
-    expect(read('README.md')).toContain('docs/screenshots/');
-    expect(read('README.md').length).toBeLessThan(4000);
-    expect(read('README-ZH.md')).toContain('README.md');
-    const changelog = read('CHANGELOG.md');
-    expect(changelog).toContain('scripts/cleanup-worktrees.mjs');
-    expect(changelog).toContain('--web');
+  it('documents round-7 behavior in README.md and README-ZH.md', () => {
+    const readme = read('README.md');
+    expect(readme).toContain('## Round 7 changes');
+    expect(readme).toContain('scripts/cleanup-worktrees.mjs');
+    expect(readme).toContain('--web');
+    expect(readme).toContain('System prompt');
+    const readmeZh = read('README-ZH.md');
+    expect(readmeZh).toContain('## 第七轮变更');
+    expect(readmeZh).toContain('scripts/cleanup-worktrees.mjs');
+    expect(readmeZh).toContain('--web');
+    expect(readmeZh).toContain('系统提示词');
   });
 
   it('keeps required repository convention files', () => {
