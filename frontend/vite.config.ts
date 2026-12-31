@@ -29,8 +29,14 @@ const isDesktopTarget =
   process.env.ELECTRON === 'true' ||
   process.env.ELECTRON === '1';
 
+// Desktop builds default to './' (file:// / arbitrary root). When the shell
+// serves dist over http with SPA fallback (desktop/main.cjs static server),
+// pass --base / to scripts/desktop-build.mjs (DESKTOP_BASE=/) so deep-route
+// reloads keep resolving /assets/*.
+const desktopBase = process.env.DESKTOP_BASE || './';
+
 export default defineConfig({
-  base: isDesktopTarget ? './' : '/',
+  base: isDesktopTarget ? desktopBase : '/',
   plugins: [react()],
   resolve: {
     alias: {

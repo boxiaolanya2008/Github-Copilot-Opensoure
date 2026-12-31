@@ -11,14 +11,17 @@ const args = process.argv.slice(2);
 const USAGE = `Usage: node scripts/desktop-build.mjs [options]
 
 Builds the frontend for the Electron desktop shell (BUILD_TARGET=desktop,
-Vite base './') and verifies that the emitted dist/ can be loaded from file://
-or an app:// protocol root.
+Vite base './' by default) and verifies that the emitted dist/ can be loaded
+from file:// or an app:// protocol root.
 
 Options:
   --skip-build      Do not run vite build; only verify the existing dist.
   --if-stale        Only build when dist/index.html is missing or older than a
                     frontend/shared source file; otherwise verify the existing dist.
   --out <dir>       Write the build to <dir> instead of frontend/dist.
+  --base <base>     Vite base for the desktop build: './' (default, file:// /
+                    app://) or '/' (http static server with SPA fallback, e.g.
+                    desktop/main.cjs serving dist on 127.0.0.1).
   --rewrite-css     Rewrite absolute url(/x) in dist CSS to relative ../x
                     (only when dist/x exists). Opt-in; does not touch sources.
   --strict          Exit 1 when absolute public asset references remain in CSS/JS.
@@ -41,6 +44,7 @@ let ifStale = false;
 let outDir = path.join(FRONTEND, 'dist');
 let rewriteCss = false;
 let strict = false;
+let base = './';
 for (let i = 0; i < args.length; i += 1) {
   const arg = args[i];
   if (arg === '--skip-build') skipBuild = true;
@@ -52,6 +56,10 @@ for (let i = 0; i < args.length; i += 1) {
     if (!value) fail('--out requires a directory');
     outDir = path.resolve(process.cwd(), value);
     i += 1;
+  } else if (arg === '--base' || arg.startsWith('--base=')) {
+    const value = arg === '--base' ? args[++i] : arg.slice('--base='.length);
+    if (value !== './' && value !== '/') fail('--base must be "./" or "/"');
+    base = value;
   } else fail(`unknown option: ${arg}`);
 }
 
@@ -61,6 +69,7 @@ function runBuild() {
     BUILD_TARGET: 'desktop',
     ELECTRON: 'true',
     DESKTOP_OUT_DIR: outDir,
+    DESKTOP_BASE: base,
   };
   console.log(`[desktop-build] building frontend for desktop -> ${path.relative(ROOT, outDir) || '.'}`);
   const result = spawnSync('npm run build -w frontend', {
@@ -168,7 +177,14 @@ for (const match of indexHtml.matchAll(attrPattern)) {
   if (/^(?:[a-z]+:|\/\/|#)/i.test(value)) continue;
   refCount += 1;
   if (value.startsWith('/')) {
-    errors.push(`index.html references root-absolute URL "${value}" (breaks file://)`);
+    if (base !== '/') {
+      errors.push(`index.html references root-absolute URL "${value}" (breaks file://)`);
+      continue;
+    }
+    const absoluteTarget = path.join(outDir, value.split(/[?#]/)[0].replace(/^\//, ''));
+    if (!fs.existsSync(absoluteTarget)) {
+      errors.push(`index.html reference "${value}" does not exist in dist`);
+    }
     continue;
   }
   const clean = value.split(/[?#]/)[0];
