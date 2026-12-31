@@ -14,6 +14,17 @@ The goal is a runnable full-stack TypeScript monorepo at the repository root (np
 
 ![Home](docs/screenshots/home.png)
 
+<!-- TRAFFIC:START -->
+## Traffic
+
+👁 **Views** 103 (33 unique)  ·  ⬇ **Clones** 601 (195 unique)
+
+![Traffic trend](docs/stats/traffic.svg)
+
+_Last 14 days · updated 2026-12-31_
+<!-- TRAFFIC:END -->
+
+
 ## Repository layout
 
 | Path | Purpose |
@@ -272,18 +283,3 @@ registry, and [CHANGELOG.md](CHANGELOG.md) for progress.
 ## License
 
 See [LICENSE](LICENSE) (1Titan Open Source License 1.0).
-
-<!-- TRAFFIC:START -->
-## Repo traffic
-
-| Metric | Last 14 days | Unique |
-|---|---:|---:|
-| Clones | 601 | 195 |
-| Views | 103 | 33 |
-
-Daily trend (GitHub only exposes the last 14 days):
-
-![Traffic trend](docs/stats/traffic.svg)
-
-_Updated 2026-12-31 via `scripts/update-traffic.mjs`._
-<!-- TRAFFIC:END -->

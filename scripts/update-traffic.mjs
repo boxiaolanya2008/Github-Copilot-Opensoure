@@ -45,7 +45,7 @@ function fillDays(series) {
   for (let t = start.getTime(); t <= end.getTime(); t += 86400000) {
     const k = new Date(t).toISOString().slice(0, 10);
     const d = byDay.get(k);
-    out.push({ date: k, views: Number(d?.count ?? 0), uniques: Number(d?.uniques ?? 0) });
+    out.push({ date: k, count: Number(d?.count ?? 0), uniques: Number(d?.uniques ?? 0) });
   }
   return out;
 }
@@ -56,21 +56,21 @@ function renderSvg(views, clones) {
   const c = new Map(clones.map((d) => [d.date, d]));
   const W = 760, H = 260, left = 44, right = 16, top = 22, bottom = 42;
   const plotW = W - left - right, plotH = H - top - bottom;
-  const maxV = Math.max(1, ...days.map((d) => v.get(d)?.views ?? 0));
-  const maxC = Math.max(1, ...days.map((d) => c.get(d)?.clones ?? 0));
+  const maxV = Math.max(1, ...days.map((d) => v.get(d)?.count ?? 0));
+  const maxC = Math.max(1, ...days.map((d) => c.get(d)?.count ?? 0));
   const max = Math.max(maxV, maxC);
   const stepX = days.length > 1 ? plotW / (days.length - 1) : plotW;
   const x = (i) => left + i * stepX;
   const y = (n) => top + plotH - (n / max) * plotH;
   const path = (fn) => days.map((d, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)} ${y(fn(d)).toFixed(1)}`).join(' ');
   const bars = days.map((d, i) => {
-    const n = c.get(d)?.clones ?? 0;
+    const n = c.get(d)?.count ?? 0;
     if (n === 0) return '';
     const bw = Math.max(4, Math.min(16, stepX * 0.55));
     return `<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${(top + plotH - (n / max) * plotH).toFixed(1)}" width="${bw.toFixed(1)}" height="${((n / max) * plotH).toFixed(1)}" rx="2" class="bar" opacity="0.6"><title>${d} clones: ${n}</title></rect>`;
   }).join('');
-  const vLine = path((d) => v.get(d)?.views ?? 0);
-  const cLine = path((d) => c.get(d)?.clones ?? 0);
+  const vLine = path((d) => v.get(d)?.count ?? 0);
+  const cLine = path((d) => c.get(d)?.count ?? 0);
   const ticks = 4;
   const grid = Array.from({ length: ticks + 1 }, (_, i) => {
     const n = Math.round((max / ticks) * i);
@@ -80,8 +80,8 @@ function renderSvg(views, clones) {
   const labelEvery = Math.max(1, Math.ceil(days.length / 7));
   const xLabels = days.map((d, i) => (i % labelEvery === 0 || i === days.length - 1
     ? `<text x="${x(i).toFixed(1)}" y="${H - 14}" text-anchor="middle" class="axis" font-size="10">${d.slice(5)}</text>` : '')).join('');
-  const lastV = days.length ? `<text x="${W - right}" y="${top - 6}" text-anchor="end" class="lbl-views" font-size="11">Views ${v.get(days[days.length - 1])?.views ?? 0}</text>` : '';
-  const lastC = days.length ? `<text x="${left + 120}" y="${top - 6}" text-anchor="middle" class="lbl-clones" font-size="11">Clones ${c.get(days[days.length - 1])?.clones ?? 0}</text>` : '';
+  const lastV = days.length ? `<text x="${W - right}" y="${top - 6}" text-anchor="end" class="lbl-views" font-size="11">Views ${v.get(days[days.length - 1])?.count ?? 0}</text>` : '';
+  const lastC = days.length ? `<text x="${left + 120}" y="${top - 6}" text-anchor="middle" class="lbl-clones" font-size="11">Clones ${c.get(days[days.length - 1])?.count ?? 0}</text>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Segoe UI, system-ui, sans-serif">
   <style>
     .bg { fill: #ffffff; }
@@ -123,34 +123,24 @@ function renderBlocks(viewsData, clonesData) {
   const updated = new Date().toISOString().slice(0, 10);
   const en = [
     START_MARK,
-    '## Repo traffic',
+    '## Traffic',
     '',
-    '| Metric | Last 14 days | Unique |',
-    '|---|---:|---:|',
-    `| Clones | ${totalClones} | ${uniqueClones} |`,
-    `| Views | ${totalViews} | ${uniqueViews} |`,
-    '',
-    'Daily trend (GitHub only exposes the last 14 days):',
+    `👁 **Views** ${totalViews} (${uniqueViews} unique)  ·  ⬇ **Clones** ${totalClones} (${uniqueClones} unique)`,
     '',
     '![Traffic trend](docs/stats/traffic.svg)',
     '',
-    `_Updated ${updated} via \`scripts/update-traffic.mjs\`._`,
+    `_Last 14 days · updated ${updated}_`,
     END_MARK,
   ].join('\n');
   const zh = [
     START_MARK,
-    '## 仓库访问统计',
+    '## 访问统计',
     '',
-    '| 指标 | 最近 14 天 | 独立数 |',
-    '|---|---:|---:|',
-    `| 克隆 | ${totalClones} | ${uniqueClones} |`,
-    `| 查看 | ${totalViews} | ${uniqueViews} |`,
-    '',
-    '每日趋势（GitHub 仅提供最近 14 天）：',
+    `👁 **查看** ${totalViews}（${uniqueViews} 独立）  ·  ⬇ **克隆** ${totalClones}（${uniqueClones} 独立）`,
     '',
     '![访问趋势](docs/stats/traffic.svg)',
     '',
-    `_由 \`scripts/update-traffic.mjs\` 更新于 ${updated}。_`,
+    `_最近 14 天 · 更新于 ${updated}_`,
     END_MARK,
   ].join('\n');
   return { 'README.md': en, 'README-ZH.md': zh };
@@ -163,7 +153,14 @@ function applyBlock(file, block) {
   if (start >= 0 && end > start) {
     text = `${text.slice(0, start)}${block}${text.slice(end + END_MARK.length)}`;
   } else {
-    text = `${text.trimEnd()}\n\n${block}\n`;
+    const shotLine = text.split('\n').findIndex((l) => l.includes('docs/screenshots/home.png'));
+    if (shotLine >= 0) {
+      const lines = text.split('\n');
+      lines.splice(shotLine + 1, 0, '', block);
+      text = lines.join('\n');
+    } else {
+      text = `${text.trimEnd()}\n\n${block}\n`;
+    }
   }
   writeFileSync(file, text);
 }

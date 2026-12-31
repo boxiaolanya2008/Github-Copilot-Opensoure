@@ -13,7 +13,18 @@ Tauri WebView，共 1567 个 JS 分块、22 个 CSS 文件），进行**重命�
 
 ![首页](docs/screenshots/home.png)
 
+<!-- TRAFFIC:START -->
+## 访问统计
+
+👁 **查看** 103（33 独立）  ·  ⬇ **克隆** 601（195 独立）
+
+![访问趋势](docs/stats/traffic.svg)
+
+_最近 14 天 · 更新于 2026-12-31_
+<!-- TRAFFIC:END -->
+
 所有变量、函数、类型、文件、Store、路由、RPC 命令、CSS 类名均重新设计为清晰可读的领域命名，不复用压缩混淆名。
+
 
 ## 目录结构
 
@@ -227,18 +238,3 @@ node scripts/cleanup-worktrees.mjs --apply --merged-only --yes
 ## 许可
 
 见 [LICENSE](LICENSE)（1Titan Open Source License 1.0）。
-
-<!-- TRAFFIC:START -->
-## 仓库访问统计
-
-| 指标 | 最近 14 天 | 独立数 |
-|---|---:|---:|
-| 克隆 | 601 | 195 |
-| 查看 | 103 | 33 |
-
-每日趋势（GitHub 仅提供最近 14 天）：
-
-![访问趋势](docs/stats/traffic.svg)
-
-_由 `scripts/update-traffic.mjs` 更新于 2026-12-31。_
-<!-- TRAFFIC:END -->
