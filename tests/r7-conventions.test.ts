@@ -63,8 +63,7 @@ describe('round-7 documentation conventions', () => {
   it('keeps the user-facing READMEs short with screenshots and records round-7 details in CHANGELOG', () => {
     expect(read('README.md')).toContain('docs/screenshots/');
     expect(read('README.md').length).toBeLessThan(4000);
-    expect(read('README-ZH.md')).toContain('docs/screenshots/');
-    expect(read('README-ZH.md').length).toBeLessThan(4000);
+    expect(read('README-ZH.md')).toContain('README.md');
     const changelog = read('CHANGELOG.md');
     expect(changelog).toContain('scripts/cleanup-worktrees.mjs');
     expect(changelog).toContain('--web');

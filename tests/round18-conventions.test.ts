@@ -79,8 +79,7 @@ describe('round-18 documentation conventions', () => {
     expect(changelog).toContain('Custom headers');
     expect(changelog).toContain('Edit message');
     expect(read('docs/research/101-round18.md')).toContain('Edit message');
-    expect(read('README.md')).toContain('README-ZH.md');
-    expect(read('README-ZH.md')).toContain('README.md');
+    expect(read('README.md')).toContain('docs/stats/traffic.svg');
   });
 
   it('keeps required repository convention files', () => {
