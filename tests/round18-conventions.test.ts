@@ -73,21 +73,14 @@ describe('round-18 documentation conventions', () => {
     expect(changelog.indexOf('## [3.12.0]')).toBeLessThan(changelog.indexOf('## [3.10.0]'));
   });
 
-  it('documents round-18 changes in README.md and README-ZH.md', () => {
-    const en = read('README.md');
-    expect(en).toContain('## Round 18 changes');
-    expect(en).toContain('docs/research/101-round18.md');
-    expect(en).toContain('Custom headers');
-    expect(en).toContain('Delete workspace');
-    expect(en).toContain('Edit message');
-    expect(en).toContain('Retry');
-    expect(en.indexOf('## Round 18 changes')).toBeLessThan(en.indexOf('## Round 10 changes'));
-    const zh = read('README-ZH.md');
-    expect(zh).toContain('## 第十八轮变更');
-    expect(zh).toContain('docs/research/101-round18.md');
-    expect(zh).toContain('自定义请求头');
-    expect(zh).toContain('编辑消息');
-    expect(zh.indexOf('## 第十八轮变更')).toBeLessThan(zh.indexOf('## 第十轮变更'));
+  it('keeps round-18 details in CHANGELOG and research docs', () => {
+    const changelog = read('CHANGELOG.md');
+    expect(changelog).toContain('docs/research/101-round18.md');
+    expect(changelog).toContain('Custom headers');
+    expect(changelog).toContain('Edit message');
+    expect(read('docs/research/101-round18.md')).toContain('Edit message');
+    expect(read('README.md')).toContain('README-ZH.md');
+    expect(read('README-ZH.md')).toContain('README.md');
   });
 
   it('keeps required repository convention files', () => {

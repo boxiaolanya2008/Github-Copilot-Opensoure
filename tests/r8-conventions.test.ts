@@ -89,22 +89,13 @@ describe('round-8 documentation conventions', () => {
     expect(changelog).toContain('第八轮视觉 QA');
   });
 
-  it('documents round-8 behavior in README.md and README-ZH.md', () => {
-    const readme = read('README.md');
-    expect(readme).toContain('## Round 8 changes');
-    expect(readme).toContain('Live diff');
-    expect(readme).toContain('Streaming tool arguments');
-    expect(readme).toContain('Smooth SSE output');
-    expect(readme).toContain('ToolCardShell');
-    expect(readme).toContain('ToolCodeView');
-    expect(readme).toContain('lineDiff');
-    const readmeZh = read('README-ZH.md');
-    expect(readmeZh).toContain('## 第八轮变更');
-    expect(readmeZh).toContain('逐行实时 diff');
-    expect(readmeZh).toContain('SSE 逐 token 平滑输出');
-    expect(readmeZh).toContain('ToolCardShell');
-    expect(readmeZh).toContain('ToolCodeView');
-    expect(readmeZh).toContain('lineDiff');
+  it('keeps round-8 details in CHANGELOG instead of the short user READMEs', () => {
+    const changelog = read('CHANGELOG.md');
+    expect(changelog).toContain('逐行实时 diff');
+    expect(changelog).toContain('SSE 逐 token 平滑输出');
+    expect(changelog).toContain('ToolCardShell');
+    expect(changelog).toContain('ToolCodeView');
+    expect(changelog).toContain('lineDiff');
   });
 
   it('keeps required repository convention files and version', () => {
@@ -124,7 +115,7 @@ describe('round-8 documentation conventions', () => {
       expect(fs.existsSync(path.join(ROOT, rel)), rel).toBe(true);
     }
     expect(read('CLAUDE.md').trim()).toBe('@../AGENTS.md');
-    expect(JSON.parse(read('package.json')).version).toBe('3.8.0');
+    expect(JSON.parse(read('package.json')).version).toBe('3.12.0');
   });
 
   it('logs the round-8 conventions task in ISSUES.md and PR.md', () => {

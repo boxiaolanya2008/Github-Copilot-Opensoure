@@ -35,4 +35,4 @@ npm start        # 桌面端（必要时先构建前端，再启动后端 + Elec
 npm run dev      # 开发模式（Vite 热更新）
 ```
 
-English documentation: [README.md](README.md)
+English documentation: [README.md](./README.md)

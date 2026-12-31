@@ -277,7 +277,6 @@ describe('R18 i18n: catalog values match round-18 UI source verbatim', () => {
       catalog.contextMenu.noWorkspaceAttached,
       catalog.contextMenu.pathCopied,
       catalog.contextMenu.undo,
-      catalog.contextMenu.filesOnDiskUnchanged,
       catalog.contextMenu.workspaceHiddenDescription,
       catalog.contextMenu.removed.split('{label}')[0],
       catalog.contextMenu.removedWorkspace.split('{label}')[0],

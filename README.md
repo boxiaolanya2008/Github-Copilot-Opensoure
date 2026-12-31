@@ -35,4 +35,4 @@ npm start        # desktop app (builds frontend if needed, starts backend + Elec
 npm run dev      # development mode with Vite HMR
 ```
 
-Chinese documentation: [README-ZH.md](README-ZH.md)
+Chinese documentation: [README-ZH.md](./README-ZH.md)
