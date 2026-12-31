@@ -16,25 +16,7 @@ npm run dev      # development mode with Vite HMR
 
 ## Screenshots
 
-### Home
 ![Home](docs/screenshots/home.png)
-
-### Conversation & tools
-![Chat](docs/screenshots/chat.png)
-
-### Composer, models and context
-![Status bar menu](docs/screenshots/status-bar-menu.png)
-![Context usage](docs/screenshots/context-popover.png)
-![Mode menu](docs/screenshots/mode-menu.png)
-
-### Sign in, model providers and settings
-![Sign in](docs/screenshots/signin.png)
-![Model catalog](docs/screenshots/model-catalog.png)
-![Settings](docs/screenshots/settings.png)
-
-### Sidebar menu and pull requests
-![Session menu](docs/screenshots/session-menu.png)
-![Pull requests](docs/screenshots/pulls.png)
 
 <!-- TRAFFIC:START -->
 ## Repo traffic

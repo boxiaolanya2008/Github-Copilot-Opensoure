@@ -67,7 +67,7 @@ function renderSvg(views, clones) {
     const n = c.get(d)?.clones ?? 0;
     if (n === 0) return '';
     const bw = Math.max(4, Math.min(16, stepX * 0.55));
-    return `<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${(top + plotH - (n / max) * plotH).toFixed(1)}" width="${bw.toFixed(1)}" height="${((n / max) * plotH).toFixed(1)}" rx="2" fill="#8b949e" opacity="0.35"><title>${d} clones: ${n}</title></rect>`;
+    return `<rect x="${(x(i) - bw / 2).toFixed(1)}" y="${(top + plotH - (n / max) * plotH).toFixed(1)}" width="${bw.toFixed(1)}" height="${((n / max) * plotH).toFixed(1)}" rx="2" class="bar" opacity="0.6"><title>${d} clones: ${n}</title></rect>`;
   }).join('');
   const vLine = path((d) => v.get(d)?.views ?? 0);
   const cLine = path((d) => c.get(d)?.clones ?? 0);
@@ -75,23 +75,43 @@ function renderSvg(views, clones) {
   const grid = Array.from({ length: ticks + 1 }, (_, i) => {
     const n = Math.round((max / ticks) * i);
     const yy = y(n);
-    return `<line x1="${left}" y1="${yy.toFixed(1)}" x2="${W - right}" y2="${yy.toFixed(1)}" stroke="#30363d" stroke-dasharray="3 3" opacity="0.6"/><text x="${left - 6}" y="${(yy + 4).toFixed(1)}" text-anchor="end" font-size="10" fill="#8b949e">${n}</text>`;
+    return `<line x1="${left}" y1="${yy.toFixed(1)}" x2="${W - right}" y2="${yy.toFixed(1)}" class="grid" stroke-dasharray="3 3" opacity="0.9"/><text x="${left - 6}" y="${(yy + 4).toFixed(1)}" text-anchor="end" class="axis" font-size="10">${n}</text>`;
   }).join('');
   const labelEvery = Math.max(1, Math.ceil(days.length / 7));
   const xLabels = days.map((d, i) => (i % labelEvery === 0 || i === days.length - 1
-    ? `<text x="${x(i).toFixed(1)}" y="${H - 14}" text-anchor="middle" font-size="10" fill="#8b949e">${d.slice(5)}</text>` : '')).join('');
-  const lastV = days.length ? `<text x="${W - right}" y="${top - 6}" text-anchor="end" font-size="11" fill="#58a6ff">Views ${v.get(days[days.length - 1])?.views ?? 0}</text>` : '';
-  const lastC = days.length ? `<text x="${left + 120}" y="${top - 6}" text-anchor="middle" font-size="11" fill="#8b949e">Clones ${c.get(days[days.length - 1])?.clones ?? 0}</text>` : '';
+    ? `<text x="${x(i).toFixed(1)}" y="${H - 14}" text-anchor="middle" class="axis" font-size="10">${d.slice(5)}</text>` : '')).join('');
+  const lastV = days.length ? `<text x="${W - right}" y="${top - 6}" text-anchor="end" class="lbl-views" font-size="11">Views ${v.get(days[days.length - 1])?.views ?? 0}</text>` : '';
+  const lastC = days.length ? `<text x="${left + 120}" y="${top - 6}" text-anchor="middle" class="lbl-clones" font-size="11">Clones ${c.get(days[days.length - 1])?.clones ?? 0}</text>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="Segoe UI, system-ui, sans-serif">
-  <rect width="${W}" height="${H}" rx="12" fill="#0d1117"/>
+  <style>
+    .bg { fill: #ffffff; }
+    .grid { stroke: #d0d7de; }
+    .axis { fill: #57606a; }
+    .bar { fill: #afb8c1; }
+    .line-views { stroke: #0969da; }
+    .line-clones { stroke: #6e7781; }
+    .lbl-views { fill: #0969da; }
+    .lbl-clones { fill: #6e7781; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .grid { stroke: #30363d; }
+      .axis { fill: #8b949e; }
+      .bar { fill: #8b949e; }
+      .line-views { stroke: #58a6ff; }
+      .line-clones { stroke: #8b949e; }
+      .lbl-views { fill: #58a6ff; }
+      .lbl-clones { fill: #8b949e; }
+    }
+  </style>
+  <rect class="bg" width="${W}" height="${H}" rx="12"/>
   ${grid}
   ${bars}
-  <path d="${cLine}" fill="none" stroke="#8b949e" stroke-width="2" stroke-dasharray="4 3"/>
-  <path d="${vLine}" fill="none" stroke="#58a6ff" stroke-width="2.5"/>
+  <path d="${cLine}" fill="none" class="line-clones" stroke-width="2" stroke-dasharray="4 3"/>
+  <path d="${vLine}" fill="none" class="line-views" stroke-width="2.5"/>
   ${xLabels}
   ${lastV}${lastC}
-  <text x="${left}" y="${H - 2}" font-size="10" fill="#58a6ff">— Views (daily)</text>
-  <text x="${left + 96}" y="${H - 2}" font-size="10" fill="#8b949e">- - Clones (daily)</text>
+  <text x="${left}" y="${H - 2}" class="lbl-views" font-size="10">— Views (daily)</text>
+  <text x="${left + 96}" y="${H - 2}" class="lbl-clones" font-size="10">- - Clones (daily)</text>
 </svg>`;
 }
 

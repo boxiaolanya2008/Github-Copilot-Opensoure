@@ -2,11 +2,15 @@ name: Update repo traffic stats
 
 on:
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '23 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: repo-traffic
+  cancel-in-progress: true
 
 jobs:
   traffic:
@@ -24,6 +28,6 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add README.md README-ZH.md docs/stats
+          git add README.md docs/stats
           git diff --cached --quiet || git commit -m "chore(stats): update repo traffic"
           git push
