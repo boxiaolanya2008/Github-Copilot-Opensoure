@@ -135,12 +135,14 @@ case `batch`: for each n.events -> { type: 'session_event', session_id, ... }
 | `resume_session` | `session_resumed` / `session_resume_failed` / `session_resume_cancelled` | `{ type, request_id, session_id, ... }` |
 | `create_session` | `session_created` | `{ type, session_id, session, provisional?, request_id? }` |
 
-当前重建实现与该原版事件回包模式的差异（属 `commands/sessions.ts`，归 T12 修改）：
+重建实现与原版事件回包模式的差异已由 T12 在分支 `feat/t12-s08-chats`（commit `5e61cd3`，PR #36）修正，合入 master 后生效：
 
-- `get_session_read_states` 仅返回 invoke 响应 `{ states }`，未同时广播 `session_read_states{request_id}`；
-- `set_session_read_state` 广播 `session_read_state_set` 时未带请求 `request_id`，也不会向请求方回 `error` 字段；
-- `rename_session` / `update_session` 广播的是 `session_renamed` / `session_updated`，原版事件名为 `session_title_updated` /
-  `session_metadata_updated` / `session_working_directory_changed`（前端 listener 已兼容两套名称）。
+- `get_session_read_states`：带字符串 `request_id` 时经 `ctx.send` 回 `{ type: 'session_read_states', request_id, states }`，同时仍返回
+  invoke 响应 `{ states }` 兼容 `wsInvoke`；
+- `set_session_read_state`：广播不带 `request_id`，带 `request_id` 时向请求方 `ctx.send`
+  `{ type: 'session_read_state_set', session_id, request_id, is_read }`；
+- 新增/广播原版元数据事件 `session_title_updated`、`session_metadata_updated`、`session_working_directory_changed`；rename 失败向请求方发
+  `session_rename_error`（前端 `sessionStore` listener 同步处理）。
 
 `list_models` / `list_model_providers` / `list_provider_models` 的事件回包由 `commands/providers.ts`（T27）实现。
 

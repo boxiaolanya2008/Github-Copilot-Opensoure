@@ -732,6 +732,8 @@ transport 分块本身声明了 304 个命令的包装函数，其余分散在�
 | `session_created` / `session_resumed` | 会话生命周期事件；`session_resumed` 可带 `request_id` 与上次超时状态 |
 | `session_event` | 实时事件 `history_request_id === undefined`；内层 `event.type` 为点分名，`ephemeral` 事件不落历史 |
 
-- 重建现状：`commands/sessions.ts`（T12）使用 invoke 响应返回 `{ states }`，`set_session_read_state` 广播
-  `session_read_state_set` 未带请求 `request_id`；标题/元数据广播使用 `session_renamed`/`session_updated` 而非原版
-  `session_title_updated`/`session_metadata_updated`。已在 `docs/subsystems/30-command-surface.md` §5.3 记录并转交 T12。
+- 重建现状：`commands/sessions.ts`（T12）初始实现返回 invoke `{ states }`、`set_session_read_state` 回包缺 `request_id`、元数据用
+  `session_renamed`/`session_updated`；已转交 T12，其在分支 `feat/t12-s08-chats`（commit `5e61cd3`，PR #36）修正为原版
+  `session_read_states` / `session_read_state_set` / `session_title_updated` / `session_metadata_updated` /
+  `session_working_directory_changed` / `session_rename_error` 事件（保留 invoke data 兼容）。详见
+  `docs/subsystems/30-command-surface.md` §5.3。
