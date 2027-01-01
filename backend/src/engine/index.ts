@@ -46,7 +46,23 @@ import {
   createSessionEventEnvelope,
   type TurnContext,
 } from './sessionEvents';
-import { executeFallbackTool, FALLBACK_TOOL_DEFINITIONS, type ToolContext, type ToolResult } from './toolsFallback';
+import {
+  executeFallbackTool,
+  FALLBACK_TOOL_DEFINITIONS,
+  type SwarmToolScope,
+  type ToolContext,
+  type ToolResult,
+} from './toolsFallback';
+import {
+  executeSwarmTool,
+  isSwarmToolName,
+  setSwarmToolHandler,
+  type SWARM_TOOL_EXECUTOR,
+  type SwarmToolHandler,
+} from './swarmTools';
+
+export { setSwarmToolHandler };
+export type { SWARM_TOOL_EXECUTOR, SwarmToolHandler };
 
 export interface AgentModelInfo {
   id: string;
@@ -69,6 +85,8 @@ export interface AgentEngineDeps {
   db: DatabaseSync;
   broadcast: (payload: unknown) => void;
   onRunStateChange?: (change: AgentRunStateChange) => void;
+  swarmHandler?: SwarmToolHandler | SWARM_TOOL_EXECUTOR | null;
+  swarmScope?: (sessionId: string) => SwarmToolScope | undefined;
 }
 
 export interface StartRunOptions {
@@ -377,6 +395,9 @@ async function resolveTooling(): Promise<{ definitions: LlmToolDefinition[]; exe
     definitions: definitions.length > 0 ? definitions : FALLBACK_TOOL_DEFINITIONS,
     execute: async (name, args, ctx) => {
       try {
+        if (isSwarmToolName(name)) {
+          return normalizeToolResult(await executeSwarmTool(name, args, ctx));
+        }
         return normalizeToolResult(await executor(name, args, ctx));
       } catch (error) {
         return { ok: false, error: errorText(error) };
@@ -842,9 +863,13 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
             }),
           );
 
+          const swarmScope = deps.swarmScope?.(run.sessionId);
           const outcome = await tooling.execute(toolName, args, {
             ...workspace,
             db,
+            sessionId: run.sessionId,
+            ...(swarmScope ? { swarm: swarmScope } : {}),
+            ...(deps.swarmHandler !== undefined ? { swarmHandler: deps.swarmHandler } : {}),
             signal: run.abortController.signal,
             onProgress: (update) => {
               if (disposed || run.cancelled || run.finished) return;
