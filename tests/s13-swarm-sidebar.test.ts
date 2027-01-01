@@ -12,6 +12,7 @@ import {
 } from '../frontend/src/features/chats/SessionContextMenu';
 import {
   buildSessionRowTree,
+  flattenRowNodes,
   resolveSwarmSubagent,
   type SwarmAgentLike,
 } from '../frontend/src/shell/SessionWorkspaceTree';
@@ -268,6 +269,15 @@ describe('S13 SessionRow subagent badge', () => {
       ['child-session', 1],
       ['grandchild-session', 2],
     ]);
+    const flattened = flattenRowNodes(tree);
+    expect(flattened.map((row) => [row.node.session.id, row.nestDepth])).toEqual([
+      ['root-session', 0],
+      ['child-session', 1],
+      ['grandchild-session', 2],
+    ]);
+    const childRow = flattened.find((row) => row.node.session.id === 'child-session')!;
+    const parentRow = flattened.find((row) => row.node.session.id === 'root-session')!;
+    expect(childRow.nestDepth).toBe(parentRow.nestDepth + 1);
   });
 });
 
