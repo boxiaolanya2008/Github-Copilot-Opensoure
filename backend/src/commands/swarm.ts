@@ -242,6 +242,17 @@ export function registerCommands(registry: CommandRegistry, deps: SwarmCommandDe
       ...(workspaceId ? { workspaceId } : {}),
     });
     const mainAgent = result.agents.find((agent) => agent.parentAgentId === null);
+    const session = readSessionRecord(db, sessionId);
+    if (session && mainAgent) {
+      const updated: SessionRecord = {
+        ...session,
+        swarmId: result.swarm.id,
+        swarmAgentId: mainAgent.id,
+        updatedAt: new Date().toISOString(),
+      };
+      upsertRecord(db, SESSIONS_COLLECTION, updated.id, updated);
+      deps.broadcast({ type: SESSION_EVENTS.updated, session_id: updated.id, session: updated });
+    }
     broadcastSessionEvent(sessionId, 'session.swarm_started', {
       swarm_id: result.swarm.id,
       ...(mainAgent ? { agent_id: mainAgent.id } : {}),

@@ -187,6 +187,10 @@ describe('swarm_start', () => {
     expect((updated[0].agents as unknown[]).length).toBe(1);
     const sessionEvents = eventsOf(broadcasts, 'session_event');
     expect(sessionEvents.some((event) => (event.event as Record<string, unknown>).type === 'session.swarm_started')).toBe(true);
+    const storedRoot = JSON.parse(state.db.records.get(rowKey('sessions', 'sess-root'))!.data) as Record<string, unknown>;
+    expect(storedRoot.swarmId).toBe(swarm.id);
+    expect(storedRoot.swarmAgentId).toBe(agents[0].id);
+    expect(eventsOf(broadcasts, 'session_updated')).toHaveLength(1);
     expect(eventsOf(broadcasts, 'general_chat_sessions_changed')).toHaveLength(1);
   });
 
