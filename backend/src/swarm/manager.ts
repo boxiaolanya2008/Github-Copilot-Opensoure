@@ -604,11 +604,17 @@ export class SwarmManager {
   }
 
   flushQueueFor(agentId: string): boolean {
-    return this.flushQueue(agentId);
+    return this.onAgentIdle(agentId);
   }
 
   onAgentIdle(agentId: string): boolean {
-    return this.flushQueue(agentId);
+    const agent = getAgent(this.db, agentId);
+    const delivered = this.flushQueue(agentId);
+    if (agent) {
+      this.promoteSwarmStatus(agent.swarmId);
+      this.emitUpdated(agent.swarmId);
+    }
+    return delivered;
   }
 
   pendingQueuedCount(agentId: string): number {
@@ -689,15 +695,9 @@ export class SwarmManager {
   syncSwarmStatus(swarmId: string): SwarmStatus | undefined {
     if (!swarmId) return undefined;
     this.promoteSwarmStatus(swarmId);
-    const swarm = getSwarm(this.db, swarmId);
-    if (!swarm) return undefined;
-    this.broadcast({
-      type: SWARM_EVENTS.updated,
-      swarmId,
-      swarm,
-      agents: listAgents(this.db, swarmId),
-    });
-    return swarm.status;
+    const status = getSwarm(this.db, swarmId)?.status;
+    this.emitUpdated(swarmId);
+    return status;
   }
 
   private emitUpdated(swarmId: string): void {

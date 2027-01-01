@@ -403,6 +403,9 @@ describe('SwarmManager message routing', () => {
     broadcasts.length = 0;
     expect(manager.syncSwarmStatus(swarm.id)).toBe('done');
     expect(manager.getSwarm(swarm.id)?.status).toBe('done');
+    const promotedBroadcast = broadcasts.find((payload) => payload.type === SWARM_EVENTS.updated && payload.swarmId === swarm.id);
+    expect((promotedBroadcast?.swarm as Record<string, unknown>)?.status).toBe('done');
+    expect((promotedBroadcast?.agents as unknown[])?.length).toBe(2);
 
     manager.setAgentStatus(child.id, 'error');
     expect(manager.syncSwarmStatus(swarm.id)).toBe('error');
