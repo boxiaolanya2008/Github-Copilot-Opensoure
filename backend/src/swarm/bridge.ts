@@ -60,6 +60,7 @@ export interface SwarmManagerLike {
   handleRunStateChange?: (change: { sessionId: string; phase: string }) => unknown;
   onAgentIdle?: (agentId: string) => unknown;
   flushQueue?: (agentId: string) => void;
+  syncSwarmStatus?: (swarmId: string) => unknown;
 }
 
 export interface SwarmToolManagerAdapter {
@@ -273,6 +274,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     eventId?: string;
     kind: SwarmMessageKind;
     content: string;
+    fromAgentId?: string;
     toAgentId?: string | null;
     timestamp?: string;
     broadcastEvent?: boolean;
@@ -280,7 +282,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     const message: SwarmMessageRecordLike = {
       id: `swm_${randomUUID()}`,
       swarmId: input.agent.swarmId,
-      fromAgentId: input.agent.id,
+      fromAgentId: input.fromAgentId ?? input.agent.id,
       toAgentId: input.toAgentId ?? null,
       kind: input.kind,
       content: input.content,
@@ -314,6 +316,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     if (!agent || agent.status === 'running') return false;
     lastAssistantText.delete(sessionId);
     broadcastAgentUpdated(saveAgent({ ...agent, status: 'running' }));
+    syncSwarmStatus(agent.swarmId);
     return true;
   };
 
@@ -322,20 +325,24 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     const parent = findAgentById(child.parentAgentId);
     if (!parent) return;
     const content = `Agent ${child.name} finished: ${summary}`;
+    let deliveredViaManager = false;
     if (manager && typeof manager.sendMessage === 'function') {
       try {
         manager.sendMessage(child.swarmId, child.id, parent.id, content, { kind: 'system' });
-        return;
+        deliveredViaManager = true;
       } catch {
-        // Fall through to direct persistence when the manager rejects delivery.
+        deliveredViaManager = false;
       }
     }
-    appendMessage({
-      agent: { ...child, sessionId: parent.sessionId },
-      kind: 'system',
-      content,
-      toAgentId: parent.id,
-    });
+    if (!deliveredViaManager) {
+      appendMessage({
+        agent: { ...parent },
+        kind: 'system',
+        content,
+        fromAgentId: parent.id,
+        toAgentId: parent.id,
+      });
+    }
   };
 
   const finishAgent = (
@@ -370,6 +377,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
       }
     };
     flushQueued();
+    syncSwarmStatus(agent.swarmId);
     return true;
   };
 
@@ -379,6 +387,16 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
       manager.flushQueue(agent.id);
     } catch {
       // Queued delivery failures must not interrupt run-state reporting.
+    }
+  };
+
+  const syncSwarmStatus = (swarmId: string): void => {
+    if (manager && typeof manager.syncSwarmStatus === 'function') {
+      try {
+        manager.syncSwarmStatus(swarmId);
+      } catch {
+        // Swarm status promotion is best-effort; agent records remain authoritative.
+      }
     }
   };
 
