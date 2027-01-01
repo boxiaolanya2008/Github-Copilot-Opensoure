@@ -1,0 +1,326 @@
+import { useCallback, useId, useMemo, useRef, useState, type PointerEvent, type WheelEvent } from 'react';
+import {
+  collectActiveSwarmPath,
+  edgeKey,
+  layoutSwarmGraph,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  type SwarmAgentNode,
+  type SwarmAgentStatus,
+  type SwarmGraphData,
+} from './swarmLayout';
+
+export interface SwarmGraphProps {
+  graph: SwarmGraphData;
+  width?: number;
+  height?: number;
+  activeAgentId?: string | null;
+  onSelectAgent?: (agentId: string) => void;
+  className?: string;
+}
+
+export const SWARM_STATUS_COLORS: Record<SwarmAgentStatus, string> = {
+  running: 'var(--true-color-blue, #2f81f7)',
+  done: 'var(--true-color-green, #2da44e)',
+  error: 'var(--true-color-red, #cf222e)',
+  idle: 'var(--true-color-gray, #8b949e)',
+  aborted: 'var(--true-color-orange, #d29922)',
+};
+
+export const SWARM_STATUS_LABELS: Record<SwarmAgentStatus, string> = {
+  running: 'Running',
+  done: 'Done',
+  error: 'Error',
+  idle: 'Idle',
+  aborted: 'Aborted',
+};
+
+const STATUS_ORDER: SwarmAgentStatus[] = ['running', 'done', 'error', 'idle', 'aborted'];
+const KNOWN_STATUSES = new Set<SwarmAgentStatus>(STATUS_ORDER);
+
+export function normalizeSwarmStatus(status: string | null | undefined): SwarmAgentStatus {
+  return KNOWN_STATUSES.has(status as SwarmAgentStatus) ? (status as SwarmAgentStatus) : 'idle';
+}
+const MIN_ZOOM = 0.4;
+const MAX_ZOOM = 2.4;
+const ZOOM_STEP = 0.2;
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+function truncate(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text;
+  return `${text.slice(0, Math.max(1, maxChars - 1))}…`;
+}
+
+export function SwarmGraph({
+  graph,
+  width = 960,
+  height = 560,
+  activeAgentId = null,
+  onSelectAgent,
+  className,
+}: SwarmGraphProps) {
+  const markerId = `swarm-arrow-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
+
+  const layout = useMemo(() => layoutSwarmGraph(graph, { width, height }), [graph, width, height]);
+  const nodeById = useMemo(() => new Map(graph.nodes.map((node) => [node.id, node])), [graph.nodes]);
+  const activePath = useMemo(
+    () => collectActiveSwarmPath(graph.nodes, activeAgentId),
+    [graph.nodes, activeAgentId],
+  );
+  const statusCounts = useMemo(() => {
+    const counts: Record<SwarmAgentStatus, number> = { running: 0, done: 0, error: 0, idle: 0, aborted: 0 };
+    for (const node of graph.nodes) counts[normalizeSwarmStatus(node.status)] += 1;
+    return counts;
+  }, [graph.nodes]);
+
+  const adjustZoom = useCallback((delta: number) => {
+    setZoom((current) => clamp(Math.round((current + delta) * 100) / 100, MIN_ZOOM, MAX_ZOOM));
+  }, []);
+
+  const resetView = useCallback(() => {
+    setZoom(1);
+    setPan({ x: 0, y: 0 });
+  }, []);
+
+  const handleWheel = useCallback((event: WheelEvent<SVGSVGElement>) => {
+    event.preventDefault();
+    adjustZoom(event.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP);
+  }, [adjustZoom]);
+
+  const handlePointerDown = useCallback((event: PointerEvent<SVGSVGElement>) => {
+    if (event.button !== 0) return;
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: pan.x,
+      originY: pan.y,
+    };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // pointer capture is unavailable in non-browser renderers
+    }
+  }, [pan.x, pan.y]);
+
+  const handlePointerMove = useCallback((event: PointerEvent<SVGSVGElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    setPan({
+      x: drag.originX + (event.clientX - drag.startX),
+      y: drag.originY + (event.clientY - drag.startY),
+    });
+  }, []);
+
+  const handlePointerUp = useCallback((event: PointerEvent<SVGSVGElement>) => {
+    if (dragRef.current?.pointerId !== event.pointerId) return;
+    dragRef.current = null;
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // pointer capture was never taken
+    }
+  }, []);
+
+  const selectNode = useCallback((id: string) => {
+    onSelectAgent?.(id);
+  }, [onSelectAgent]);
+
+  const transform = `translate(${pan.x} ${pan.y}) scale(${zoom})`;
+
+  return (
+    <div
+      className={className}
+      data-testid="swarm-graph"
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        width: '100%',
+        minWidth: 0,
+        color: 'var(--text-color-default)',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 12,
+          fontSize: 12,
+          color: 'var(--text-color-muted)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <span data-testid="swarm-graph-total" style={{ fontWeight: 600, color: 'var(--text-color-default)' }}>
+            {graph.nodes.length} {graph.nodes.length === 1 ? 'agent' : 'agents'}
+          </span>
+          {STATUS_ORDER.map((status) => (
+            <span key={status} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <span
+                aria-hidden="true"
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: SWARM_STATUS_COLORS[status],
+                }}
+              />
+              {SWARM_STATUS_LABELS[status]} ({statusCounts[status]})
+            </span>
+          ))}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+          <button
+            type="button"
+            aria-label="Zoom out"
+            data-testid="swarm-graph-zoom-out"
+            onClick={() => adjustZoom(-ZOOM_STEP)}
+            style={{ padding: '2px 8px', fontSize: 13, lineHeight: '18px' }}
+          >
+            −
+          </button>
+          <span data-testid="swarm-graph-zoom" style={{ minWidth: 40, textAlign: 'center' }}>
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            aria-label="Zoom in"
+            data-testid="swarm-graph-zoom-in"
+            onClick={() => adjustZoom(ZOOM_STEP)}
+            style={{ padding: '2px 8px', fontSize: 13, lineHeight: '18px' }}
+          >
+            +
+          </button>
+          <button
+            type="button"
+            aria-label="Reset view"
+            data-testid="swarm-graph-reset"
+            onClick={resetView}
+            style={{ padding: '2px 8px', fontSize: 12, lineHeight: '18px' }}
+          >
+            Reset
+          </button>
+        </div>
+      </div>
+
+      <div
+        style={{
+          position: 'relative',
+          width: '100%',
+          height,
+          overflow: 'hidden',
+          borderRadius: 8,
+          border: '1px solid var(--border-color-muted)',
+          background: 'var(--background-color-default)',
+        }}
+      >
+        <svg
+          width="100%"
+          height={height}
+          viewBox={`0 0 ${layout.width} ${layout.height}`}
+          role="img"
+          aria-label="Sub-agent graph"
+          onWheel={handleWheel}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          style={{ display: 'block', cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
+        >
+          <defs>
+            <marker
+              id={markerId}
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--border-color-default)" />
+            </marker>
+            <marker
+              id={`${markerId}-active`}
+              viewBox="0 0 10 10"
+              refX="9"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--true-color-blue, #2f81f7)" />
+            </marker>
+          </defs>
+          <g transform={transform}>
+            {layout.edges.map((edge) => {
+              const active = activePath.edgeKeys.has(edgeKey(edge.from, edge.to));
+              const midY = (edge.y1 + edge.y2) / 2;
+              return (
+                <path
+                  key={`${edge.from}-${edge.to}`}
+                  data-testid={`swarm-graph-edge-${edge.from}-${edge.to}`}
+                  data-active={active ? 'true' : 'false'}
+                  d={`M ${edge.x1} ${edge.y1} C ${edge.x1} ${midY}, ${edge.x2} ${midY}, ${edge.x2} ${edge.y2}`}
+                  fill="none"
+                  stroke={active ? 'var(--true-color-blue, #2f81f7)' : 'var(--border-color-default)'}
+                  strokeWidth={active ? 2 : 1.25}
+                  markerEnd={active ? `url(#${markerId}-active)` : `url(#${markerId})`}
+                />
+              );
+            })}
+            {layout.nodes.map((placed) => {
+              const node = nodeById.get(placed.id) as SwarmAgentNode | undefined;
+              if (!node) return null;
+              const status = normalizeSwarmStatus(node.status);
+              const color = SWARM_STATUS_COLORS[status];
+              const active = placed.id === activeAgentId;
+              const onPath = activePath.nodeIds.has(placed.id);
+              return (
+                <g
+                  key={placed.id}
+                  data-testid={`swarm-graph-node-${placed.id}`}
+                  data-status={status}
+                  data-level={placed.level}
+                  data-active={active ? 'true' : 'false'}
+                  transform={`translate(${placed.x} ${placed.y})`}
+                  onClick={() => selectNode(placed.id)}
+                  style={{ cursor: 'pointer' }}
+                >
+                  <rect
+                    width={NODE_WIDTH}
+                    height={NODE_HEIGHT}
+                    rx={8}
+                    ry={8}
+                    fill="var(--background-color-default)"
+                    stroke={color}
+                    strokeWidth={active ? 2.5 : onPath ? 1.75 : 1}
+                    opacity={status === 'idle' && !onPath ? 0.85 : 1}
+                  />
+                  <circle cx={16} cy={20} r={4.5} fill={color} />
+                  <text
+                    x={28}
+                    y={24}
+                    fontSize={12}
+                    fontWeight={600}
+                    fill="var(--text-color-default)"
+                    dominantBaseline="middle"
+                  >
+                    {truncate(node.name, 18)}
+                  </text>
+                  <text x={12} y={44} fontSize={11} fill="var(--text-color-muted)">
+                    {truncate(node.role, 22)}
+                  </text>
+                </g>
+              );
+            })}
+          </g>
+        </svg>
+      </div>
+    </div>
+  );
+}
