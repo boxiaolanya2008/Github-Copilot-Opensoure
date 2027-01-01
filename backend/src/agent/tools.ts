@@ -2,6 +2,12 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import {
+  executeSwarmTool,
+  isSwarmToolName,
+  type SWARM_TOOL_EXECUTOR,
+  type SwarmToolHandler,
+} from '../engine/swarmTools';
 
 export const WORKSPACE_COLLECTION = 'workspaces';
 
@@ -21,6 +27,9 @@ export interface ToolExecutionContext {
   db?: DatabaseSync;
   signal?: AbortSignal;
   timeoutMs?: number;
+  sessionId?: string;
+  swarm?: { swarmId?: string; parentAgentId?: string | null };
+  swarmHandler?: SwarmToolHandler | SWARM_TOOL_EXECUTOR | null;
 }
 
 export interface ToolExecutionResult {
@@ -140,6 +149,72 @@ const TOOL_SPECS: ToolSpec[] = [
       properties: {
         path: { type: 'string', description: 'Optional file or directory path relative to the workspace root.' },
       },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'spawn_subagent',
+    description:
+      'Spawn a new sub-agent that works on its own task in parallel and reports back. Use when a task can be split into independent parts, or when a delegate should investigate or implement something without blocking the main conversation.',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Short name for the sub-agent.' },
+        role: { type: 'string', description: 'Optional role of the sub-agent (e.g. researcher, implementer).' },
+        prompt: { type: 'string', description: 'Task instructions for the sub-agent.' },
+        model_id: { type: 'string', description: 'Optional model id for the sub-agent.' },
+      },
+      required: ['name', 'prompt'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'send_agent_message',
+    description:
+      'Send a follow-up message or additional instructions to a sub-agent you spawned. Use it to steer, unblock, or ask a sub-agent for a status update while it runs.',
+    parameters: {
+      type: 'object',
+      properties: {
+        agent_id: { type: 'string', description: 'Id of the target sub-agent.' },
+        message: { type: 'string', description: 'Message content to deliver.' },
+      },
+      required: ['agent_id', 'message'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'list_agents',
+    description:
+      'List the sub-agents in the current swarm with their name, role, status and session. Use it to check which sub-agents exist and how far each one has gotten.',
+    parameters: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'wait_agent',
+    description:
+      'Wait until a sub-agent finishes (done, error or aborted) or the timeout elapses, then return its status. Use it to collect a sub-agent result before continuing.',
+    parameters: {
+      type: 'object',
+      properties: {
+        agent_id: { type: 'string', description: 'Id of the sub-agent to wait for.' },
+        timeout_ms: { type: 'integer', description: 'Maximum time to wait in milliseconds.' },
+      },
+      required: ['agent_id'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'cancel_agent',
+    description: 'Cancel a running sub-agent and stop its work. Use it when a sub-agent is no longer needed or its result is obsolete.',
+    parameters: {
+      type: 'object',
+      properties: {
+        agent_id: { type: 'string', description: 'Id of the sub-agent to cancel.' },
+      },
+      required: ['agent_id'],
       additionalProperties: false,
     },
   },
@@ -632,6 +707,11 @@ export async function executeTool(
   const toolName = typeof name === 'string' ? name.trim() : '';
   if (!toolName) return failure('Tool name is required.');
   if (!TOOL_NAMES.includes(toolName)) return failure(`Unknown tool: ${toolName}`);
+  if (isSwarmToolName(toolName)) {
+    const swarmResult = await executeSwarmTool(toolName, asRecord(rawArgs), context);
+    if (swarmResult.ok) return success(swarmResult.content ?? '', swarmResult.metadata);
+    return failure(swarmResult.error ?? 'Swarm tool failed', swarmResult.metadata);
+  }
   const rootResult = resolveWorkspaceRoot(context);
   if (!rootResult.ok) return failure(rootResult.error);
   const root = rootResult.root;
