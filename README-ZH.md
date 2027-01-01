@@ -125,6 +125,15 @@ npm test           # vitest 套件
 - 附件与资源芯片、消息操作（复制/重试/分支等）、错误行、状态栏与 usage、文件预览、加载行、空态轮播。
 - 后端 `session_event` 流（delta / tool_call / tool_result / status / error）与上述部件对齐。
 
+## Swarm 模式
+
+- 在输入框输入 `/swarm [数量] [--name 名称] 任务` 启动多子代理编排（`/swarm-stop` 停止）。`swarm_start` 创建
+  swarm 与主代理；主代理的 LLM 工具包含 `spawn_subagent`、`send_agent_message`、`list_agents`、`wait_agent`、
+  `cancel_agent`，可派生并调度多个子代理。
+- 每个子代理运行在各自会话中，引擎事件实时桥接为 swarm 消息（`swarm_updated` / `swarm_agent_event`）。打开
+  `Swarm` 抽屉或右侧面板 swarm 页签可查看每个子代理 chat（`SwarmPanel`）、关系图（`SwarmGraph`）、侧栏嵌套的子代理
+  会话以及主时间线里可点击打开子代理的 swarm 工具卡片。详见 `docs/research/102-swarm-orchestration.md`。
+
 ## 第十八轮变更
 
 - **模型供应商自定义请求头**：Provider 记录新增 `headers`（`Custom headers` 区域：`Header name` / `Header value` /

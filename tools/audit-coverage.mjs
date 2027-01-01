@@ -120,6 +120,7 @@ const DOMAINS = [
   [96, 'r9c-pr-titlebar', '第九轮 C 域：PR 页签与桌面标题栏'],
   [98, 'r10-status-effort-context', '第十轮：状态栏菜单（Model/Effort/Context）/ Tokens 缓存命中率 / 会话偏好透传 / @ 不预置 / OAuth 自定义区块'],
   [101, 'r18-edits-context-tokens', '第十八轮：供应商自定义请求头 / 工作区右键删除与菜单图标 / 会话菜单图标 / 上下文弹层间距 / Pulse 旁 token 箭头 / 消息细节 / 编辑消息回退代码 / 删除状态栏 Retry'],
+  [102, 'swarm-orchestration', '多子代理编排模式（/swarm）'],
 ].map(([id, slug, title]) => ({
   id,
   code: String(id).padStart(2, '0'),
