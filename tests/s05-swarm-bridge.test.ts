@@ -188,6 +188,19 @@ describe('S05 swarm bridge', () => {
     expect(storedAgent('agent-1').status).toBe('done');
   });
 
+  it('flushes queued deliveries through manager.onAgentIdle when a swarm agent finishes', () => {
+    state.records.clear();
+    seedAgent({ id: 'agent-root', sessionId: 'sess-root', name: 'Root', parentAgentId: null, status: 'running' });
+    seedAgent({ id: 'agent-1', parentAgentId: 'agent-root', status: 'running' });
+    const onAgentIdle = vi.fn();
+    const bridge = createSwarmBridge({ db, broadcast: vi.fn(), manager: { onAgentIdle } });
+
+    bridge.handleRunStateChange({ sessionId: 'sess-child', runId: 'run-1', phase: 'completed' });
+
+    expect(onAgentIdle).toHaveBeenCalledTimes(1);
+    expect(onAgentIdle).toHaveBeenCalledWith('agent-1');
+  });
+
   it('handles nested sub-agents by reporting to the parent agent record', () => {
     state.records.clear();
     seedAgent({ id: 'agent-root', sessionId: 'sess-root', name: 'Root', parentAgentId: null, status: 'running' });

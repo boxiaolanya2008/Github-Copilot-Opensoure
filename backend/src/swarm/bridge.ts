@@ -58,6 +58,7 @@ export interface SwarmManagerLike {
     options?: { kind?: SwarmMessageKind },
   ) => unknown;
   handleRunStateChange?: (change: { sessionId: string; phase: string }) => unknown;
+  onAgentIdle?: (agentId: string) => unknown;
 }
 
 export interface SwarmToolManagerAdapter {
@@ -351,16 +352,23 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     });
     broadcastAgentUpdated(updated);
     if (status !== 'aborted') deliverParentReport(updated, text.length > 0 ? text : status);
-    if (manager && typeof manager.handleRunStateChange === 'function') {
+    const flushQueued = (): void => {
       try {
-        manager.handleRunStateChange({
-          sessionId: agent.sessionId,
-          phase: status === 'done' ? 'completed' : status === 'error' ? 'failed' : 'aborted',
-        });
+        if (typeof manager?.onAgentIdle === 'function') {
+          manager.onAgentIdle(agent.id);
+          return;
+        }
+        if (typeof manager?.handleRunStateChange === 'function') {
+          manager.handleRunStateChange({
+            sessionId: agent.sessionId,
+            phase: status === 'done' ? 'completed' : status === 'error' ? 'failed' : 'aborted',
+          });
+        }
       } catch {
         // Queue flush after the terminal status is best-effort; the bridge already persisted it.
       }
-    }
+    };
+    flushQueued();
     return true;
   };
 
