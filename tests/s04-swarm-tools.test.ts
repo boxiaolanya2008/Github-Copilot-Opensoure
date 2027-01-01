@@ -472,6 +472,10 @@ describe('S04 main agent swarm tool integration', () => {
       );
       expect(completed).toBeTruthy();
       expect(completed?.event?.data?.success).toBe(true);
+      expect(completed?.event?.data?.result).toMatchObject({
+        content: 'Spawned agent researcher (agent_1) session=sess_child_1',
+        metadata: { agentId: 'agent_1', sessionId: 'sess_child_1' },
+      });
       expect(fake.spawned[0]).toMatchObject({
         swarmId: 'swarm_1',
         parentAgentId: 'agent_root',
