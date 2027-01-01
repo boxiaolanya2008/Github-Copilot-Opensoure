@@ -92,8 +92,8 @@ const SWARM_STRING_CHECKS: SwarmStringCheck[] = [
   { key: 'zoomIn', expected: 'Zoom in', sources: [] },
   { key: 'resetView', expected: 'Reset view', sources: [] },
   { key: 'subAgentGraph', expected: 'Sub-agent graph', sources: [] },
+  { key: 'unavailable', expected: 'Swarm is not available in this build yet.', sources: [] },
   { key: 'noSwarmRunning', expected: 'No swarm is running for this session.', sources: [] },
-  { key: 'stopping', expected: 'Stopping swarm…', sources: [] },
   { key: 'couldNotStop', expected: 'Could not stop the swarm.', sources: [] },
   { key: 'stopped', expected: 'Swarm stopped.', sources: [] },
   {
@@ -269,6 +269,7 @@ describe('S11 swarm i18n: catalog entries', () => {
     const source = read(path);
     if (!source.includes('chat-swarm-notice') && !source.includes('chat-swarm-toggle')) return;
     const notices = [
+      catalog.swarm.unavailable,
       catalog.swarm.noSwarmRunning,
       catalog.swarm.couldNotStop,
       catalog.swarm.stopped,
@@ -280,13 +281,10 @@ describe('S11 swarm i18n: catalog entries', () => {
     for (const value of notices) {
       expect(source, `${path} should contain ${value}`).toContain(value);
     }
-    if (source.includes('Stopping swarm…')) {
-      expect(source).toContain(catalog.swarm.stopping);
-    }
     if (source.includes('Could not start the swarm')) {
-      expect(source).toContain('Could not start the swarm');
-      expect(catalog.swarm.couldNotStart).toBe('Could not start the swarm.');
-      expect(catalog.swarm.couldNotStartWithReason.startsWith('Could not start the swarm: ')).toBe(true);
+      expect(source).toContain(`'${catalog.swarm.couldNotStart}'`);
+      expect(source).toContain('`Could not start the swarm: ${');
+      expect(catalog.swarm.couldNotStartWithReason).toBe('Could not start the swarm: {reason}');
     }
   });
 });
