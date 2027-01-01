@@ -18,6 +18,7 @@ import { RightPanel, RightPanelToggle } from '@/features/rightPanel';
 import { sessionActions, sessionStore, useSessionStore } from '@/stores/sessionStore';
 import { EditMessageDialog } from '@/features/conversation/EditMessageDialog';
 import { SwarmDrawer } from '@/features/swarm/SwarmDrawer';
+import { SwarmAgentStripHost } from '@/features/swarm/SwarmAgentStrip';
 import { rightPanelStore } from '@/stores/rightPanelStore';
 import { swarmActions, swarmStore } from '@/stores/swarmStore';
 import { OPEN_SWARM_AGENT_EVENT } from '@/features/conversation';
@@ -695,6 +696,13 @@ export default function ChatDetailPage() {
                       </span>
                     </div>
                   ) : null}
+                  <SwarmAgentStripHost
+                    swarmId={activeSwarmId}
+                    onSelect={() => {
+                      if (activeSwarmId) setSwarmIdOverride(activeSwarmId);
+                      setSwarmOpen(true);
+                    }}
+                  />
                   <MessageComposer
                     surface="chat"
                     placeholder={STEER_PLACEHOLDER}

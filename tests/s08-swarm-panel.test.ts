@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { SwarmPanel } from '../frontend/src/features/swarm/SwarmPanel';
 import { SwarmAgentList, buildSwarmAgentTree, type SwarmAgentItem } from '../frontend/src/features/swarm/SwarmAgentList';
+import { SwarmAgentStrip } from '../frontend/src/features/swarm/SwarmAgentStrip';
 import { SwarmAgentChat, type SwarmChatMessage } from '../frontend/src/features/swarm/SwarmAgentChat';
 
 const ROOT = path.resolve(__dirname, '..');
@@ -90,8 +91,38 @@ describe('S08 SwarmAgentList', () => {
   });
 });
 
+describe('S08 SwarmAgentStrip', () => {
+  it('renders a horizontal clickable strip with status dots and the active highlight', () => {
+    const html = renderToStaticMarkup(
+      createElement(SwarmAgentStrip, { agents, activeAgentId: 'child-1' }),
+    );
+    expect(html).toContain('data-testid="swarm-agent-strip"');
+    expect(html).toContain('data-testid="swarm-agent-item-root"');
+    expect(html).toContain('data-testid="swarm-agent-item-child-1"');
+    expect(html).toContain('data-testid="swarm-agent-item-grandchild"');
+    expect(html).toContain('data-testid="swarm-agent-item-child-2"');
+    expect(html).toContain('data-testid="swarm-agent-status-dot-child-1"');
+    expect(html).toContain('overflow-x-auto');
+    expect(html).toContain('data-status="running"');
+    expect(html).toContain('data-status="done"');
+    expect(html).toContain('data-status="error"');
+    expect(html).toContain('data-status="idle"');
+    expect(html).toContain('aria-selected="true"');
+    expect(html).toContain('bg-control-transparent-selected');
+    expect(html).toContain('bg-accent-emphasis');
+    expect(html).toContain('bg-success-emphasis');
+  });
+
+  it('wires strip clicks to onSelect with the clicked agent id', () => {
+    const source = fs.readFileSync(path.join(ROOT, 'frontend/src/features/swarm/SwarmAgentStrip.tsx'), 'utf8');
+    expect(source).toContain('onClick={() => onSelect?.(agent.id)}');
+    expect(source).toContain('data-testid={`swarm-agent-item-${agent.id}`}');
+    expect(source).toContain('swarmActions.selectAgent(swarmId, agentId)');
+  });
+});
+
 const SWARM_DIR = path.join(ROOT, 'frontend/src/features/swarm');
-const SWARM_FILES = ['SwarmAgentList.tsx', 'SwarmAgentChat.tsx', 'SwarmPanel.tsx'];
+const SWARM_FILES = ['SwarmAgentList.tsx', 'SwarmAgentStrip.tsx', 'SwarmAgentChat.tsx', 'SwarmPanel.tsx'];
 
 function classTokensOfSource(file: string): string[] {
   const source = fs.readFileSync(path.join(SWARM_DIR, file), 'utf8');
@@ -113,7 +144,7 @@ describe('S08 class hygiene', () => {
       expect(tokens.length).toBeGreaterThan(5);
       missing[file] = tokens.filter((token) => !hasOriginalClass(token));
     }
-    expect(missing).toEqual({ 'SwarmAgentList.tsx': [], 'SwarmAgentChat.tsx': [], 'SwarmPanel.tsx': [] });
+    expect(missing).toEqual({ 'SwarmAgentList.tsx': [], 'SwarmAgentStrip.tsx': [], 'SwarmAgentChat.tsx': [], 'SwarmPanel.tsx': [] });
   });
 });
 
@@ -170,7 +201,7 @@ describe('S08 SwarmPanel', () => {
     expect(html).toContain('/swarm');
   });
 
-  it('renders title, status, agent count, broadcast and stop in wide layout', () => {
+  it('renders title, status, agent count, broadcast, chat and stop without a side list', () => {
     const html = renderToStaticMarkup(
       createElement(SwarmPanel, {
         swarm: { id: 'swarm-1', title: 'Refactor project', status: 'running' },
@@ -183,7 +214,7 @@ describe('S08 SwarmPanel', () => {
       }),
     );
     expect(html).toContain('data-testid="swarm-panel"');
-    expect(html).toContain('data-layout="split"');
+    expect(html).toContain('data-layout="single"');
     expect(html).toContain('Refactor project');
     expect(html).toContain('data-testid="swarm-panel-status"');
     expect(html).toContain('data-testid="swarm-panel-agent-count"');
@@ -191,11 +222,12 @@ describe('S08 SwarmPanel', () => {
     expect(html).toContain('data-testid="swarm-broadcast-input"');
     expect(html).toContain('data-testid="swarm-broadcast-send"');
     expect(html).toContain('data-testid="swarm-stop"');
-    expect(html).toContain('data-testid="swarm-agent-list"');
     expect(html).toContain('data-testid="swarm-agent-chat"');
+    expect(html).toContain('data-testid="swarm-agent-input"');
+    expect(html).not.toContain('data-testid="swarm-agent-list"');
   });
 
-  it('switches between list and chat on narrow viewports', () => {
+  it('keeps the single-column chat view on narrow viewports (no side list, no back button)', () => {
     const html = renderToStaticMarkup(
       createElement(SwarmPanel, {
         swarm: { id: 'swarm-1', title: 'Refactor project' },
@@ -205,7 +237,8 @@ describe('S08 SwarmPanel', () => {
       }),
     );
     expect(html).toContain('data-layout="single"');
-    expect(html).toContain('data-testid="swarm-agent-list"');
-    expect(html).not.toContain('data-testid="swarm-agent-chat"');
+    expect(html).not.toContain('data-testid="swarm-agent-list"');
+    expect(html).toContain('data-testid="swarm-agent-chat"');
+    expect(html).not.toContain('data-testid="swarm-agent-back"');
   });
 });
