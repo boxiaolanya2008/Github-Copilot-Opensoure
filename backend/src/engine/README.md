@@ -18,6 +18,8 @@ In-process agent run engine for the Copilot desktop reconstruction. It drives re
   Anthropic `POST {baseUrl}/v1/messages` (`text_delta`, `thinking_delta`, `input_json_delta`, `tool_use`, usage).
   `StreamChatOptions.onToolCallDelta` fires for every tool argument fragment (`ToolCallStreamDelta`, with
   `contentField` / `contentDelta` for `content` / `new_string` / `new_str` / `file_text` / `text` / `old_string`).
+  `StreamChatOptions.sessionId` (set to `run.sessionId`) is forwarded as the `x-opencode-session: ses_<sessionId>`
+  header when the provider base URL is `opencode.ai` (OpenCode Go rejects requests without it); other hosts are unchanged.
   When `backend/src/llm/index.ts` exports `resolveProviderForModel`, it is preferred via dynamic import; streaming
   stays in this module so the engine owns abort and round handling.
 - [toolsFallback.ts](toolsFallback.ts) is the minimal workspace-confined fallback tool executor (`read_file`,

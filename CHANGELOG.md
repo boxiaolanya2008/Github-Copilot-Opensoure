@@ -14,6 +14,9 @@ All notable changes to the reconstruction workspace are recorded here.
 ### Changed
 - `README.md` / `README-ZH.md` 增加 Swarm mode 简短说明（原结构不变）。
 
+### Fixed
+- **OpenCode Go 供应商 `x-opencode-session` 适配**：`baseUrl` 为 `opencode.ai` / `*.opencode.ai` 时，chat 请求（`backend/src/llm/client.ts` 与 `backend/src/engine/llmClient.ts` 的 OpenAI 兼容 / Anthropic 路径）与模型目录 `GET /models` 自动附加 `x-opencode-session: ses_<sessionId>`；引擎传入 `run.sessionId`、workflow 提示步骤传入 `run.id`，目录/连接测试使用进程内随机回退值。`shared/src/domain/llm.ts` 新增 `OPENCODE_SESSION_HEADER` / `isOpenCodeBaseUrl` / `openCodeSessionId` / `openCodeSessionHeaders`；修复 OpenCode Go 返回 `400 MissingSessionID`（"Request is missing x-opencode-session and cannot be routed efficiently"）。其它主机不附加该头。测试：`tests/opencode-session-header.test.ts`。
+
 ## [3.12.0] - 2026-12-31 — 第十八轮收敛：供应商自定义请求头、工作区右键删除与菜单图标、上下文弹层间距、Pulse 旁 token 箭头、编辑消息回退代码
 
 ### Added

@@ -9,6 +9,7 @@ import {
   normalizeBaseUrl,
   normalizeContextWindow,
   normalizeReasoningEffort,
+  openCodeSessionHeaders,
   type LlmChatMessage,
   type LlmImageAttachment,
   type LlmProviderKind,
@@ -132,7 +133,9 @@ function buildHeaders(
   kind: LlmProviderKind,
   apiKey: string,
   streaming: boolean,
-  custom?: ProviderHeaders | null,
+  custom: ProviderHeaders | null | undefined,
+  baseUrl: string | undefined,
+  sessionId: string | undefined,
 ): Record<string, string> {
   const headers: Record<string, string> = {
     'content-type': 'application/json',
@@ -144,13 +147,14 @@ function buildHeaders(
   } else if (apiKey) {
     headers.authorization = `Bearer ${apiKey}`;
   }
-  return mergeRequestHeaders(headers, custom);
+  return mergeRequestHeaders({ ...headers, ...openCodeSessionHeaders(baseUrl, sessionId) }, custom);
 }
 
 function buildModelListHeaders(
   kind: LlmProviderKind,
   apiKey: string,
   custom?: ProviderHeaders | null,
+  baseUrl?: string,
 ): Record<string, string> {
   const headers: Record<string, string> = { accept: 'application/json' };
   if (kind === 'anthropic') {
@@ -159,7 +163,7 @@ function buildModelListHeaders(
   } else if (apiKey) {
     headers.authorization = `Bearer ${apiKey}`;
   }
-  return mergeRequestHeaders(headers, custom);
+  return mergeRequestHeaders({ ...headers, ...openCodeSessionHeaders(baseUrl) }, custom);
 }
 
 function extractModelIds(json: unknown): string[] {
@@ -201,7 +205,7 @@ export async function fetchProviderModels(
     const label = `${providerLabel(provider)} model list failed`;
     const response = await requestWithErrors(
       url,
-      { method: 'GET', headers: buildModelListHeaders(provider.kind, provider.apiKey, provider.headers), signal: timeout.signal },
+      { method: 'GET', headers: buildModelListHeaders(provider.kind, provider.apiKey, provider.headers, base), signal: timeout.signal },
       label,
     );
     const json: unknown = await response.json().catch(() => null);
@@ -506,7 +510,7 @@ async function streamOpenAiChat(options: StreamChatOptions): Promise<LlmStreamRe
 
   const response = await requestWithErrors(
     joinUrl(base, '/chat/completions'),
-    { method: 'POST', headers: buildHeaders('openai', provider.apiKey, true, provider.headers), body: JSON.stringify(body), signal },
+    { method: 'POST', headers: buildHeaders('openai', provider.apiKey, true, provider.headers, base, options.sessionId), body: JSON.stringify(body), signal },
     label,
   );
 
@@ -680,7 +684,7 @@ async function streamAnthropicChat(options: StreamChatOptions): Promise<LlmStrea
 
   const response = await requestWithErrors(
     anthropicUrl(base, '/messages'),
-    { method: 'POST', headers: buildHeaders('anthropic', provider.apiKey, true, provider.headers), body: JSON.stringify(body), signal },
+    { method: 'POST', headers: buildHeaders('anthropic', provider.apiKey, true, provider.headers, base, options.sessionId), body: JSON.stringify(body), signal },
     label,
   );
 
@@ -833,6 +837,8 @@ export interface StreamChatOptions {
   model: string;
   messages: LlmChatMessage[];
   tools?: LlmToolDefinition[];
+  /** Stable id used for the x-opencode-session header on opencode.ai providers. */
+  sessionId?: string;
   signal?: AbortSignal;
   maxTokens?: number;
   temperature?: number;

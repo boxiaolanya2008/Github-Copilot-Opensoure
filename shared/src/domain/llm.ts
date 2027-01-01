@@ -238,6 +238,51 @@ export function mergeRequestHeaders(builtIn: Record<string, string>, custom?: Pr
   return merged;
 }
 
+// OpenCode Go (opencode.ai) rejects requests without a stable per-conversation session id.
+export const OPENCODE_SESSION_HEADER = 'x-opencode-session';
+const OPENCODE_HOST = 'opencode.ai';
+
+export function isOpenCodeBaseUrl(baseUrl: string | undefined | null): boolean {
+  if (!baseUrl) return false;
+  try {
+    const host = new URL(baseUrl).hostname.toLowerCase();
+    return host === OPENCODE_HOST || host.endsWith(`.${OPENCODE_HOST}`);
+  } catch {
+    return false;
+  }
+}
+
+let fallbackOpenCodeSession = '';
+
+function sanitizeSessionToken(value: string): string {
+  const cleaned = value.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 96);
+  return cleaned.length > 0 ? cleaned : 'session';
+}
+
+export function openCodeSessionId(sessionId?: string | null, fallbackKey?: string | null): string {
+  const explicit = typeof sessionId === 'string' ? sessionId.trim() : '';
+  if (explicit.length > 0) return `ses_${sanitizeSessionToken(explicit)}`;
+  const fallback = typeof fallbackKey === 'string' ? fallbackKey.trim() : '';
+  if (fallback.length > 0) return `ses_${sanitizeSessionToken(fallback)}`;
+  if (!fallbackOpenCodeSession) {
+    const random =
+      typeof globalThis.crypto?.randomUUID === 'function'
+        ? globalThis.crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    fallbackOpenCodeSession = `ses_${sanitizeSessionToken(random)}`;
+  }
+  return fallbackOpenCodeSession;
+}
+
+export function openCodeSessionHeaders(
+  baseUrl: string | undefined | null,
+  sessionId?: string | null,
+  fallbackKey?: string | null,
+): ProviderHeaders {
+  if (!isOpenCodeBaseUrl(baseUrl)) return {};
+  return { [OPENCODE_SESSION_HEADER]: openCodeSessionId(sessionId, fallbackKey) };
+}
+
 export function customHeaderEntriesOf(headers?: ProviderHeaders | null): CustomHeaderEntry[] {
   if (!headers) return [];
   return Object.entries(headers).map(([name, value]) => ({ name, value }));

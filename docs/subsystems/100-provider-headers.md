@@ -23,6 +23,12 @@
 - 合并：内置必需头优先（`content-type`、`authorization`、`x-api-key`、`anthropic-version`、`accept`），自定义头只能追加新名称。
 - 生效范围：chat 请求（OpenAI 兼容 / Anthropic，client 与 engine 两套）、模型目录 GET `/models`、连接测试。
 - 保存后 provider 事件触发前端刷新，下一次请求与 Refresh catalog 立即带上新头。
+- 自动会话头（OpenCode Go 适配）：`baseUrl` 主机为 `opencode.ai` 或 `*.opencode.ai`（含 `https://opencode.ai/zen/go/v1`、
+  `https://opencode.ai/inference/go/v1`）时，chat 请求（client 与 engine 两套 OpenAI 兼容 / Anthropic）与模型目录 GET `/models`
+  自动附加 `x-opencode-session: ses_<sessionId>`（`shared/src/domain/llm.ts` 的 `isOpenCodeBaseUrl` / `openCodeSessionId` /
+  `openCodeSessionHeaders`）。值按会话稳定：引擎传 `StreamChatOptions.sessionId = run.sessionId`，workflow 提示步骤传 `run.id`；
+  目录/连接测试无会话 id 时使用进程内随机回退值。该头不下发给其它主机；用户自定义头若同名则以自动值为内置优先。
+  测试：`tests/opencode-session-header.test.ts`。
 
 ## Acceptance
 

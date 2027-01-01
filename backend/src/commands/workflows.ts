@@ -284,7 +284,7 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
     return target;
   };
 
-  const runPromptStep = async (workflow: Workflow, step: WorkflowRunStep, signal: AbortSignal): Promise<string> => {
+  const runPromptStep = async (workflow: Workflow, step: WorkflowRunStep, signal: AbortSignal, sessionKey: string): Promise<string> => {
     const prompt = (step.prompt ?? workflow.prompt ?? '').trim();
     if (!prompt) throw new Error('This prompt step is empty.');
     const target = resolvePromptTarget(workflow);
@@ -293,6 +293,7 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
       provider: target.provider,
       model: target.model,
       messages: [{ role: 'user', content: prompt }],
+      sessionId: sessionKey,
       signal,
     });
     return result.text.trim();
@@ -387,7 +388,7 @@ export function registerCommands(registry: CommandRegistry, deps: CommandDeps): 
       emitRunUpdated(run);
       try {
         if (step.kind === 'prompt') {
-          const text = await runPromptStep(workflow, step, entry.abort.signal);
+          const text = await runPromptStep(workflow, step, entry.abort.signal, run.id);
           if (entry.cancelled) {
             step.status = 'cancelled';
           } else {

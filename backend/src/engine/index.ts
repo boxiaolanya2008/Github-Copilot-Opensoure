@@ -662,6 +662,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
             model: resolved.model,
             messages: turnMessages,
             tools: tooling.definitions,
+            sessionId: run.sessionId,
             ...(typeof run.options.reasoningEffort === 'string' && run.options.reasoningEffort.length > 0
               ? { reasoningEffort: run.options.reasoningEffort }
               : {}),

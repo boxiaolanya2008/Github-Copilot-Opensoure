@@ -7,6 +7,7 @@ import {
   normalizeContextWindow,
   normalizeProviderHeaders,
   normalizeReasoningEffort,
+  openCodeSessionHeaders,
   type LlmImageAttachment,
   type ProviderHeaders,
 } from '../../../shared/src/domain/llm';
@@ -81,6 +82,8 @@ export interface StreamChatOptions {
   model: string;
   messages: ChatTurnMessage[];
   tools?: LlmToolDefinition[];
+  /** Stable id used for the x-opencode-session header on opencode.ai providers. */
+  sessionId?: string;
   signal?: AbortSignal;
   reasoningEffort?: string | null;
   contextWindow?: number | null;
@@ -492,6 +495,7 @@ async function streamOpenAiCompatible(options: StreamChatOptions): Promise<Strea
       {
         'content-type': 'application/json',
         authorization: `Bearer ${provider.apiKey}`,
+        ...openCodeSessionHeaders(provider.baseUrl, options.sessionId),
       },
       provider.headers,
     ),
@@ -720,6 +724,7 @@ async function streamAnthropic(options: StreamChatOptions): Promise<StreamChatRe
         'content-type': 'application/json',
         'x-api-key': provider.apiKey,
         'anthropic-version': '2023-06-01',
+        ...openCodeSessionHeaders(provider.baseUrl, options.sessionId),
       },
       provider.headers,
     ),
