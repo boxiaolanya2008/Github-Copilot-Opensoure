@@ -19,24 +19,34 @@
 
 ## 3. `/swarm` 编排模式（S01–S20）在 master 的状态
 
-核对时 master = `e6f4126`。`git branch --list 'feat/s*-swarm-*'` 的 20 个分支全部指向 `e6f4126`（`git rev-list --count master..branch` 均为 0），没有提交；部分 worker 的 worktree 里有未提交的工作文件（s01/s02/s04/s05/s06/s07/s08/s09/s11/s14 有 untracked/modified 文件），但都还没有 commit/push，也没有合并到 master。因此 master 上 `/swarm` 相关契约全部缺失。
+初核时（18:09）master = `e6f4126`，20 个本地分支 `feat/s*-swarm-*` 全部指向 `e6f4126`、ahead=0。18:12 复核 `git ls-remote origin` 后，以下 5 个分支已 commit 并 push（均尚未合并进 master，master 上契约仍缺失）：
+
+| 分支 | commit | 在 origin 上核对的契约 |
+|---|---|---|
+| feat/s01-swarm-shared | 4f6aaa8 | S01-commands（`SWARM_COMMANDS`、`SWARM_EVENTS`、`SWARM_TOOL_NAMES`、`buildSwarmGraph`）与 S01-export（`domain/swarm`）满足 |
+| feat/s04-swarm-tools | 1d37d84 | S04-tool-names / S04-tool-specs / S04-tool-fallback：5 个工具名在 `swarmTools.ts`、`agent/tools.ts`、`toolsFallback.ts` 均存在 |
+| feat/s07-swarm-store | 66410d1 | S07-store（`useSwarmStore`、`swarmActions`、`startSwarm`、`spawnAgent`、`handleServerEvent`）与 S07-api 满足 |
+| feat/s11-swarm-i18n | 148c0f9 | S11-i18n（`Start swarm`、`Stop swarm`）满足 |
+| feat/s14-swarm-docs | 67d399d | S14-research-102 / S14-subsystem-102 / S14-domains-102 / S14-changelog 满足 |
+
+其余 15 个分支（s02、s03、s05、s06、s08、s09、s10、s12、s13、s15–s18、s20）在 origin 上仍为 `e6f4126`、无提交；部分 worktree 里有未提交文件。下表为对 master 当前状态的核对结果，合并后由 `tests/s19-swarm-regression.test.ts` 自动复验。
 
 | 项 | 契约 | 归属 | master 状态 | 目标文件 |
 |---|---|---|---|---|
-| S01-commands | `SWARM_COMMANDS`、`SWARM_EVENTS`、`buildSwarmGraph`、`SWARM_TOOL_NAMES` | sw-shared | 待合并 | `shared/src/domain/swarm.ts`（不存在） |
-| S01-export | `shared/src/index.ts` 导出 `domain/swarm` | sw-shared | 待合并 | `shared/src/index.ts` 无 `domain/swarm` |
+| S01-commands | `SWARM_COMMANDS`、`SWARM_EVENTS`、`buildSwarmGraph`、`SWARM_TOOL_NAMES` | sw-shared | 待合并（分支 4f6aaa8 已满足） | `shared/src/domain/swarm.ts`（不在 master；在 feat/s01-swarm-shared） |
+| S01-export | `shared/src/index.ts` 导出 `domain/swarm` | sw-shared | 待合并（分支 4f6aaa8 已满足） | `shared/src/index.ts` 无 `domain/swarm` |
 | S02-store | swarm SQLite 存储 CRUD | sw-backend-store | 待合并 | `backend/src/swarm/store.ts`（不存在） |
 | S02-manager | `SwarmManager` 生命周期 | sw-backend-store | 待合并 | `backend/src/swarm/manager.ts`（不存在） |
 | S03-commands | `swarm_*` RPC 注册 | sw-backend-cmd | 待合并 | `backend/src/commands/swarm.ts`（不存在） |
-| S04-tool-names | 5 个 swarm 工具执行器 | sw-backend-tools | 待合并 | `backend/src/engine/swarmTools.ts`（不存在） |
-| S04-tool-specs | 工具进 `TOOL_DEFINITIONS` | sw-backend-tools | 待合并 | `backend/src/agent/tools.ts` 无 `spawn_subagent` 等 |
-| S04-tool-fallback | 工具进 `FALLBACK_TOOL_DEFINITIONS` | sw-backend-tools | 待合并 | `backend/src/engine/toolsFallback.ts` 无 swarm 工具名 |
+| S04-tool-names | 5 个 swarm 工具执行器 | sw-backend-tools | 待合并（分支 1d37d84 已满足） | `backend/src/engine/swarmTools.ts`（不存在） |
+| S04-tool-specs | 工具进 `TOOL_DEFINITIONS` | sw-backend-tools | 待合并（分支 1d37d84 已满足） | `backend/src/agent/tools.ts` 无 `spawn_subagent` 等 |
+| S04-tool-fallback | 工具进 `FALLBACK_TOOL_DEFINITIONS` | sw-backend-tools | 待合并（分支 1d37d84 已满足） | `backend/src/engine/toolsFallback.ts` 无 swarm 工具名 |
 | S05-bridge | 会话事件桥接到 swarm 消息 | sw-backend-hooks | 待合并 | `backend/src/swarm/bridge.ts`（不存在） |
 | S06-slash-command | `SLASH_COMMANDS` 含 `/swarm`、`/swarm-stop` | sw-slash | 待合并 | `frontend/src/features/composer/slashCommands.ts` 无 `/swarm` |
 | S06-parser | `parseSwarmCommand`、`isSwarmCommand` | sw-slash | 待合并 | `frontend/src/features/swarm/slashSwarm.ts`（不存在） |
 | S06-composer-wire | `MessageComposer` `onSwarmCommand` | sw-slash | 待合并 | `frontend/src/features/composer/MessageComposer.tsx` 无 `onSwarmCommand` |
-| S07-store | `swarmStore` 与 actions | sw-frontend-store | 待合并 | `frontend/src/stores/swarmStore.ts`（不存在） |
-| S07-api | 前端 swarm RPC 封装 | sw-frontend-store | 待合并 | `frontend/src/features/swarm/api.ts`（不存在） |
+| S07-store | `swarmStore` 与 actions | sw-frontend-store | 待合并（分支 66410d1 已满足） | `frontend/src/stores/swarmStore.ts`（不存在） |
+| S07-api | 前端 swarm RPC 封装 | sw-frontend-store | 待合并（分支 66410d1 已满足） | `frontend/src/features/swarm/api.ts`（不存在） |
 | S08-panel | `SwarmPanel` 与子代理列表/聊天 | sw-frontend-panel | 待合并 | `frontend/src/features/swarm/SwarmPanel.tsx`（不存在） |
 | S08-agent-list | 子代理列表 | sw-frontend-panel | 待合并 | `frontend/src/features/swarm/SwarmAgentList.tsx`（不存在） |
 | S08-agent-chat | 子代理 chat 视图 | sw-frontend-panel | 待合并 | `frontend/src/features/swarm/SwarmAgentChat.tsx`（不存在） |
@@ -45,14 +55,14 @@
 | S10-chat-wire | ChatDetailPage 接线与 `SwarmDrawer` | sw-frontend-wire | 待合并 | `frontend/src/pages/ChatDetailPage.tsx` 无 `onSwarmCommand`/`SwarmDrawer` |
 | S10-drawer | 右侧抽屉 | sw-frontend-wire | 待合并 | `frontend/src/features/swarm/SwarmDrawer.tsx`（不存在） |
 | S10-right-panel | RightPanel `swarm` tab | sw-frontend-wire | 待合并 | `frontend/src/features/rightPanel/RightPanel.tsx` 无 `swarm` |
-| S11-i18n | swarm 文案登记（Start swarm / Stop swarm 等） | sw-i18n | 待合并 | `frontend/src/i18n/catalog.ts` 无 `Start swarm`/`Stop swarm` |
+| S11-i18n | swarm 文案登记（Start swarm / Stop swarm 等） | sw-i18n | 待合并（分支 148c0f9 已满足） | `frontend/src/i18n/catalog.ts` 无 `Start swarm`/`Stop swarm` |
 | S12-tool-cards | `SwarmTools` 工具卡片 | sw-toolcards | 待合并 | `frontend/src/features/conversation/SwarmTools.tsx`（不存在） |
 | S12-registry | 工具名映射到 swarm 卡片 | sw-toolcards | 待合并 | `frontend/src/features/conversation/toolRegistry.tsx` 无 `spawn_subagent` |
 | S13-sidebar | 侧栏嵌套子代理会话 | sw-sidebar | 待合并 | `frontend/src/shell/SessionWorkspaceTree.tsx` 无 `sub-agent` |
-| S14-research-102 | docs 102 设计文档 | sw-docs | 待合并 | `docs/research/102-swarm-orchestration.md`（不存在） |
-| S14-subsystem-102 | docs 102 子系统登记 | sw-docs | 待合并 | `docs/subsystems/102-swarm-orchestration.md`（不存在） |
-| S14-domains-102 | `DOMAINS` 加 102 | sw-docs | 待合并 | `tools/audit-coverage.mjs` 无 102/swarm-orchestration |
-| S14-changelog | CHANGELOG 3.13.0 | sw-docs | 待合并 | `CHANGELOG.md` 顶部仍为 3.12.0 |
+| S14-research-102 | docs 102 设计文档 | sw-docs | 待合并（分支 67d399d 已满足） | `docs/research/102-swarm-orchestration.md`（不存在） |
+| S14-subsystem-102 | docs 102 子系统登记 | sw-docs | 待合并（分支 67d399d 已满足） | `docs/subsystems/102-swarm-orchestration.md`（不存在） |
+| S14-domains-102 | `DOMAINS` 加 102 | sw-docs | 待合并（分支 67d399d 已满足） | `tools/audit-coverage.mjs` 无 102/swarm-orchestration |
+| S14-changelog | CHANGELOG 3.13.0 | sw-docs | 待合并（分支 67d399d 已满足） | `CHANGELOG.md` 顶部仍为 3.12.0 |
 | S15-integration | 集成契约测试 | sw-integration | 待合并 | `tests/s15-swarm-integration.test.ts`（不存在） |
 | S17-e2e | 后端端到端测试 | sw-backend-e2e | 待合并 | `tests/s17-swarm-e2e.test.ts`（不存在） |
 | S18-research-103 | docs 103 MCP 工具说明 | sw-mcp | 待合并 | `docs/research/103-swarm-tools-mcp.md`（不存在） |
@@ -68,4 +78,4 @@
 ## 5. 结论与缺口
 
 - 回归基线：master `e6f4126` 三包 typecheck 通过；24 个关键回归测试文件 / 367 条用例全绿，19 条 skipped（既有 skip，非本轮引入）。
-- `/swarm` 编排模式 S01–S20 在 master 上**全部未合并**：20 个 `feat/s*-swarm-*` 分支都指向基线 `e6f4126`，没有任何提交；部分分支的 worktree 有未提交工作文件。合并任一分支后请复跑 `tests/s19-swarm-regression.test.ts` 与本文件 §2 的回归集合，并更新上表状态。
+- `/swarm` 编排模式 S01–S20 在 master 上**全部未合并**：初核时 20 个 `feat/s*-swarm-*` 分支都指向基线 `e6f4126`；18:12 复核 origin 已有 5 个分支 commit（s01 4f6aaa8、s04 1d37d84、s07 66410d1、s11 148c0f9、s14 67d399d），其余 15 个仍无提交。合并任一分支后请复跑 `tests/s19-swarm-regression.test.ts` 与本文件 §2 的回归集合，并更新上表状态。
