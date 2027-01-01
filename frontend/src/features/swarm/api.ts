@@ -121,7 +121,7 @@ export interface SpawnAgentInput {
 
 export interface SendAgentMessageOptions {
   fromAgentId?: string | null;
-  toAgentId?: string | null;
+  toAgentId?: string | 'all' | null;
 }
 
 export async function startSwarm(

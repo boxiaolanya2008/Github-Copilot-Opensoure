@@ -265,6 +265,23 @@ describe('swarmStore', () => {
     expect(swarm.swarmStore.getState().error).toBe('send failed');
   });
 
+  it('sendMessage labels an all-agents broadcast and forwards to_agent_id all', async () => {
+    emitEvent({ type: 'swarm_updated', swarm: { id: 'sw-1', agentIds: ['a1'] }, agents: [{ id: 'a1', swarmId: 'sw-1', name: 'Lead', parentAgentId: null, status: 'idle' }] });
+    let resolveSend: (value: unknown) => void = () => {};
+    invokeMock.mockReturnValueOnce(new Promise((resolve) => { resolveSend = resolve; }));
+    const pending = swarm.swarmActions.sendMessage('sw-1', 'everyone listen', { toAgentId: 'all' });
+    const optimistic = Object.values(swarm.swarmStore.getState().messagesByAgent).flat();
+    expect(optimistic.some((message) => message.kind === 'broadcast' && message.content === 'everyone listen')).toBe(true);
+    resolveSend({ id: 'm-all', swarmId: 'sw-1', fromAgentId: 'user', toAgentId: 'all', kind: 'broadcast', content: 'everyone listen', createdAt: '2026-01-01T00:00:05Z' });
+    await pending;
+    expect(invokeMock).toHaveBeenLastCalledWith('swarm_send', {
+      swarm_id: 'sw-1',
+      from_agent_id: null,
+      to_agent_id: 'all',
+      content: 'everyone listen',
+    });
+  });
+
   it('refreshSwarm fetches agents, graph and messages', async () => {
     invokeMock.mockImplementation((command: string) => {
       if (command === 'swarm_get') {
