@@ -17,8 +17,10 @@ import { PlayIcon } from '@/shell/icons';
 import { RightPanel, RightPanelToggle } from '@/features/rightPanel';
 import { sessionActions, sessionStore, useSessionStore } from '@/stores/sessionStore';
 import { EditMessageDialog } from '@/features/conversation/EditMessageDialog';
-import { SwarmDrawer, getSwarmRuntime, type SwarmActionsLike } from '@/features/swarm/SwarmDrawer';
+import { SwarmDrawer } from '@/features/swarm/SwarmDrawer';
 import { rightPanelStore } from '@/stores/rightPanelStore';
+import { swarmActions, swarmStore } from '@/stores/swarmStore';
+import { OPEN_SWARM_AGENT_EVENT } from '@/features/conversation';
 
 const STEER_PLACEHOLDER = 'Steer this session…';
 const MODEL_SETTINGS_TAB = 'model-providers';
@@ -38,6 +40,37 @@ function mapAttachments(attachments: ComposerAttachment[] | undefined): unknown[
     data_url: attachment.dataUrl,
     size: attachment.size,
   }));
+}
+
+// S13's session context menu dispatches this window event; the constant is repeated here until that branch exports it.
+const SWARM_OPEN_EVENT = 'copilot:swarm-open';
+
+interface OpenSwarmDetail {
+  swarmId?: string;
+  agentId?: string;
+  sessionId?: string;
+}
+
+function readOpenSwarmDetail(event: Event): OpenSwarmDetail | null {
+  const detail = (event as CustomEvent<unknown>).detail;
+  if (!detail || typeof detail !== 'object') return null;
+  const record = detail as Record<string, unknown>;
+  const pick = (key: string) => (typeof record[key] === 'string' && (record[key] as string).length > 0 ? (record[key] as string) : undefined);
+  return { swarmId: pick('swarmId'), agentId: pick('agentId'), sessionId: pick('sessionId') };
+}
+
+function resolveSwarmIdForAgent(agentId: string | undefined, sessionId: string | undefined): string | null {
+  const state = swarmStore.getState();
+  if (agentId) {
+    const direct = state.agents[agentId]?.swarmId;
+    if (direct) return direct;
+    if (state.activeAgentId === agentId && state.activeSwarmId) return state.activeSwarmId;
+  }
+  if (sessionId) {
+    const bySession = Object.values(state.agents).find((agent) => agent.sessionId === sessionId);
+    if (bySession?.swarmId) return bySession.swarmId;
+  }
+  return state.activeSwarmId;
 }
 
 function readSessionSwarmId(session: unknown): string | null {
@@ -298,46 +331,76 @@ export default function ChatDetailPage() {
       setSwarmOpen(true);
       return;
     }
-    const runtime = getSwarmRuntime();
-    if (!runtime?.store) return;
-    const current = runtime.store.getState();
+    const current = swarmStore.getState();
     const swarm = current.activeSwarmId ? current.swarms[current.activeSwarmId] : null;
     if (swarm && swarm.rootSessionId === sessionId) setSwarmOpen(true);
   }, [sessionId, sessionSwarmId]);
 
+  useEffect(() => {
+    const openAgent = (event: Event) => {
+      const detail = readOpenSwarmDetail(event);
+      if (!detail) return;
+      const targetSwarmId = resolveSwarmIdForAgent(detail.agentId, detail.sessionId ?? sessionId);
+      if (!targetSwarmId) return;
+      if (detail.agentId) swarmActions.selectAgent(targetSwarmId, detail.agentId);
+      setSwarmIdOverride(targetSwarmId);
+      setSwarmOpen(true);
+      setSwarmNotice(null);
+      void swarmActions.refreshSwarm(targetSwarmId).catch(() => {});
+    };
+    const swarmOpen = (event: Event) => {
+      const detail = readOpenSwarmDetail(event);
+      const targetSwarmId = detail?.swarmId ?? resolveSwarmIdForAgent(detail?.agentId, detail?.sessionId ?? sessionId);
+      if (!targetSwarmId) return;
+      if (detail?.agentId) swarmActions.selectAgent(targetSwarmId, detail.agentId);
+      setSwarmIdOverride(targetSwarmId);
+      setSwarmOpen(true);
+      setSwarmNotice(null);
+      void swarmActions.refreshSwarm(targetSwarmId).catch(() => {});
+    };
+    window.addEventListener(OPEN_SWARM_AGENT_EVENT, openAgent);
+    window.addEventListener(SWARM_OPEN_EVENT, swarmOpen);
+    return () => {
+      window.removeEventListener(OPEN_SWARM_AGENT_EVENT, openAgent);
+      window.removeEventListener(SWARM_OPEN_EVENT, swarmOpen);
+    };
+  }, [sessionId]);
+
   const handleSwarmCommand = useCallback(
     (parsed: { command: '/swarm' | '/swarm-stop' | null; prompt: string; name?: string; count?: number }): boolean => {
-      const runtime = getSwarmRuntime();
-      const actions: SwarmActionsLike | null = runtime?.actions ?? null;
       if (!parsed.command) return false;
-      if (!actions) {
-        setSwarmNotice('Swarm is not available in this build yet.');
-        return false;
-      }
       if (parsed.command === '/swarm-stop') {
-        const targetSwarmId = swarmIdOverride ?? readSessionSwarmId(sessionStore.getState().sessions.get(sessionId)) ?? runtime?.store?.getState().activeSwarmId ?? null;
-        if (!targetSwarmId || !actions.abortSwarm) {
+        if (typeof swarmActions.abortSwarm !== 'function') {
+          setSwarmNotice('Swarm is not available in this build yet.');
+          return false;
+        }
+        const targetSwarmId =
+          swarmIdOverride ??
+          readSessionSwarmId(sessionStore.getState().sessions.get(sessionId)) ??
+          swarmStore.getState().activeSwarmId ??
+          null;
+        if (!targetSwarmId) {
           setSwarmNotice('No swarm is running for this session.');
           return true;
         }
         setSwarmOpen(true);
-        void actions
+        void swarmActions
           .abortSwarm(targetSwarmId)
-          .catch(() => setSwarmNotice('Could not stop the swarm.'))
-          .finally(() => setSwarmNotice('Swarm stopped.'));
+          .then(() => setSwarmNotice('Swarm stopped.'))
+          .catch(() => setSwarmNotice('Could not stop the swarm.'));
         return true;
       }
       if (!parsed.prompt) {
         setSwarmNotice('Add a task after /swarm, for example: /swarm 2 Refactor the API layer');
         return false;
       }
-      if (!actions.startSwarm) {
+      if (typeof swarmActions.startSwarm !== 'function') {
         setSwarmNotice('Swarm is not available in this build yet.');
         return false;
       }
       setSwarmOpen(true);
       setSwarmNotice('Swarm starting…');
-      void actions
+      void swarmActions
         .startSwarm(sessionId, parsed.prompt, {
           ...(parsed.name ? { name: parsed.name } : {}),
           ...(parsed.count !== undefined ? { count: parsed.count } : {}),
@@ -353,13 +416,15 @@ export default function ChatDetailPage() {
           if (startedId) setSwarmIdOverride(startedId);
           setSwarmNotice('Swarm started. Sub-agents will appear here as they spawn.');
         })
-        .catch(() => setSwarmNotice('Could not start the swarm.'));
+        .catch((error: unknown) => {
+          const reason = error instanceof Error && error.message ? error.message : '';
+          setSwarmNotice(reason ? `Could not start the swarm: ${reason}` : 'Could not start the swarm.');
+        });
       return true;
     },
     [sessionId, swarmIdOverride],
   );
 
-  const composerSwarmProps = { onSwarmCommand: handleSwarmCommand };
   const title = formatSessionTitle(session?.title);
   const showNoModelNotice = modelsLoaded && models.length === 0;
   const statusBarStatus = session?.status ?? (running ? 'running' : 'idle');
@@ -617,7 +682,6 @@ export default function ChatDetailPage() {
                     </div>
                   ) : null}
                   <MessageComposer
-                    // S06 extends MessageComposerProps with onSwarmCommand; spreading keeps this page compiling until that branch merges.
                     surface="chat"
                     placeholder={STEER_PLACEHOLDER}
                     showFooter={false}
@@ -629,7 +693,7 @@ export default function ChatDetailPage() {
                     busy={running}
                     onStop={handleStop}
                     onSend={(text, attachments) => void handleSend(text, attachments)}
-                    {...composerSwarmProps}
+                    onSwarmCommand={handleSwarmCommand}
                     className="pointer-events-auto"
                   />
                   <ConversationStatusBar
