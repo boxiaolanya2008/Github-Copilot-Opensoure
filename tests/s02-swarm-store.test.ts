@@ -313,6 +313,38 @@ describe('SwarmManager message routing', () => {
     expect(runs.map((run) => run.text)).toEqual(['First queued', 'Second queued']);
   });
 
+  it('accepts the S04 tool-executor object argument shapes for spawnAgent, sendMessage and cancelAgent', () => {
+    const { manager, runs, engine } = createHarness();
+    const { swarm, agent: root } = manager.startSwarm('sess-root', 'Lead');
+    runs.length = 0;
+
+    const child = manager.spawnAgent({
+      swarmId: swarm.id,
+      parentAgentId: root.id,
+      name: 'ToolSpawned',
+      prompt: 'Work from tool',
+      modelId: 'prov::m2',
+    });
+    expect(child.swarmId).toBe(swarm.id);
+    expect(child.parentAgentId).toBe(root.id);
+    expect(runs.at(-1)).toMatchObject({ sessionId: child.sessionId, text: 'Work from tool', options: { modelId: 'prov::m2' } });
+
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    const message = manager.sendMessage({
+      swarmId: swarm.id,
+      fromAgentId: root.id,
+      agentId: child.id,
+      message: 'Follow up from tool',
+    });
+    expect(message).toMatchObject({ swarmId: swarm.id, fromAgentId: root.id, toAgentId: child.id, kind: 'user', content: 'Follow up from tool' });
+    expect(runs.at(-1)).toMatchObject({ sessionId: child.sessionId, text: 'Follow up from tool' });
+
+    expect(manager.cancelAgent(child.id)).toBe(true);
+    expect(manager.getAgent(child.id)?.status).toBe('aborted');
+    expect(manager.abortAgent(swarm.id, root.id)).toBe(true);
+    expect(manager.getAgent(root.id)?.status).toBe('aborted');
+  });
+
   it('routes null targets to the root agent and "all" to every child agent, rejecting unknown targets', () => {
     const { manager, runs, engine } = createHarness();
     const { swarm, agent: root } = manager.startSwarm('sess-root', 'Lead');
