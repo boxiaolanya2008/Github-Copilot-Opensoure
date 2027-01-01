@@ -348,7 +348,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
       ...(text.length > 0 ? { lastMessage: text } : {}),
     });
     broadcastAgentUpdated(updated);
-    deliverParentReport(updated, text.length > 0 ? text : status);
+    if (status !== 'aborted') deliverParentReport(updated, text.length > 0 ? text : status);
     return true;
   };
 

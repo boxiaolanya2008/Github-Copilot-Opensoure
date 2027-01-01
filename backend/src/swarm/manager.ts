@@ -66,6 +66,26 @@ export interface SendMessageOptions {
   kind?: SwarmMessageKind;
 }
 
+export interface SpawnAgentObjectInput {
+  swarmId: string;
+  parentAgentId?: string | null;
+  name?: string;
+  role?: string;
+  prompt?: string;
+  modelId?: string;
+  workspaceId?: string;
+}
+
+export interface SendMessageObjectInput {
+  swarmId?: string;
+  fromAgentId?: string | null;
+  toAgentId?: string | null;
+  agentId?: string | null;
+  content?: string;
+  message?: string;
+  kind?: SwarmMessageKind;
+}
+
 export interface SwarmGraphNode {
   id: string;
   name: string;
@@ -182,26 +202,44 @@ export class SwarmManager {
   }
 
   spawnAgent(
-    swarmId: string,
-    options: Omit<SpawnAgentOptions, 'name' | 'prompt'> & { name?: string; prompt?: string },
+    swarmIdOrInput: string | SpawnAgentObjectInput,
+    options?: Omit<SpawnAgentOptions, 'name' | 'prompt'> & { name?: string; prompt?: string },
     parentAgentId?: string | null,
   ): SwarmAgentRecord {
+    let swarmId: string;
+    let input: Omit<SpawnAgentOptions, 'name' | 'prompt'> & { name?: string; prompt?: string };
+    let explicitParent: string | null | undefined = parentAgentId;
+    if (typeof swarmIdOrInput === 'string') {
+      swarmId = swarmIdOrInput;
+      input = options ?? {};
+    } else {
+      swarmId = typeof swarmIdOrInput.swarmId === 'string' ? swarmIdOrInput.swarmId : '';
+      input = {
+        parentAgentId: swarmIdOrInput.parentAgentId,
+        name: swarmIdOrInput.name,
+        role: swarmIdOrInput.role,
+        prompt: swarmIdOrInput.prompt,
+        modelId: swarmIdOrInput.modelId,
+        workspaceId: swarmIdOrInput.workspaceId,
+      };
+      explicitParent = undefined;
+    }
     const swarm = getSwarm(this.db, swarmId);
     if (!swarm) throw new Error(`Swarm not found: ${swarmId}`);
-    const parentId = options.parentAgentId !== undefined ? options.parentAgentId : parentAgentId ?? null;
+    const parentId = input.parentAgentId !== undefined ? input.parentAgentId : explicitParent ?? null;
     const parent = parentId ? getAgent(this.db, parentId) : undefined;
     if (parentId && (!parent || parent.swarmId !== swarmId)) {
       throw new Error(`Parent agent not found: ${parentId}`);
     }
-    const promptText = textValue(options.prompt);
-    const name = textValue(options.name) || `Agent ${listAgents(this.db, swarmId).length}`;
+    const promptText = textValue(input.prompt);
+    const name = textValue(input.name) || `Agent ${listAgents(this.db, swarmId).length}`;
     const childSessionId = `sess_swarm_${randomUUID()}`;
     const now = new Date().toISOString();
     const parentSession = parent ? getRecord<Record<string, unknown>>(this.db, SESSION_COLLECTION, parent.sessionId) : undefined;
     const rootSession = getRecord<Record<string, unknown>>(this.db, SESSION_COLLECTION, swarm.rootSessionId);
     const rootAgent = listAgents(this.db, swarmId).find((entry) => entry.parentAgentId === null);
     const workspaceId =
-      options.workspaceId ??
+      input.workspaceId ??
       parent?.workspaceId ??
       (parentSession?.workspaceId as string | undefined) ??
       rootAgent?.workspaceId ??
@@ -212,11 +250,11 @@ export class SwarmManager {
       parentAgentId: parentId,
       sessionId: childSessionId,
       name,
-      role: textValue(options.role) || 'worker',
+      role: textValue(input.role) || 'worker',
       title: name,
       prompt: promptText,
       status: promptText ? 'running' : 'idle',
-      modelId: options.modelId ?? (parent?.modelId ?? undefined),
+      modelId: input.modelId ?? (parent?.modelId ?? undefined),
       depth: parent ? parent.depth + 1 : 0,
       ...(workspaceId ? { workspaceId } : {}),
     });
@@ -260,32 +298,49 @@ export class SwarmManager {
   }
 
   sendMessage(
-    swarmId: string,
-    fromAgentId: string | null,
-    toAgentId: string | null,
-    content: string,
+    swarmIdOrInput: string | SendMessageObjectInput,
+    fromAgentId?: string | null,
+    toAgentId?: string | null,
+    content?: string,
     options: SendMessageOptions = {},
   ): SwarmMessage {
+    let swarmId: string;
+    let from: string | null;
+    let to: string | null | 'all';
+    let textRaw: string;
+    let messageOptions: SendMessageOptions = options;
+    if (typeof swarmIdOrInput === 'string') {
+      swarmId = swarmIdOrInput;
+      from = fromAgentId ?? null;
+      to = toAgentId ?? null;
+      textRaw = content ?? '';
+    } else {
+      swarmId = typeof swarmIdOrInput.swarmId === 'string' ? swarmIdOrInput.swarmId : '';
+      from = swarmIdOrInput.fromAgentId ?? null;
+      to = (swarmIdOrInput.toAgentId ?? swarmIdOrInput.agentId ?? null) as string | null;
+      textRaw = swarmIdOrInput.content ?? swarmIdOrInput.message ?? '';
+      messageOptions = { ...(swarmIdOrInput.kind ? { kind: swarmIdOrInput.kind } : {}), ...options };
+    }
     const swarm = getSwarm(this.db, swarmId);
     if (!swarm) throw new Error(`Swarm not found: ${swarmId}`);
-    const text = textValue(content);
+    const text = textValue(textRaw);
     if (!text) throw new Error('Message content is required');
     const agents = listAgents(this.db, swarmId);
-    const targets = this.resolveTargets(agents, toAgentId);
-    if (targets.length === 0) throw new Error(`Agent not found: ${String(toAgentId)}`);
-    const kind = options.kind ?? 'user';
+    const targets = this.resolveTargets(agents, to);
+    if (targets.length === 0) throw new Error(`Agent not found: ${String(to)}`);
+    const kind = messageOptions.kind ?? 'user';
     let firstMessage: SwarmMessage | undefined;
     for (const target of targets) {
       const message = appendMessage(this.db, {
         swarmId,
-        fromAgentId,
+        fromAgentId: from,
         toAgentId: target.id,
         kind,
         content: text,
         sessionId: target.sessionId,
       });
       firstMessage ??= message;
-      this.deliver(target, fromAgentId, text);
+      this.deliver(target, from, text);
     }
     this.broadcast({ type: SWARM_EVENTS.message, swarmId, message: firstMessage });
     this.emitUpdated(swarmId);
@@ -375,9 +430,14 @@ export class SwarmManager {
     };
   }
 
-  abortAgent(agentId: string): boolean {
-    const agent = getAgent(this.db, agentId);
+  abortAgent(agentIdOrSwarmId: string, maybeAgentId?: string): boolean {
+    const agent = getAgent(this.db, maybeAgentId ?? agentIdOrSwarmId);
+    return this.abortAgentRecord(agent);
+  }
+
+  private abortAgentRecord(agent: SwarmAgentRecord | undefined): boolean {
     if (!agent) return false;
+    const agentId = agent.id;
     this.queues.delete(agentId);
     const cancelled = this.engine.cancelRun(agent.sessionId);
     this.setAgentStatus(agentId, 'aborted');
@@ -402,6 +462,10 @@ export class SwarmManager {
 
   requestStop(swarmId: string): number {
     return this.abortSwarm(swarmId);
+  }
+
+  cancelAgent(agentId: string, _swarmId?: string): boolean {
+    return this.abortAgent(agentId);
   }
 
   deleteAgent(agentId: string): boolean {
