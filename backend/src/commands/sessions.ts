@@ -51,14 +51,37 @@ import {
   upsertRecord,
   writeKv,
 } from '../db';
-import { createAgentEngine, type AgentRunStateChange } from '../engine/index';
-import { createSwarmBridge } from '../swarm/bridge';
+import { createAgentEngine, type AgentEngine, type AgentRunStateChange } from '../engine/index';
+import { createSwarmToolExecutor, setSwarmToolHandler } from '../engine/swarmTools';
+import { createSwarmBridge, createSwarmToolManagerAdapter, type SwarmManagerLike } from '../swarm/bridge';
+import { createSwarmManager } from '../swarm/manager';
+import { findAgentBySession } from '../swarm/store';
 import { defaultModelId, readActiveModelId, resolveModelSelection } from '../engine/llmClient';
 import type { CommandContext, CommandRegistry } from '../registry';
 
 interface SessionCommandDeps {
   db: DatabaseSync;
   broadcast: (payload: unknown) => void;
+}
+
+interface SessionSwarmRuntime {
+  engine: AgentEngine;
+  bridge: ReturnType<typeof createSwarmBridge>;
+  manager: ReturnType<typeof createSwarmManager>;
+}
+
+const swarmRuntimes = new WeakMap<DatabaseSync, SessionSwarmRuntime>();
+
+export function getSessionEngine(db: DatabaseSync): AgentEngine | undefined {
+  return swarmRuntimes.get(db)?.engine;
+}
+
+export function getSessionSwarmManager(db: DatabaseSync): ReturnType<typeof createSwarmManager> | undefined {
+  return swarmRuntimes.get(db)?.manager;
+}
+
+export function getSessionSwarmBridge(db: DatabaseSync): ReturnType<typeof createSwarmBridge> | undefined {
+  return swarmRuntimes.get(db)?.bridge;
 }
 
 function sessionError(message: string, code: string): Error & { code: string } {
@@ -535,9 +558,28 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     broadcast({ type: SESSION_EVENTS.updated, session_id: session.id, session: updated });
   };
 
-  const engine = createAgentEngine({ db, broadcast: forwardSessionEvent, onRunStateChange: handleRunStateChange });
-  const swarmBridge = createSwarmBridge({ db, broadcast });
+  const engine = createAgentEngine({
+    db,
+    broadcast: forwardSessionEvent,
+    onRunStateChange: handleRunStateChange,
+    swarmScope: (sessionId) => {
+      const agent = findAgentBySession(db, sessionId);
+      return agent ? { swarmId: agent.swarmId, parentAgentId: agent.id } : undefined;
+    },
+  });
+  let swarmManagerRef: SwarmManagerLike | null = null;
+  const swarmBridge = createSwarmBridge({
+    db,
+    broadcast,
+    get manager(): SwarmManagerLike | null {
+      return swarmManagerRef;
+    },
+  });
   swarmBridge.attachToEngine(engine);
+  const swarmManager = createSwarmManager({ db, broadcast, engine });
+  swarmManagerRef = swarmManager;
+  setSwarmToolHandler(createSwarmToolExecutor(createSwarmToolManagerAdapter(swarmManager)));
+  swarmRuntimes.set(db, { engine, bridge: swarmBridge, manager: swarmManager });
 
   const notifySessionsChanged = (): void => {
     broadcast({ type: SESSION_EVENTS.changed });
