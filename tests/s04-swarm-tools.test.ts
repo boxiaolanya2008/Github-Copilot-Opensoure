@@ -246,6 +246,82 @@ describe('S04 swarm tool executor', () => {
     expect(missing.error).toContain('prompt');
   });
 
+  it('supports the positional SwarmManager call shape (spawnAgent(swarmId, options), sendMessage(swarmId, from, to, content), abortAgent(agentId))', async () => {
+    const agents = new Map<string, FakeAgent>();
+    const spawnCalls: unknown[][] = [];
+    const sendCalls: unknown[][] = [];
+    const abortCalls: string[] = [];
+    let counter = 0;
+    const positional = {
+      spawnAgent(swarmId: string, options: { parentAgentId?: string | null; name: string; role?: string; prompt: string; modelId?: string }) {
+        spawnCalls.push([swarmId, options]);
+        counter += 1;
+        const agent: FakeAgent & { swarmId: string; parentAgentId: string | null } = {
+          id: `agent_${counter}`,
+          name: options.name,
+          role: options.role ?? 'worker',
+          status: 'running',
+          sessionId: `sess_child_${counter}`,
+          swarmId,
+          parentAgentId: options.parentAgentId ?? null,
+        };
+        agents.set(agent.id, agent);
+        return agent;
+      },
+      sendMessage(swarmId: string, fromAgentId: string | null, toAgentId: string | null, content: string) {
+        sendCalls.push([swarmId, fromAgentId, toAgentId, content]);
+        return { ok: true };
+      },
+      listAgents(swarmId?: string) {
+        return [...agents.values()].filter((agent) => (agent as unknown as { swarmId: string }).swarmId === swarmId);
+      },
+      getAgent(agentId: string) {
+        return agents.get(agentId);
+      },
+      abortAgent(agentId: string) {
+        abortCalls.push(agentId);
+        return true;
+      },
+    };
+    const executor = createSwarmToolExecutor(positional);
+    const scope = { swarm: { swarmId: 'swarm_7', parentAgentId: 'agent_root' } };
+
+    const spawned = await executor.execute('spawn_subagent', { name: 'coder', role: 'implementer', prompt: 'Write tests' }, scope);
+    expect(spawned.ok).toBe(true);
+    expect(spawned.content).toBe('Spawned agent coder (agent_1) session=sess_child_1');
+    expect(spawnCalls[0]).toEqual(['swarm_7', { parentAgentId: 'agent_root', name: 'coder', role: 'implementer', prompt: 'Write tests' }]);
+
+    const sent = await executor.execute('send_agent_message', { agent_id: 'agent_1', message: 'Focus on edge cases' }, scope);
+    expect(sent.ok).toBe(true);
+    expect(sendCalls[0]).toEqual(['swarm_7', 'agent_root', 'agent_1', 'Focus on edge cases']);
+
+    const listed = await executor.execute('list_agents', {}, scope);
+    expect(listed.ok).toBe(true);
+    expect(listed.content).toContain('coder (agent_1)');
+
+    const cancelled = await executor.execute('cancel_agent', { agent_id: 'agent_1' }, scope);
+    expect(cancelled.ok).toBe(true);
+    expect(abortCalls).toEqual(['agent_1']);
+  });
+
+  it('reports a clear error when a positional manager has no swarm to spawn into', async () => {
+    const positional = {
+      spawnAgent(_swarmId: string, _options: unknown) {
+        throw new Error('Swarm not found');
+      },
+      sendMessage() {
+        return { ok: true };
+      },
+      listAgents() {
+        return [];
+      },
+    };
+    const executor = createSwarmToolExecutor(positional);
+    const result = await executor.execute('spawn_subagent', { name: 'orphan', prompt: 'no swarm' }, {});
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('active swarm');
+  });
+
   it('passes swarm scope from the tool context to the manager', async () => {
     const fake = createFakeManager();
     const executor = createSwarmToolExecutor(fake.manager);
