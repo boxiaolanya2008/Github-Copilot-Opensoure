@@ -845,7 +845,9 @@ async function captureRightPanelSwarm() {
       swarmPanelPresent: Boolean(swarmPanel),
       swarmPanelEmpty: swarmPanel ? swarmPanel.getAttribute('data-empty') : null,
       swarmPanelRect: window.__r19.rect(swarmPanel),
-      agentListPresent: Boolean(document.querySelector('[data-testid="swarm-agent-list"]')),
+      agentListPresent: Boolean(
+        document.querySelector('[data-testid="swarm-agent-list"], [data-testid="swarm-agent-strip"]'),
+      ),
       agentItems: [...document.querySelectorAll('[data-testid^="swarm-agent-item-"]')].map((el) => ({
         testid: el.getAttribute('data-testid'),
         text: window.__r19.text(el, 160),
