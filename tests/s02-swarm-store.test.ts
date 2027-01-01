@@ -381,6 +381,14 @@ describe('SwarmManager message routing', () => {
     expect(manager.flushSessionQueue(child.sessionId)).toBe(true);
     expect(runs.at(-1)?.text).toBe('Second');
     expect(manager.handleRunStateChange({ sessionId: 'sess-unrelated', phase: 'completed' })).toBe(false);
+
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(true);
+    manager.sendMessage(swarm.id, root.id, child.id, 'Third');
+    expect(manager.pendingQueuedCount(child.id)).toBe(1);
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    expect(manager.onAgentIdle(child.id)).toBe(true);
+    expect(runs.at(-1)?.text).toBe('Third');
+    expect(manager.flushQueueFor(child.id)).toBe(false);
   });
 
   it('never restarts a parent session with an abort report after aborting the swarm', () => {
