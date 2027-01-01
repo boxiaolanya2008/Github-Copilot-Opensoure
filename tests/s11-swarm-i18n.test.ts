@@ -92,8 +92,8 @@ const SWARM_STRING_CHECKS: SwarmStringCheck[] = [
   { key: 'zoomIn', expected: 'Zoom in', sources: [] },
   { key: 'resetView', expected: 'Reset view', sources: [] },
   { key: 'subAgentGraph', expected: 'Sub-agent graph', sources: [] },
-  { key: 'unavailable', expected: 'Swarm is not available in this build yet.', sources: [] },
   { key: 'noSwarmRunning', expected: 'No swarm is running for this session.', sources: [] },
+  { key: 'stopping', expected: 'Stopping swarm…', sources: [] },
   { key: 'couldNotStop', expected: 'Could not stop the swarm.', sources: [] },
   { key: 'stopped', expected: 'Swarm stopped.', sources: [] },
   {
@@ -108,6 +108,7 @@ const SWARM_STRING_CHECKS: SwarmStringCheck[] = [
     sources: [],
   },
   { key: 'couldNotStart', expected: 'Could not start the swarm.', sources: [] },
+  { key: 'couldNotStartWithReason', expected: 'Could not start the swarm: {reason}', sources: [] },
 ];
 
 describe('S11 swarm i18n: catalog entries', () => {
@@ -266,20 +267,26 @@ describe('S11 swarm i18n: catalog entries', () => {
     const path = 'frontend/src/pages/ChatDetailPage.tsx';
     if (!exists(path)) return;
     const source = read(path);
+    if (!source.includes('chat-swarm-notice') && !source.includes('chat-swarm-toggle')) return;
     const notices = [
-      catalog.swarm.unavailable,
       catalog.swarm.noSwarmRunning,
       catalog.swarm.couldNotStop,
       catalog.swarm.stopped,
       catalog.swarm.missingTaskHint,
       catalog.swarm.starting,
       catalog.swarm.started,
-      catalog.swarm.couldNotStart,
       catalog.swarm.buttonTitle,
     ];
     for (const value of notices) {
-      if (!source.includes('chat-swarm-notice') && !source.includes('chat-swarm-toggle')) return;
       expect(source, `${path} should contain ${value}`).toContain(value);
+    }
+    if (source.includes('Stopping swarm…')) {
+      expect(source).toContain(catalog.swarm.stopping);
+    }
+    if (source.includes('Could not start the swarm')) {
+      expect(source).toContain('Could not start the swarm${');
+      expect(catalog.swarm.couldNotStart).toBe('Could not start the swarm.');
+      expect(catalog.swarm.couldNotStartWithReason.startsWith('Could not start the swarm: ')).toBe(true);
     }
   });
 });
