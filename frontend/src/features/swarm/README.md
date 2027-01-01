@@ -1,18 +1,32 @@
-# Swarm feature
+# features/swarm
 
-Multi-agent orchestration mode (`/swarm`) frontend modules.
+`/swarm` 多子代理编排模式的前端模块（子代理列表 / 子代理 chat / 关系图 / 抽屉 / 解析 / API 与 store），
+后端与登记见 `docs/research/102-swarm-orchestration.md` 与 `docs/subsystems/102-swarm-orchestration.md`。
 
-## Files
+## 文件
 
-- [slashSwarm.ts](slashSwarm.ts) — pure command parsing for the composer: `parseSwarmCommand(text)`
-  returns `{ command: '/swarm' | '/swarm-stop' | null, prompt, name?, count? }`; `isSwarmCommand(text)`
-  reports whether the text targets the swarm slash commands. `MessageComposer` calls `onSwarmCommand(parsed)`
-  for these commands before falling back to `onSubmitCommand` / `onSend`.
-- `swarmLayout.ts` — pure `layoutSwarmGraph(graph, { width, height })`: lays out root at the top and
-  sub-agents in depth layers (1–30 nodes, 160×56 cards, no overlap); `collectActiveSwarmPath` returns the
-  highlighted path from the selected agent back to the root.
-- `SwarmGraph.tsx` — SVG relationship graph (`data-testid="swarm-graph"`, `swarm-graph-node-<id>`,
-  `swarm-graph-edge-<from>-<to>`): status colors (running blue, done green, error red, idle gray, aborted
-  orange), highlighted active path, wheel zoom, drag pan, +/-/Reset buttons, click to select (`onSelectAgent`).
+| 文件 | 说明 |
+|---|---|
+| `slashSwarm.ts` | 纯函数 `parseSwarmCommand(text)` → `{ command: '/swarm' \| '/swarm-stop' \| null, prompt, name?, count? }`（首个 token 为数字时作为建议子代理数量）；`isSwarmCommand(text)`。`MessageComposer` 对这类输入调用 `onSwarmCommand(parsed)`，否则回退 `onSubmitCommand` / `onSend`。测试：`tests/s06-swarm-slash.test.ts`。 |
+| `api.ts` | 前端 RPC 封装（`wsInvoke`）：`SWARM_COMMANDS`、`SWARM_EVENTS`，以及 `Swarm` / `SwarmAgent` / `SwarmMessage` / `SwarmGraph` 类型与 start / spawn / send / list / get / graph / abort / deleteAgent 调用。后端命令名见 `shared/src/domain/swarm.ts`。测试：`tests/s07-swarm-store.test.ts`。 |
+| `SwarmAgentList.tsx` | 子代理列表：`buildSwarmAgentTree` 按 `parentAgentId` 生成嵌套树，状态徽标（`SWARM_STATUS_LABELS` / `SWARM_STATUS_TONES`），`swarm-agent-list`、`swarm-agent-item-<id>`，点击调 `onSelect(agentId)`。 |
+| `SwarmAgentChat.tsx` | 选中子代理的聊天视图：标题（name · role · status、返回按钮 `swarm-agent-back`）、消息列表（`swarm-agent-messages`、`swarm-agent-message`）、底部输入框向该子代理发消息；`swarm-agent-chat`。测试：`tests/s08-swarm-panel.test.ts`。 |
+| `SwarmPanel.tsx` | 组合 `SwarmAgentList` + `SwarmAgentChat`（`swarm-panel`），顶部 swarm 标题 / 状态 / 数量、`swarm-stop` 停止按钮、`swarm-broadcast-input` / `swarm-broadcast-send` 向全部子代理广播；空态提示 `/swarm`。测试：`tests/s08-swarm-panel.test.ts`。 |
+| `swarmLayout.ts` | 纯函数 `layoutSwarmGraph(graph, { width, height })`：按 `parentAgentId` 推导深度分层，root 置顶居中，子代理逐层向下均分；输出 `nodes: [{ id, x, y, level }]` 与 `edges: [{ from, to, x1, y1, x2, y2 }]`，支持 1–30 节点，节点框 160×56 不重叠；`collectActiveSwarmPath` 回溯 active 代理到 root 的高亮路径。 |
+| `SwarmGraph.tsx` | SVG 关系图：节点卡片（名字 / role / 状态色点与边框：running 蓝、done 绿、error 红、idle 灰、aborted 橙）与带箭头父→子连线，高亮 active 路径，wheel 缩放 / 指针拖动平移 / `+ − Reset` 按钮，点击节点 `onSelectAgent(id)`；`swarm-graph`、`swarm-graph-node-<id>`、`swarm-graph-edge-<from>-<to>`。输入契约与 `api.ts` 的 `SwarmGraph` 一致。测试：`tests/s09-swarm-graph.test.ts`。 |
+| `SwarmDrawer.tsx` | 对话页右侧可关闭抽屉：header `Swarm · N agents`、可折叠 `SwarmGraph`、`SwarmPanel`，Esc 关闭；空态 `swarm-empty`；导出 `SwarmTab`（右侧面板 `swarm` 页签）与 `getSwarmRuntime`。接线在 `ChatDetailPage.tsx` / `RightPanel.tsx`。测试：`tests/s10-swarm-wire.test.ts`。 |
 
-Tests: `tests/s09-swarm-graph.test.ts`.
+## 相关模块（不在本目录）
+
+- `frontend/src/stores/swarmStore.ts`：`useSwarmStore`、`swarmStore`、`swarmActions`（`loadSwarms`、`startSwarm`、`spawnAgent`、`sendMessage`、`selectAgent`、`refreshSwarm`、`abortSwarm`）、`handleServerEvent`、`initSwarmStore`、选择器 `selectSwarmAgents` / `selectAgentMessages`。测试：`tests/s07-swarm-store.test.ts`。
+- `frontend/src/features/conversation/SwarmTools.tsx`：主时间线里的 `spawn_subagent` / `send_agent_message` / `list_agents` / `wait_agent` / `cancel_agent` 工具卡片（`swarm-tool-card`、`swarm-tool-agent-name`、`swarm-open-agent` 点击打开子代理），经 `toolRegistry.tsx` 注册、`toolTitles.ts` 提供标题。测试：`tests/s12-swarm-toolcards.test.ts`。
+- `frontend/src/shell/SessionWorkspaceTree.tsx`、`frontend/src/features/chats/SessionRow.tsx`（`subagent` 徽标 prop）、`SessionContextMenu.tsx`（`View in swarm`）：侧栏子代理会话嵌套显示并跳转 `/chats/:sessionId`。测试：`tests/s13-swarm-sidebar.test.ts`。
+- `frontend/src/features/composer/slashCommands.ts` / `MessageComposer.tsx`：`/swarm`（Start swarm）与 `/swarm-stop` 斜杠目录项及 `onSwarmCommand` 回调。
+- `frontend/src/features/rightPanel/RightPanel.tsx`、`frontend/src/pages/ChatDetailPage.tsx`：`swarm` 页签、`SwarmDrawer` 渲染与 swarm 入口。
+
+## 测试
+
+```bash
+npx vitest run tests/s06-swarm-slash.test.ts tests/s07-swarm-store.test.ts tests/s08-swarm-panel.test.ts \
+  tests/s09-swarm-graph.test.ts tests/s10-swarm-wire.test.ts tests/s12-swarm-toolcards.test.ts tests/s13-swarm-sidebar.test.ts
+```
