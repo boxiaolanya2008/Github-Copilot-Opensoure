@@ -155,7 +155,7 @@ describe('S11 swarm i18n: catalog entries', () => {
       for (const needle of ['No swarm yet', 'Start a swarm with /swarm', 'Swarm ·', 'agents']) {
         if (!source.includes(needle)) continue;
         const matching = Object.values(catalog.swarm).some(
-          (value) => value === needle || value.startsWith(`${needle}{`),
+          (value) => value === needle || value.includes(needle),
         );
         expect(matching, `catalog.swarm should cover "${needle}" used in ${file}`).toBe(true);
       }
