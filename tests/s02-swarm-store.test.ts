@@ -345,6 +345,96 @@ describe('SwarmManager message routing', () => {
     expect(manager.getAgent(root.id)?.status).toBe('aborted');
   });
 
+  it('flushes queued messages when the target session stops running even without handleSessionEvent', async () => {
+    const { manager, runs, engine } = createHarness();
+    const { swarm, agent: root } = manager.startSwarm('sess-root', 'Lead');
+    const child = manager.spawnAgent(swarm.id, { parentAgentId: root.id, name: 'Worker', prompt: 'Start' });
+    runs.length = 0;
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(true);
+
+    manager.sendMessage(swarm.id, root.id, child.id, 'Queued while running');
+    expect(runs).toEqual([]);
+
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    await vi.waitFor(() => {
+      expect(runs).toEqual([{ sessionId: child.sessionId, text: 'Queued while running', options: {} }]);
+    });
+    expect(manager.getAgent(child.id)?.status).toBe('running');
+  });
+
+  it('flushes queues via handleRunStateChange and flushSessionQueue', () => {
+    const { manager, runs, engine } = createHarness();
+    const { swarm, agent: root } = manager.startSwarm('sess-root', 'Lead');
+    const child = manager.spawnAgent(swarm.id, { parentAgentId: root.id, name: 'Worker', prompt: 'Start' });
+    runs.length = 0;
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(true);
+    manager.sendMessage(swarm.id, root.id, child.id, 'Delivered on completion');
+
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    expect(manager.handleRunStateChange({ sessionId: child.sessionId, phase: 'completed' })).toBe(true);
+    expect(manager.getAgent(child.id)?.status).toBe('running');
+    expect(runs).toEqual([{ sessionId: child.sessionId, text: 'Delivered on completion', options: {} }]);
+
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(true);
+    manager.sendMessage(swarm.id, root.id, child.id, 'Second');
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    expect(manager.flushSessionQueue(child.sessionId)).toBe(true);
+    expect(runs.at(-1)?.text).toBe('Second');
+    expect(manager.handleRunStateChange({ sessionId: 'sess-unrelated', phase: 'completed' })).toBe(false);
+
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(true);
+    manager.sendMessage(swarm.id, root.id, child.id, 'Third');
+    expect(manager.pendingQueuedCount(child.id)).toBe(1);
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    expect(manager.onAgentIdle(child.id)).toBe(true);
+    expect(runs.at(-1)?.text).toBe('Third');
+    expect(manager.flushQueueFor(child.id)).toBe(false);
+  });
+
+  it('syncSwarmStatus promotes the stored swarm status from agent states and emits updated', () => {
+    const { manager, broadcasts } = createHarness();
+    const { swarm, agent: root } = manager.startSwarm('sess-root', 'Lead');
+    const child = manager.spawnAgent(swarm.id, { parentAgentId: root.id, name: 'Worker', prompt: 'Work' });
+    expect(manager.getSwarm(swarm.id)?.status).toBe('running');
+
+    manager.setAgentStatus(root.id, 'done');
+    manager.setAgentStatus(child.id, 'done');
+    expect(manager.getSwarm(swarm.id)?.status).toBe('running');
+    broadcasts.length = 0;
+    expect(manager.syncSwarmStatus(swarm.id)).toBe('done');
+    expect(manager.getSwarm(swarm.id)?.status).toBe('done');
+
+    manager.setAgentStatus(child.id, 'error');
+    expect(manager.syncSwarmStatus(swarm.id)).toBe('error');
+    expect(manager.syncSwarmStatus('swarm_missing')).toBeUndefined();
+    expect(manager.syncSwarmStatus('')).toBeUndefined();
+
+    manager.setAgentStatus(child.id, 'running');
+    expect(manager.handleRunStateChange({ sessionId: child.sessionId, phase: 'completed' })).toBe(true);
+    expect(manager.getSwarm(swarm.id)?.status).toBe('done');
+    expect(broadcasts.some((payload) => payload.type === SWARM_EVENTS.updated)).toBe(true);
+  });
+
+  it('never restarts a parent session with an abort report after aborting the swarm', () => {
+    const { manager, runs, engine } = createHarness();
+    const { swarm, agent: root } = manager.startSwarm('sess-root', 'Lead');
+    const child = manager.spawnAgent(swarm.id, { parentAgentId: root.id, name: 'Worker', prompt: 'Work' });
+    runs.length = 0;
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+    const message = manager.sendMessage(swarm.id, child.id, root.id, 'Agent Worker finished: aborted', { kind: 'system' });
+    expect(message.content).toBe('Agent Worker finished: aborted');
+    expect(runs).toEqual([]);
+    expect(manager.getAgent(root.id)?.status).toBe('running');
+
+    manager.abortSwarm(swarm.id);
+    expect(manager.getAgent(root.id)?.status).toBe('aborted');
+    runs.length = 0;
+    manager.sendMessage(swarm.id, child.id, root.id, 'Agent Worker finished: aborted', { kind: 'system' });
+    expect(runs).toEqual([]);
+    expect(manager.getAgent(root.id)?.status).toBe('aborted');
+  });
+
   it('routes null targets to the root agent and "all" to every child agent, rejecting unknown targets', () => {
     const { manager, runs, engine } = createHarness();
     const { swarm, agent: root } = manager.startSwarm('sess-root', 'Lead');
