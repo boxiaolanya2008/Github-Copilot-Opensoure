@@ -93,7 +93,7 @@ describe('slash command registry matches the original bundle', () => {
 describe('filterSlashCommands', () => {
   it('returns every visible command for an empty query and hides restricted entries', () => {
     const restricted = SLASH_COMMANDS.filter((entry) => entry.hidden || entry.staffOnly);
-    expect(SLASH_COMMANDS).toHaveLength(71);
+    expect(SLASH_COMMANDS).toHaveLength(73);
     expect(restricted.map((entry) => entry.command).sort()).toEqual(['/blame', '/gist', '/pr-resolve-comment']);
     expect(filterSlashCommands('')).toHaveLength(SLASH_COMMANDS.length - restricted.length);
     expect(filterSlashCommands('   ')).toHaveLength(SLASH_COMMANDS.length - restricted.length);

@@ -52,6 +52,7 @@ import {
   writeKv,
 } from '../db';
 import { createAgentEngine, type AgentRunStateChange } from '../engine/index';
+import { createSwarmBridge } from '../swarm/bridge';
 import { defaultModelId, readActiveModelId, resolveModelSelection } from '../engine/llmClient';
 import type { CommandContext, CommandRegistry } from '../registry';
 
@@ -477,8 +478,17 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
   const readRequestId = (params: Record<string, unknown>): string | undefined =>
     typeof params.request_id === 'string' && params.request_id.length > 0 ? params.request_id : undefined;
 
+  const forwardSessionEvent = (payload: unknown): void => {
+    try {
+      swarmBridge?.handlePayload(payload);
+    } catch {
+      // Swarm sync is best-effort and must never block the session event stream.
+    }
+    broadcast(payload);
+  };
+
   const broadcastSessionEvent = (sessionId: string, eventType: string, data?: Record<string, unknown>): void => {
-    broadcast({
+    forwardSessionEvent({
       type: SESSION_EVENTS.event,
       session_id: sessionId,
       event: { type: eventType, ...(data ? { data } : {}) },
@@ -486,6 +496,11 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
   };
 
   const handleRunStateChange = (change: AgentRunStateChange): void => {
+    try {
+      swarmBridge?.handleRunStateChange(change);
+    } catch {
+      // Swarm sync failures must not interrupt session state updates.
+    }
     const session = loadSession(db, change.sessionId);
     if (!session) return;
     const now = new Date().toISOString();
@@ -520,7 +535,9 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     broadcast({ type: SESSION_EVENTS.updated, session_id: session.id, session: updated });
   };
 
-  const engine = createAgentEngine({ db, broadcast, onRunStateChange: handleRunStateChange });
+  const engine = createAgentEngine({ db, broadcast: forwardSessionEvent, onRunStateChange: handleRunStateChange });
+  const swarmBridge = createSwarmBridge({ db, broadcast });
+  swarmBridge.attachToEngine(engine);
 
   const notifySessionsChanged = (): void => {
     broadcast({ type: SESSION_EVENTS.changed });

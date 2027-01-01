@@ -2,6 +2,18 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.13.0] - 2027-01-01 — Swarm 多子代理编排模式（/swarm）
+
+### Added
+- **`/swarm` 编排模式（S102 / `swarm-orchestration`）**：输入 `/swarm [数字] [--name 名称] 任务` 启动多子代理编排，`/swarm-stop` 停止。`shared/src/domain/swarm.ts` 定义 `SWARM_COMMANDS`（`swarm_start` / `swarm_spawn` / `swarm_send` / `swarm_list` / `swarm_get` / `swarm_status` / `swarm_abort` / `swarm_graph` / `swarm_delete_agent`）与 `SWARM_EVENTS`（`swarm_updated` / `swarm_agent_event` / `swarm_message`）。
+- **主代理 swarm 工具**：`spawn_subagent`、`send_agent_message`、`list_agents`、`wait_agent`、`cancel_agent` 进入 LLM 工具定义，由 `backend/src/engine/swarmTools.ts` 分发到 `SwarmManager`，主代理可派生并调度多个子代理。
+- **后端存储、编排器与事件桥**：`backend/src/swarm/{store,manager,bridge}.ts` 以 SQLite 集合 `swarms` / `swarm_agents` / `swarm_messages` 持久化；子代理运行在各自会话中，引擎事件实时桥接为 swarm 消息并通知父代理。
+- **前端界面**：`SwarmPanel`（`SwarmAgentList` + `SwarmAgentChat` 查看每个子代理 chat）、`SwarmGraph`（主代理与子代理关系图）、`SwarmDrawer`、右侧面板 `swarm` 页签、侧栏子代理会话嵌套、`SwarmTools.tsx` 工具卡片点击打开子代理、`swarmStore` 状态与事件合并、i18n `swarm` 分组。
+- **文档登记**：`docs/research/102-swarm-orchestration.md`、`docs/subsystems/102-swarm-orchestration.md`、`tools/audit-coverage.mjs`（DOMAINS 新增 S102 `swarm-orchestration`）、`docs/INDEX.md`、`docs/COVERAGE.md`、`tests/s14-swarm-docs.test.ts`。
+
+### Changed
+- `README.md` / `README-ZH.md` 增加 Swarm mode 简短说明（原结构不变）。
+
 ## [3.12.0] - 2026-12-31 — 第十八轮收敛：供应商自定义请求头、工作区右键删除与菜单图标、上下文弹层间距、Pulse 旁 token 箭头、编辑消息回退代码
 
 ### Added

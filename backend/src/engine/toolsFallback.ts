@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { LlmToolDefinition } from './llmClient';
+import { executeSwarmTool, type SWARM_TOOL_EXECUTOR, type SwarmToolHandler } from './swarmTools';
 
 export const MAX_TOOL_OUTPUT_CHARS = 20_000;
 const COMMAND_TIMEOUT_MS = 60_000;
@@ -16,12 +17,20 @@ export interface ToolProgressUpdate {
   structured?: unknown;
 }
 
+export interface SwarmToolScope {
+  swarmId?: string;
+  parentAgentId?: string | null;
+}
+
 export interface ToolContext {
   workspacePath?: string;
   workspaceId?: string;
   db?: DatabaseSync;
   signal?: AbortSignal;
   onProgress?: (update: ToolProgressUpdate) => void;
+  sessionId?: string;
+  swarm?: SwarmToolScope;
+  swarmHandler?: SwarmToolHandler | SWARM_TOOL_EXECUTOR | null;
 }
 
 export interface ToolResult {
@@ -93,6 +102,62 @@ export const FALLBACK_TOOL_DEFINITIONS: LlmToolDefinition[] = [
     parameters: {
       type: 'object',
       properties: { path: { type: 'string', description: 'Optional file path relative to the workspace root' } },
+    },
+  },
+  {
+    name: 'spawn_subagent',
+    description:
+      'Spawn a new sub-agent that works on its own task in parallel and reports back. Use when a task can be split into independent parts, or when a delegate should investigate or implement something without blocking the main conversation.',
+    parameters: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', description: 'Short name for the sub-agent' },
+        role: { type: 'string', description: 'Optional role of the sub-agent (e.g. researcher, implementer)' },
+        prompt: { type: 'string', description: 'Task instructions for the sub-agent' },
+        model_id: { type: 'string', description: 'Optional model id for the sub-agent' },
+      },
+      required: ['name', 'prompt'],
+    },
+  },
+  {
+    name: 'send_agent_message',
+    description:
+      'Send a follow-up message or additional instructions to a sub-agent you spawned. Use it to steer, unblock, or ask a sub-agent for a status update while it runs.',
+    parameters: {
+      type: 'object',
+      properties: {
+        agent_id: { type: 'string', description: 'Id of the target sub-agent' },
+        message: { type: 'string', description: 'Message content to deliver' },
+      },
+      required: ['agent_id', 'message'],
+    },
+  },
+  {
+    name: 'list_agents',
+    description:
+      'List the sub-agents in the current swarm with their name, role, status and session. Use it to check which sub-agents exist and how far each one has gotten.',
+    parameters: { type: 'object', properties: {} },
+  },
+  {
+    name: 'wait_agent',
+    description:
+      'Wait until a sub-agent finishes (done, error or aborted) or the timeout elapses, then return its status. Use it to collect a sub-agent result before continuing.',
+    parameters: {
+      type: 'object',
+      properties: {
+        agent_id: { type: 'string', description: 'Id of the sub-agent to wait for' },
+        timeout_ms: { type: 'integer', description: 'Maximum time to wait in milliseconds' },
+      },
+      required: ['agent_id'],
+    },
+  },
+  {
+    name: 'cancel_agent',
+    description: 'Cancel a running sub-agent and stop its work. Use it when a sub-agent is no longer needed or its result is obsolete.',
+    parameters: {
+      type: 'object',
+      properties: { agent_id: { type: 'string', description: 'Id of the sub-agent to cancel' } },
+      required: ['agent_id'],
     },
   },
 ];
@@ -343,6 +408,12 @@ export async function executeFallbackTool(name: string, args: Record<string, unk
       return gitStatusTool(ctx);
     case 'git_diff':
       return gitDiffTool(args, ctx);
+    case 'spawn_subagent':
+    case 'send_agent_message':
+    case 'list_agents':
+    case 'wait_agent':
+    case 'cancel_agent':
+      return executeSwarmTool(name, args, ctx);
     default:
       return { ok: false, error: `Unknown tool: ${name}` };
   }

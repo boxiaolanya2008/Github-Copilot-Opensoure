@@ -130,6 +130,16 @@ The conversation timeline (`frontend/src/features/conversation/`) reproduces the
   usage, file previews, loading rows, and the empty-state carousel.
 - Backend `session_event` stream (delta / tool_call / tool_result / status / error) aligned with these parts.
 
+## Swarm mode
+
+- Type `/swarm [count] [--name name] <task>` in the composer to start orchestration mode (`/swarm-stop` stops it).
+  `swarm_start` creates a swarm and the main agent; the main agent's LLM tools include `spawn_subagent`,
+  `send_agent_message`, `list_agents`, `wait_agent` and `cancel_agent` so it can spawn and coordinate sub-agents.
+- Each sub-agent runs in its own session; engine events are bridged to swarm messages (`swarm_updated` /
+  `swarm_agent_event`). Open the `Swarm` drawer or the right-panel swarm tab to view every sub-agent chat
+  (`SwarmPanel`), the agent graph (`SwarmGraph`), nested sub-agent sessions in the sidebar, and clickable
+  swarm tool cards in the main timeline. See `docs/research/102-swarm-orchestration.md`.
+
 ## Round 18 changes
 
 - **Model provider custom headers**: provider records carry `headers` (name / value rows edited in the `Custom headers`
