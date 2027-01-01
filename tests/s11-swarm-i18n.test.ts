@@ -53,6 +53,9 @@ const SWARM_STRING_CHECKS: SwarmStringCheck[] = [
   { key: 'agentCount', expected: '{count} agents', sources: [] },
   { key: 'subAgents', expected: 'Sub-agents', sources: [] },
   { key: 'titleWithCount', expected: 'Swarm · {count} agents', sources: [] },
+  { key: 'titleWithOne', expected: 'Swarm · 1 agent', sources: [] },
+  { key: 'agentCountOne', expected: '{count} agent', sources: [] },
+  { key: 'buttonTitle', expected: 'Swarm · /swarm <task>', sources: [] },
   { key: 'spawnAgent', expected: 'Spawn agent', sources: [] },
   { key: 'sendMessageToAgent', expected: 'Send message to agent', sources: [] },
   { key: 'broadcastToAllAgents', expected: 'Broadcast to all agents', sources: [] },
@@ -74,7 +77,38 @@ const SWARM_STRING_CHECKS: SwarmStringCheck[] = [
   { key: 'sendPlaceholder', expected: 'Send a message to the agent…', sources: [] },
   { key: 'broadcastPlaceholder', expected: 'Send a message to all agents…', sources: [] },
   { key: 'backToAgents', expected: 'Back to agents', sources: [] },
-  { key: 'closeSwarm', expected: 'Close swarm', sources: [] },
+  { key: 'closeSwarmPanel', expected: 'Close swarm panel', sources: [] },
+  { key: 'swarmAgentsAria', expected: 'Swarm agents', sources: [] },
+  { key: 'defaultAgentName', expected: 'Agent', sources: [] },
+  { key: 'subAgentBadge', expected: 'Sub-agent', sources: [] },
+  { key: 'mainAgentBadge', expected: 'Main agent', sources: [] },
+  { key: 'roleUser', expected: 'User', sources: [] },
+  { key: 'roleAssistant', expected: 'Assistant', sources: [] },
+  { key: 'roleBroadcast', expected: 'Broadcast', sources: [] },
+  { key: 'parentLabel', expected: 'Parent · {name}', sources: [] },
+  { key: 'noAgentMessages', expected: 'No messages from this agent yet.', sources: [] },
+  { key: 'sendMessageToAgentNamed', expected: 'Send message to {name}', sources: [] },
+  { key: 'zoomOut', expected: 'Zoom out', sources: [] },
+  { key: 'zoomIn', expected: 'Zoom in', sources: [] },
+  { key: 'resetView', expected: 'Reset view', sources: [] },
+  { key: 'subAgentGraph', expected: 'Sub-agent graph', sources: [] },
+  { key: 'unavailable', expected: 'Swarm is not available in this build yet.', sources: [] },
+  { key: 'noSwarmRunning', expected: 'No swarm is running for this session.', sources: [] },
+  { key: 'couldNotStop', expected: 'Could not stop the swarm.', sources: [] },
+  { key: 'stopped', expected: 'Swarm stopped.', sources: [] },
+  {
+    key: 'missingTaskHint',
+    expected: 'Add a task after /swarm, for example: /swarm 2 Refactor the API layer',
+    sources: [],
+  },
+  { key: 'starting', expected: 'Swarm starting…', sources: [] },
+  {
+    key: 'started',
+    expected: 'Swarm started. Sub-agents will appear here as they spawn.',
+    sources: [],
+  },
+  { key: 'couldNotStart', expected: 'Could not start the swarm.', sources: [] },
+  { key: 'couldNotStartWithReason', expected: 'Could not start the swarm: {reason}', sources: [] },
 ];
 
 describe('S11 swarm i18n: catalog entries', () => {
@@ -142,23 +176,115 @@ describe('S11 swarm i18n: catalog entries', () => {
     }
   });
 
-  it('keeps swarm panel copy aligned with the feature source when present', () => {
-    const panels = [
-      'frontend/src/features/swarm/SwarmPanel.tsx',
-      'frontend/src/features/swarm/SwarmAgentList.tsx',
-      'frontend/src/features/swarm/SwarmAgentChat.tsx',
-      'frontend/src/features/swarm/SwarmGraph.tsx',
-      'frontend/src/features/swarm/SwarmDrawer.tsx',
-    ].filter(exists);
-    for (const file of panels) {
-      const source = read(file);
-      for (const needle of ['No swarm yet', 'Start a swarm with /swarm', 'Swarm ·', 'agents']) {
-        if (!source.includes(needle)) continue;
-        const matching = Object.values(catalog.swarm).some(
-          (value) => value === needle || value.includes(needle),
-        );
-        expect(matching, `catalog.swarm should cover "${needle}" used in ${file}`).toBe(true);
+  it('keeps the swarm drawer copy aligned with SwarmDrawer.tsx when present', () => {
+    const path = 'frontend/src/features/swarm/SwarmDrawer.tsx';
+    if (!exists(path)) return;
+    const source = read(path);
+    const literals: Array<[token: string, value: string]> = [
+      ['No swarm yet', catalog.swarm.noSwarmYet],
+      ['Start a swarm with /swarm followed by a task.', catalog.swarm.noSwarmHint],
+      ['Agent graph', catalog.swarm.agentGraph],
+      ['Close swarm panel', catalog.swarm.closeSwarmPanel],
+      ['aria-label="Swarm"', catalog.swarm.title],
+      ['Swarm · {agentCountLabel}', catalog.swarm.titleWithCount],
+    ];
+    for (const [token, value] of literals) {
+      if (!source.includes(token) && !source.includes(`>${value}<`)) continue;
+      if (token.includes('{agentCountLabel}')) {
+        expect(source).toContain('Swarm · {agentCountLabel}');
+        expect(catalog.swarm.titleWithCount.startsWith('Swarm · ')).toBe(true);
+        continue;
       }
+      expect(source, `${path} should contain ${token}`).toContain(token);
+      expect(catalogValues).toContain(value);
+    }
+  });
+
+  it('keeps the swarm panel and agent chat copy aligned with S08 sources when present', () => {
+    const panelPath = 'frontend/src/features/swarm/SwarmPanel.tsx';
+    if (exists(panelPath)) {
+      const panel = read(panelPath);
+      for (const token of ['No swarm yet', 'Start a swarm with /swarm followed by a task.', 'Stop swarm', 'aria-label="Broadcast to all agents"']) {
+        if (!panel.includes(token)) continue;
+        expect(catalogValues, `catalog.swarm should cover "${token}"`).toContain(token.replace('aria-label=', '').replace(/"/g, ''));
+        expect(panel).toContain(token);
+      }
+      if (panel.includes("=== 1 ? 'agent' : 'agents'")) {
+        expect(catalog.swarm.agentCount).toBe('{count} agents');
+        expect(catalog.swarm.agentCountOne).toBe('{count} agent');
+      }
+    }
+    const listPath = 'frontend/src/features/swarm/SwarmAgentList.tsx';
+    if (exists(listPath)) {
+      const list = read(listPath);
+      if (list.includes('aria-label="Swarm agents"')) expect(catalog.swarm.swarmAgentsAria).toBe('Swarm agents');
+      if (list.includes("'Main agent'")) expect(catalog.swarm.mainAgentBadge).toBe('Main agent');
+      if (list.includes("'Sub-agent'")) expect(catalog.swarm.subAgentBadge).toBe('Sub-agent');
+      if (list.includes("'Agent'")) expect(catalog.swarm.defaultAgentName).toBe('Agent');
+      for (const status of [catalog.swarm.statusIdle, catalog.swarm.statusRunning, catalog.swarm.statusDone, catalog.swarm.statusError, catalog.swarm.statusAborted]) {
+        if (list.includes(`'${status}'`)) expect(catalogValues).toContain(status);
+      }
+    }
+    const chatPath = 'frontend/src/features/swarm/SwarmAgentChat.tsx';
+    if (exists(chatPath)) {
+      const chat = read(chatPath);
+      if (chat.includes('aria-label="Back to agents"')) expect(catalog.swarm.backToAgents).toBe('Back to agents');
+      if (chat.includes('No messages from this agent yet.')) expect(catalog.swarm.noAgentMessages).toBe('No messages from this agent yet.');
+      if (chat.includes('`Send message to ${agent.name}`')) expect(catalog.swarm.sendMessageToAgentNamed).toBe('Send message to {name}');
+      if (chat.includes('`Parent · ${')) expect(catalog.swarm.parentLabel).toBe('Parent · {name}');
+      if (chat.includes("'Tool call'")) expect(catalogValues).toContain('Tool call');
+      if (chat.includes("'Broadcast'")) expect(catalog.swarm.roleBroadcast).toBe('Broadcast');
+      if (chat.includes("'User'")) expect(catalog.swarm.roleUser).toBe('User');
+      if (chat.includes("'Assistant'")) expect(catalog.swarm.roleAssistant).toBe('Assistant');
+    }
+  });
+
+  it('keeps the swarm graph copy aligned with SwarmGraph.tsx when present', () => {
+    const graphPath = 'frontend/src/features/swarm/SwarmGraph.tsx';
+    if (!exists(graphPath)) return;
+    const graph = read(graphPath);
+    const map: Array<[token: string, value: string]> = [
+      ['aria-label="Zoom out"', catalog.swarm.zoomOut],
+      ['aria-label="Zoom in"', catalog.swarm.zoomIn],
+      ['aria-label="Reset view"', catalog.swarm.resetView],
+      ['aria-label="Sub-agent graph"', catalog.swarm.subAgentGraph],
+    ];
+    for (const [token, value] of map) {
+      if (!graph.includes(token)) continue;
+      expect(graph).toContain(token);
+      expect(catalogValues).toContain(value);
+    }
+    for (const status of [catalog.swarm.statusIdle, catalog.swarm.statusRunning, catalog.swarm.statusDone, catalog.swarm.statusError, catalog.swarm.statusAborted]) {
+      if (graph.includes(`'${status}'`)) expect(catalogValues).toContain(status);
+    }
+    if (graph.includes("=== 1 ? 'agent' : 'agents'")) {
+      expect(catalog.swarm.agentCount).toBe('{count} agents');
+      expect(catalog.swarm.agentCountOne).toBe('{count} agent');
+    }
+  });
+
+  it('keeps the chat swarm notices aligned with ChatDetailPage.tsx when present', () => {
+    const path = 'frontend/src/pages/ChatDetailPage.tsx';
+    if (!exists(path)) return;
+    const source = read(path);
+    if (!source.includes('chat-swarm-notice') && !source.includes('chat-swarm-toggle')) return;
+    const notices = [
+      catalog.swarm.unavailable,
+      catalog.swarm.noSwarmRunning,
+      catalog.swarm.couldNotStop,
+      catalog.swarm.stopped,
+      catalog.swarm.missingTaskHint,
+      catalog.swarm.starting,
+      catalog.swarm.started,
+      catalog.swarm.buttonTitle,
+    ];
+    for (const value of notices) {
+      expect(source, `${path} should contain ${value}`).toContain(value);
+    }
+    if (source.includes('Could not start the swarm')) {
+      expect(source).toContain(`'${catalog.swarm.couldNotStart}'`);
+      expect(source).toContain('`Could not start the swarm: ${');
+      expect(catalog.swarm.couldNotStartWithReason).toBe('Could not start the swarm: {reason}');
     }
   });
 });

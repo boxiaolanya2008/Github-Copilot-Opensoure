@@ -19,6 +19,9 @@
 2. `MessageComposer` 识别 `/swarm` / `/swarm-stop` 后不发送普通消息，而是调用 `onSwarmCommand(parseSwarmCommand(text))`：
    `frontend/src/features/swarm/slashSwarm.ts` 的 `parseSwarmCommand` 返回
    `{ command: '/swarm' | '/swarm-stop' | null, prompt, name?, count? }`；首个 token 为数字时作为建议子代理数量。
+   注意：`count` 当前仅作为建议值解析并透传到 `startSwarm(..., { count })`，后端 `commands/swarm.ts` 的 `startHandler`
+   与 `SwarmManager.startSwarm` 均未消费它（`shared` 的 `SwarmStartParams.maxAgents` 同样未生效），因此
+   `/swarm 3 任务` 与 `/swarm 任务` 行为相同——不会预建 3 个子代理，子代理数量仍由主代理调用 `spawn_subagent` 决定。
 3. `ChatDetailPage` 把命令交给 `swarmStore.startSwarm(sessionId, prompt, { name, count })`：
    前端 `features/swarm/api.ts` 调用 `swarm_start`，后端 `SwarmManager.startSwarm` 创建 `SwarmRecord` 与主代理
    agent（`parentAgentId: null`），并在主会话启动一次运行（root session）。返回 `{ swarm, agents, sessionId }`。
@@ -110,9 +113,17 @@ npm run typecheck -w backend && npm run typecheck -w shared
 node tools/audit-coverage.mjs --write --write-index
 ```
 
-## 7. 未合并/待核对项（如实）
+## 7. 合并状态与待核对项（如实）
 
-- 本文件由 S14 文档任务写入时，S01–S20 各实现分支（`feat/s01-swarm-shared` … `feat/s20-swarm-visual`）仍在并行
-  开发/合并流程中；上表文件路径以各任务 brief 的 `files_owned` 约定为准，合并后如签名有调整由对应 owner 更新本文件。
+- S01–S20 已于 2027-01-01 全部合入 master（PR #574–#610，含 #606/#608/#610 后续修复）；上表文件路径与签名已按合并结果核对。
+- 遗留规格缺口（未实现）：`/swarm N` 的 `count` 未在后端强制（`startHandler` 未消费）；子代理数量上限与消息大小上限未实现；`SWARM_MAX_DEPTH` 常量已定义但 `spawnAgent` 未在超限时拒绝。详见 `docs/research/103-swarm-tools-mcp.md` 第 7 节。
 - 真实 LLM 端到端（真实模型发出 `spawn_subagent` 调用）未在文档任务内执行；后端 e2e（S17）使用假 LLM / 假 engine。
 - 相关工具协议与 MCP 形态对照见 `docs/research/103-swarm-tools-mcp.md`（S18）；人工验收步骤见 `docs/qa/round19/README.md`（S15）。
+- S16 评审观察（非阻断，如实记录）：
+  - `/swarm N` 的 `count` 仅作为建议值解析透传，后端未消费（见第 1 节说明）；子代理数量上限 `SWARM_MAX_AGENTS`、消息大小上限
+    `SWARM_MAX_MESSAGE_CHARS` 未实现；递归深度 `SWARM_MAX_DEPTH = 4` 只在 `normalizeSwarmAgent` 夹取 `depth`，
+    `SwarmManager.spawnAgent` 尚未在超限时拒绝（详见 `docs/research/103-swarm-tools-mcp.md` 安全边界表）。
+  - 子代理完成汇报（`deliverParentReport` 写入的 `kind='system'`、`fromAgentId=child`、`toAgentId=parent` 消息）：S07
+    （`feat/s07-swarm-store` 17dc15b）已在 `swarmStore.ts` 的 `applyAgentEvent` 与 `refreshSwarm` 中按 `messageOwnerKey(msg, fallback)`
+    在 `kind==='system' && fromAgentId && toAgentId && fromAgentId!==toAgentId` 时归档到 `toAgentId`（父代理），子代理 chat
+    不再出现自己的完成汇报；实时事件与 `refreshSwarm` 回填一致。

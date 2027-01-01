@@ -15,6 +15,7 @@
 
 | 模块 | 位置 | 数据流 / 职责 |
 |---|---|---|
+| 前端模块 README | `frontend/src/features/swarm/README.md` | S14 统一维护的 `features/swarm` 模块说明（逐文件列出 slashSwarm / api / SwarmPanel / SwarmAgentList / SwarmAgentChat / SwarmGraph / swarmLayout / SwarmDrawer 与相关模块、测试命令）；S06/S09 分支曾各自新增，合并 s06/s09/s10/s12/s13 时以此文件为准 |
 | 契约 | `shared/src/domain/swarm.ts` | 命令名 `SWARM_COMMANDS`、事件名 `SWARM_EVENTS`、工具名 `SWARM_TOOL_NAMES`、状态常量、记录类型、`buildSwarmGraph` |
 | 存储 | `backend/src/swarm/store.ts` | SQLite 集合 `swarms` / `swarm_agents` / `swarm_messages` 的持久化 |
 | 编排器 | `backend/src/swarm/manager.ts` | 生命周期：`startSwarm` → 主代理；`spawnAgent` → 子会话 + `engine.startRun`；`sendMessage` → 投递；`abortSwarm` / `cancelAgent` → `engine.cancelRun`；`getGraph` / `getStatus` |
@@ -57,6 +58,12 @@
 - 子代理嵌套通过 `parentAgentId`（可为另一 agent）与 `depth` 表达；`buildSwarmGraph` 按 parent 关系生成 edges。
 - `SwarmGraph` / `SwarmPanel` 使用内联 style 或已有 class，不新增任意值 Tailwind 类，不改 `frontend/src/styles/original/**`。
 - `tests/conversation-css.test.ts`、`tests/r7/r8/round10/round18-conventions.test.ts` 保持通过。
+- 已知未生效规格（S16 评审观察）：`/swarm N` 的 `count` 仅由 `parseSwarmCommand` 解析并透传，后端 `startHandler` /
+  `SwarmManager.startSwarm` 未消费（不会预建 N 个子代理）；`SWARM_MAX_AGENTS` / `SWARM_MAX_MESSAGE_CHARS` 未实现；
+  `SWARM_MAX_DEPTH = 4` 只在 `normalizeSwarmAgent` 夹取，`spawnAgent` 未在超限时拒绝。
+- 消息归属：`deliverParentReport` 的 system 汇报（`fromAgentId=child`、`toAgentId=parent`）由 S07（`feat/s07-swarm-store` 17dc15b）
+  在 `swarmStore.ts` 的 `applyAgentEvent` / `refreshSwarm` 中按 `messageOwnerKey(msg, fallback)` 归档到 `toAgentId`（父代理），
+  子代理 chat 不再显示自己的完成汇报；实时事件与 `refreshSwarm` 回填一致。
 
 ## 5. 测试入口
 

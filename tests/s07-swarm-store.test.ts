@@ -210,6 +210,22 @@ describe('swarmStore', () => {
     expect(state.swarms['sw-1'].status).toBe('done');
   });
 
+  it('single-agent swarm_updated promotes swarm status to done only when every known agent is done', () => {
+    emitEvent({
+      type: 'swarm_updated',
+      swarm: { id: 'sw-1', status: 'running', agentIds: ['a1', 'a2'] },
+      agents: [
+        { id: 'a1', swarmId: 'sw-1', parentAgentId: null, name: 'Lead', status: 'running' },
+        { id: 'a2', swarmId: 'sw-1', parentAgentId: 'a1', name: 'Helper', status: 'running' },
+      ],
+    });
+    emitEvent({ type: 'swarm_updated', swarm_id: 'sw-1', agent_id: 'a1', status: 'done', agent: { id: 'a1', swarmId: 'sw-1', name: 'Lead', status: 'done' } });
+    expect(swarm.swarmStore.getState().agents.a1.status).toBe('done');
+    expect(swarm.swarmStore.getState().swarms['sw-1'].status).toBe('running');
+    emitEvent({ type: 'swarm_updated', swarm_id: 'sw-1', agent_id: 'a2', status: 'done', agent: { id: 'a2', swarmId: 'sw-1', name: 'Helper', status: 'done' } });
+    expect(swarm.swarmStore.getState().swarms['sw-1'].status).toBe('done');
+  });
+
   it('swarm_agent_event ignores duplicate message ids', () => {
     emitEvent({
       type: 'swarm_agent_event',
@@ -224,6 +240,18 @@ describe('swarmStore', () => {
       message: { id: 'm1', swarmId: 'sw-1', fromAgentId: 'a1', toAgentId: null, kind: 'assistant', content: 'once', createdAt: '2026-01-01T00:00:01Z' },
     });
     expect(swarm.selectAgentMessages('a1')(swarm.swarmStore.getState())).toHaveLength(1);
+  });
+
+  it('system report from a child to its parent is archived under the parent agent', () => {
+    emitEvent({
+      type: 'swarm_agent_event',
+      swarmId: 'sw-1',
+      agentId: 'child',
+      message: { id: 'rep-1', swarmId: 'sw-1', fromAgentId: 'child', toAgentId: 'parent', kind: 'system', content: 'Agent child finished: findings', createdAt: '2026-01-01T00:00:06Z' },
+    });
+    const state = swarm.swarmStore.getState();
+    expect(swarm.selectAgentMessages('parent')(state).map((message) => message.id)).toEqual(['rep-1']);
+    expect(swarm.selectAgentMessages('child')(state)).toEqual([]);
   });
 
   it('swarm_agent_message delivers to the target agent messages list', () => {

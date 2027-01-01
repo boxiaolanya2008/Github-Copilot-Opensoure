@@ -190,3 +190,22 @@ stay in `open` status until pushed.
 | #423 | R9-A-05 follow-up: SignInPage 接入 AuthBrandShell（按态 title） | open | P2 | 2026-12-30 | SignInPage 接入 AuthBrandShell 按态 title 与焦点目标。PR #424（merged）。 |
 | #426 | R9-A-05 integration fix: SignInPage 根 testid 走 AuthBrandShell pageTestId，去掉 subtitle 依赖 | open | P1 | 2026-12-30 | SignInPage 根 `sign-in-page` testid 改由 AuthBrandShell pageTestId 输出，移除 subtitle 依赖。PR #428（open）。 |
 | #429 | R9-D-03: 第九轮文档收尾（README/README-ZH、ISSUES/PR、97 总结） | open | P2 | 2026-12-30 | README/README-ZH 第九轮变更；ISSUES/PR 登记本轮 R9 issue/PR；docs research/subsystems 97-round9-summary 记录 A/B/C/D 交付与残余差异。PR #430。 |
+| #572 | S01: /swarm 多子代理编排 shared 契约层 | closed | P0 | 2027-01-01 | shared/src/domain/swarm.ts 契约、命令/事件、buildSwarmGraph。PR #574。 |
+| #575 | S04: swarm subagent tool definitions and executor | closed | P0 | 2027-01-01 | 5 个 swarm 工具定义/执行器与 resultPayload metadata。PR #576。 |
+| #577 | S11: /swarm i18n catalog group and tests | closed | P2 | 2027-01-01 | catalog.swarm 分组与 i18n 测试。PR #578。 |
+| #579 | S14: swarm 子系统文档登记 | closed | P2 | 2027-01-01 | docs 102/103、DOMAINS S102、CHANGELOG 3.13.0、README Swarm 模式。PR #580。 |
+| #581 | S02: backend swarm store and lifecycle manager | closed | P0 | 2027-01-01 | SQLite store/manager、syncSwarmStatus、队列 flush。PR #582。 |
+| #583 | S09: Swarm 主代理/子代理关系图布局与 SVG 可视化 | closed | P1 | 2027-01-01 | SwarmGraph 布局/SVG/缩放/图例。PR #584。 |
+| #585 | S05: swarm bridge 对接会话事件流与父子代理回报 | closed | P0 | 2027-01-01 | bridge 事件桥接、父代理汇报、完成时 flush。PR #586。 |
+| #587 | S06: /swarm 与 /swarm-stop 斜杠命令 + composer 解析与提交 | closed | P0 | 2027-01-01 | 斜杠命令注册与提交路径。PR #588。 |
+| #589 | S03: 后端 swarm RPC 命令注册与广播 | closed | P0 | 2027-01-01 | 9 个 RPC 命令、runtime、swarm 工具接线。PR #590。 |
+| #591 | S12: render spawn_subagent/send_agent_message/list_agents/wait_agent/cancel_agent tool cards | closed | P1 | 2027-01-01 | SwarmTools 工具卡片与文本结果解析。PR #592。 |
+| #593 | S08: Swarm panel — agent list + per-agent chat view | closed | P1 | 2027-01-01 | SwarmPanel/SwarmAgentList/SwarmAgentChat。PR #594。 |
+| #595 | S20: Swarm UI visual capture script and round19 report | closed | P2 | 2027-01-01 | capture-swarm.mjs、round19 report 与截图。PR #598。 |
+| #596 | S10: wire /swarm into ChatDetailPage, RightPanel and SwarmDrawer | closed | P0 | 2027-01-01 | /swarm 处理、SwarmDrawer、Swarm 页签与事件监听。PR #599。 |
+| #597 | S18: swarm tools as discoverable MCP-style tool protocol (docs 103) | closed | P2 | 2027-01-01 | docs 103。PR #600。 |
+| #601 | S15: /swarm 编排模式跨模块集成测试与人工验收清单 | closed | P2 | 2027-01-01 | tests/s15-swarm-integration.test.ts。PR #602。 |
+| #603 | S13: 侧栏会话树嵌套显示 swarm 子代理会话 + 会话右键 View in swarm | closed | P1 | 2027-01-01 | 侧栏嵌套、SessionRow 缩进、右键 View in swarm。PR #604。 |
+| #605 | S09 follow-up: 统一 features/swarm/README.md | closed | P3 | 2027-01-01 | 统一 swarm 模块 README。PR #606。 |
+| #607 | S17 后端 /swarm 端到端测试 | closed | P1 | 2027-01-01 | tests/s17-swarm-e2e.test.ts。PR #608。 |
+| #609 | S16: round19 /swarm orchestration review report and live probe | closed | P2 | 2027-01-01 | docs/qa/round19/review.md 与 live-probe。PR #610。 |

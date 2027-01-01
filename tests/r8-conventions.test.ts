@@ -124,7 +124,7 @@ describe('round-8 documentation conventions', () => {
       expect(fs.existsSync(path.join(ROOT, rel)), rel).toBe(true);
     }
     expect(read('CLAUDE.md').trim()).toBe('@../AGENTS.md');
-    expect(JSON.parse(read('package.json')).version).toBe('3.12.0');
+    expect(JSON.parse(read('package.json')).version).toBe('3.13.0');
   });
 
   it('logs the round-8 conventions task in ISSUES.md and PR.md', () => {

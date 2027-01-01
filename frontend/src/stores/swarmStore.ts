@@ -229,6 +229,19 @@ function appendMessage(
   return { ...messagesByAgent, [agentId]: [...existing, message] };
 }
 
+// Recipient-keyed: child→parent system reports land in the parent's chat, parent→child messages in the child's.
+function messageOwnerKey(message: SwarmMessage, fallbackAgentId: string): string {
+  return message.toAgentId ?? message.fromAgentId ?? (fallbackAgentId || 'swarm');
+}
+
+function archiveMessage(
+  messagesByAgent: Record<string, SwarmMessage[]>,
+  message: SwarmMessage,
+  fallbackAgentId = '',
+): Record<string, SwarmMessage[]> {
+  return appendMessage(messagesByAgent, messageOwnerKey(message, fallbackAgentId), message);
+}
+
 async function loadSwarms(): Promise<void> {
   swarmStore.setState({ loading: true, error: null });
   try {
@@ -238,12 +251,40 @@ async function loadSwarms(): Promise<void> {
       const swarm = normalizeSwarm(raw);
       if (swarm) nextSwarms[swarm.id] = swarm;
     }
+    const loaded = await Promise.all(
+      Object.keys(nextSwarms).map(async (id) => {
+        try {
+          return { id, detail: await getSwarm(id), graph: await getSwarmGraph(id) };
+        } catch {
+          return null;
+        }
+      }),
+    );
     const state = swarmStore.getState();
+    let agents = { ...state.agents };
+    const graphBySwarm = { ...state.graphBySwarm };
+    let messagesByAgent = { ...state.messagesByAgent };
+    for (const entry of loaded) {
+      if (!entry) continue;
+      const { id, detail, graph } = entry;
+      const incomingAgents = Array.isArray(detail?.agents)
+        ? detail.agents.map((raw) => normalizeAgent(raw, id)).filter((raw): raw is SwarmAgent => raw !== null)
+        : [];
+      agents = mergeAgents({ ...state, swarms: nextSwarms, agents }, incomingAgents, nextSwarms[id]?.agentIds, id);
+      if (Array.isArray(detail?.messages)) {
+        for (const raw of detail.messages) {
+          const message = normalizeMessage(raw, id);
+          if (!message) continue;
+          messagesByAgent = archiveMessage(messagesByAgent, message);
+        }
+      }
+      graphBySwarm[id] = normalizeGraph(graph) ?? buildGraphFromAgents(Object.values(agents).filter((current) => current.swarmId === id));
+    }
     const activeSwarmId =
       state.activeSwarmId && nextSwarms[state.activeSwarmId]
         ? state.activeSwarmId
         : Object.keys(nextSwarms).sort((left, right) => nextSwarms[right].updatedAt.localeCompare(nextSwarms[left].updatedAt))[0] ?? null;
-    swarmStore.setState({ swarms: nextSwarms, activeSwarmId, loading: false, error: null });
+    swarmStore.setState({ swarms: nextSwarms, agents, graphBySwarm, messagesByAgent, activeSwarmId, loading: false, error: null });
   } catch (error) {
     swarmStore.setState({ loading: false, error: errorMessage(error) });
   }
@@ -397,13 +438,12 @@ async function refreshSwarm(swarmId: string): Promise<void> {
       : [];
     const agents = mergeAgents({ ...latest, swarms }, incomingAgents, swarm?.agentIds, swarmId);
     const normalizedGraph = normalizeGraph(graph) ?? buildGraphFromAgents(Object.values(agents).filter((entry) => entry.swarmId === swarmId));
-    const messagesByAgent = { ...latest.messagesByAgent };
+    let messagesByAgent = { ...latest.messagesByAgent };
     if (Array.isArray(detail?.messages)) {
       for (const raw of detail.messages) {
         const message = normalizeMessage(raw, swarmId);
         if (!message) continue;
-        const key = message.toAgentId ?? message.fromAgentId ?? 'swarm';
-        messagesByAgent[key] = appendMessage(messagesByAgent, key, message)[key] ?? [];
+        messagesByAgent = archiveMessage(messagesByAgent, message);
       }
     }
     swarmStore.setState({
@@ -455,7 +495,7 @@ function applySwarmEvent(payload: unknown): void {
     state.activeSwarmId ??
     '';
   if (!swarmId) return;
-  const swarms = swarm ? { ...state.swarms, [swarm.id]: { ...state.swarms[swarm.id], ...swarm } } : state.swarms;
+  const swarms = swarm ? { ...state.swarms, [swarm.id]: { ...state.swarms[swarm.id], ...swarm } } : { ...state.swarms };
   const agentListRaw = unwrapped.agents;
   const incomingAgents = Array.isArray(agentListRaw)
     ? agentListRaw.map((entry) => normalizeAgent(entry, swarmId)).filter((entry): entry is SwarmAgent => entry !== null)
@@ -465,6 +505,14 @@ function applySwarmEvent(payload: unknown): void {
   if (singleAgent) incomingAgents.push(singleAgent);
   const listedAgentIds = swarm?.agentIds ?? (Array.isArray(unwrapped.agent_ids) ? (unwrapped.agent_ids as string[]) : undefined);
   const agents = mergeAgents({ ...state, swarms }, incomingAgents, listedAgentIds, swarmId);
+  // Single-agent swarm_updated frames carry no swarm object; derive a done swarm only once every known agent is done.
+  const currentSwarm = swarms[swarmId];
+  if (currentSwarm && !swarm?.status && singleAgent?.status === 'done' && currentSwarm.status !== 'done') {
+    const known = Object.values(agents).filter((entry) => entry.swarmId === swarmId);
+    if (known.length > 0 && known.every((entry) => entry.status === 'done')) {
+      swarms[swarmId] = { ...currentSwarm, status: 'done', updatedAt: new Date().toISOString() };
+    }
+  }
   const incomingGraph = normalizeGraph(unwrapped.graph);
   const graph = incomingGraph ?? buildGraphFromAgents(Object.values(agents).filter((entry) => entry.swarmId === swarmId));
   const updates: Partial<SwarmStoreState> = {
@@ -516,8 +564,7 @@ function applyAgentEvent(payload: unknown): void {
   }
   let messagesByAgent = state.messagesByAgent;
   if (message) {
-    const key = message.fromAgentId || agentId || message.toAgentId || 'swarm';
-    messagesByAgent = appendMessage(messagesByAgent, key, message);
+    messagesByAgent = archiveMessage(messagesByAgent, message, agentId);
   }
   const swarms = swarmId && state.swarms[swarmId]
     ? { ...state.swarms, [swarmId]: { ...state.swarms[swarmId], updatedAt: new Date().toISOString(), ...(status === 'done' ? { status: 'done' as SwarmStatus } : {}) } }
