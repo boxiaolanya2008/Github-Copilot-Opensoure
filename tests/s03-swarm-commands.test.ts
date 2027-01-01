@@ -639,6 +639,49 @@ describe('swarm run-state queue flush', () => {
       .find((record) => record.id === swarmId);
     expect(swarm?.status).toBe('aborted');
   });
+
+  it('broadcasts a full swarm_updated with swarm and agents when an agent run completes', async () => {
+    seedRootSession();
+    const running = new Set<string>();
+    const engine = {
+      startRun: vi.fn((sessionId: string) => {
+        running.add(sessionId);
+        return { runId: 'run-1', sessionId, userMessageId: 'u', assistantMessageId: 'a', modelId: 'm' };
+      }),
+      cancelRun: vi.fn(() => true),
+      isRunning: vi.fn((sessionId: string) => running.has(sessionId)),
+    };
+    const db = makeFakeDb(state.db);
+    const broadcasts: Array<Record<string, unknown>> = [];
+    const registry = new CommandRegistry();
+    const { createSwarmRuntime, registerCommands } = await import('../backend/src/commands/swarm');
+    const deps = {
+      db: db as never,
+      broadcast: (payload: unknown) => broadcasts.push(payload as Record<string, unknown>),
+      engine,
+    };
+    const runtime = createSwarmRuntime(deps);
+    registerCommands(registry, { ...deps, runtime });
+    const dispatch = async (type: string, params: Record<string, unknown> = {}) =>
+      (await registry.dispatch(type, params, ctx)) as Record<string, unknown>;
+
+    const started = await dispatch(SWARM_COMMANDS.start, { session_id: 'sess-root', prompt: 'go' });
+    const swarmId = (started.swarm as Record<string, unknown>).id as string;
+    const rootAgent = (started.agents as Array<Record<string, unknown>>)[0];
+    const child = ((await dispatch(SWARM_COMMANDS.spawn, { swarm_id: swarmId, parent_agent_id: rootAgent.id, name: 'C1', prompt: 'sub' })).agent as Record<string, unknown>);
+    broadcasts.length = 0;
+
+    runtime.handleRunStateChange({ sessionId: String(child.sessionId), runId: 'run-child', phase: 'completed' });
+
+    const fullUpdates = broadcasts.filter(
+      (payload) => payload.type === 'swarm_updated' && payload.swarm_id === swarmId && payload.swarm !== undefined,
+    );
+    expect(fullUpdates.length).toBeGreaterThan(0);
+    const last = fullUpdates[fullUpdates.length - 1].swarm as Record<string, unknown>;
+    expect(last.id).toBe(swarmId);
+    const agents = fullUpdates[fullUpdates.length - 1].agents as Array<Record<string, unknown>>;
+    expect(agents.find((agent) => agent.id === child.id)?.status).toBe('done');
+  });
 });
 
 describe('swarm_abort and swarm_delete_agent', () => {
