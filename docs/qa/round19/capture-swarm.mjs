@@ -342,7 +342,7 @@ const providerServer = http.createServer((req, res) => {
         const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
         hasToolResult = messages.some((m) => m && m.role === 'tool');
         const systemText = messages.filter((m) => m && m.role === 'system').map((m) => String(m.content ?? '')).join('\n');
-        wantsSpawn = /swarm/i.test(systemText) && !hasToolResult;
+        wantsSpawn = providerState.chatCalls === 1 && /swarm/i.test(systemText) && !hasToolResult;
       } catch {}
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
       if (wantsSpawn) {
@@ -914,19 +914,27 @@ async function captureSidebarNesting() {
   const out = { status: 'not-found', screenshot: null };
   const info = await evaluate(`(() => {
     const tree = document.querySelector('[data-testid="session-workspace-tree"]');
-    const rows = [...document.querySelectorAll('[data-testid="quick-chat-session-row"], [data-testid="session-detail-row"]')];
+    const rows = [...document.querySelectorAll('[data-testid="quick-chat-session-row"]')];
     const describe = (row) => {
       const rect = window.__r19.rect(row);
+      const btn = row.querySelector('[data-sidebar-row]');
+      const btnStyle = btn ? getComputedStyle(btn) : null;
       const text = window.__r19.text(row, 160);
-      const badge = row.querySelector('[data-swarm-agent-badge], [data-subagent-badge]') || [...row.querySelectorAll('span')].find((s) => /sub-?agent|agent/i.test(s.textContent || ''));
+      const badge = row.querySelector('[data-testid="session-row-subagent-badge"]') || row.querySelector('[data-subagent-agent-id]');
+      const holder = row.closest('[data-testid^="repository-group-children-"]');
       return {
         sessionId: row.getAttribute('data-session-id'),
         text,
         rect,
-        hasSwarmAgent: /sub-?agent/i.test(text),
-        nested: row.getAttribute('data-nested') === 'true' || row.getAttribute('data-swarm-nested') === 'true',
+        folder: holder ? holder.getAttribute('data-testid') : null,
+        buttonLeft: btn ? window.__r19.rect(btn).left : null,
+        paddingLeft: btnStyle ? parseFloat(btnStyle.paddingLeft) : null,
+        ariaLevel: btn ? btn.getAttribute('aria-level') : null,
+        role: btn ? btn.getAttribute('role') : null,
+        hasBadge: Boolean(badge),
+        badgeText: badge ? window.__r19.text(badge, 60) : null,
+        badgeAgentId: badge ? badge.getAttribute('data-subagent-agent-id') : null,
         dataKeys: [...row.attributes].map((a) => a.name).filter((n) => /swarm|parent|nest|depth/i.test(n)),
-        badgeText: badge ? window.__r19.text(badge, 40) : null,
       };
     };
     return {
@@ -934,26 +942,43 @@ async function captureSidebarNesting() {
       rowCount: rows.length,
       rows: rows.map(describe),
       childRowPresent: Boolean(rows.find((r) => r.getAttribute('data-session-id') === ${JSON.stringify(CHILD_SESSION_ID)})),
-      childNested: (() => {
-        const child = rows.find((r) => r.getAttribute('data-session-id') === ${JSON.stringify(CHILD_SESSION_ID)});
-        const parent = rows.find((r) => r.getAttribute('data-session-id') === ${JSON.stringify(SESSION_ID)});
-        if (!child || !parent) return null;
-        const cr = window.__r19.rect(child);
-        const pr = window.__r19.rect(parent);
-        return { childLeft: cr.left, parentLeft: pr.left, indentDelta: Math.round((cr.left - pr.left) * 10) / 10 };
-      })(),
     };
   })()`);
   out.detail = info;
-  const childRow = (info.rows || []).find((r) => r.sessionId === CHILD_SESSION_ID);
-  const nested = Boolean(childRow && ((info.childNested && info.childNested.indentDelta > 2) || childRow.dataKeys.length > 0));
-  out.nested = nested;
+  const badgeRows = (info.rows || []).filter((r) => r.hasBadge);
+  const parentRow = (info.rows || []).find((r) => r.sessionId === SESSION_ID);
+  const seededChildRow = (info.rows || []).find((r) => r.sessionId === CHILD_SESSION_ID);
+  const parentPadding = parentRow?.paddingLeft ?? null;
+  const parentLevel = Number(parentRow?.ariaLevel ?? 2);
+  const deeperRows = badgeRows.filter(
+    (r) => (parentPadding !== null && r.paddingLeft !== null && r.paddingLeft > parentPadding) || Number(r.ariaLevel) > parentLevel,
+  );
+  const seededIndent = parentPadding !== null && seededChildRow && seededChildRow.paddingLeft !== null
+    ? Math.round((seededChildRow.paddingLeft - parentPadding) * 10) / 10
+    : null;
+  const seededLevel = seededChildRow ? Number(seededChildRow.ariaLevel) : null;
+  const seededNested = Boolean(
+    seededChildRow
+      && ((typeof seededIndent === 'number' && seededIndent > 0) || (seededLevel !== null && seededLevel > parentLevel)),
+  );
+  out.detail.badgeRowCount = badgeRows.length;
+  out.detail.deeperIndentedRowCount = deeperRows.length;
+  out.detail.sampleSeededChildRow = seededChildRow ?? null;
+  out.detail.sampleParentRow = parentRow ? { sessionId: parentRow.sessionId, paddingLeft: parentRow.paddingLeft, ariaLevel: parentRow.ariaLevel } : null;
+  out.detail.seededIndentDeltaPadding = seededIndent;
+  out.nested = seededNested;
   out.screenshot = (await shot('04-sidebar-subagent-nesting.png')) ? 'screens/04-sidebar-subagent-nesting.png' : null;
-  if (nested) {
+  if (seededNested) {
     out.status = 'found';
-  } else {
+  } else if (seededChildRow) {
+    out.status = 'found-no-indent';
     report.notes.push(
-      `Item 4 (sidebar nesting): child session ${CHILD_SESSION_ID} with parentSessionId/swarmAgentId was seeded; sidebar rows found=${info.rowCount}, child row present=${info.childRowPresent}, no sub-agent nesting/indent detected. Sidebar nesting resolves sub-agents from useSwarmStore(state.agents), which is empty on page load because loadSwarms() only fetches swarm_list (agents are never loaded for a persisted swarm).`,
+      `Item 4 (sidebar nesting): the seeded child session ${CHILD_SESSION_ID} renders with its sub-agent badge, but sits at the same padding/aria-level as its parent (parent paddingLeft=${parentPadding} ariaLevel=${parentRow?.ariaLevel}, child paddingLeft=${seededChildRow.paddingLeft} ariaLevel=${seededChildRow.ariaLevel}); only deeper descendants show indentation (${deeperRows.length} rows). flattenRowNodes() only bumps nestDepth under nodes whose resolveSwarmSubagent() is non-null, and the root agent has parentAgentId=null so its direct children stay at depth 0.`,
+    );
+  } else {
+    out.status = 'not-found';
+    report.notes.push(
+      `Item 4 (sidebar nesting): seeded child session ${CHILD_SESSION_ID} is not rendered in the sidebar (rows=${info.rowCount}). Sidebar nesting resolves sub-agents from useSwarmStore(state.agents), which is empty on page load because loadSwarms() only fetches swarm_list without swarm_get.`,
     );
   }
   return out;
