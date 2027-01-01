@@ -199,6 +199,44 @@ describe('S13 SessionRow subagent badge', () => {
     expect(markup).toContain('session-row-subagent-badge');
     expect(markup).toContain('data-testid="session-detail-row"');
   });
+
+  it('indents nested subagent rows on the row container so the outer box shifts right', () => {
+    const childMarkup = renderToStaticMarkup(
+      createElement(SessionRow, {
+        session: makeSession('child-session'),
+        depth: 2,
+        treeLevel: 3,
+        subagent: { agentId: 'a2', role: 'researcher', status: 'running' },
+      }),
+    );
+    const childLi = childMarkup.slice(0, childMarkup.indexOf('>'));
+    expect(childLi).toContain('margin-left:16px');
+    expect(childLi).toContain('data-agent-depth="1"');
+    expect(childLi).toContain('data-subagent-nested="true"');
+    const childButton = childMarkup.slice(childMarkup.indexOf('<button'), childMarkup.indexOf('</button>'));
+    expect(childButton).toContain('data-agent-depth="1"');
+    expect(childButton).toContain('data-subagent-nested="true"');
+    expect(childButton).toContain('padding-left:28px');
+    expect(childButton).toContain('aria-level="3"');
+
+    const grandchildMarkup = renderToStaticMarkup(
+      createElement(SessionRow, {
+        session: makeSession('grandchild-session'),
+        depth: 3,
+        treeLevel: 4,
+        subagent: { agentId: 'a3', role: 'tester', status: 'done' },
+      }),
+    );
+    expect(grandchildMarkup.slice(0, grandchildMarkup.indexOf('>'))).toContain('margin-left:32px');
+
+    const rootMarkup = renderToStaticMarkup(
+      createElement(SessionRow, { session: makeSession('root-session'), depth: 1, treeLevel: 2 }),
+    );
+    const rootLi = rootMarkup.slice(0, rootMarkup.indexOf('>'));
+    expect(rootLi).not.toContain('margin-left');
+    expect(rootLi).not.toContain('data-subagent-nested');
+    expect(rootMarkup.slice(rootMarkup.indexOf('<button'), rootMarkup.indexOf('</button>'))).toContain('padding-left:28px');
+  });
 });
 
 describe('S13 SessionWorkspaceTree wiring', () => {

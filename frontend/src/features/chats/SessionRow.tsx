@@ -220,14 +220,19 @@ export function SessionRow({
     if (!isEditing) sessionActions.setEditingSession(session.id);
   };
 
-  const paddingLeft = depth > 0 ? `${8 + depth * 20}px` : undefined;
+  const nestedSubagentDepth = subagent ? Math.max(0, depth - 1) : 0;
+  const paddingLeft = depth > 0 ? `${8 + (subagent ? 1 : depth) * 20}px` : undefined;
   const rowStyle = paddingLeft ? { paddingLeft } : undefined;
+  const rowContainerStyle = nestedSubagentDepth > 0 ? { marginLeft: `${nestedSubagentDepth * 16}px` } : undefined;
 
   return (
     <li
       id={rowId}
       className={cx('group/ws flex min-w-0 items-center', menuPosition ? 'relative' : undefined, className)}
+      style={rowContainerStyle}
       data-session-id={session.id}
+      data-agent-depth={nestedSubagentDepth > 0 ? nestedSubagentDepth : undefined}
+      data-subagent-nested={nestedSubagentDepth > 0 ? 'true' : undefined}
       data-bulk-selection-id={session.id}
       data-bulk-selection-kind="standalone"
       data-bulk-selection-name={label}
@@ -240,6 +245,8 @@ export function SessionRow({
         data-session-drag-handle=""
         data-selected={isActive}
         data-roving-item=""
+        data-agent-depth={nestedSubagentDepth > 0 ? nestedSubagentDepth : undefined}
+        data-subagent-nested={nestedSubagentDepth > 0 ? 'true' : undefined}
         role={treeLevel !== undefined ? 'treeitem' : undefined}
         aria-level={treeLevel}
         aria-expanded={hasChildren ? !isCollapsed : undefined}
