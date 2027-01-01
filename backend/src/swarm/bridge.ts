@@ -431,34 +431,13 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     });
   };
 
-  const flushAgentQueue = (agent: SwarmAgentRecordLike): void => {
-    if (!manager || typeof manager.flushQueue !== 'function') return;
-    try {
-      manager.flushQueue(agent.id);
-    } catch {
-      // Queued delivery failures must not interrupt run-state reporting.
-    }
-  };
-
   const handleRunStateChange = (change: AgentRunStateChange): boolean => {
     const agent = findAgentBySessionId(change.sessionId);
     if (!agent) return false;
     if (change.phase === 'start') return markRunning(change.sessionId);
-    if (change.phase === 'completed') {
-      const finished = finishAgent(agent, 'done', lastAssistantText.get(change.sessionId) ?? '');
-      flushAgentQueue(findAgentBySessionId(change.sessionId) ?? agent);
-      return finished;
-    }
-    if (change.phase === 'failed') {
-      const finished = finishAgent(agent, 'error', change.error ?? 'failed');
-      flushAgentQueue(findAgentBySessionId(change.sessionId) ?? agent);
-      return finished;
-    }
-    if (change.phase === 'aborted') {
-      const finished = finishAgent(agent, 'aborted', 'aborted');
-      flushAgentQueue(findAgentBySessionId(change.sessionId) ?? agent);
-      return finished;
-    }
+    if (change.phase === 'completed') return finishAgent(agent, 'done', lastAssistantText.get(change.sessionId) ?? '');
+    if (change.phase === 'failed') return finishAgent(agent, 'error', change.error ?? 'failed');
+    if (change.phase === 'aborted') return finishAgent(agent, 'aborted', 'aborted');
     return false;
   };
 

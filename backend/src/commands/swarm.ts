@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import {
   SWARM_COMMANDS,
+  SWARM_EVENTS,
   buildSwarmGraph,
   type SwarmAbortResponse,
   type SwarmAgentRecord,
@@ -133,6 +134,23 @@ export function createSwarmRuntime(deps: SwarmCommandDeps): SwarmRuntime {
     manager: {
       sendMessage: (swarmId, fromAgentId, toAgentId, content, options) =>
         runtime.manager.sendMessage(swarmId, fromAgentId, toAgentId, content, options),
+      flushQueue: (agentId) => runtime.manager.flushQueue(agentId),
+      onAgentIdle: (agentId) => runtime.manager.onAgentIdle(agentId),
+      handleRunStateChange: (change) => runtime.manager.handleRunStateChange(change),
+      syncSwarmStatus: (swarmId) => {
+        const status = runtime.manager.syncSwarmStatus(swarmId);
+        const swarm = getSwarm(db, swarmId);
+        if (swarm) {
+          deps.broadcast({
+            type: SWARM_EVENTS.updated,
+            swarm_id: swarmId,
+            swarmId,
+            swarm,
+            agents: listAgents(db, swarmId),
+          });
+        }
+        return status;
+      },
     },
   });
   const broadcast = (payload: unknown): void => {
