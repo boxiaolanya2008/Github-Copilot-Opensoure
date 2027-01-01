@@ -123,5 +123,7 @@ node tools/audit-coverage.mjs --write --write-index
   - `/swarm N` 的 `count` 仅作为建议值解析透传，后端未消费（见第 1 节说明）；子代理数量上限 `SWARM_MAX_AGENTS`、消息大小上限
     `SWARM_MAX_MESSAGE_CHARS` 未实现；递归深度 `SWARM_MAX_DEPTH = 4` 只在 `normalizeSwarmAgent` 夹取 `depth`，
     `SwarmManager.spawnAgent` 尚未在超限时拒绝（详见 `docs/research/103-swarm-tools-mcp.md` 安全边界表）。
-  - 子代理完成汇报（`deliverParentReport` 写入的 `kind='system'`、`fromAgentId=child`、`toAgentId=parent` 消息）当前按
-    `fromAgentId` 归档，会在子代理 chat 里显示；它实际是发给 parent 的汇报，归属到 `toAgentId` 的修正属 S07 `applyAgentEvent`。
+  - 子代理完成汇报（`deliverParentReport` 写入的 `kind='system'`、`fromAgentId=child`、`toAgentId=parent` 消息）：S07
+    （`feat/s07-swarm-store` 17dc15b）已在 `swarmStore.ts` 的 `applyAgentEvent` 与 `refreshSwarm` 中按 `messageOwnerKey(msg, fallback)`
+    在 `kind==='system' && fromAgentId && toAgentId && fromAgentId!==toAgentId` 时归档到 `toAgentId`（父代理），子代理 chat
+    不再出现自己的完成汇报；实时事件与 `refreshSwarm` 回填一致。
