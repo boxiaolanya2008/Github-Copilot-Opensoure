@@ -332,12 +332,22 @@ export function createSwarmToolExecutor(managerLike: SwarmManagerLike | null | u
     if (!manager) return unavailable();
     const agentId = readString(args, 'agent_id') || readString(args, 'agentId');
     if (!agentId) return { ok: false, error: 'cancel_agent requires an "agent_id" argument.' };
-    if (typeof manager.cancelAgent === 'function') {
-      await manager.cancelAgent(agentId);
-    } else if (typeof manager.abortAgent === 'function') {
-      await manager.abortAgent(agentId);
-    } else {
+    const runCancel =
+      typeof manager.cancelAgent === 'function'
+        ? manager.cancelAgent.bind(manager)
+        : typeof manager.abortAgent === 'function'
+          ? manager.abortAgent.bind(manager)
+          : null;
+    if (!runCancel) {
       return { ok: false, error: 'Swarm manager does not support cancelling agents.' };
+    }
+    if (typeof manager.getAgent === 'function') {
+      const known = await readAgent(manager, agentId);
+      if (!known) return { ok: false, error: `Unknown agent: ${agentId}` };
+    }
+    const outcome = await runCancel(agentId);
+    if (outcome === false && !(await readAgent(manager, agentId))) {
+      return { ok: false, error: `Unknown agent: ${agentId}` };
     }
     return { ok: true, content: `Cancelled agent ${agentId}`, metadata: { agentId } };
   };
