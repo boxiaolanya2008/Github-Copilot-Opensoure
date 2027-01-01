@@ -12,6 +12,7 @@ import {
 } from '../frontend/src/features/chats/SessionContextMenu';
 import {
   buildSessionRowTree,
+  flattenRowNodes,
   resolveSwarmSubagent,
   type SwarmAgentLike,
 } from '../frontend/src/shell/SessionWorkspaceTree';
@@ -216,7 +217,7 @@ describe('S13 SessionRow subagent badge', () => {
     const childButton = childMarkup.slice(childMarkup.indexOf('<button'), childMarkup.indexOf('</button>'));
     expect(childButton).toContain('data-agent-depth="1"');
     expect(childButton).toContain('data-subagent-nested="true"');
-    expect(childButton).toContain('padding-left:28px');
+    expect(childButton).toContain('padding-left:48px');
     expect(childButton).toContain('aria-level="3"');
 
     const grandchildMarkup = renderToStaticMarkup(
@@ -228,6 +229,7 @@ describe('S13 SessionRow subagent badge', () => {
       }),
     );
     expect(grandchildMarkup.slice(0, grandchildMarkup.indexOf('>'))).toContain('margin-left:32px');
+    expect(grandchildMarkup.slice(grandchildMarkup.indexOf('<button'), grandchildMarkup.indexOf('</button>'))).toContain('padding-left:68px');
 
     const rootMarkup = renderToStaticMarkup(
       createElement(SessionRow, { session: makeSession('root-session'), depth: 1, treeLevel: 2 }),
@@ -236,6 +238,46 @@ describe('S13 SessionRow subagent badge', () => {
     expect(rootLi).not.toContain('margin-left');
     expect(rootLi).not.toContain('data-subagent-nested');
     expect(rootMarkup.slice(rootMarkup.indexOf('<button'), rootMarkup.indexOf('</button>'))).toContain('padding-left:28px');
+  });
+
+  it('indents every nested level of the sidebar tree, including direct children of the root agent', () => {
+    const source = readSource(TREE_PATH);
+    expect(source).toContain('...flattenRowNodes(node.children, nestDepth + 1)');
+    expect(source).not.toContain('flattenRowNodes(node.children, node.subagent ? nestDepth + 1 : nestDepth)');
+    const agents: Record<string, SwarmAgentLike> = {
+      a1: makeAgent({ id: 'a1', sessionId: 'root-session', name: 'Lead', role: 'lead' }),
+      a2: makeAgent({ id: 'a2', sessionId: 'child-session', parentAgentId: 'a1', role: 'researcher' }),
+      a3: makeAgent({ id: 'a3', sessionId: 'grandchild-session', parentAgentId: 'a2', role: 'tester' }),
+    };
+    const tree = buildSessionRowTree(
+      [makeSession('root-session'), makeSession('child-session'), makeSession('grandchild-session')],
+      agents,
+    );
+    expect(tree).toHaveLength(1);
+    expect(tree[0].children.map((node) => node.session.id)).toEqual(['child-session']);
+    expect(tree[0].children[0].children.map((node) => node.session.id)).toEqual(['grandchild-session']);
+    const rows: Array<[string, number]> = [];
+    const walk = (nodes: typeof tree, depth: number) => {
+      for (const node of nodes) {
+        rows.push([node.session.id, depth]);
+        walk(node.children, depth + 1);
+      }
+    };
+    walk(tree, 0);
+    expect(rows).toEqual([
+      ['root-session', 0],
+      ['child-session', 1],
+      ['grandchild-session', 2],
+    ]);
+    const flattened = flattenRowNodes(tree);
+    expect(flattened.map((row) => [row.node.session.id, row.nestDepth])).toEqual([
+      ['root-session', 0],
+      ['child-session', 1],
+      ['grandchild-session', 2],
+    ]);
+    const childRow = flattened.find((row) => row.node.session.id === 'child-session')!;
+    const parentRow = flattened.find((row) => row.node.session.id === 'root-session')!;
+    expect(childRow.nestDepth).toBe(parentRow.nestDepth + 1);
   });
 });
 
