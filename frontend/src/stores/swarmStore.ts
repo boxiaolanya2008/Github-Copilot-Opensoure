@@ -191,10 +191,6 @@ function buildGraphFromAgents(agents: SwarmAgent[]): SwarmGraph {
   return { nodes, edges };
 }
 
-function agentsForSwarms(state: SwarmStoreState, swarmId: string): SwarmAgent[] {
-  return Object.values(state.agents).filter((agent) => agent.swarmId === swarmId);
-}
-
 function mergeAgents(state: SwarmStoreState, incoming: SwarmAgent[], listedAgentIds?: string[], swarmId?: string): Record<string, SwarmAgent> {
   const agents = { ...state.agents };
   for (const agent of incoming) {
@@ -231,12 +227,6 @@ function appendMessage(
   const existing = messagesByAgent[agentId] ?? [];
   if (existing.some((entry) => entry.id === message.id)) return messagesByAgent;
   return { ...messagesByAgent, [agentId]: [...existing, message] };
-}
-
-function refreshGraphForSwarm(swarmId: string): void {
-  const state = swarmStore.getState();
-  const graph = buildGraphFromAgents(agentsForSwarms(state, swarmId));
-  swarmStore.setState({ graphBySwarm: { ...state.graphBySwarm, [swarmId]: graph } });
 }
 
 async function loadSwarms(): Promise<void> {
