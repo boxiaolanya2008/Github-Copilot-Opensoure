@@ -83,6 +83,7 @@ export type ChatEventType =
   | 'model_change'
   | 'usage'
   | 'status'
+  | 'swarm_update'
   | 'error';
 
 export type SessionEventChannel = 'message' | 'delta' | 'status';
@@ -408,6 +409,8 @@ export interface SessionRecord {
   location?: string;
   currentMode?: string;
   parentSessionId?: string;
+  swarmAgentId?: string;
+  swarmId?: string;
   forkedFromSessionId?: string;
   lastMessagePreview?: string;
   messageCount?: number;
