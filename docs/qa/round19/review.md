@@ -95,7 +95,9 @@
 
 剩余观察（§5）均非阻断：其中第 1 项「子代理 chat 中 system 汇报归属」已由 S07 `17dc15b` 修复并复验，第 5 项「`loadSwarms` 刷新恢复 agents」已由协调者 master `d84061a` 修复；第 2 项「`count`/深度上限未落地」属规格未落地（docs 102/103 已如实标注）；第 3、4 项为视觉观察，留待后续轮次。真实 LLM 与 Electron 环境的端到端验证（§6）留待后续。
 
-## 8. 协调者合并后复验（2027-01-01 19:05–19:10）
+## 8. 协调者合并后复验（2027-01-01 19:05–19:30）
+
+刷新恢复的根因补充（#859）：`swarm_start` 未把 `swarmId` / `swarmAgentId` 写回 root session 记录，刷新后 `readSessionSwarmId(session)` 为空、对话页无法自动打开抽屉。`backend/src/commands/swarm.ts` 的 `startHandler` 现已在创建 swarm 后把两者写回 root session 并广播 `session_updated`（master `12d4a86`），同时 `ChatDetailPage` 在挂载时若无 `sessionSwarmId` 会先 `loadSwarms()` 再按 `rootSessionId` 匹配打开（`59fa9d0`）；两条路径互为兜底。
 
 master `15f11f5` / `d1eab23` 已合入 S01–S20 全部修复，并在其上补了三处修正：
 

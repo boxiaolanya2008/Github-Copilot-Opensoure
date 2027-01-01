@@ -16,7 +16,7 @@
     },
     {
       "step": "select-child",
-      "childClicked": "swarm-agent-item-agent_25eec614-aaf9-4aee-90fc-967447a282af"
+      "childClicked": "swarm-agent-item-agent_3b7be2c2-dd13-49c4-bb4b-17711c2ffe1d"
     },
     {
       "step": "expand-tool-group",
@@ -41,13 +41,13 @@
       "A analyst analyst Done Sub-agent"
     ],
     "graphNodes": [
-      "swarm-graph-node-agent_c9c3f477-bfbc-4396-999f-9683fae66c9d",
-      "swarm-graph-node-agent_25eec614-aaf9-4aee-90fc-967447a282af",
-      "swarm-graph-node-agent_6fd19879-cb73-408b-8e70-1eff63571936"
+      "swarm-graph-node-agent_91aced55-9e34-49f9-a6e0-c58d6b07cdf9",
+      "swarm-graph-node-agent_3b7be2c2-dd13-49c4-bb4b-17711c2ffe1d",
+      "swarm-graph-node-agent_2f5cecaa-bff5-4f74-9320-cd2865f8b1e7"
     ],
     "graphEdges": [
-      "swarm-graph-edge-agent_c9c3f477-bfbc-4396-999f-9683fae66c9d-agent_25eec614-aaf9-4aee-90fc-967447a282af",
-      "swarm-graph-edge-agent_c9c3f477-bfbc-4396-999f-9683fae66c9d-agent_6fd19879-cb73-408b-8e70-1eff63571936"
+      "swarm-graph-edge-agent_91aced55-9e34-49f9-a6e0-c58d6b07cdf9-agent_3b7be2c2-dd13-49c4-bb4b-17711c2ffe1d",
+      "swarm-graph-edge-agent_91aced55-9e34-49f9-a6e0-c58d6b07cdf9-agent_2f5cecaa-bff5-4f74-9320-cd2865f8b1e7"
     ],
     "chatText": "Main\nMain · coordinator · Done\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nSystem\nAgent researcher finished: Child findings for Research topic A\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nSystem\nAgent analyst finished: Child findings for Research topic B\nMain\n\nDispatching two researchers.\n\nChecking the roster.\n\nAll subagents dispatched.\n\nSystem\nAgent researcher finished: Child findings for Please include a source link.\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nSend",
     "messages": 15,
@@ -96,7 +96,7 @@
     {
       "text": "researcher · Coordinate the research researcher",
       "rectLeft": 24,
-      "padLeft": "28px",
+      "padLeft": "48px",
       "ariaLevel": "3",
       "nested": "true",
       "agentDepth": "1",
@@ -105,7 +105,7 @@
     {
       "text": "analyst · Coordinate the research analyst",
       "rectLeft": 24,
-      "padLeft": "28px",
+      "padLeft": "48px",
       "ariaLevel": "3",
       "nested": "true",
       "agentDepth": "1",
@@ -122,7 +122,7 @@
   },
   "toolCard": {
     "cardPresent": true,
-    "cardText": "Spawn agent researcher Completed 19:06 Agent researcher researcher Session sess_swarm_acb715c5-7e31-4791-a70e-9bf0c04801f1 Prompt Research topic A View sub-agent Plain text Copy Spawned agent researcher (agent_25eec614-aaf9-4aee-90fc-967447",
+    "cardText": "Spawn agent researcher Completed 19:31 Agent researcher researcher Session sess_swarm_c4a8d4b0-92df-4dc4-b0ea-45aaea936256 Prompt Research topic A View sub-agent Plain text Copy Spawned agent researcher (agent_3b7be2c2-dd13-49c4-bb4b-17711c",
     "openBtn": "View sub-agent"
   },
   "openAgentResult": {
@@ -132,7 +132,7 @@
   },
   "consoleErrors": [],
   "backendLogs": [
-    "[backend] ws://127.0.0.1:8102?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r19-probe-6Jz2g3\\qa.db modules=31 methods=522"
+    "[backend] ws://127.0.0.1:8102?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r19-probe-fpQ8RQ\\qa.db modules=31 methods=522"
   ],
   "providerLog": [
     {
