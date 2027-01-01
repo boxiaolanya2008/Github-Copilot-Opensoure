@@ -22,10 +22,18 @@ export interface SwarmAgentRecordLike {
   sessionId: string;
   name: string;
   role?: string;
+  title?: string;
+  prompt?: string;
+  modelId?: string;
   status: SwarmAgentStatus;
   lastMessage?: string;
   depth?: number;
+  workspaceId?: string;
+  createdAt?: string;
   updatedAt?: string;
+}
+
+interface SwarmAgentShape extends SwarmAgentRecordLike {
   [key: string]: unknown;
 }
 
@@ -50,12 +58,96 @@ export interface SwarmManagerLike {
     options?: { kind?: SwarmMessageKind },
   ) => unknown;
   flushQueue?: (agentId: string) => void;
+  handleRunStateChange?: (change: { sessionId: string; phase: string }) => unknown;
+  onAgentIdle?: (agentId: string) => unknown;
+  syncSwarmStatus?: (swarmId: string) => unknown;
+}
+
+export interface SwarmToolManagerAdapter {
+  spawnAgent(input: {
+    swarmId?: string;
+    parentAgentId?: string | null;
+    name: string;
+    role?: string;
+    prompt: string;
+    modelId?: string;
+  }): SwarmAgentShape;
+  sendMessage(input: { swarmId?: string; fromAgentId?: string | null; agentId: string; message: string }): unknown;
+  listAgents(swarmId?: string): SwarmAgentShape[];
+  cancelAgent(agentId: string): unknown;
+  getAgent(agentId: string): SwarmAgentShape | undefined;
+}
+
+export interface SwarmToolManagerSource {
+  getAgent(agentId: string): SwarmAgentRecordLike | undefined;
+  listAgents(swarmId: string): SwarmAgentRecordLike[];
+  listSwarms?: () => Array<{ id: string }>;
+  spawnAgent: (...args: never[]) => unknown;
+  sendMessage: (...args: never[]) => unknown;
+  abortAgent(agentId: string): unknown;
+}
+
+export function createSwarmToolManagerAdapter(manager: SwarmToolManagerSource): SwarmToolManagerAdapter {
+  const resolveSwarmId = (candidate: string | undefined, fromAgentId: string | null | undefined): string => {
+    if (candidate) return candidate;
+    if (fromAgentId) {
+      const from = manager.getAgent(fromAgentId);
+      if (from) return from.swarmId;
+    }
+    const swarms = typeof manager.listSwarms === 'function' ? manager.listSwarms() : [];
+    return swarms.length > 0 ? swarms[swarms.length - 1].id : '';
+  };
+  const spawn = manager.spawnAgent as unknown as (
+    swarmId: string,
+    options: Record<string, unknown>,
+    parentAgentId?: string | null,
+  ) => SwarmAgentShape;
+  const send = manager.sendMessage as unknown as (
+    swarmId: string,
+    fromAgentId: string | null,
+    toAgentId: string | null,
+    content: string,
+    options?: { kind?: SwarmMessageKind },
+  ) => unknown;
+  return {
+    spawnAgent(input) {
+      const swarmId = resolveSwarmId(input.swarmId, input.parentAgentId ?? null);
+      return spawn(
+        swarmId,
+        {
+          parentAgentId: input.parentAgentId ?? null,
+          name: input.name,
+          ...(input.role ? { role: input.role } : {}),
+          prompt: input.prompt,
+          ...(input.modelId ? { modelId: input.modelId } : {}),
+        },
+        input.parentAgentId ?? null,
+      );
+    },
+    sendMessage(input) {
+      const swarmId = resolveSwarmId(input.swarmId, input.fromAgentId ?? null);
+      return send(swarmId, input.fromAgentId ?? null, input.agentId, input.message);
+    },
+    listAgents(swarmId) {
+      const agents = swarmId
+        ? manager.listAgents(swarmId)
+        : (typeof manager.listSwarms === 'function' ? manager.listSwarms() : []).flatMap((swarm) => manager.listAgents(swarm.id));
+      return agents as SwarmAgentShape[];
+    },
+    cancelAgent(agentId) {
+      const cancellable = manager as unknown as { cancelAgent?: (id: string) => unknown };
+      return typeof cancellable.cancelAgent === 'function' ? cancellable.cancelAgent(agentId) : manager.abortAgent(agentId);
+    },
+    getAgent(agentId) {
+      return manager.getAgent(agentId) as SwarmAgentShape | undefined;
+    },
+  };
 }
 
 export interface SwarmBridgeDeps {
   db: DatabaseSync;
   broadcast: (payload: unknown) => void;
-  manager?: SwarmManagerLike;
+  manager?: SwarmManagerLike | null;
 }
 
 export interface SwarmBridge {
@@ -182,6 +274,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     eventId?: string;
     kind: SwarmMessageKind;
     content: string;
+    fromAgentId?: string;
     toAgentId?: string | null;
     timestamp?: string;
     broadcastEvent?: boolean;
@@ -189,7 +282,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     const message: SwarmMessageRecordLike = {
       id: `swm_${randomUUID()}`,
       swarmId: input.agent.swarmId,
-      fromAgentId: input.agent.id,
+      fromAgentId: input.fromAgentId ?? input.agent.id,
       toAgentId: input.toAgentId ?? null,
       kind: input.kind,
       content: input.content,
@@ -223,6 +316,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     if (!agent || agent.status === 'running') return false;
     lastAssistantText.delete(sessionId);
     broadcastAgentUpdated(saveAgent({ ...agent, status: 'running' }));
+    syncSwarmStatus(agent.swarmId);
     return true;
   };
 
@@ -231,20 +325,24 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     const parent = findAgentById(child.parentAgentId);
     if (!parent) return;
     const content = `Agent ${child.name} finished: ${summary}`;
+    let deliveredViaManager = false;
     if (manager && typeof manager.sendMessage === 'function') {
       try {
         manager.sendMessage(child.swarmId, child.id, parent.id, content, { kind: 'system' });
-        return;
+        deliveredViaManager = true;
       } catch {
-        // Fall through to direct persistence when the manager rejects delivery.
+        deliveredViaManager = false;
       }
     }
-    appendMessage({
-      agent: { ...child, sessionId: parent.sessionId },
-      kind: 'system',
-      content,
-      toAgentId: parent.id,
-    });
+    if (!deliveredViaManager) {
+      appendMessage({
+        agent: { ...parent },
+        kind: 'system',
+        content,
+        fromAgentId: parent.id,
+        toAgentId: parent.id,
+      });
+    }
   };
 
   const finishAgent = (
@@ -262,15 +360,34 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     });
     broadcastAgentUpdated(updated);
     if (status !== 'aborted') deliverParentReport(updated, text.length > 0 ? text : status);
+    const flushQueued = (): void => {
+      try {
+        if (typeof manager?.onAgentIdle === 'function') {
+          manager.onAgentIdle(agent.id);
+          return;
+        }
+        if (typeof manager?.handleRunStateChange === 'function') {
+          manager.handleRunStateChange({
+            sessionId: agent.sessionId,
+            phase: status === 'done' ? 'completed' : status === 'error' ? 'failed' : 'aborted',
+          });
+        }
+      } catch {
+        // Queue flush after the terminal status is best-effort; the bridge already persisted it.
+      }
+    };
+    flushQueued();
+    syncSwarmStatus(agent.swarmId);
     return true;
   };
 
-  const flushAgentQueue = (agent: SwarmAgentRecordLike): void => {
-    if (!manager || typeof manager.flushQueue !== 'function') return;
-    try {
-      manager.flushQueue(agent.id);
-    } catch {
-      // Queued delivery failures must not interrupt run-state reporting.
+  const syncSwarmStatus = (swarmId: string): void => {
+    if (manager && typeof manager.syncSwarmStatus === 'function') {
+      try {
+        manager.syncSwarmStatus(swarmId);
+      } catch {
+        // Swarm status promotion is best-effort; agent records remain authoritative.
+      }
     }
   };
 
@@ -278,21 +395,9 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     const agent = findAgentBySessionId(change.sessionId);
     if (!agent) return false;
     if (change.phase === 'start') return markRunning(change.sessionId);
-    if (change.phase === 'completed') {
-      const finished = finishAgent(agent, 'done', lastAssistantText.get(change.sessionId) ?? '');
-      flushAgentQueue(findAgentBySessionId(change.sessionId) ?? agent);
-      return finished;
-    }
-    if (change.phase === 'failed') {
-      const finished = finishAgent(agent, 'error', change.error ?? 'failed');
-      flushAgentQueue(findAgentBySessionId(change.sessionId) ?? agent);
-      return finished;
-    }
-    if (change.phase === 'aborted') {
-      const finished = finishAgent(agent, 'aborted', 'aborted');
-      flushAgentQueue(findAgentBySessionId(change.sessionId) ?? agent);
-      return finished;
-    }
+    if (change.phase === 'completed') return finishAgent(agent, 'done', lastAssistantText.get(change.sessionId) ?? '');
+    if (change.phase === 'failed') return finishAgent(agent, 'error', change.error ?? 'failed');
+    if (change.phase === 'aborted') return finishAgent(agent, 'aborted', 'aborted');
     return false;
   };
 
