@@ -302,10 +302,19 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
   };
 
   const broadcastAgentUpdated = (agent: SwarmAgentRecordLike): void => {
+    const swarm = getRecord<Record<string, unknown>>(db, 'swarms', agent.swarmId);
+    const siblings = readAgents().filter((entry) => entry.swarmId === agent.swarmId);
+    const agents = siblings.some((entry) => entry.id === agent.id)
+      ? siblings.map((entry) => (entry.id === agent.id ? agent : entry))
+      : [...siblings, agent];
     broadcast({
       type: SWARM_EVENTS.updated,
       swarm_id: agent.swarmId,
+      swarmId: agent.swarmId,
+      ...(swarm ? { swarm } : {}),
+      agents,
       agent_id: agent.id,
+      agentId: agent.id,
       status: agent.status,
       agent,
     });

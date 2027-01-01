@@ -547,10 +547,14 @@ function applyAgentEvent(payload: unknown): void {
     '';
   const agents = { ...state.agents };
   const existing = agentId ? agents[agentId] : undefined;
-  const status = normalizeAgentStatus(unwrapped.status ?? (isRecord(unwrapped.agent) ? (unwrapped.agent as Record<string, unknown>).status : undefined));
+  const agentRaw = isRecord(unwrapped.agent) ? unwrapped.agent : null;
+  const status = normalizeAgentStatus(
+    unwrapped.status ?? (agentRaw ? agentRaw.status : undefined),
+  );
   if (existing && (status || message || typeof unwrapped.lastMessage === 'string' || typeof unwrapped.last_message === 'string')) {
     agents[agentId] = {
       ...existing,
+      ...(agentRaw ? normalizeAgent(agentRaw, swarmId ?? existing.swarmId) ?? {} : {}),
       ...(status ? { status } : {}),
       ...(message && message.fromAgentId === agentId && message.kind === 'assistant' ? { lastMessage: message.content } : {}),
       ...(typeof (unwrapped.lastMessage ?? unwrapped.last_message) === 'string'
@@ -559,7 +563,7 @@ function applyAgentEvent(payload: unknown): void {
       updatedAt: readString(unwrapped, 'updatedAt', 'updated_at') ?? new Date().toISOString(),
     };
   } else if (status && agentId && swarmId) {
-    const fresh = normalizeAgent({ ...unwrapped, id: agentId, swarmId, status }, swarmId);
+    const fresh = normalizeAgent(agentRaw ? { ...agentRaw, id: agentId, swarmId, status } : { ...unwrapped, id: agentId, swarmId, status }, swarmId);
     if (fresh) agents[agentId] = fresh;
   }
   let messagesByAgent = state.messagesByAgent;
