@@ -39,6 +39,7 @@ export const catalogSources = {
   toolStream: ["features/conversation/**", "features/tools/**"],
   contextMenu: ["features/chats/**", "features/workspaces/**", "shell/**"],
   repository: ["features/repositories/**"],
+  swarm: ["features/swarm/**", "features/composer/**"],
 } as const;
 
 export const catalog = {
@@ -1638,6 +1639,33 @@ export const catalog = {
     uploadedTokensTitle: "Uploaded tokens: {uploaded} · Downloaded tokens: {downloaded}",
     uploadedTokensAria: "Uploaded tokens {uploaded}, downloaded tokens {downloaded}",
   },
+  swarm: {
+    slashLabel: "Start swarm",
+    slashDescription: "Start orchestration mode with multiple sub-agents. Accepts a message after the command.",
+    slashStopDescription: "Stop and abort the active swarm and all of its sub-agents.",
+    title: "Swarm",
+    agentCount: "{count} agents",
+    subAgents: "Sub-agents",
+    titleWithCount: "Swarm · {count} agents",
+    spawnAgent: "Spawn agent",
+    sendMessageToAgent: "Send message to agent",
+    broadcastToAllAgents: "Broadcast to all agents",
+    stopSwarm: "Stop swarm",
+    agentGraph: "Agent graph",
+    noSwarmYet: "No swarm yet",
+    noSwarmHint: "Start a swarm with /swarm followed by a task.",
+    statusIdle: "Idle",
+    statusRunning: "Running",
+    statusDone: "Done",
+    statusError: "Error",
+    statusAborted: "Aborted",
+    selectAgentHint: "Select an agent to view its chat.",
+    sendMessage: "Send message",
+    sendPlaceholder: "Send a message to the agent…",
+    broadcastPlaceholder: "Send a message to all agents…",
+    backToAgents: "Back to agents",
+    closeSwarm: "Close swarm",
+  },
   emptyStates: {
     noSessionsYet: "No sessions yet",
     noWorkspacesYet: "No workspaces yet.",
@@ -1710,3 +1738,4 @@ export const worktreeStrings = catalog.worktree;
 export const toolStreamStrings = catalog.toolStream;
 export const contextMenuStrings = catalog.contextMenu;
 export const repositoryStrings = catalog.repository;
+export const swarmStrings = catalog.swarm;
