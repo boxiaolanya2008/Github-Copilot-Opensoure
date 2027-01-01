@@ -51,6 +51,7 @@ wired to real `session_event` streaming through `features/chats/chatEvents.ts`.
 - `PlanToolCard.tsx` (`PlanToolCard`) — `update_plan` / `todo` / `plan`.
 - `ToolApprovalCard.tsx` (`ToolApprovalCard`) — approval / permission tools and kinds.
 - `QuestionToolCard.tsx` (`QuestionToolCard`) — `ask_user` / `question` tools and kinds.
+- `SwarmTools.tsx` (`SwarmSpawnToolCard`, `SwarmMessageToolCard`, `SwarmListToolCard`, `SwarmWaitToolCard`, `SwarmCancelToolCard`) — `spawn_subagent` / `send_agent_message` / `list_agents` / `wait_agent` / `cancel_agent`; built on `ToolCardShell` / `ToolCodeView` with `swarm-tool-card`, `swarm-tool-agent-name`, `swarm-open-agent`; malformed JSON arguments fall back to plain text; "View sub-agent" calls optional `onOpenAgent(agentId, sessionId)` or dispatches `copilot:open-agent`.
 
 ### Message-level components
 

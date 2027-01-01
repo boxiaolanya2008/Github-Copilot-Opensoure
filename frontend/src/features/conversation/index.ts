@@ -21,6 +21,18 @@ export { FileChangesTool } from './FileChangesTool';
 export { PlanToolCard } from './PlanToolCard';
 export { ToolApprovalCard } from './ToolApprovalCard';
 export { QuestionToolCard } from './QuestionToolCard';
+export {
+  SwarmSpawnToolCard,
+  SwarmMessageToolCard,
+  SwarmListToolCard,
+  SwarmWaitToolCard,
+  SwarmCancelToolCard,
+  OPEN_SWARM_AGENT_EVENT,
+  requestOpenSwarmAgent,
+  type SwarmToolCardProps,
+  type SwarmAgentEntry,
+  type OpenSwarmAgentDetail,
+} from './SwarmTools';
 export { ReasoningBlock } from './ReasoningBlock';
 export { MessageAttachments } from './Attachments';
 export { ResourceChips } from './ResourceChips';

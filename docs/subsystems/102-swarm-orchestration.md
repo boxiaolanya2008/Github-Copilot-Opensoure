@@ -1,0 +1,68 @@
+# S102 子系统 — Swarm 多子代理编排模式（/swarm）
+
+调研记录：`docs/research/102-swarm-orchestration.md`。登记 slug：`swarm-orchestration`。范围：汇总 `/swarm`
+编排模式的组件、模块、数据流与所有权；不改 `frontend/`、`backend/`、`shared/`、`desktop/` 源码。
+
+## 1. 职责
+
+- 用户通过 `/swarm [数字] [--name 名称] 任务` 启动编排模式，`/swarm-stop` 停止；不触发普通消息发送。
+- 后端创建 swarm 与主代理（root agent），主代理的 LLM 工具集自动包含 5 个 swarm 工具，可无限派生并调度子代理。
+- 每个子代理运行在独立会话中，其引擎事件实时桥接到 swarm 消息并广播给前端。
+- 前端可查看每个子代理 chat（`SwarmPanel`）、主代理与子代理关系图（`SwarmGraph`）、右侧抽屉（`SwarmDrawer`）、
+  侧栏嵌套子代理会话、主时间线里可点击打开子代理的工具卡片。
+
+## 2. 模块与所有权
+
+| 模块 | 位置 | 数据流 / 职责 |
+|---|---|---|
+| 契约 | `shared/src/domain/swarm.ts` | 命令名 `SWARM_COMMANDS`、事件名 `SWARM_EVENTS`、工具名 `SWARM_TOOL_NAMES`、状态常量、记录类型、`buildSwarmGraph` |
+| 存储 | `backend/src/swarm/store.ts` | SQLite 集合 `swarms` / `swarm_agents` / `swarm_messages` 的持久化 |
+| 编排器 | `backend/src/swarm/manager.ts` | 生命周期：`startSwarm` → 主代理；`spawnAgent` → 子会话 + `engine.startRun`；`sendMessage` → 投递；`abortSwarm` / `cancelAgent` → `engine.cancelRun`；`getGraph` / `getStatus` |
+| 工具执行器 | `backend/src/engine/swarmTools.ts` | 把 `spawn_subagent` / `send_agent_message` / `list_agents` / `wait_agent` / `cancel_agent` 映射到经理鸭子类型方法，返回 `ToolResult` |
+| 引擎接线 | `backend/src/engine/index.ts`、`toolsFallback.ts`、`backend/src/agent/tools.ts` | 工具定义进入 LLM 请求；`setSwarmToolHandler` 注入执行器；`executeTool` 优先分发 swarm 工具 |
+| RPC | `backend/src/commands/swarm.ts` | 注册 9 个 `swarm_*` 命令并广播 `swarm_updated` / `swarm_agent_event` |
+| 事件桥 | `backend/src/swarm/bridge.ts`、`backend/src/commands/sessions.ts` | 监听会话事件：属于 swarm agent 会话的事件 → `swarm_messages` 记录 + `swarm_agent_event` 广播；agent 结束更新状态并通知父代理；非 swarm 会话不受影响 |
+| 斜杠解析 | `frontend/src/features/swarm/slashSwarm.ts`、`slashCommands.ts`、`MessageComposer.tsx` | `/swarm` 条目 + `parseSwarmCommand` 纯函数 + `onSwarmCommand` 回调 |
+| 状态 | `frontend/src/stores/swarmStore.ts`、`frontend/src/features/swarm/api.ts` | `swarms` / `agents` / `messagesByAgent` / `graphBySwarm` / `activeSwarmId` / `activeAgentId`；乐观 `startSwarm`；`handleServerEvent` 合并事件；`selectSwarmAgents` / `selectAgentMessages` |
+| 面板 | `frontend/src/features/swarm/SwarmPanel.tsx`、`SwarmAgentList.tsx`、`SwarmAgentChat.tsx` | 子代理列表（嵌套缩进、状态徽标、`swarm-agent-list` / `swarm-agent-item-<id>`）与子代理 chat（`swarm-agent-chat`、`swarm-agent-message`、`swarm-agent-input`、`swarm-agent-send`），顶部广播输入与停止按钮 |
+| 关系图 | `frontend/src/features/swarm/SwarmGraph.tsx`、`swarmLayout.ts` | `layoutSwarmGraph(graph, {width,height})` 分层布局；SVG 节点（状态色）与 parent→child 箭头连线，点击选中 agent，`swarm-graph` / `swarm-graph-node-<id>` |
+| 抽屉与接线 | `frontend/src/features/swarm/SwarmDrawer.tsx`、`frontend/src/pages/ChatDetailPage.tsx`、`frontend/src/features/rightPanel/RightPanel.tsx` | `onSwarmCommand` → `startSwarm` / `abortSwarm`；页面右侧抽屉（Esc 关闭）；右栏 `swarm` 页签显示 `SwarmPanel` + `SwarmGraph`；入口按钮 |
+| 工具卡片 | `frontend/src/features/conversation/SwarmTools.tsx`、`toolRegistry.tsx`、`toolTitles.ts` | 5 个工具名映射到 `SwarmSpawnToolCard` / `SwarmMessageToolCard` / `SwarmListToolCard`；`swarm-tool-card`、`swarm-tool-agent-name`、`swarm-open-agent` 点击 `onOpenAgent(agentId)` |
+| 侧栏 | `frontend/src/shell/SessionWorkspaceTree.tsx`、`frontend/src/features/chats/SessionRow.tsx`、`SessionContextMenu.tsx` | 子代理会话按父会话嵌套（缩进 + role 徽标 + 状态点），点击导航 `/chats/:sessionId` 并选中 agent；右键 “View in swarm” |
+| 文案 | `frontend/src/i18n/catalog.ts` 及 locales | `swarm` 分组逐字登记可见/aria 文案 |
+
+## 3. 数据流
+
+```
+/swarm 任务 ──► MessageComposer.onSwarmCommand(parsed)
+   ──► swarmStore.startSwarm ──► wsInvoke('swarm_start') ──► SwarmManager.startSwarm
+        ├─ store.createSwarm + upsertAgent(root) ──► swarms / swarm_agents
+        └─ engine.startRun(rootSessionId, prompt, tools + swarm tools)
+             ├─ LLM 发出 spawn_subagent ──► swarmTools executor ──► manager.spawnAgent
+             │     ├─ 新建子会话（swarmId/swarmAgentId/parentSessionId） ──► sessions
+             │     └─ engine.startRun(childSessionId, prompt)
+             │            └─ 会话事件 ──► bridge.onSessionEvent ──► appendMessage(swarm_messages)
+             │                  ──► broadcast 'swarm_agent_event' / 'swarm_updated'
+             ├─ LLM 发出 send_agent_message ──► manager.sendMessage ──► 目标 agent 会话追加用户消息 / 排队
+             └─ 子代理结束 ──► agent.status = done|error ──► 父代理收到 system 消息
+前端 swarmStore.handleServerEvent ◄── broadcast ──► agents / messagesByAgent / graphBySwarm 更新
+   ──► SwarmPanel（列表 + 子代理 chat） / SwarmGraph / SwarmDrawer / 侧栏嵌套 / 工具卡片跳转
+/swarm-stop 或 Stop swarm ──► swarm_abort ──► manager.abortSwarm ──► engine.cancelRun × agents
+```
+
+## 4. 关键约束
+
+- 非 swarm 会话不注入或调用 swarm 工具执行器；`commands/sessions.ts` 的接线对 swarm 模块缺失保持兼容（懒加载 + try/catch）。
+- 事件桥接只转换 `sessionId` 属于某个 swarm agent 的会话事件，普通会话事件原样广播不写入 `swarm_messages`。
+- 子代理嵌套通过 `parentAgentId`（可为另一 agent）与 `depth` 表达；`buildSwarmGraph` 按 parent 关系生成 edges。
+- `SwarmGraph` / `SwarmPanel` 使用内联 style 或已有 class，不新增任意值 Tailwind 类，不改 `frontend/src/styles/original/**`。
+- `tests/conversation-css.test.ts`、`tests/r7/r8/round10/round18-conventions.test.ts` 保持通过。
+
+## 5. 测试入口
+
+- 后端：`tests/s02-swarm-store.test.ts`、`s03-swarm-commands`、`s04-swarm-tools`、`s05-swarm-bridge`、`s17-swarm-e2e`。
+- 前端：`tests/s06-swarm-slash.test.ts`、`s07-swarm-store`、`s08-swarm-panel`、`s09-swarm-graph`、`s10-swarm-wire`、
+  `s11-swarm-i18n`、`s12-swarm-toolcards`、`s13-swarm-sidebar`。
+- 集成/回归/文档：`tests/s14-swarm-docs.test.ts`、`s15-swarm-integration`、`s18-swarm-mcp-docs`、`s19-swarm-regression`、
+  `docs/qa/round19/README.md`、`docs/qa/round19/review.md`、`docs/qa/round19/regression.md`。
+- 索引：`docs/INDEX.md` 的 `S102 | redo-102 | 多子代理编排模式（/swarm）`，矩阵 `docs/COVERAGE.md` `R102`。

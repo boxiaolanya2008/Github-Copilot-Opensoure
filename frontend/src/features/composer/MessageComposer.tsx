@@ -55,6 +55,7 @@ import {
 } from './composerStrings';
 import { listWorkspaceDirectory, useWorkspaceStore } from '@/stores/workspaceStore';
 import { filterSlashCommands } from './slashCommands';
+import { parseSwarmCommand, type ParsedSwarmCommand } from '@/features/swarm/slashSwarm';
 import { applyTriggerSelection, filterMentionItems, findComposerTrigger } from './mentions';
 import { attachmentsFromFileList, extractTransferFiles, hasFileTransfer } from './attachments';
 import { ComposerMenu, ComposerMenuItem } from './ComposerMenu';
@@ -280,6 +281,7 @@ interface MessageComposerExtraProps {
   onArtifactsClick?: () => void;
   onVoiceStart?: () => void;
   backgroundExpanded?: boolean;
+  onSwarmCommand?: (parsed: ParsedSwarmCommand) => boolean | void;
 }
 
 function MenuNote({ children, tone }: { children: ReactNode; tone?: 'danger' }) {
@@ -327,6 +329,7 @@ export function MessageComposer({
   onArtifactsClick,
   onVoiceStart,
   backgroundExpanded = false,
+  onSwarmCommand,
 }: MessageComposerProps & MessageComposerExtraProps) {
   const [value, setValue] = useState(initialValue);
   const [attachments, setAttachments] = useState<ComposerAttachment[]>([]);
@@ -458,14 +461,28 @@ export function MessageComposer({
     setTrigger(findComposerTrigger(element.value, element.selectionStart ?? element.value.length));
   }, [textareaRef]);
 
-  const submit = useCallback(() => {
-    if (disabled || busy || !value.trim()) return;
-    onSend(value, attachments.length > 0 ? attachments : undefined);
+  const clearComposer = useCallback(() => {
     setValue('');
     setAttachments([]);
     setTrigger(null);
     setOpenMenu(null);
-  }, [disabled, busy, value, attachments, onSend]);
+  }, []);
+
+  const submitSwarmCommand = useCallback((): boolean => {
+    if (!onSwarmCommand) return false;
+    const parsed = parseSwarmCommand(value);
+    if (!parsed.command) return false;
+    if (onSwarmCommand(parsed) === false) return false;
+    clearComposer();
+    return true;
+  }, [value, onSwarmCommand, clearComposer]);
+
+  const submit = useCallback(() => {
+    if (disabled || busy || !value.trim()) return;
+    if (submitSwarmCommand()) return;
+    onSend(value, attachments.length > 0 ? attachments : undefined);
+    clearComposer();
+  }, [disabled, busy, value, attachments, onSend, submitSwarmCommand, clearComposer]);
 
   const addFiles = useCallback(
     async (files: FileList | File[], kind: ComposerAttachmentKind = 'file') => {
@@ -592,12 +609,11 @@ export function MessageComposer({
     }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
+      if (submitSwarmCommand()) return;
       if (value.trim().startsWith('/')) {
         const [command, ...rest] = value.trim().split(/\s+/);
         if (onSubmitCommand?.(command, rest.join(' '))) {
-          setValue('');
-          setAttachments([]);
-          setTrigger(null);
+          clearComposer();
           return;
         }
       }

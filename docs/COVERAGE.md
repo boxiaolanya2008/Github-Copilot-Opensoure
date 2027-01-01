@@ -1,14 +1,14 @@
 # COVERAGE — 资产到领域覆盖矩阵（v2 忠实还原）
 
 由 `node tools/audit-coverage.mjs --write` 生成；数据来源 `github-app-no-soure/files/github-exe-extracted/_report.json`。
-生成日期：2026-12-30。
+生成日期：2027-01-01。
 
 ## 总计
 
 | 指标 | 数值 |
 |---|---|
 | 提取资产条目 | 1854（ok 1854 / fail 0） |
-| 已归类到 R01–R101 | 1852 |
+| 已归类到 R01–R102 | 1852 |
 | 非代码元数据 | 2 |
 | 未归类 | 0 |
 | 原始大小（raw / comp） | 81580824 / 23489296 字节 |
@@ -32,7 +32,7 @@
 | `metadata` | 非代码元数据 | 2 |
 | `html` | HTML 入口 | 2 |
 
-## 领域矩阵（R01–R101）
+## 领域矩阵（R01–R102）
 
 | ID | 成员 | 领域 | research | subsystem | 文档状态 | 资产数 | 类别分布 |
 |---|---|---|---|---|---|---|---|
@@ -129,6 +129,7 @@
 | R96 | redo-96 | 第九轮 C 域：PR 页签与桌面标题栏 | `docs/research/96-r9c-pr-titlebar.md` | `docs/subsystems/96-r9c-pr-titlebar.md` | complete | 0 | — |
 | R98 | redo-98 | 第十轮：状态栏菜单（Model/Effort/Context）/ Tokens 缓存命中率 / 会话偏好透传 / @ 不预置 / OAuth 自定义区块 | `docs/research/98-round10.md` | `docs/subsystems/98-round10.md` | complete | 0 | — |
 | R101 | redo-101 | 第十八轮：供应商自定义请求头 / 工作区右键删除与菜单图标 / 会话菜单图标 / 上下文弹层间距 / Pulse 旁 token 箭头 / 消息细节 / 编辑消息回退代码 / 删除状态栏 Retry | `docs/research/101-round18.md` | `docs/subsystems/101-round18.md` | complete | 0 | — |
+| R102 | redo-102 | 多子代理编排模式（/swarm） | `docs/research/102-swarm-orchestration.md` | `docs/subsystems/102-swarm-orchestration.md` | complete | 0 | — |
 
 ## 哈希命名 chunk（56 个纯哈希分块，经导入关系归类）
 
@@ -204,8 +205,8 @@
 
 ## 文档状态汇总
 
-- 领域文档：complete 92 / partial 1 / missing 0（共 93）
-- docs/research 编号文件数：98；docs/subsystems 编号文件数：99
+- 领域文档：complete 93 / partial 1 / missing 0（共 94）
+- docs/research 编号文件数：100；docs/subsystems 编号文件数：101
 
 ## 归类规则摘要
 

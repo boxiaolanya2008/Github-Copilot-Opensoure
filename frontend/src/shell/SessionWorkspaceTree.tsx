@@ -29,6 +29,7 @@ import {
   projectSessions,
 } from '@/features/chats/sessionPresentation';
 import { sessionActions, useSessionStore, type SessionRecordState } from '@/stores/sessionStore';
+import { swarmActions, useSwarmStore } from '@/stores/swarmStore';
 import {
   GHOST_ICON_BUTTON_CLASS,
   REPOSITORY_GROUP_ACTIONS_CLASS,
@@ -58,6 +59,104 @@ interface WorkspaceFolder {
   name: string;
   workspaceId: string | null;
   rows: SessionRecordState[];
+  treeRows: SessionTreeRow[];
+}
+
+interface SessionTreeRow {
+  node: SessionRowNode;
+  nestDepth: number;
+}
+
+type SwarmSessionFields = SessionRecord & { swarmAgentId?: string; swarmId?: string };
+
+export interface SwarmAgentLike {
+  id: string;
+  swarmId: string;
+  parentAgentId: string | null;
+  sessionId: string;
+  name: string;
+  role: string;
+  status: string;
+}
+
+export interface SwarmSubagentInfo {
+  agentId: string;
+  swarmId: string;
+  name: string;
+  role: string;
+  status: string;
+  parentSessionId: string | null;
+}
+
+export interface SessionRowNode {
+  session: SessionRecordState;
+  subagent: SwarmSubagentInfo | null;
+  children: SessionRowNode[];
+}
+
+export function resolveSwarmSubagent(
+  session: SessionRecord,
+  agents: Record<string, SwarmAgentLike>,
+): SwarmSubagentInfo | null {
+  const fields = session as SwarmSessionFields;
+  const agent =
+    (fields.swarmAgentId ? agents[fields.swarmAgentId] : undefined) ??
+    Object.values(agents).find((entry) => entry.sessionId === session.id) ??
+    null;
+  if (!agent || !agent.parentAgentId) return null;
+  const parentAgent = agents[agent.parentAgentId];
+  const parentSessionId = parentAgent?.sessionId || session.parentSessionId || null;
+  return {
+    agentId: agent.id,
+    swarmId: agent.swarmId || fields.swarmId || '',
+    name: agent.name,
+    role: agent.role || 'sub-agent',
+    status: agent.status || 'idle',
+    parentSessionId: parentSessionId && parentSessionId !== session.id ? parentSessionId : null,
+  };
+}
+
+function wouldCycle(parent: SessionRowNode, child: SessionRowNode, byId: Map<string, SessionRowNode>): boolean {
+  let cursor: SessionRowNode | undefined = parent;
+  const seen = new Set<SessionRowNode>();
+  while (cursor && !seen.has(cursor)) {
+    if (cursor === child) return true;
+    seen.add(cursor);
+    const nextId: string | null = cursor.subagent?.parentSessionId ?? null;
+    cursor = nextId ? byId.get(nextId) : undefined;
+  }
+  return false;
+}
+
+export function buildSessionRowTree(
+  rows: SessionRecordState[],
+  agents: Record<string, SwarmAgentLike>,
+): SessionRowNode[] {
+  const nodes: SessionRowNode[] = rows.map((session) => ({
+    session,
+    subagent: resolveSwarmSubagent(session, agents),
+    children: [],
+  }));
+  const byId = new Map(nodes.map((node) => [node.session.id, node]));
+  const roots: SessionRowNode[] = [];
+  for (const node of nodes) {
+    const parentId = node.subagent?.parentSessionId ?? null;
+    const parent = parentId ? byId.get(parentId) : undefined;
+    if (parent && parent !== node && !wouldCycle(parent, node, byId)) parent.children.push(node);
+    else roots.push(node);
+  }
+  return roots;
+}
+
+function flattenRowNodes(nodes: SessionRowNode[], nestDepth = 0): SessionTreeRow[] {
+  return nodes.flatMap((node) => [
+    { node, nestDepth },
+    ...flattenRowNodes(node.children, node.subagent ? nestDepth + 1 : nestDepth),
+  ]);
+}
+
+function withTreeRows(folder: Omit<WorkspaceFolder, 'treeRows'>, agents: Record<string, SwarmAgentLike>): WorkspaceFolder {
+  return { ...folder, treeRows: flattenRowNodes(buildSessionRowTree(folder.rows, agents)) };
 }
 
 function basename(value: string | undefined): string {
@@ -138,6 +237,7 @@ export function SessionWorkspaceTree({
   const hiddenWorkspaceIds = useHiddenWorkspaceIds();
   const workspaceOrderOverride = useWorkspaceOrderOverride();
   const workspacesById = useWorkspaceStore((state) => state.workspacesById);
+  const swarmAgents = useSwarmStore((state) => state.agents);
   const [menuOpen, setMenuOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ folderId: string; position: { x: number; y: number } } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -147,6 +247,7 @@ export function SessionWorkspaceTree({
 
   useEffect(() => {
     void sessionActions.loadSessions();
+    void swarmActions.loadSwarms();
   }, []);
 
   useEffect(() => {
@@ -183,12 +284,12 @@ export function SessionWorkspaceTree({
       sortMode,
       filters,
     );
-    const result: WorkspaceFolder[] = [];
+    const raw: Array<Omit<WorkspaceFolder, 'treeRows'>> = [];
     if (projection.pinned.length > 0) {
-      result.push({ id: 'pinned', name: PINNED_SECTION_LABEL, workspaceId: null, rows: projection.pinned as SessionRecordState[] });
+      raw.push({ id: 'pinned', name: PINNED_SECTION_LABEL, workspaceId: null, rows: projection.pinned as SessionRecordState[] });
     }
     if (viewMode === 'grouped') {
-      const byFolder = new Map<string, WorkspaceFolder>();
+      const byFolder = new Map<string, Omit<WorkspaceFolder, 'treeRows'>>();
       for (const session of projection.sections.flatMap((section) => section.rows)) {
         const folder = workspaceFolderOf(session, workspaceNames, repositoryNames);
         let group = byFolder.get(folder.id);
@@ -198,10 +299,10 @@ export function SessionWorkspaceTree({
         }
         group.rows.push(session as SessionRecordState);
       }
-      result.push(...byFolder.values());
+      raw.push(...byFolder.values());
     } else {
       for (const section of projection.sections) {
-        result.push({
+        raw.push({
           id: section.id,
           name: groupLabelFor(section.id, section.label, repositoryNames, workspaceNames),
           workspaceId: null,
@@ -209,8 +310,9 @@ export function SessionWorkspaceTree({
         });
       }
     }
+    const result = raw.map((folder) => withTreeRows(folder, swarmAgents));
     return applyWorkspaceOrder(applyHiddenWorkspaces(result, hiddenWorkspaceIds), workspaceOrderOverride);
-  }, [sessions, viewMode, sortMode, filters, repositoryNames, workspaceNames, hiddenWorkspaceIds, workspaceOrderOverride]);
+  }, [sessions, viewMode, sortMode, filters, repositoryNames, workspaceNames, hiddenWorkspaceIds, workspaceOrderOverride, swarmAgents]);
 
   const buildContextTarget = (folder: WorkspaceFolder): WorkspaceContextMenuTarget => {
     const workspaceIds = new Set<string>();
@@ -299,6 +401,9 @@ export function SessionWorkspaceTree({
   const handleSelectSession = (sessionId: string) => {
     sessionActions.openSession(sessionId);
     navigate(`/chats/${encodeURIComponent(sessionId)}`);
+    const session = sessions.get(sessionId) as SwarmSessionFields | undefined;
+    const agent = resolveSwarmSubagent(session ?? ({ id: sessionId } as SessionRecord), swarmAgents);
+    if (agent) swarmActions.selectAgent(agent.swarmId, agent.agentId);
   };
 
   const handleArchiveSession = (sessionId: string) => {
@@ -557,18 +662,28 @@ export function SessionWorkspaceTree({
                                 data-testid={`repository-group-children-line-${folder.id}`}
                                 className="pointer-events-none absolute bottom-0 left-4 top-0 w-px rounded-full bg-[var(--border-color-default)] opacity-80"
                               />
-                              {folder.rows.map((session, index) => (
+                              {folder.treeRows.map(({ node, nestDepth }, rowIndex) => (
                                 <SessionRow
-                                  key={session.id}
-                                  session={session}
-                                  isActive={currentSessionId === session.id}
-                                  depth={1}
+                                  key={node.session.id}
+                                  session={node.session}
+                                  isActive={currentSessionId === node.session.id}
+                                  subagent={
+                                    node.subagent
+                                      ? {
+                                          agentId: node.subagent.agentId,
+                                          name: node.subagent.name,
+                                          role: node.subagent.role,
+                                          status: node.subagent.status,
+                                        }
+                                      : undefined
+                                  }
+                                  depth={1 + nestDepth}
                                   onSelect={handleSelectSession}
                                   onArchive={handleArchiveSession}
                                   onDelete={handleDeleteSession}
-                                  treeLevel={2}
-                                  treePosInSet={index + 1}
-                                  treeSetSize={folder.rows.length}
+                                  treeLevel={2 + nestDepth}
+                                  treePosInSet={rowIndex + 1}
+                                  treeSetSize={folder.treeRows.length}
                                 />
                               ))}
                             </ul>
