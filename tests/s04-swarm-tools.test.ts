@@ -322,6 +322,15 @@ describe('S04 swarm tool executor', () => {
     expect(result.error).toContain('active swarm');
   });
 
+  it('fails cancel_agent for an unknown agent instead of reporting success', async () => {
+    const fake = createFakeManager();
+    const executor = createSwarmToolExecutor(fake.manager);
+    const missing = await executor.execute('cancel_agent', { agent_id: 'agent_missing' });
+    expect(missing.ok).toBe(false);
+    expect(missing.error).toContain('Unknown agent');
+    expect(fake.cancelled).toEqual([]);
+  });
+
   it('passes swarm scope from the tool context to the manager', async () => {
     const fake = createFakeManager();
     const executor = createSwarmToolExecutor(fake.manager);
