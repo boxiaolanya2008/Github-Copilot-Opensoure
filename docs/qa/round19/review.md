@@ -94,3 +94,19 @@
 `/swarm` 编排模式的核心用户路径在合并后代码上可走通：`/swarm` + 任务启动编排 → 主代理获得 5 个 swarm 工具 → `spawn_subagent` 等工具经真实 manager 创建/调度子代理 → 用户可在 SwarmPanel 查看每个子代理 chat、在 SwarmGraph 查看关系图、在侧栏看到嵌套子代理会话、在主会话工具卡片点击 `View sub-agent` 跳转、用 `/swarm-stop`/Stop swarm 中止。评审提出的 3 个阻断级集成缺陷（工具执行器未接线、签名不匹配、双引擎）与队列 flush / abort 重启 / 状态徽标 / 工具卡片 / 侧栏缩进 / i18n 对齐 / README 冲突等问题均已被对应 worker 修复并在合并树复验通过。
 
 剩余 5 项观察（§5）均非阻断：其中「子代理 chat 中 system 汇报归属」「`loadSwarms` 刷新恢复 agents」「`count`/深度上限未落地」建议在下一轮补齐或至少在 docs 102/103 明确。真实 LLM 与 Electron 环境的端到端验证（§6）留待后续。
+
+## 8. 协调者合并后复验（2027-01-01 19:05–19:10）
+
+master `15f11f5` / `d1eab23` 已合入 S01–S20 全部修复，并在其上补了三处修正：
+
+- `backend/src/commands/swarm.ts`：`createSwarmRuntime` 的 bridge manager 补齐 `syncSwarmStatus` / `flushQueue` / `onAgentIdle` / `handleRunStateChange`；`SwarmManager.syncSwarmStatus` 在 promote 后广播 `swarm_updated {swarm, agents}`，SwarmPanel 顶部状态徽标随 agent 状态变为 `Done`。
+- `frontend/src/stores/swarmStore.ts`：`loadSwarms()` 对每个 swarm 并发 `swarm_get` + `swarm_graph` 回填 agents/graph/messages（修复 §5.5 刷新恢复）；事件消息按 `toAgentId` 优先归档（修复 §5.1，父代理 system 汇报不再落到子代理 chat）。
+- `frontend/src/shell/SessionWorkspaceTree.tsx`：`flattenRowNodes` 对任意有子节点的行 `nestDepth+1`，根代理直系子会话也能缩进。
+
+复验证据：
+
+- `npm test` → 137 files / 1886 passed / 22 skipped；`npm run build`、`npm run typecheck` 通过。
+- `node docs/qa/round19/capture-swarm.mjs`（写入 `docs/qa/round19/report.json` 与 `screens/`）→ `summary` 七项全部 `found`（slashSwarm / swarmPanel / agentList / agentChat / swarmGraph / sidebarNesting / spawnToolCard），`notes: []`。
+- `node docs/qa/round19/review/live-probe.mjs`（刷新 `live-probe-report.json` 与 `probe-*.png`）→ 3 agents Done、图 3 节点 2 边、`panelStatus: "Done"`、`toolCard.openBtn: "View sub-agent"`、0 console errors、root chat 收到全部 3 条子代理汇报；`childChat` 不再包含父代理的 system 汇报。
+
+§5.2（`count` / 深度上限未落地）为既有规格缺口，已在 `docs/research/103-swarm-tools-mcp.md` 与 `docs/subsystems/103-swarm-tools-mcp.md` 明确标注「未实现」，本轮不实现。§5.3、§5.4 为非阻断视觉观察，留待后续轮次。

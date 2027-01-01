@@ -16,7 +16,7 @@
     },
     {
       "step": "select-child",
-      "childClicked": "swarm-agent-item-agent_fd9b1a25-fbd5-4b06-8cb3-c30457d4e138"
+      "childClicked": "swarm-agent-item-agent_25eec614-aaf9-4aee-90fc-967447a282af"
     },
     {
       "step": "expand-tool-group",
@@ -41,16 +41,16 @@
       "A analyst analyst Done Sub-agent"
     ],
     "graphNodes": [
-      "swarm-graph-node-agent_18eb5ed3-fd79-430f-a827-63570ee817d7",
-      "swarm-graph-node-agent_fd9b1a25-fbd5-4b06-8cb3-c30457d4e138",
-      "swarm-graph-node-agent_a16c1191-0b03-406f-becf-5f7c760a53f0"
+      "swarm-graph-node-agent_c9c3f477-bfbc-4396-999f-9683fae66c9d",
+      "swarm-graph-node-agent_25eec614-aaf9-4aee-90fc-967447a282af",
+      "swarm-graph-node-agent_6fd19879-cb73-408b-8e70-1eff63571936"
     ],
     "graphEdges": [
-      "swarm-graph-edge-agent_18eb5ed3-fd79-430f-a827-63570ee817d7-agent_fd9b1a25-fbd5-4b06-8cb3-c30457d4e138",
-      "swarm-graph-edge-agent_18eb5ed3-fd79-430f-a827-63570ee817d7-agent_a16c1191-0b03-406f-becf-5f7c760a53f0"
+      "swarm-graph-edge-agent_c9c3f477-bfbc-4396-999f-9683fae66c9d-agent_25eec614-aaf9-4aee-90fc-967447a282af",
+      "swarm-graph-edge-agent_c9c3f477-bfbc-4396-999f-9683fae66c9d-agent_6fd19879-cb73-408b-8e70-1eff63571936"
     ],
-    "chatText": "Main\nMain · coordinator · Done\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nUser\n\nPlease include a source link.\n\nTool call · Main\nMain\n\nDispatching two researchers.\n\nChecking the roster.\n\nAll subagents dispatched.\n\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nSend",
-    "messages": 13,
+    "chatText": "Main\nMain · coordinator · Done\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nSystem\nAgent researcher finished: Child findings for Research topic A\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nSystem\nAgent analyst finished: Child findings for Research topic B\nMain\n\nDispatching two researchers.\n\nChecking the roster.\n\nAll subagents dispatched.\n\nSystem\nAgent researcher finished: Child findings for Please include a source link.\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nSend",
+    "messages": 15,
     "notice": "Swarm started. Sub-agents will appear here as they spawn.\nDismiss"
   },
   "afterWait": {
@@ -61,7 +61,7 @@
     ],
     "graphNodes": 3,
     "graphEdges": 2,
-    "chatText": "Main\nMain · coordinator · Done\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nUser\n\nPlease include a source link.\n\nTool call · Main\nMain\n\nDispatching two researchers.\n\nChecking the roster.\n\nAll subagents dispatched.\n\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nSend",
+    "chatText": "Main\nMain · coordinator · Done\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nSystem\nAgent researcher finished: Child findings for Research topic A\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nSystem\nAgent analyst finished: Child findings for Research topic B\nMain\n\nDispatching two researchers.\n\nChecking the roster.\n\nAll subagents dispatched.\n\nSystem\nAgent researcher finished: Child findings for Please include a source link.\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nSend",
     "stopDisabled": false,
     "panelStatus": "Done",
     "statusCounts": [
@@ -78,9 +78,8 @@
     "subtitle": "researcher · researcher · Done",
     "messages": [
       "researcher Child findings for Research topic A",
-      "System Agent researcher finished: Child findings for Research topic A",
-      "researcher Child findings for Please include a source link.",
-      "System Agent researcher finished: Child findings for Please include a source link."
+      "User Please include a source link.",
+      "researcher Child findings for Please include a source link."
     ],
     "input": true
   },
@@ -97,7 +96,7 @@
     {
       "text": "researcher · Coordinate the research researcher",
       "rectLeft": 24,
-      "padLeft": "48px",
+      "padLeft": "28px",
       "ariaLevel": "3",
       "nested": "true",
       "agentDepth": "1",
@@ -106,7 +105,7 @@
     {
       "text": "analyst · Coordinate the research analyst",
       "rectLeft": 24,
-      "padLeft": "48px",
+      "padLeft": "28px",
       "ariaLevel": "3",
       "nested": "true",
       "agentDepth": "1",
@@ -123,7 +122,7 @@
   },
   "toolCard": {
     "cardPresent": true,
-    "cardText": "Spawn agent researcher Completed 18:59 Agent researcher researcher Session sess_swarm_7fd5d41e-b1c5-4bd3-9782-325af6b666e5 Prompt Research topic A View sub-agent Plain text Copy Spawned agent researcher (agent_fd9b1a25-fbd5-4b06-8cb3-c30457",
+    "cardText": "Spawn agent researcher Completed 19:06 Agent researcher researcher Session sess_swarm_acb715c5-7e31-4791-a70e-9bf0c04801f1 Prompt Research topic A View sub-agent Plain text Copy Spawned agent researcher (agent_25eec614-aaf9-4aee-90fc-967447",
     "openBtn": "View sub-agent"
   },
   "openAgentResult": {
@@ -133,7 +132,7 @@
   },
   "consoleErrors": [],
   "backendLogs": [
-    "[backend] ws://127.0.0.1:8102?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r19-probe-WSVu3M\\qa.db modules=31 methods=522"
+    "[backend] ws://127.0.0.1:8102?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r19-probe-6Jz2g3\\qa.db modules=31 methods=522"
   ],
   "providerLog": [
     {

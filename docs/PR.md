@@ -226,3 +226,22 @@
 | #427 | test: R9-B-12 align integration assertions with merged B-domain implementations | feat/r9b-12-qa | merged | 2026-12-30 | — | R9-B-12 follow-up；集成断言对齐已合并实现。 |
 | #428 | R9-A-05 integration fix: AuthBrandShell pageTestId root + no subtitle | feat/r9a-05-shell-fix | open | 2026-12-30 | — | Closes #426；SignInPage 根 testid 走 pageTestId 并去掉 subtitle 依赖。 |
 | #430 | docs: R9-D-03 record round-9 changes, issues, PRs and summary | feat/r9d-03-docs | open | 2026-12-30 | — | Closes #429；README/README-ZH、ISSUES/PR、docs 97-round9-summary（research+subsystems）。 |
+| #574 | feat(shared): S01 swarm domain contracts | feat/s01-swarm-shared | merged | 2027-01-01 | — | Closes #572；shared/src/domain/swarm.ts 契约、命令/事件常量、buildSwarmGraph。 |
+| #576 | feat(swarm): S04 subagent swarm tools for the main agent | feat/s04-swarm-tools | merged | 2027-01-01 | — | Closes #575；5 个 swarm 工具定义/执行器，引擎 resultPayload 保留 metadata。 |
+| #578 | S11: /swarm i18n catalog group and tests | feat/s11-swarm-i18n | merged | 2027-01-01 | — | Closes #577；catalog.swarm 分组与 s11 i18n 测试。 |
+| #580 | S14: swarm 子系统文档登记 | feat/s14-swarm-docs | merged | 2027-01-01 | — | Closes #579；docs 102/103、DOMAINS S102、CHANGELOG 3.13.0、README Swarm 模式。 |
+| #582 | feat(s02): backend swarm store and lifecycle manager | feat/s02-swarm-store | merged | 2027-01-01 | — | Closes #581；store/manager、syncSwarmStatus、队列 flush。 |
+| #584 | feat(s09): swarm graph layout and SVG visualization | feat/s09-swarm-graph | merged | 2027-01-01 | — | Closes #583；SwarmGraph 布局/SVG/缩放与图例。 |
+| #586 | feat(swarm): S05 bridge session events to swarm messages and parent reports | feat/s05-swarm-bridge | merged | 2027-01-01 | — | Closes #585；bridge 事件桥接、父代理汇报、完成时 flush。 |
+| #588 | S06: /swarm 与 /swarm-stop 斜杠命令 | feat/s06-swarm-slash | merged | 2027-01-01 | — | Closes #587；SLASH_COMMANDS、parseSwarmCommand、MessageComposer 提交。 |
+| #590 | feat(s03): swarm RPC commands and broadcasts | feat/s03-swarm-commands | merged | 2027-01-01 | — | Closes #589；9 个 RPC 命令、runtime、swarm 工具接线与广播。 |
+| #592 | feat(swarm): render swarm tool cards in conversation timeline | feat/s12-swarm-toolcards | merged | 2027-01-01 | — | Closes #591；SwarmTools 五类卡片、文本结果解析 View sub-agent。 |
+| #594 | feat(swarm): SwarmPanel agent list and per-agent chat view (S08) | feat/s08-swarm-panel | merged | 2027-01-01 | — | Closes #593；SwarmPanel/SwarmAgentList/SwarmAgentChat。 |
+| #598 | feat(s20): swarm visual QA capture script and round19 report | feat/s20-swarm-visual | merged | 2027-01-01 | — | Closes #595；capture-swarm.mjs、docs/qa/round19/report.json 与截图。 |
+| #599 | S10: wire /swarm into ChatDetailPage, RightPanel and SwarmDrawer | feat/s10-swarm-wire | merged | 2027-01-01 | — | Closes #596；/swarm 处理、SwarmDrawer、右侧 Swarm 页签、事件监听。 |
+| #600 | feat(S18): swarm tools as MCP-style tool protocol (docs 103) | feat/s18-swarm-mcp | merged | 2027-01-01 | — | Closes #597；docs/research+subsystems 103。 |
+| #602 | test(s15): swarm cross-module integration contracts and round19 manual QA checklist | feat/s15-swarm-integration | merged | 2027-01-01 | — | Closes #601；tests/s15-swarm-integration.test.ts。 |
+| #604 | feat(s13): swarm subagent sessions in sidebar + View in swarm | feat/s13-swarm-sidebar | merged | 2027-01-01 | — | Closes #603；侧栏子代理嵌套、SessionRow 缩进、右键 View in swarm。 |
+| #606 | docs(swarm): unify features/swarm README from S14 | feat/s09-swarm-readme-unified | merged | 2027-01-01 | — | Closes #605；统一 frontend/src/features/swarm/README.md。 |
+| #608 | test(swarm): S17 end-to-end swarm flow with fake LLM tool calls | feat/s17-swarm-e2e | merged | 2027-01-01 | — | Closes #607；tests/s17-swarm-e2e.test.ts。 |
+| #610 | docs(s16): round19 /swarm review report and live probe | feat/s16-swarm-review | merged | 2027-01-01 | — | Closes #609；docs/qa/round19/review.md、live-probe.mjs 与探针报告/截图。 |
