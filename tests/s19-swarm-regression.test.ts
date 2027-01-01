@@ -54,6 +54,7 @@ export const SWARM_CONTRACTS: SwarmContract[] = [
   { id: 'S15-integration', owner: 'sw-integration', file: 'tests/s15-swarm-integration.test.ts', markers: ['SLASH_COMMANDS', 'SWARM_COMMANDS'] },
   { id: 'S17-e2e', owner: 'sw-backend-e2e', file: 'tests/s17-swarm-e2e.test.ts', markers: ['spawn_subagent'] },
   { id: 'S18-research-103', owner: 'sw-mcp', file: 'docs/research/103-swarm-tools-mcp.md', markers: ['spawn_subagent', 'tools/call'] },
+  { id: 'S18-subsystem-103', owner: 'sw-mcp', file: 'docs/subsystems/103-swarm-tools-mcp.md', markers: ['spawn_subagent'] },
   { id: 'S19-baseline-slash', owner: 'master', file: 'frontend/src/features/composer/slashCommands.ts', markers: ['SLASH_COMMANDS', 'filterSlashCommands'] },
   { id: 'S19-baseline-tools', owner: 'master', file: 'backend/src/agent/tools.ts', markers: ['TOOL_DEFINITIONS', 'TOOL_SPECS'] },
 ];
