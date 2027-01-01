@@ -922,11 +922,15 @@ async function captureSidebarNesting() {
       const text = window.__r19.text(row, 160);
       const badge = row.querySelector('[data-testid="session-row-subagent-badge"]') || row.querySelector('[data-subagent-agent-id]');
       const holder = row.closest('[data-testid^="repository-group-children-"]');
+      const liStyle = getComputedStyle(row);
       return {
         sessionId: row.getAttribute('data-session-id'),
         text,
         rect,
         folder: holder ? holder.getAttribute('data-testid') : null,
+        marginLeft: parseFloat(liStyle.marginLeft) || 0,
+        nestedAttr: row.getAttribute('data-subagent-nested'),
+        agentDepthAttr: row.getAttribute('data-agent-depth'),
         buttonLeft: btn ? window.__r19.rect(btn).left : null,
         paddingLeft: btnStyle ? parseFloat(btnStyle.paddingLeft) : null,
         ariaLevel: btn ? btn.getAttribute('aria-level') : null,
@@ -957,15 +961,27 @@ async function captureSidebarNesting() {
     ? Math.round((seededChildRow.paddingLeft - parentPadding) * 10) / 10
     : null;
   const seededLevel = seededChildRow ? Number(seededChildRow.ariaLevel) : null;
+  const seededMargin = seededChildRow && parentRow ? Math.round((seededChildRow.marginLeft - parentRow.marginLeft) * 10) / 10 : null;
+  const seededLeft = seededChildRow && parentRow && seededChildRow.buttonLeft !== null && parentRow.buttonLeft !== null
+    ? Math.round((seededChildRow.buttonLeft - parentRow.buttonLeft) * 10) / 10
+    : null;
   const seededNested = Boolean(
     seededChildRow
-      && ((typeof seededIndent === 'number' && seededIndent > 0) || (seededLevel !== null && seededLevel > parentLevel)),
+      && (seededChildRow.nestedAttr === 'true'
+        || (typeof seededIndent === 'number' && seededIndent > 0)
+        || (typeof seededMargin === 'number' && seededMargin > 0)
+        || (typeof seededLeft === 'number' && seededLeft > 0)
+        || (seededLevel !== null && seededLevel > parentLevel)),
   );
   out.detail.badgeRowCount = badgeRows.length;
   out.detail.deeperIndentedRowCount = deeperRows.length;
   out.detail.sampleSeededChildRow = seededChildRow ?? null;
-  out.detail.sampleParentRow = parentRow ? { sessionId: parentRow.sessionId, paddingLeft: parentRow.paddingLeft, ariaLevel: parentRow.ariaLevel } : null;
+  out.detail.sampleParentRow = parentRow
+    ? { sessionId: parentRow.sessionId, paddingLeft: parentRow.paddingLeft, ariaLevel: parentRow.ariaLevel, marginLeft: parentRow.marginLeft, buttonLeft: parentRow.buttonLeft }
+    : null;
   out.detail.seededIndentDeltaPadding = seededIndent;
+  out.detail.seededIndentDeltaMargin = seededMargin;
+  out.detail.seededIndentDeltaButtonLeft = seededLeft;
   out.nested = seededNested;
   out.screenshot = (await shot('04-sidebar-subagent-nesting.png')) ? 'screens/04-sidebar-subagent-nesting.png' : null;
   if (seededNested) {
@@ -973,7 +989,7 @@ async function captureSidebarNesting() {
   } else if (seededChildRow) {
     out.status = 'found-no-indent';
     report.notes.push(
-      `Item 4 (sidebar nesting): the seeded child session ${CHILD_SESSION_ID} renders with its sub-agent badge, but sits at the same padding/aria-level as its parent (parent paddingLeft=${parentPadding} ariaLevel=${parentRow?.ariaLevel}, child paddingLeft=${seededChildRow.paddingLeft} ariaLevel=${seededChildRow.ariaLevel}); only deeper descendants show indentation (${deeperRows.length} rows). flattenRowNodes() only bumps nestDepth under nodes whose resolveSwarmSubagent() is non-null, and the root agent has parentAgentId=null so its direct children stay at depth 0.`,
+      `Item 4 (sidebar nesting): the seeded child session ${CHILD_SESSION_ID} renders with its sub-agent badge, but has no nesting signal versus its parent (parent paddingLeft=${parentPadding} ariaLevel=${parentRow?.ariaLevel} marginLeft=${parentRow?.marginLeft} buttonLeft=${parentRow?.buttonLeft}; child paddingLeft=${seededChildRow.paddingLeft} ariaLevel=${seededChildRow.ariaLevel} marginLeft=${seededChildRow.marginLeft} buttonLeft=${seededChildRow.buttonLeft} data-subagent-nested=${seededChildRow.nestedAttr ?? 'unset'}); indented descendants: ${deeperRows.length} rows.`,
     );
   } else {
     out.status = 'not-found';
