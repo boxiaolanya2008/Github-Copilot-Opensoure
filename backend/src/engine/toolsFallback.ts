@@ -20,6 +20,7 @@ export interface ToolProgressUpdate {
 export interface SwarmToolScope {
   swarmId?: string;
   parentAgentId?: string | null;
+  swarmRole?: 'main' | 'subagent';
 }
 
 export interface ToolContext {

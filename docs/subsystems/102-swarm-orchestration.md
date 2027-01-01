@@ -73,3 +73,20 @@
 - 集成/回归/文档：`tests/s14-swarm-docs.test.ts`、`s15-swarm-integration`、`s18-swarm-mcp-docs`、`s19-swarm-regression`、
   `docs/qa/round19/README.md`、`docs/qa/round19/review.md`、`docs/qa/round19/regression.md`。
 - 索引：`docs/INDEX.md` 的 `S102 | redo-102 | 多子代理编排模式（/swarm）`，矩阵 `docs/COVERAGE.md` `R102`。
+
+## 6. 独立系统提示词（主 agent / 子 agent）
+
+- `shared/src/domain/prompts.ts` 导出两套常量：`SWARM_MAIN_PROMPT`（主 agent / orchestrator：拆解任务、
+  `spawn_subagent` 派发带清晰 `name`/`role`/`prompt` 的子 agent、`send_agent_message` 追加指令或让子 agent 互相发消息、
+  `list_agents` 查看状态、`wait_agent` 等待、`cancel_agent` 取消、汇总并向用户汇报，且子 agent 完成汇报格式为
+  `Agent <name> finished: ...`）与 `SWARM_SUBAGENT_PROMPT`（子 agent / worker：专注 prompt 分配的任务，可用
+  `send_agent_message` 找主 agent（`list_agents` 中 `parentAgentId` 为 null 的根 agent）或兄弟子 agent，最后给出可独立阅读的简洁结论）。
+- `buildSystemPrompt(options)` 新增可选 `swarm?: { role: 'main' | 'subagent' }`（`SwarmPromptRole`）：提供时在
+  `MODE_PROMPTS[mode]` 之后、`## Environment` 之前追加对应提示词；不提供时输出与之前完全一致（BASE 仍最前，Environment 仍最后）。
+- `backend/src/engine/index.ts` 在 `executeRun` 里调用 `deps.swarmScope?.(run.sessionId)`，从 `SwarmToolScope.swarmRole`
+  取角色（缺省时按 `parentAgentId === null ? 'main' : 'subagent'` 推导），再以 `swarm: { role: swarmRole }` 传入
+  `buildSystemPrompt`；非 swarm 会话无 `swarmScope` 结果，不追加任何 SWARM 提示词。
+- `SwarmToolScope`（`backend/src/engine/toolsFallback.ts`）新增可选 `swarmRole?: 'main' | 'subagent'`；
+  `backend/src/commands/sessions.ts` 与 `backend/src/commands/swarm.ts` 的 `swarmScope` 回调按
+  `agent.parentAgentId === null ? 'main' : 'subagent'` 传入（`parentAgentId` 字段仍为当前 agent 自身 id，供 swarm 工具定位）。
+- 测试入口：`tests/sw2-swarm-prompt.test.ts`。

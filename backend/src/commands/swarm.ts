@@ -170,7 +170,13 @@ export function createSwarmRuntime(deps: SwarmCommandDeps): SwarmRuntime {
       onRunStateChange: handleRunStateChange,
       swarmScope: (sessionId) => {
         const agent = findAgentBySession(db, sessionId);
-        return agent ? { swarmId: agent.swarmId, parentAgentId: agent.id } : undefined;
+        return agent
+          ? {
+              swarmId: agent.swarmId,
+              parentAgentId: agent.id,
+              swarmRole: agent.parentAgentId === null ? 'main' : 'subagent',
+            }
+          : undefined;
       },
     });
   if (!deps.engine) bridge.attachToEngine(engine as object);
