@@ -5,6 +5,7 @@ import { isRecord } from '../../../shared/src/domain/sessions';
 import { getRecord, listRecords, upsertRecord } from '../db';
 
 
+export const SWARM_COLLECTION = 'swarms';
 export const SWARM_AGENT_COLLECTION = 'swarm_agents';
 export const SWARM_MESSAGE_COLLECTION = 'swarm_messages';
 export const SWARM_EVENTS = {
@@ -301,11 +302,41 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     return message;
   };
 
+  const readSwarm = (swarmId: string): Record<string, unknown> | undefined => getRecord<Record<string, unknown>>(db, SWARM_COLLECTION, swarmId);
+  const readSwarmAgents = (swarmId: string): SwarmAgentRecordLike[] => readAgents().filter((entry) => entry.swarmId === swarmId);
+
+  const deriveSwarmStatus = (agents: SwarmAgentRecordLike[], fallback: SwarmAgentStatus): SwarmAgentStatus => {
+    if (agents.length === 0) return fallback;
+    if (agents.some((entry) => entry.status === 'running')) return 'running';
+    if (agents.some((entry) => entry.status === 'error')) return 'error';
+    if (agents.some((entry) => entry.status === 'aborted')) return 'aborted';
+    if (agents.every((entry) => entry.status === 'done')) return 'done';
+    if (agents.every((entry) => entry.status === 'idle')) return 'idle';
+    return fallback;
+  };
+
+  const promoteStoredSwarm = (swarmId: string): Record<string, unknown> | undefined => {
+    const swarm = readSwarm(swarmId);
+    if (!swarm) return undefined;
+    const fallback = typeof swarm.status === 'string' ? (swarm.status as SwarmAgentStatus) : 'idle';
+    const status = deriveSwarmStatus(readSwarmAgents(swarmId), fallback);
+    if (swarm.status === status) return swarm;
+    const updated = { ...swarm, status, updatedAt: new Date().toISOString() };
+    upsertRecord(db, SWARM_COLLECTION, swarmId, updated);
+    return updated;
+  };
+
   const broadcastAgentUpdated = (agent: SwarmAgentRecordLike): void => {
+    const swarm = promoteStoredSwarm(agent.swarmId);
+    const agents = readSwarmAgents(agent.swarmId);
     broadcast({
       type: SWARM_EVENTS.updated,
       swarm_id: agent.swarmId,
+      swarmId: agent.swarmId,
+      ...(swarm ? { swarm } : {}),
+      agents,
       agent_id: agent.id,
+      agentId: agent.id,
       status: agent.status,
       agent,
     });
@@ -389,6 +420,15 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
         // Swarm status promotion is best-effort; agent records remain authoritative.
       }
     }
+    const swarm = promoteStoredSwarm(swarmId);
+    if (!swarm) return;
+    broadcast({
+      type: SWARM_EVENTS.updated,
+      swarm_id: swarmId,
+      swarmId,
+      swarm,
+      agents: readSwarmAgents(swarmId),
+    });
   };
 
   const handleRunStateChange = (change: AgentRunStateChange): boolean => {

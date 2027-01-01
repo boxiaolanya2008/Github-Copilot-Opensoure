@@ -31,7 +31,7 @@ vi.mock('../backend/src/db', () => ({
   deleteRecord: (_db: unknown, collection: string, id: string) => state.records.delete(rowKey(collection, id)),
 }));
 
-const { createSwarmBridge, SWARM_AGENT_COLLECTION, SWARM_MESSAGE_COLLECTION, SWARM_EVENTS } = await import('../backend/src/swarm/bridge');
+const { createSwarmBridge, SWARM_COLLECTION, SWARM_AGENT_COLLECTION, SWARM_MESSAGE_COLLECTION, SWARM_EVENTS } = await import('../backend/src/swarm/bridge');
 const { SESSION_COMMANDS, SESSION_EVENTS, SESSION_EVENT_SOURCE_TYPES } = await import('../shared/src/domain/sessions');
 
 const db = {
@@ -186,6 +186,40 @@ describe('S05 swarm bridge', () => {
       sessionId: 'sess-root',
     });
     expect(storedAgent('agent-1').status).toBe('done');
+  });
+
+  it('broadcasts a full swarm_updated payload with promoted swarm status and agents when an agent finishes', () => {
+    state.records.clear();
+    const swarm = {
+      id: 'swarm-1',
+      rootSessionId: 'sess-root',
+      title: 'Swarm',
+      prompt: 'go',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      status: 'running',
+      agentIds: ['agent-root', 'agent-1'],
+    };
+    state.records.set(rowKey(SWARM_COLLECTION, 'swarm-1'), {
+      collection: SWARM_COLLECTION,
+      id: 'swarm-1',
+      data: JSON.stringify(swarm),
+      updated_at: '2026-01-01T00:00:00.000Z',
+    });
+    seedAgent({ id: 'agent-root', sessionId: 'sess-root', name: 'Root', parentAgentId: null, status: 'done' });
+    seedAgent({ id: 'agent-1', parentAgentId: 'agent-root', status: 'running' });
+    const broadcast = vi.fn();
+    const bridge = createSwarmBridge({ db, broadcast });
+
+    bridge.handleRunStateChange({ sessionId: 'sess-child', runId: 'run-1', phase: 'completed' });
+
+    const updates = broadcasts(broadcast).filter((p) => p.type === SWARM_EVENTS.updated);
+    const full = updates.find((p) => Array.isArray(p.agents) && p.swarm);
+    expect(full).toBeTruthy();
+    expect((full!.swarm as Record<string, unknown>).status).toBe('done');
+    expect((full!.agents as Array<Record<string, unknown>>).every((a) => a.status === 'done')).toBe(true);
+    const stored = JSON.parse(state.records.get(rowKey(SWARM_COLLECTION, 'swarm-1'))!.data) as Record<string, unknown>;
+    expect(stored.status).toBe('done');
   });
 
   it('flushes queued deliveries through manager.onAgentIdle when a swarm agent finishes', () => {
