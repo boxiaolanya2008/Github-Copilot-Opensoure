@@ -489,6 +489,158 @@ function listAgentsInState(swarmId: string): Array<Record<string, unknown>> {
     .filter((agent) => agent.swarmId === swarmId);
 }
 
+function listMessagesInState(swarmId: string): Array<Record<string, unknown>> {
+  return [...state.db.records.values()]
+    .filter((row) => row.collection === 'swarm_messages')
+    .map((row) => JSON.parse(row.data) as Record<string, unknown>)
+    .filter((message) => message.swarmId === swarmId);
+}
+
+describe('swarm run-state queue flush', () => {
+  it('delivers a queued message to the parent once its run completes', async () => {
+    seedRootSession();
+    const running = new Set<string>();
+    const starts: Array<{ sessionId: string; text: string }> = [];
+    const engine = {
+      startRun: vi.fn((sessionId: string, text: string) => {
+        running.add(sessionId);
+        starts.push({ sessionId, text });
+        return { runId: 'run-1', sessionId, userMessageId: 'u', assistantMessageId: 'a', modelId: 'm' };
+      }),
+      cancelRun: vi.fn((sessionId: string) => running.delete(sessionId)),
+      isRunning: vi.fn((sessionId: string) => running.has(sessionId)),
+    };
+    const db = makeFakeDb(state.db);
+    const broadcasts: Array<Record<string, unknown>> = [];
+    const registry = new CommandRegistry();
+    const { createSwarmRuntime, registerCommands } = await import('../backend/src/commands/swarm');
+    const deps = {
+      db: db as never,
+      broadcast: (payload: unknown) => broadcasts.push(payload as Record<string, unknown>),
+      engine,
+    };
+    const runtime = createSwarmRuntime(deps);
+    registerCommands(registry, { ...deps, runtime });
+    const dispatch = async (type: string, params: Record<string, unknown> = {}) =>
+      (await registry.dispatch(type, params, ctx)) as Record<string, unknown>;
+
+    const started = await dispatch(SWARM_COMMANDS.start, { session_id: 'sess-root', prompt: 'go' });
+    const swarmId = (started.swarm as Record<string, unknown>).id as string;
+    const rootAgent = (started.agents as Array<Record<string, unknown>>)[0];
+    expect(running.has('sess-root')).toBe(true);
+
+    const child = ((await dispatch(SWARM_COMMANDS.spawn, { swarm_id: swarmId, parent_agent_id: rootAgent.id, name: 'C1', prompt: 'sub' })).agent as Record<string, unknown>);
+    starts.length = 0;
+
+    await dispatch(SWARM_COMMANDS.send, {
+      swarm_id: swarmId,
+      from_agent_id: child.id,
+      to_agent_id: null,
+      content: 'Agent C1 finished: done',
+    });
+    expect(starts).toHaveLength(0);
+    expect(listMessagesInState(swarmId).some((message) => message.toAgentId === rootAgent.id && message.content === 'Agent C1 finished: done')).toBe(true);
+
+    running.delete('sess-root');
+    runtime.handleRunStateChange({ sessionId: 'sess-root', runId: 'run-root', phase: 'completed' });
+
+    expect(starts).toEqual([{ sessionId: 'sess-root', text: 'Agent C1 finished: done' }]);
+    const updated = [...state.db.records.values()]
+      .filter((row) => row.collection === 'swarm_agents')
+      .map((row) => JSON.parse(row.data) as Record<string, unknown>)
+      .find((agent) => agent.id === rootAgent.id);
+    expect(updated?.status).toBe('running');
+  });
+
+  it('does not re-run a parent when a child is aborted', async () => {
+    seedRootSession();
+    const running = new Set<string>();
+    const starts: Array<{ sessionId: string; text: string }> = [];
+    const engine = {
+      startRun: vi.fn((sessionId: string, text: string) => {
+        running.add(sessionId);
+        starts.push({ sessionId, text });
+        return { runId: 'run-1', sessionId, userMessageId: 'u', assistantMessageId: 'a', modelId: 'm' };
+      }),
+      cancelRun: vi.fn((sessionId: string) => {
+        running.delete(sessionId);
+        return true;
+      }),
+      isRunning: vi.fn((sessionId: string) => running.has(sessionId)),
+    };
+    const db = makeFakeDb(state.db);
+    const registry = new CommandRegistry();
+    const { createSwarmRuntime, registerCommands } = await import('../backend/src/commands/swarm');
+    const deps = { db: db as never, broadcast: () => undefined, engine };
+    const runtime = createSwarmRuntime(deps);
+    registerCommands(registry, { ...deps, runtime });
+    const dispatch = async (type: string, params: Record<string, unknown> = {}) =>
+      (await registry.dispatch(type, params, ctx)) as Record<string, unknown>;
+
+    const started = await dispatch(SWARM_COMMANDS.start, { session_id: 'sess-root', prompt: 'go' });
+    const swarmId = (started.swarm as Record<string, unknown>).id as string;
+    const rootAgent = (started.agents as Array<Record<string, unknown>>)[0];
+    const child = ((await dispatch(SWARM_COMMANDS.spawn, { swarm_id: swarmId, parent_agent_id: rootAgent.id, name: 'C1', prompt: 'sub' })).agent as Record<string, unknown>);
+    starts.length = 0;
+
+    runtime.handleRunStateChange({ sessionId: String(child.sessionId), runId: 'run-child', phase: 'aborted' });
+
+    expect(starts).toHaveLength(0);
+    const agents = listAgentsInState(swarmId);
+    expect(agents.find((agent) => agent.id === child.id)?.status).toBe('aborted');
+    // the root agent may still show its own earlier status, but no new run was started for it
+    expect(starts.some((start) => start.sessionId === 'sess-root')).toBe(false);
+  });
+
+  it('keeps all sessions idle after swarm_abort cancels every agent', async () => {
+    seedRootSession();
+    const running = new Set<string>(['sess-root']);
+    const starts: Array<{ sessionId: string; text: string }> = [];
+    const engine = {
+      startRun: vi.fn((sessionId: string, text: string) => {
+        running.add(sessionId);
+        starts.push({ sessionId, text });
+        return { runId: 'run-1', sessionId, userMessageId: 'u', assistantMessageId: 'a', modelId: 'm' };
+      }),
+      cancelRun: vi.fn((sessionId: string) => {
+        const wasRunning = running.delete(sessionId);
+        return wasRunning;
+      }),
+      isRunning: vi.fn((sessionId: string) => running.has(sessionId)),
+    };
+    const db = makeFakeDb(state.db);
+    const registry = new CommandRegistry();
+    const { createSwarmRuntime, registerCommands } = await import('../backend/src/commands/swarm');
+    const deps = { db: db as never, broadcast: () => undefined, engine };
+    const runtime = createSwarmRuntime(deps);
+    registerCommands(registry, { ...deps, runtime });
+    const dispatch = async (type: string, params: Record<string, unknown> = {}) =>
+      (await registry.dispatch(type, params, ctx)) as Record<string, unknown>;
+
+    const started = await dispatch(SWARM_COMMANDS.start, { session_id: 'sess-root', prompt: 'go' });
+    const swarmId = (started.swarm as Record<string, unknown>).id as string;
+    const rootAgent = (started.agents as Array<Record<string, unknown>>)[0];
+    const child = ((await dispatch(SWARM_COMMANDS.spawn, { swarm_id: swarmId, parent_agent_id: rootAgent.id, name: 'C1', prompt: 'sub' })).agent as Record<string, unknown>);
+    running.add(String(child.sessionId));
+    starts.length = 0;
+
+    await dispatch(SWARM_COMMANDS.abort, { swarm_id: swarmId });
+    // Mirror the engine's abort notifications for both agents.
+    runtime.handleRunStateChange({ sessionId: String(child.sessionId), runId: 'run-child', phase: 'aborted' });
+    runtime.handleRunStateChange({ sessionId: 'sess-root', runId: 'run-root', phase: 'aborted' });
+
+    expect(starts).toHaveLength(0);
+    expect(running.size).toBe(0);
+    const agents = listAgentsInState(swarmId);
+    expect(agents.every((agent) => agent.status === 'aborted')).toBe(true);
+    const swarm = [...state.db.records.values()]
+      .filter((row) => row.collection === 'swarms')
+      .map((row) => JSON.parse(row.data) as Record<string, unknown>)
+      .find((record) => record.id === swarmId);
+    expect(swarm?.status).toBe('aborted');
+  });
+});
+
 describe('swarm_abort and swarm_delete_agent', () => {
   it('aborts every agent session and marks the swarm aborted', async () => {
     seedRootSession();

@@ -22,6 +22,7 @@ export interface SwarmCommandDeps {
   db: DatabaseSync;
   broadcast: (payload: unknown) => void;
   engine?: SwarmEngine;
+  runtime?: SwarmRuntime;
 }
 
 const SESSION_COLLECTION = 'sessions';
@@ -118,8 +119,22 @@ function patchSessionRunState(db: DatabaseSync, sessionId: string, change: Agent
   return updated;
 }
 
-export function registerCommands(registry: CommandRegistry, deps: SwarmCommandDeps): void {
+export interface SwarmRuntime {
+  engine: SwarmEngine;
+  manager: SwarmManager;
+  handleRunStateChange: (change: AgentRunStateChange) => void;
+}
+
+export function createSwarmRuntime(deps: SwarmCommandDeps): SwarmRuntime {
   const { db } = deps;
+  const bridge = createSwarmBridge({
+    db,
+    broadcast: deps.broadcast,
+    manager: {
+      sendMessage: (swarmId, fromAgentId, toAgentId, content, options) =>
+        runtime.manager.sendMessage(swarmId, fromAgentId, toAgentId, content, options),
+    },
+  });
   const broadcast = (payload: unknown): void => {
     try {
       bridge.handlePayload(payload);
@@ -128,24 +143,19 @@ export function registerCommands(registry: CommandRegistry, deps: SwarmCommandDe
     }
     deps.broadcast(payload);
   };
-  let managerRef: SwarmManager | null = null;
   const handleRunStateChange = (change: AgentRunStateChange): void => {
     try {
       bridge.handleRunStateChange(change);
     } catch {
       // Swarm sync failures must not interrupt session state updates.
     }
+    if (change.phase === 'completed' || change.phase === 'failed' || change.phase === 'aborted') {
+      const agent = findAgentBySession(db, change.sessionId);
+      if (agent) runtime.manager.flushQueue(agent.id);
+    }
     const updated = patchSessionRunState(db, change.sessionId, change);
     if (updated) deps.broadcast({ type: SESSION_EVENTS.updated, session_id: updated.id, session: updated });
   };
-  const bridge = createSwarmBridge({
-    db,
-    broadcast: deps.broadcast,
-    manager: {
-      sendMessage: (swarmId, fromAgentId, toAgentId, content, options) =>
-        managerRef?.sendMessage(swarmId, fromAgentId, toAgentId, content, options),
-    },
-  });
   const engine: SwarmEngine =
     deps.engine ??
     createAgentEngine({
@@ -159,7 +169,14 @@ export function registerCommands(registry: CommandRegistry, deps: SwarmCommandDe
     });
   if (!deps.engine) bridge.attachToEngine(engine as object);
   const manager: SwarmManager = createSwarmManager({ db, broadcast, engine });
-  managerRef = manager;
+  const runtime: SwarmRuntime = { engine, manager, handleRunStateChange };
+  return runtime;
+}
+
+export function registerCommands(registry: CommandRegistry, deps: SwarmCommandDeps): void {
+  const { db } = deps;
+  const runtime = deps.runtime ?? createSwarmRuntime(deps);
+  const { engine, manager } = runtime;
   const swarmToolManager: SwarmManagerLike = {
     spawnAgent: (swarmId: string, options) =>
       manager.spawnAgent(swarmId, options) as unknown as SwarmAgentView,
@@ -307,7 +324,7 @@ export function registerCommands(registry: CommandRegistry, deps: SwarmCommandDe
     let sessionDeleted = false;
     if (deleted && !isRootSession) {
       sessionDeleted = deleteChildSession(db, agent.sessionId);
-      if (sessionDeleted) broadcast({ type: SESSION_EVENTS.deleted, session_id: agent.sessionId, deletion_pending: false });
+      if (sessionDeleted) deps.broadcast({ type: SESSION_EVENTS.deleted, session_id: agent.sessionId, deletion_pending: false });
     }
     notifySessionsChanged();
     return { swarmId: agent.swarmId, agentId: agent.id, deleted, swarm: getSwarm(db, agent.swarmId) ?? null, sessionDeleted };
