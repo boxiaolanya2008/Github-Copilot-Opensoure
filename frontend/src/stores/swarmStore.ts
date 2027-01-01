@@ -238,12 +238,41 @@ async function loadSwarms(): Promise<void> {
       const swarm = normalizeSwarm(raw);
       if (swarm) nextSwarms[swarm.id] = swarm;
     }
+    const loaded = await Promise.all(
+      Object.keys(nextSwarms).map(async (id) => {
+        try {
+          return { id, detail: await getSwarm(id), graph: await getSwarmGraph(id) };
+        } catch {
+          return null;
+        }
+      }),
+    );
     const state = swarmStore.getState();
+    let agents = { ...state.agents };
+    const graphBySwarm = { ...state.graphBySwarm };
+    const messagesByAgent = { ...state.messagesByAgent };
+    for (const entry of loaded) {
+      if (!entry) continue;
+      const { id, detail, graph } = entry;
+      const incomingAgents = Array.isArray(detail?.agents)
+        ? detail.agents.map((raw) => normalizeAgent(raw, id)).filter((raw): raw is SwarmAgent => raw !== null)
+        : [];
+      agents = mergeAgents({ ...state, swarms: nextSwarms, agents }, incomingAgents, nextSwarms[id]?.agentIds, id);
+      if (Array.isArray(detail?.messages)) {
+        for (const raw of detail.messages) {
+          const message = normalizeMessage(raw, id);
+          if (!message) continue;
+          const key = message.toAgentId ?? message.fromAgentId ?? 'swarm';
+          messagesByAgent[key] = appendMessage(messagesByAgent, key, message)[key] ?? [];
+        }
+      }
+      graphBySwarm[id] = normalizeGraph(graph) ?? buildGraphFromAgents(Object.values(agents).filter((current) => current.swarmId === id));
+    }
     const activeSwarmId =
       state.activeSwarmId && nextSwarms[state.activeSwarmId]
         ? state.activeSwarmId
         : Object.keys(nextSwarms).sort((left, right) => nextSwarms[right].updatedAt.localeCompare(nextSwarms[left].updatedAt))[0] ?? null;
-    swarmStore.setState({ swarms: nextSwarms, activeSwarmId, loading: false, error: null });
+    swarmStore.setState({ swarms: nextSwarms, agents, graphBySwarm, messagesByAgent, activeSwarmId, loading: false, error: null });
   } catch (error) {
     swarmStore.setState({ loading: false, error: errorMessage(error) });
   }
@@ -516,7 +545,7 @@ function applyAgentEvent(payload: unknown): void {
   }
   let messagesByAgent = state.messagesByAgent;
   if (message) {
-    const key = message.fromAgentId || agentId || message.toAgentId || 'swarm';
+    const key = message.toAgentId ?? message.fromAgentId ?? (agentId || null) ?? 'swarm';
     messagesByAgent = appendMessage(messagesByAgent, key, message);
   }
   const swarms = swarmId && state.swarms[swarmId]
