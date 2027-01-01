@@ -223,7 +223,7 @@ export function SessionRow({
   const nestedSubagentDepth = subagent ? Math.max(0, depth - 1) : 0;
   const paddingLeft = depth > 0 ? `${8 + depth * 20}px` : undefined;
   const rowStyle = paddingLeft ? { paddingLeft } : undefined;
-  const rowContainerStyle = nestedSubagentDepth > 0 ? { marginLeft: `${nestedSubagentDepth * 8}px` } : undefined;
+  const rowContainerStyle = nestedSubagentDepth > 0 ? { marginLeft: `${nestedSubagentDepth * 16}px` } : undefined;
 
   return (
     <li

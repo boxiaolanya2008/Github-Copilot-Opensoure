@@ -210,7 +210,7 @@ describe('S13 SessionRow subagent badge', () => {
       }),
     );
     const childLi = childMarkup.slice(0, childMarkup.indexOf('>'));
-    expect(childLi).toContain('margin-left:8px');
+    expect(childLi).toContain('margin-left:16px');
     expect(childLi).toContain('data-agent-depth="1"');
     expect(childLi).toContain('data-subagent-nested="true"');
     const childButton = childMarkup.slice(childMarkup.indexOf('<button'), childMarkup.indexOf('</button>'));
@@ -227,7 +227,7 @@ describe('S13 SessionRow subagent badge', () => {
         subagent: { agentId: 'a3', role: 'tester', status: 'done' },
       }),
     );
-    expect(grandchildMarkup.slice(0, grandchildMarkup.indexOf('>'))).toContain('margin-left:16px');
+    expect(grandchildMarkup.slice(0, grandchildMarkup.indexOf('>'))).toContain('margin-left:32px');
     expect(grandchildMarkup.slice(grandchildMarkup.indexOf('<button'), grandchildMarkup.indexOf('</button>'))).toContain('padding-left:68px');
 
     const rootMarkup = renderToStaticMarkup(
@@ -246,10 +246,28 @@ describe('S13 SessionRow subagent badge', () => {
     const agents: Record<string, SwarmAgentLike> = {
       a1: makeAgent({ id: 'a1', sessionId: 'root-session', name: 'Lead', role: 'lead' }),
       a2: makeAgent({ id: 'a2', sessionId: 'child-session', parentAgentId: 'a1', role: 'researcher' }),
+      a3: makeAgent({ id: 'a3', sessionId: 'grandchild-session', parentAgentId: 'a2', role: 'tester' }),
     };
-    const tree = buildSessionRowTree([makeSession('root-session'), makeSession('child-session')], agents);
+    const tree = buildSessionRowTree(
+      [makeSession('root-session'), makeSession('child-session'), makeSession('grandchild-session')],
+      agents,
+    );
     expect(tree).toHaveLength(1);
     expect(tree[0].children.map((node) => node.session.id)).toEqual(['child-session']);
+    expect(tree[0].children[0].children.map((node) => node.session.id)).toEqual(['grandchild-session']);
+    const rows: Array<[string, number]> = [];
+    const walk = (nodes: typeof tree, depth: number) => {
+      for (const node of nodes) {
+        rows.push([node.session.id, depth]);
+        walk(node.children, depth + 1);
+      }
+    };
+    walk(tree, 0);
+    expect(rows).toEqual([
+      ['root-session', 0],
+      ['child-session', 1],
+      ['grandchild-session', 2],
+    ]);
   });
 });
 
