@@ -19,7 +19,7 @@
 
 ## 3. `/swarm` 编排模式（S01–S20）在 master 的状态
 
-初核时（18:09）master = `e6f4126`，20 个本地分支 `feat/s*-swarm-*` 全部指向 `e6f4126`、ahead=0。18:12 / 18:15 / 18:18 / 18:22 / 18:25 复核 `git ls-remote origin` 后，以下 13 个分支已 commit 并 push（均尚未合并进 master，master 上契约仍缺失）：
+初核时（18:09）master = `e6f4126`，20 个本地分支 `feat/s*-swarm-*` 全部指向 `e6f4126`、ahead=0。18:12 / 18:15 / 18:18 / 18:22 / 18:25 / 18:26 复核 `git ls-remote origin` 后，以下 15 个分支已 commit 并 push（均尚未合并进 master，master 上契约仍缺失）：
 
 | 分支 | commit | 在 origin 上核对的契约 |
 |---|---|---|
@@ -32,12 +32,14 @@
 | feat/s07-swarm-store | 66410d1 | S07-store（`useSwarmStore`、`swarmActions`、`startSwarm`、`spawnAgent`、`handleServerEvent`）与 S07-api 满足 |
 | feat/s08-swarm-panel | 900b5a0 | S08-panel（`SwarmPanel`、`swarm-panel`）、S08-agent-list（`swarm-agent-list`）、S08-agent-chat（`swarm-agent-chat`、`swarm-agent-input`、`swarm-agent-send`）满足 |
 | feat/s09-swarm-graph | cd7bc15 | S09-graph（`SwarmGraph`、`swarm-graph`）与 S09-layout（`layoutSwarmGraph`）满足 |
+| feat/s10-swarm-wire | 98e6b01 | S10-chat-wire（`ChatDetailPage.tsx` 含 `onSwarmCommand`、`SwarmDrawer`）、S10-drawer（`SwarmDrawer.tsx`）、S10-right-panel（`RightPanel.tsx` 含 `swarm`）满足 |
 | feat/s11-swarm-i18n | 148c0f9 | S11-i18n（`Start swarm`、`Stop swarm`）满足 |
 | feat/s12-swarm-toolcards | 0fed4f7 | S12-tool-cards（`SwarmTools.tsx` 含 `SwarmSpawnToolCard`、`swarm-tool-card`、`swarm-open-agent`）、S12-registry（`toolRegistry.tsx` 映射 `spawn_subagent`/`send_agent_message`/`list_agents`/`wait_agent`/`cancel_agent`）满足 |
 | feat/s14-swarm-docs | 67d399d | S14-research-102 / S14-subsystem-102 / S14-domains-102 / S14-changelog 满足 |
+| feat/s20-swarm-visual | 38ea504 | 无 S19 契约（仅新增 `docs/qa/round19/capture-swarm.mjs`、`report.json`、`screens/`） |
 | feat/s18-swarm-mcp | dcac48f | S18-research-103（`docs/research/103-swarm-tools-mcp.md` 含 `spawn_subagent` 8 处、`tools/call` 2 处）与 S18-subsystem-103（`docs/subsystems/103-swarm-tools-mcp.md`）满足；仅新增文档与测试，未改产品源码 |
 
-其余 7 个分支（s10、s13、s15–s17、s20）在 origin 上仍为 `e6f4126`、无提交；部分 worktree 里有未提交文件。下表为对 master 当前状态的核对结果，合并后由 `tests/s19-swarm-regression.test.ts` 自动复验。
+其余 4 个分支（s13、s15、s16、s17）在 origin 上仍为 `e6f4126`、无提交；部分 worktree 里有未提交文件。下表为对 master 当前状态的核对结果，合并后由 `tests/s19-swarm-regression.test.ts` 自动复验。
 
 | 项 | 契约 | 归属 | master 状态 | 目标文件 |
 |---|---|---|---|---|
@@ -60,9 +62,9 @@
 | S08-agent-chat | 子代理 chat 视图 | sw-frontend-panel | 待合并（分支 900b5a0 已满足） | `frontend/src/features/swarm/SwarmAgentChat.tsx`（不存在） |
 | S09-graph | `SwarmGraph` 关系图 | sw-frontend-graph | 待合并（分支 cd7bc15 已满足） | `frontend/src/features/swarm/SwarmGraph.tsx`（不存在） |
 | S09-layout | `layoutSwarmGraph` 布局纯函数 | sw-frontend-graph | 待合并（分支 cd7bc15 已满足） | `frontend/src/features/swarm/swarmLayout.ts`（不存在） |
-| S10-chat-wire | ChatDetailPage 接线与 `SwarmDrawer` | sw-frontend-wire | 待合并 | `frontend/src/pages/ChatDetailPage.tsx` 无 `onSwarmCommand`/`SwarmDrawer` |
-| S10-drawer | 右侧抽屉 | sw-frontend-wire | 待合并 | `frontend/src/features/swarm/SwarmDrawer.tsx`（不存在） |
-| S10-right-panel | RightPanel `swarm` tab | sw-frontend-wire | 待合并 | `frontend/src/features/rightPanel/RightPanel.tsx` 无 `swarm` |
+| S10-chat-wire | ChatDetailPage 接线与 `SwarmDrawer` | sw-frontend-wire | 待合并（分支 98e6b01 已满足） | `frontend/src/pages/ChatDetailPage.tsx` 无 `onSwarmCommand`/`SwarmDrawer` |
+| S10-drawer | 右侧抽屉 | sw-frontend-wire | 待合并（分支 98e6b01 已满足） | `frontend/src/features/swarm/SwarmDrawer.tsx`（不存在） |
+| S10-right-panel | RightPanel `swarm` tab | sw-frontend-wire | 待合并（分支 98e6b01 已满足） | `frontend/src/features/rightPanel/RightPanel.tsx` 无 `swarm` |
 | S11-i18n | swarm 文案登记（Start swarm / Stop swarm 等） | sw-i18n | 待合并（分支 148c0f9 已满足） | `frontend/src/i18n/catalog.ts` 无 `Start swarm`/`Stop swarm` |
 | S12-tool-cards | `SwarmTools` 工具卡片（`SwarmSpawnToolCard`、`swarm-tool-card`、`swarm-open-agent`） | sw-toolcards | 待合并（分支 0fed4f7 已满足） | `frontend/src/features/conversation/SwarmTools.tsx`（不存在） |
 | S12-registry | 工具名映射到 swarm 卡片 | sw-toolcards | 待合并（分支 0fed4f7 已满足） | `frontend/src/features/conversation/toolRegistry.tsx` 无 `spawn_subagent` |
@@ -87,4 +89,4 @@
 ## 5. 结论与缺口
 
 - 回归基线：master `e6f4126` 三包 typecheck 通过；24 个关键回归测试文件 / 367 条用例全绿，19 条 skipped（既有 skip，非本轮引入）。
-- `/swarm` 编排模式 S01–S20 在 master 上**全部未合并**：初核时 20 个 `feat/s*-swarm-*` 分支都指向基线 `e6f4126`；18:12/18:15/18:18/18:22/18:25 复核 origin 已有 13 个分支 commit（s01 4f6aaa8、s02 aeea785、s03 a1ac43b、s04 1d37d84、s05 b08c40c、s06 b33d5c5、s07 66410d1、s08 900b5a0、s09 cd7bc15、s11 148c0f9、s12 0fed4f7、s14 67d399d、s18 dcac48f），其余 7 个仍无提交。合并任一分支后请复跑 `tests/s19-swarm-regression.test.ts` 与本文件 §2 的回归集合，并更新上表状态。
+- `/swarm` 编排模式 S01–S20 在 master 上**全部未合并**：初核时 20 个 `feat/s*-swarm-*` 分支都指向基线 `e6f4126`；18:12–18:26 复核 origin 已有 15 个分支 commit（s01 4f6aaa8、s02 aeea785、s03 a1ac43b、s04 1d37d84、s05 b08c40c、s06 b33d5c5、s07 66410d1、s08 900b5a0、s09 cd7bc15、s10 98e6b01、s11 148c0f9、s12 0fed4f7、s14 67d399d、s18 dcac48f、s20 38ea504），其余 s13/s15/s16/s17 仍无提交。合并任一分支后请复跑 `tests/s19-swarm-regression.test.ts` 与本文件 §2 的回归集合，并更新上表状态。
