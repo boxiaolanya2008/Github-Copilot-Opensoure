@@ -570,7 +570,7 @@ export class SwarmManager {
     this.setAgentStatus(agent.id, agent.status === 'running' ? 'running' : agent.status, content);
   }
 
-  private flushQueue(agentId: string): void {
+  flushQueue(agentId: string): void {
     const queue = this.queues.get(agentId);
     if (!queue || queue.length === 0) return;
     const agent = getAgent(this.db, agentId);
