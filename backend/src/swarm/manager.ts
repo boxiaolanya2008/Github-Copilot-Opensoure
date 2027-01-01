@@ -603,6 +603,18 @@ export class SwarmManager {
     return agent ? this.flushQueue(agent.id) : false;
   }
 
+  flushQueueFor(agentId: string): boolean {
+    return this.flushQueue(agentId);
+  }
+
+  onAgentIdle(agentId: string): boolean {
+    return this.flushQueue(agentId);
+  }
+
+  pendingQueuedCount(agentId: string): number {
+    return this.queues.get(agentId)?.length ?? 0;
+  }
+
   handleRunStateChange(change: { sessionId: string; phase: string }): boolean {
     const agent = change.sessionId ? findAgentBySession(this.db, change.sessionId) : undefined;
     if (!agent) return false;
