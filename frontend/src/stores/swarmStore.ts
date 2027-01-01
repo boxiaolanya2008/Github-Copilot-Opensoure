@@ -229,12 +229,9 @@ function appendMessage(
   return { ...messagesByAgent, [agentId]: [...existing, message] };
 }
 
-// A child-to-parent system report belongs in the parent's chat, not in the child's own transcript.
+// Recipient-keyed: child→parent system reports land in the parent's chat, parent→child messages in the child's.
 function messageOwnerKey(message: SwarmMessage, fallbackAgentId: string): string {
-  if (message.kind === 'system' && message.fromAgentId && message.toAgentId && message.fromAgentId !== message.toAgentId) {
-    return message.toAgentId;
-  }
-  return message.fromAgentId || fallbackAgentId || message.toAgentId || 'swarm';
+  return message.toAgentId ?? message.fromAgentId ?? (fallbackAgentId || 'swarm');
 }
 
 function archiveMessage(
@@ -498,7 +495,7 @@ function applySwarmEvent(payload: unknown): void {
     state.activeSwarmId ??
     '';
   if (!swarmId) return;
-  const swarms = swarm ? { ...state.swarms, [swarm.id]: { ...state.swarms[swarm.id], ...swarm } } : state.swarms;
+  const swarms = swarm ? { ...state.swarms, [swarm.id]: { ...state.swarms[swarm.id], ...swarm } } : { ...state.swarms };
   const agentListRaw = unwrapped.agents;
   const incomingAgents = Array.isArray(agentListRaw)
     ? agentListRaw.map((entry) => normalizeAgent(entry, swarmId)).filter((entry): entry is SwarmAgent => entry !== null)
@@ -508,6 +505,14 @@ function applySwarmEvent(payload: unknown): void {
   if (singleAgent) incomingAgents.push(singleAgent);
   const listedAgentIds = swarm?.agentIds ?? (Array.isArray(unwrapped.agent_ids) ? (unwrapped.agent_ids as string[]) : undefined);
   const agents = mergeAgents({ ...state, swarms }, incomingAgents, listedAgentIds, swarmId);
+  // Single-agent swarm_updated frames carry no swarm object; derive a done swarm only once every known agent is done.
+  const currentSwarm = swarms[swarmId];
+  if (currentSwarm && !swarm?.status && singleAgent?.status === 'done' && currentSwarm.status !== 'done') {
+    const known = Object.values(agents).filter((entry) => entry.swarmId === swarmId);
+    if (known.length > 0 && known.every((entry) => entry.status === 'done')) {
+      swarms[swarmId] = { ...currentSwarm, status: 'done', updatedAt: new Date().toISOString() };
+    }
+  }
   const incomingGraph = normalizeGraph(unwrapped.graph);
   const graph = incomingGraph ?? buildGraphFromAgents(Object.values(agents).filter((entry) => entry.swarmId === swarmId));
   const updates: Partial<SwarmStoreState> = {
