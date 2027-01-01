@@ -242,6 +242,18 @@ describe('swarmStore', () => {
     expect(swarm.selectAgentMessages('a1')(swarm.swarmStore.getState())).toHaveLength(1);
   });
 
+  it('system report from a child to its parent is archived under the parent agent', () => {
+    emitEvent({
+      type: 'swarm_agent_event',
+      swarmId: 'sw-1',
+      agentId: 'child',
+      message: { id: 'rep-1', swarmId: 'sw-1', fromAgentId: 'child', toAgentId: 'parent', kind: 'system', content: 'Agent child finished: findings', createdAt: '2026-01-01T00:00:06Z' },
+    });
+    const state = swarm.swarmStore.getState();
+    expect(swarm.selectAgentMessages('parent')(state).map((message) => message.id)).toEqual(['rep-1']);
+    expect(swarm.selectAgentMessages('child')(state)).toEqual([]);
+  });
+
   it('swarm_agent_message delivers to the target agent messages list', () => {
     emitEvent({
       type: 'swarm_agent_message',
