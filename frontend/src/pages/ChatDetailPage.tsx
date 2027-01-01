@@ -15,8 +15,10 @@ import {
 import { DEFAULT_SMALL_BUTTON_CLASS, GHOST_ICON_BUTTON_CLASS } from '@/shell/classes';
 import { PlayIcon } from '@/shell/icons';
 import { RightPanel, RightPanelToggle } from '@/features/rightPanel';
-import { sessionActions, useSessionStore } from '@/stores/sessionStore';
+import { sessionActions, sessionStore, useSessionStore } from '@/stores/sessionStore';
 import { EditMessageDialog } from '@/features/conversation/EditMessageDialog';
+import { SwarmDrawer, getSwarmRuntime, type SwarmActionsLike } from '@/features/swarm/SwarmDrawer';
+import { rightPanelStore } from '@/stores/rightPanelStore';
 
 const STEER_PLACEHOLDER = 'Steer this session…';
 const MODEL_SETTINGS_TAB = 'model-providers';
@@ -36,6 +38,12 @@ function mapAttachments(attachments: ComposerAttachment[] | undefined): unknown[
     data_url: attachment.dataUrl,
     size: attachment.size,
   }));
+}
+
+function readSessionSwarmId(session: unknown): string | null {
+  if (!session || typeof session !== 'object') return null;
+  const value = (session as { swarmId?: unknown }).swarmId;
+  return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
 function isProviderSetupError(message: string | null): boolean {
@@ -102,6 +110,9 @@ export default function ChatDetailPage() {
   const [pendingEdit, setPendingEdit] = useState<{ messageId: string; text: string } | null>(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [revertWarnings, setRevertWarnings] = useState<string[]>([]);
+  const [swarmNotice, setSwarmNotice] = useState<string | null>(null);
+  const [swarmOpen, setSwarmOpen] = useState(false);
+  const [swarmIdOverride, setSwarmIdOverride] = useState<string | null>(null);
 
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerAreaRef = useRef<HTMLDivElement>(null);
@@ -272,6 +283,83 @@ export default function ChatDetailPage() {
     openModelProviderSettings((path) => navigate(path));
   }, [navigate]);
 
+  const sessionSwarmId = readSessionSwarmId(session);
+  const activeSwarmId = swarmIdOverride ?? sessionSwarmId;
+  const showSwarmDrawer = swarmOpen;
+
+  useEffect(() => {
+    setSwarmNotice(null);
+    setSwarmIdOverride(null);
+    setSwarmOpen(false);
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (sessionSwarmId) {
+      setSwarmOpen(true);
+      return;
+    }
+    const runtime = getSwarmRuntime();
+    if (!runtime?.store) return;
+    const current = runtime.store.getState();
+    const swarm = current.activeSwarmId ? current.swarms[current.activeSwarmId] : null;
+    if (swarm && swarm.rootSessionId === sessionId) setSwarmOpen(true);
+  }, [sessionId, sessionSwarmId]);
+
+  const handleSwarmCommand = useCallback(
+    (parsed: { command: '/swarm' | '/swarm-stop' | null; prompt: string; name?: string; count?: number }): boolean => {
+      const runtime = getSwarmRuntime();
+      const actions: SwarmActionsLike | null = runtime?.actions ?? null;
+      if (!parsed.command) return false;
+      if (!actions) {
+        setSwarmNotice('Swarm is not available in this build yet.');
+        return false;
+      }
+      if (parsed.command === '/swarm-stop') {
+        const targetSwarmId = swarmIdOverride ?? readSessionSwarmId(sessionStore.getState().sessions.get(sessionId)) ?? runtime?.store?.getState().activeSwarmId ?? null;
+        if (!targetSwarmId || !actions.abortSwarm) {
+          setSwarmNotice('No swarm is running for this session.');
+          return true;
+        }
+        setSwarmOpen(true);
+        void actions
+          .abortSwarm(targetSwarmId)
+          .catch(() => setSwarmNotice('Could not stop the swarm.'))
+          .finally(() => setSwarmNotice('Swarm stopped.'));
+        return true;
+      }
+      if (!parsed.prompt) {
+        setSwarmNotice('Add a task after /swarm, for example: /swarm 2 Refactor the API layer');
+        return false;
+      }
+      if (!actions.startSwarm) {
+        setSwarmNotice('Swarm is not available in this build yet.');
+        return false;
+      }
+      setSwarmOpen(true);
+      setSwarmNotice('Swarm starting…');
+      void actions
+        .startSwarm(sessionId, parsed.prompt, {
+          ...(parsed.name ? { name: parsed.name } : {}),
+          ...(parsed.count !== undefined ? { count: parsed.count } : {}),
+        })
+        .then((result) => {
+          const started = result as { id?: unknown; swarm?: { id?: unknown } } | null;
+          const startedId =
+            started && typeof started.id === 'string'
+              ? started.id
+              : started && started.swarm && typeof started.swarm.id === 'string'
+                ? started.swarm.id
+                : null;
+          if (startedId) setSwarmIdOverride(startedId);
+          setSwarmNotice('Swarm started. Sub-agents will appear here as they spawn.');
+        })
+        .catch(() => setSwarmNotice('Could not start the swarm.'));
+      return true;
+    },
+    [sessionId, swarmIdOverride],
+  );
+
+  const composerSwarmProps = { onSwarmCommand: handleSwarmCommand };
   const title = formatSessionTitle(session?.title);
   const showNoModelNotice = modelsLoaded && models.length === 0;
   const statusBarStatus = session?.status ?? (running ? 'running' : 'idle');
@@ -364,6 +452,26 @@ export default function ChatDetailPage() {
                 </span>
               </span>
             </button>
+            <button
+              type="button"
+              data-testid="chat-swarm-toggle"
+              aria-label="Swarm"
+              aria-pressed={showSwarmDrawer}
+              title="Swarm · /swarm <task>"
+              onClick={() => {
+                setSwarmOpen((open) => {
+                  const next = !open;
+                  setSwarmIdOverride((current) => (next ? current : null));
+                  return next;
+                });
+                if (rightPanelStore.getState().isOpen) rightPanelStore.setState({ isOpen: false });
+              }}
+              className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-small px-2 text-body-ui ${
+                showSwarmDrawer ? 'text-default' : 'text-muted'
+              } hover:bg-control-transparent-hover hover:text-default`}
+            >
+              <span className="truncate">Swarm</span>
+            </button>
             <RightPanelToggle tab="changes" testId="conversation-panel-toggle" className={GHOST_ICON_BUTTON_CLASS} />
           </div>
         </header>
@@ -443,6 +551,23 @@ export default function ChatDetailPage() {
                   className="conversation-status-area @container pointer-events-auto mx-auto w-full max-w-[800px] pr-[max(0px,calc(1.5rem-var(--conversation-composer-scrollbar-inset,var(--conversation-scrollbar-overlay-inset,0px))))] pb-2 pl-5"
                 >
                   {showNoModelNotice ? <ModelProviderNotice onOpenSettings={handleOpenModelSettings} /> : null}
+                  {swarmNotice ? (
+                    <div
+                      role="status"
+                      data-testid="chat-swarm-notice"
+                      className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-large border border-muted bg-default px-3 py-2 text-body-small text-muted"
+                    >
+                      <span className="min-w-0 break-words">{swarmNotice}</span>
+                      <button
+                        type="button"
+                        data-testid="chat-swarm-notice-dismiss"
+                        onClick={() => setSwarmNotice(null)}
+                        className="shrink-0 rounded-medium border border-muted bg-default px-2.5 py-1 text-body-small text-default hover:bg-control-transparent-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  ) : null}
                   {revertWarnings.length > 0 ? (
                     <div
                       role="status"
@@ -492,6 +617,7 @@ export default function ChatDetailPage() {
                     </div>
                   ) : null}
                   <MessageComposer
+                    // S06 extends MessageComposerProps with onSwarmCommand; spreading keeps this page compiling until that branch merges.
                     surface="chat"
                     placeholder={STEER_PLACEHOLDER}
                     showFooter={false}
@@ -503,6 +629,7 @@ export default function ChatDetailPage() {
                     busy={running}
                     onStop={handleStop}
                     onSend={(text, attachments) => void handleSend(text, attachments)}
+                    {...composerSwarmProps}
                     className="pointer-events-auto"
                   />
                   <ConversationStatusBar
@@ -529,6 +656,15 @@ export default function ChatDetailPage() {
           </>
         )}
       </div>
+      {showSwarmDrawer ? (
+        <SwarmDrawer
+          swarmId={activeSwarmId}
+          onClose={() => {
+            setSwarmOpen(false);
+            setSwarmIdOverride(null);
+          }}
+        />
+      ) : null}
       <RightPanel sessionId={sessionId} />
       <EditMessageDialog
         open={pendingEdit !== null}

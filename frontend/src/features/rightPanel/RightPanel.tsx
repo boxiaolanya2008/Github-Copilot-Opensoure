@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useId, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import {
   RIGHT_PANEL_DEFAULT_WIDTH,
   rightPanelStore,
@@ -12,6 +21,7 @@ import { RightPanelIcon, type RightPanelIconName } from './icons';
 import { TerminalTab } from './TerminalTab';
 import { useRightPanel } from './useRightPanel';
 import { useRightPanelContext } from './useRightPanelContext';
+import { SwarmTab } from '@/features/swarm/SwarmDrawer';
 
 export interface RightPanelProps {
   sessionId?: string;
@@ -32,6 +42,11 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
   const context = useRightPanelContext({ sessionId, workspaceId, enabled: panel.isOpen });
   const cleanupRef = useRef<(() => void) | null>(null);
   const headingId = useId();
+  const [swarmView, setSwarmView] = useState(false);
+
+  useEffect(() => {
+    if (!panel.isOpen) setSwarmView(false);
+  }, [panel.isOpen]);
 
   useEffect(() => {
     return () => {
@@ -129,6 +144,7 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
   };
 
   const renderTab = () => {
+    if (swarmView) return <SwarmTab />;
     switch (panel.activeTab) {
       case 'files':
         return (
@@ -196,7 +212,7 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
         data-testid="right-panel"
         data-layout="full-height-right-panel"
         data-f6-nav=""
-        data-panel-tab={panel.activeTab}
+        data-panel-tab={swarmView ? 'swarm' : panel.activeTab}
         aria-labelledby={headingId}
       >
         <h2 id={headingId} className="sr-only">
@@ -231,7 +247,10 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
                   role="tab"
                   aria-selected={selected}
                   title={panel.tabLabels[tab]}
-                  onClick={() => panel.setActiveTab(tab)}
+                  onClick={() => {
+                    setSwarmView(false);
+                    panel.setActiveTab(tab);
+                  }}
                   className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-small px-2 text-body-ui ${
                     selected
                       ? 'bg-control-transparent-selected text-default'
@@ -243,6 +262,22 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
                 </button>
               );
             })}
+            <button
+              type="button"
+              role="tab"
+              data-testid="right-panel-swarm-tab"
+              aria-selected={swarmView}
+              title="Swarm"
+              onClick={() => setSwarmView(true)}
+              className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-small px-2 text-body-ui ${
+                swarmView
+                  ? 'bg-control-transparent-selected text-default'
+                  : 'text-muted hover:bg-control-transparent-hover hover:text-default'
+              }`}
+            >
+              <RightPanelIcon name="context" size={16} className="shrink-0" />
+              <span className="truncate">Swarm</span>
+            </button>
           </div>
           <button
             type="button"
@@ -257,7 +292,7 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
         </div>
         <div
           role="tabpanel"
-          aria-label={panel.tabLabels[panel.activeTab]}
+          aria-label={swarmView ? 'Swarm' : panel.tabLabels[panel.activeTab]}
           className="min-h-0 flex-1 overflow-hidden"
         >
           {renderTab()}
