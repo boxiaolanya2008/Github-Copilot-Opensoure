@@ -353,7 +353,7 @@ async function sendMessage(
       swarmId,
       fromAgentId: options.fromAgentId ?? 'user',
       toAgentId: targetAgentId,
-      kind: options.toAgentId === null ? 'broadcast' : 'user',
+      kind: options.toAgentId === 'all' ? 'broadcast' : 'user',
       content: trimmed,
       createdAt: new Date().toISOString(),
     };
