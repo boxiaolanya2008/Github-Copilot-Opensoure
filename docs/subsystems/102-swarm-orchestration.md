@@ -58,6 +58,11 @@
 - 子代理嵌套通过 `parentAgentId`（可为另一 agent）与 `depth` 表达；`buildSwarmGraph` 按 parent 关系生成 edges。
 - `SwarmGraph` / `SwarmPanel` 使用内联 style 或已有 class，不新增任意值 Tailwind 类，不改 `frontend/src/styles/original/**`。
 - `tests/conversation-css.test.ts`、`tests/r7/r8/round10/round18-conventions.test.ts` 保持通过。
+- 已知未生效规格（S16 评审观察）：`/swarm N` 的 `count` 仅由 `parseSwarmCommand` 解析并透传，后端 `startHandler` /
+  `SwarmManager.startSwarm` 未消费（不会预建 N 个子代理）；`SWARM_MAX_AGENTS` / `SWARM_MAX_MESSAGE_CHARS` 未实现；
+  `SWARM_MAX_DEPTH = 4` 只在 `normalizeSwarmAgent` 夹取，`spawnAgent` 未在超限时拒绝。
+- 已知消息归属：`deliverParentReport` 的 system 汇报（`fromAgentId=child`、`toAgentId=parent`）按 `fromAgentId` 归档，
+  会出现在子代理 chat；修正点在 `swarmStore.applyAgentEvent`（归到 `toAgentId`），属 S07。
 
 ## 5. 测试入口
 
