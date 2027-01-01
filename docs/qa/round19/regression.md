@@ -19,7 +19,7 @@
 
 ## 3. `/swarm` 编排模式（S01–S20）在 master 的状态
 
-初核时（18:09）master = `e6f4126`，20 个本地分支 `feat/s*-swarm-*` 全部指向 `e6f4126`、ahead=0。18:12 / 18:15 / 18:18 / 18:22 复核 `git ls-remote origin` 后，以下 12 个分支已 commit 并 push（均尚未合并进 master，master 上契约仍缺失）：
+初核时（18:09）master = `e6f4126`，20 个本地分支 `feat/s*-swarm-*` 全部指向 `e6f4126`、ahead=0。18:12 / 18:15 / 18:18 / 18:22 / 18:25 复核 `git ls-remote origin` 后，以下 13 个分支已 commit 并 push（均尚未合并进 master，master 上契约仍缺失）：
 
 | 分支 | commit | 在 origin 上核对的契约 |
 |---|---|---|
@@ -35,8 +35,9 @@
 | feat/s11-swarm-i18n | 148c0f9 | S11-i18n（`Start swarm`、`Stop swarm`）满足 |
 | feat/s12-swarm-toolcards | 0fed4f7 | S12-tool-cards（`SwarmTools.tsx` 含 `SwarmSpawnToolCard`、`swarm-tool-card`、`swarm-open-agent`）、S12-registry（`toolRegistry.tsx` 映射 `spawn_subagent`/`send_agent_message`/`list_agents`/`wait_agent`/`cancel_agent`）满足 |
 | feat/s14-swarm-docs | 67d399d | S14-research-102 / S14-subsystem-102 / S14-domains-102 / S14-changelog 满足 |
+| feat/s18-swarm-mcp | dcac48f | S18-research-103（`docs/research/103-swarm-tools-mcp.md` 含 `spawn_subagent` 8 处、`tools/call` 2 处）与 S18-subsystem-103（`docs/subsystems/103-swarm-tools-mcp.md`）满足；仅新增文档与测试，未改产品源码 |
 
-其余 8 个分支（s10、s13、s15–s18、s20）在 origin 上仍为 `e6f4126`、无提交；部分 worktree 里有未提交文件。下表为对 master 当前状态的核对结果，合并后由 `tests/s19-swarm-regression.test.ts` 自动复验。
+其余 7 个分支（s10、s13、s15–s17、s20）在 origin 上仍为 `e6f4126`、无提交；部分 worktree 里有未提交文件。下表为对 master 当前状态的核对结果，合并后由 `tests/s19-swarm-regression.test.ts` 自动复验。
 
 | 项 | 契约 | 归属 | master 状态 | 目标文件 |
 |---|---|---|---|---|
@@ -72,17 +73,18 @@
 | S14-changelog | CHANGELOG 3.13.0 | sw-docs | 待合并（分支 67d399d 已满足） | `CHANGELOG.md` 顶部仍为 3.12.0 |
 | S15-integration | 集成契约测试 | sw-integration | 待合并 | `tests/s15-swarm-integration.test.ts`（不存在） |
 | S17-e2e | 后端端到端测试 | sw-backend-e2e | 待合并 | `tests/s17-swarm-e2e.test.ts`（不存在） |
-| S18-research-103 | docs 103 MCP 工具说明 | sw-mcp | 待合并 | `docs/research/103-swarm-tools-mcp.md`（不存在） |
+| S18-research-103 | docs 103 MCP 工具说明 | sw-mcp | 待合并（分支 dcac48f 已满足） | `docs/research/103-swarm-tools-mcp.md`（不存在） |
+| S18-subsystem-103 | docs 103 子系统登记 | sw-mcp | 待合并（分支 dcac48f 已满足） | `docs/subsystems/103-swarm-tools-mcp.md`（不存在） |
 | S19-baseline-slash | master 基线：slash 目录导出 | master | 已满足 | `frontend/src/features/composer/slashCommands.ts` 含 `SLASH_COMMANDS`、`filterSlashCommands` |
 | S19-baseline-tools | master 基线：工具定义导出 | master | 已满足 | `backend/src/agent/tools.ts` 含 `TOOL_DEFINITIONS`、`TOOL_SPECS` |
 
 ## 4. 新增 `tests/s19-swarm-regression.test.ts`
 
-对 35 条契约逐项探测源码标记；未满足的契约要求 `docs/qa/round19/regression.md` 中存在 `| <id> |` 行且写明目标文件，已满足的契约（master 基线两条）直接验证标记存在。合并对应分支后，如果契约仍未满足而文档行缺失会失败；如果契约满足，则直接验证通过，无需改测试。
+对 36 条契约逐项探测源码标记；未满足的契约要求 `docs/qa/round19/regression.md` 中存在 `| <id> |` 行且写明目标文件，已满足的契约（master 基线两条）直接验证标记存在。合并对应分支后，如果契约仍未满足而文档行缺失会失败；如果契约满足，则直接验证通过，无需改测试。
 
 在文档写入后复跑：`npx vitest run tests/s19-swarm-regression.test.ts` → 5 passed（master 上 33 条 swarm 契约待合并，2 条基线契约满足）。
 
 ## 5. 结论与缺口
 
 - 回归基线：master `e6f4126` 三包 typecheck 通过；24 个关键回归测试文件 / 367 条用例全绿，19 条 skipped（既有 skip，非本轮引入）。
-- `/swarm` 编排模式 S01–S20 在 master 上**全部未合并**：初核时 20 个 `feat/s*-swarm-*` 分支都指向基线 `e6f4126`；18:12/18:15/18:18/18:22 复核 origin 已有 12 个分支 commit（s01 4f6aaa8、s02 aeea785、s03 a1ac43b、s04 1d37d84、s05 b08c40c、s06 b33d5c5、s07 66410d1、s08 900b5a0、s09 cd7bc15、s11 148c0f9、s12 0fed4f7、s14 67d399d），其余 8 个仍无提交。合并任一分支后请复跑 `tests/s19-swarm-regression.test.ts` 与本文件 §2 的回归集合，并更新上表状态。
+- `/swarm` 编排模式 S01–S20 在 master 上**全部未合并**：初核时 20 个 `feat/s*-swarm-*` 分支都指向基线 `e6f4126`；18:12/18:15/18:18/18:22/18:25 复核 origin 已有 13 个分支 commit（s01 4f6aaa8、s02 aeea785、s03 a1ac43b、s04 1d37d84、s05 b08c40c、s06 b33d5c5、s07 66410d1、s08 900b5a0、s09 cd7bc15、s11 148c0f9、s12 0fed4f7、s14 67d399d、s18 dcac48f），其余 7 个仍无提交。合并任一分支后请复跑 `tests/s19-swarm-regression.test.ts` 与本文件 §2 的回归集合，并更新上表状态。
