@@ -90,6 +90,66 @@ function extractResultRecord(result: unknown): Record<string, unknown> | null {
   return null;
 }
 
+// Engine tool_result payloads arrive as `{ content: string, metadata? }`; metadata fields sit beside content.
+function resultFieldSources(result: unknown): Array<Record<string, unknown>> {
+  const record = extractResultRecord(result);
+  if (!record) return [];
+  const sources: Array<Record<string, unknown>> = [];
+  const metadata = readResultValue(record.metadata);
+  if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
+    sources.push(metadata as Record<string, unknown>);
+  }
+  if (record.agent && typeof record.agent === 'object' && !Array.isArray(record.agent)) {
+    sources.push(record.agent as Record<string, unknown>);
+  }
+  sources.push(record);
+  return sources;
+}
+
+function resultContentText(result: unknown): string {
+  if (result === null || result === undefined) return '';
+  if (typeof result === 'string') return result;
+  const record = extractResultRecord(result);
+  if (!record) return '';
+  for (const key of ['content', 'output', 'text']) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim().length > 0) return value;
+  }
+  return '';
+}
+
+const SPAWNED_AGENT_RE = /Spawned agent\s+(.+?)\s+\(([^()\s]+)\)(?:\s+session=(\S+))?/;
+const AGENT_LINE_RE = /^(.+)\s+\(([^()]+)\)(?:\s+role=(\S*))?\s+status=(\S+)(?:\s+session=(\S+))?(?:\s+model=\S+)?$/;
+
+export function parseSpawnedAgentText(text: string): { agentId: string; sessionId: string; name: string } | null {
+  if (!text) return null;
+  const match = text.match(SPAWNED_AGENT_RE);
+  if (!match) return null;
+  return { name: (match[1] ?? '').trim(), agentId: (match[2] ?? '').trim(), sessionId: (match[3] ?? '').trim() };
+}
+
+export function parseAgentLines(text: string): SwarmAgentEntry[] {
+  if (!text) return [];
+  const agents: SwarmAgentEntry[] = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const match = line.match(AGENT_LINE_RE);
+    if (!match) continue;
+    const name = (match[1] ?? '').trim();
+    const id = (match[2] ?? '').trim();
+    if (!name && !id) continue;
+    agents.push({
+      id,
+      name: name || id || 'Agent',
+      role: (match[3] ?? '').trim(),
+      status: (match[4] ?? '').trim(),
+      sessionId: (match[5] ?? '').trim(),
+    });
+  }
+  return agents;
+}
+
 function extractAgentsFromResult(result: unknown): SwarmAgentEntry[] {
   const parsed = readResultValue(result);
   let list: unknown[] | null = null;
@@ -104,30 +164,34 @@ function extractAgentsFromResult(result: unknown): SwarmAgentEntry[] {
       }
     }
   }
-  if (!list) return [];
-  const agents: SwarmAgentEntry[] = [];
-  for (const entry of list) {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
-    const record = entry as Record<string, unknown>;
-    const name = readField(record, AGENT_NAME_KEYS);
-    const id = readField(record, AGENT_ID_KEYS);
-    const sessionId = readField(record, SESSION_ID_KEYS);
-    if (!name && !id && !sessionId) continue;
-    agents.push({
-      id,
-      name: name || id || 'Agent',
-      role: readField(record, ROLE_KEYS),
-      status: readField(record, ['status', 'state']),
-      sessionId,
-    });
+  if (list) {
+    const agents: SwarmAgentEntry[] = [];
+    for (const entry of list) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const record = entry as Record<string, unknown>;
+      const name = readField(record, AGENT_NAME_KEYS);
+      const id = readField(record, AGENT_ID_KEYS);
+      const sessionId = readField(record, SESSION_ID_KEYS);
+      if (!name && !id && !sessionId) continue;
+      agents.push({
+        id,
+        name: name || id || 'Agent',
+        role: readField(record, ROLE_KEYS),
+        status: readField(record, ['status', 'state']),
+        sessionId,
+      });
+    }
+    if (agents.length > 0) return agents;
   }
-  return agents;
+  return parseAgentLines(resultContentText(result));
 }
 
 function resultText(result: unknown): string {
   if (result === null || result === undefined) return '';
   if (typeof result === 'string') return result;
   if (typeof result === 'number' || typeof result === 'boolean') return String(result);
+  const content = resultContentText(result);
+  if (content) return content;
   try {
     return JSON.stringify(result, null, 2);
   } catch {
@@ -219,22 +283,25 @@ function CardShell({
 export function SwarmSpawnToolCard({ message, className, onOpenAgent }: SwarmToolCardProps) {
   const record = swarmArgumentRecord(message);
   const status = statusOf(message);
-  const agentName = agentDisplay(record, AGENT_NAME_KEYS);
+  const argumentName = agentDisplay(record, AGENT_NAME_KEYS);
   const role = agentDisplay(record, ROLE_KEYS);
-  const agentId = agentDisplay(record, AGENT_ID_KEYS);
-  const sessionId =
-    agentDisplay(record, SESSION_ID_KEYS) ||
-    (() => {
-      const fromResult = extractAgentsFromResult(message.result)[0];
-      const record = extractResultRecord(message.result);
-      return (
-        fromResult?.sessionId ||
-        fromResult?.id ||
-        (record ? readField(record, SESSION_ID_KEYS) : '')
-      );
-    })();
-  const resultRecord = extractResultRecord(message.result);
-  const effectiveAgentId = agentId || (resultRecord ? readArgumentString(resultRecord, AGENT_ID_KEYS) : '') || sessionId;
+  const sources = resultFieldSources(message.result);
+  const spawned = parseSpawnedAgentText(resultContentText(message.result));
+  const fromResult = extractAgentsFromResult(message.result)[0];
+  const resultAgentId =
+    sources.map((source) => readField(source, AGENT_ID_KEYS)).find(Boolean) ||
+    spawned?.agentId ||
+    fromResult?.id ||
+    '';
+  const resultSessionId =
+    sources.map((source) => readField(source, SESSION_ID_KEYS)).find(Boolean) ||
+    spawned?.sessionId ||
+    fromResult?.sessionId ||
+    '';
+  const agentName = argumentName || spawned?.name || fromResult?.name || '';
+  const agentId = agentDisplay(record, AGENT_ID_KEYS) || resultAgentId;
+  const sessionId = agentDisplay(record, SESSION_ID_KEYS) || resultSessionId || resultAgentId;
+  const effectiveAgentId = agentId || resultAgentId || sessionId;
   const prompt = messageLabel(record);
   const rawText = degradedText(message);
   const title = agentName ? `Spawn agent ${agentName}` : status.running ? 'Spawning agent' : 'Spawn agent';

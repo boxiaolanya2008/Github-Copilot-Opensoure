@@ -51,6 +51,42 @@ describe('SwarmTools cards', () => {
     expect(html).toContain('data-agent-id="a-7"');
   });
 
+  it('spawn card parses engine text payload { content } to resolve agentId and sessionId', () => {
+    const html = render(SwarmSpawnToolCard, {
+      message: msg({
+        toolName: 'spawn_subagent',
+        arguments: JSON.stringify({ name: 'researcher', prompt: 'Research topic A' }),
+        result: { content: 'Spawned agent researcher (agent_x) session=sess_y' },
+        status: 'completed',
+      }),
+    });
+    expect(html).toContain('data-testid="swarm-open-agent"');
+    expect(html).toContain('data-agent-id="agent_x"');
+    expect(html).toContain('sess_y');
+    expect(html).toContain('data-testid="swarm-tool-agent-name"');
+    expect(html).toContain('researcher');
+  });
+
+  it('spawn card prefers metadata fields and accepts plain string results', () => {
+    const withMetadata = render(SwarmSpawnToolCard, {
+      message: msg({
+        toolName: 'spawn_subagent',
+        arguments: { name: 'coder' },
+        result: { content: 'Spawned agent coder (agent_m) session=sess_m', metadata: { agentId: 'agent_m', sessionId: 'sess_m' } },
+      }),
+    });
+    expect(withMetadata).toContain('data-agent-id="agent_m"');
+    const stringResult = render(SwarmSpawnToolCard, {
+      message: msg({
+        toolName: 'spawn_subagent',
+        arguments: { name: 'coder' },
+        result: 'Spawned agent coder (agent_s) session=sess_s',
+      }),
+    });
+    expect(stringResult).toContain('data-agent-id="agent_s"');
+    expect(stringResult).toContain('sess_s');
+  });
+
   it('spawn card degrades malformed JSON arguments to plain text', () => {
     const html = render(SwarmSpawnToolCard, {
       message: msg({ toolName: 'spawn_subagent', arguments: '{"name": "broken', content: '{"name": "broken' }),
@@ -107,6 +143,46 @@ describe('SwarmTools cards', () => {
     expect(html).toContain('coder');
     expect(html).toContain('running');
     expect(html.match(/data-testid="swarm-open-agent"/g)?.length).toBe(2);
+  });
+
+  it('list card parses multi-line text content from the engine tool_result payload', () => {
+    const html = render(SwarmListToolCard, {
+      message: msg({
+        toolName: 'list_agents',
+        arguments: {},
+        result: {
+          content: [
+            'researcher (agent_x) role=Research status=done session=sess_x',
+            'worker (agent_y) role= status=running session=sess_y model=gpt-5',
+            'main (agent_z) status=idle session=sess_z',
+          ].join('\n'),
+        },
+      }),
+    });
+    expect(html).toContain('data-testid="swarm-agent-table"');
+    expect(html.match(/data-testid="swarm-open-agent"/g)?.length).toBe(3);
+    expect(html).toContain('researcher');
+    expect(html).toContain('Research');
+    expect(html).toContain('data-agent-id="agent_y"');
+    expect(html).toContain('running');
+    expect(html).toContain('data-agent-id="agent_z"');
+  });
+
+  it('list card parses plain string text content and falls back when nothing matches', () => {
+    const parsed = render(SwarmListToolCard, {
+      message: msg({
+        toolName: 'list_agents',
+        arguments: {},
+        result: 'researcher (agent_x) role=Research status=done session=sess_x',
+      }),
+    });
+    expect(parsed).toContain('data-testid="swarm-agent-table"');
+    expect(parsed).toContain('data-agent-id="agent_x"');
+    const empty = render(SwarmListToolCard, {
+      message: msg({ toolName: 'list_agents', arguments: {}, result: { content: 'No agents.' } }),
+    });
+    expect(empty).toContain('data-testid="swarm-tool-empty"');
+    expect(empty).toContain('No agents');
   });
 
   it('list card with no agents shows empty state', () => {
