@@ -44,7 +44,7 @@ export const SWARM_CONTRACTS: SwarmContract[] = [
   { id: 'S10-drawer', owner: 'sw-frontend-wire', file: 'frontend/src/features/swarm/SwarmDrawer.tsx', markers: ['SwarmDrawer'] },
   { id: 'S10-right-panel', owner: 'sw-frontend-wire', file: 'frontend/src/features/rightPanel/RightPanel.tsx', markers: ['swarm'] },
   { id: 'S11-i18n', owner: 'sw-i18n', file: 'frontend/src/i18n/catalog.ts', markers: ['Start swarm', 'Stop swarm'] },
-  { id: 'S12-tool-cards', owner: 'sw-toolcards', file: 'frontend/src/features/conversation/SwarmTools.tsx', markers: ['spawn_subagent', 'swarm-tool-card', 'swarm-open-agent'] },
+  { id: 'S12-tool-cards', owner: 'sw-toolcards', file: 'frontend/src/features/conversation/SwarmTools.tsx', markers: ['SwarmSpawnToolCard', 'swarm-tool-card', 'swarm-open-agent'] },
   { id: 'S12-registry', owner: 'sw-toolcards', file: 'frontend/src/features/conversation/toolRegistry.tsx', markers: ['spawn_subagent', 'send_agent_message'] },
   { id: 'S13-sidebar', owner: 'sw-sidebar', file: 'frontend/src/shell/SessionWorkspaceTree.tsx', markers: ['sub-agent'] },
   { id: 'S14-research-102', owner: 'sw-docs', file: 'docs/research/102-swarm-orchestration.md', markers: ['SWARM_COMMANDS', 'spawn_subagent', 'SwarmPanel'] },
