@@ -391,6 +391,30 @@ describe('SwarmManager message routing', () => {
     expect(manager.flushQueueFor(child.id)).toBe(false);
   });
 
+  it('syncSwarmStatus promotes the stored swarm status from agent states and emits updated', () => {
+    const { manager, broadcasts } = createHarness();
+    const { swarm, agent: root } = manager.startSwarm('sess-root', 'Lead');
+    const child = manager.spawnAgent(swarm.id, { parentAgentId: root.id, name: 'Worker', prompt: 'Work' });
+    expect(manager.getSwarm(swarm.id)?.status).toBe('running');
+
+    manager.setAgentStatus(root.id, 'done');
+    manager.setAgentStatus(child.id, 'done');
+    expect(manager.getSwarm(swarm.id)?.status).toBe('running');
+    broadcasts.length = 0;
+    expect(manager.syncSwarmStatus(swarm.id)).toBe('done');
+    expect(manager.getSwarm(swarm.id)?.status).toBe('done');
+
+    manager.setAgentStatus(child.id, 'error');
+    expect(manager.syncSwarmStatus(swarm.id)).toBe('error');
+    expect(manager.syncSwarmStatus('swarm_missing')).toBeUndefined();
+    expect(manager.syncSwarmStatus('')).toBeUndefined();
+
+    manager.setAgentStatus(child.id, 'running');
+    expect(manager.handleRunStateChange({ sessionId: child.sessionId, phase: 'completed' })).toBe(true);
+    expect(manager.getSwarm(swarm.id)?.status).toBe('done');
+    expect(broadcasts.some((payload) => payload.type === SWARM_EVENTS.updated)).toBe(true);
+  });
+
   it('never restarts a parent session with an abort report after aborting the swarm', () => {
     const { manager, runs, engine } = createHarness();
     const { swarm, agent: root } = manager.startSwarm('sess-root', 'Lead');
