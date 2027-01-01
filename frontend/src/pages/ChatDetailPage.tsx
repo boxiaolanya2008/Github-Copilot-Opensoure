@@ -417,8 +417,8 @@ export default function ChatDetailPage() {
           setSwarmNotice('Swarm started. Sub-agents will appear here as they spawn.');
         })
         .catch((error: unknown) => {
-          const reason = error instanceof Error && error.message ? error.message : '';
-          setSwarmNotice(reason ? `Could not start the swarm: ${reason}` : 'Could not start the swarm.');
+          const message = error instanceof Error ? error.message : '';
+          setSwarmNotice(message ? `Could not start the swarm: ${message}` : 'Could not start the swarm.');
         });
       return true;
     },
