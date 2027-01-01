@@ -893,12 +893,23 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
           const durationMs = Number.isFinite(startedAtMs) && Number.isFinite(completedAtMs) ? Math.max(0, completedAtMs - startedAtMs) : 0;
           const ok = outcome.ok;
           const exitCode = typeof outcome.metadata?.exitCode === 'number' ? outcome.metadata.exitCode : undefined;
+          const extraMetadata =
+            outcome.metadata && Object.keys(outcome.metadata).length > 0
+              ? Object.fromEntries(
+                  Object.entries(outcome.metadata).filter(([key, value]) => key !== 'exitCode' && value !== undefined),
+                )
+              : {};
           const resultPayload = ok
-            ? { content: outcome.content ?? '', ...(exitCode !== undefined ? { exitCode } : {}) }
+            ? {
+                content: outcome.content ?? '',
+                ...(exitCode !== undefined ? { exitCode } : {}),
+                ...(Object.keys(extraMetadata).length > 0 ? { metadata: extraMetadata } : {}),
+              }
             : {
                 content: outcome.error ?? outcome.content ?? 'Tool execution failed',
                 error: outcome.error ?? 'Tool execution failed',
                 ...(exitCode !== undefined ? { exitCode } : {}),
+                ...(Object.keys(extraMetadata).length > 0 ? { metadata: extraMetadata } : {}),
               };
           toolMessage.result = resultPayload;
           toolMessage.success = ok;
