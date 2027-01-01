@@ -61,8 +61,9 @@
 - 已知未生效规格（S16 评审观察）：`/swarm N` 的 `count` 仅由 `parseSwarmCommand` 解析并透传，后端 `startHandler` /
   `SwarmManager.startSwarm` 未消费（不会预建 N 个子代理）；`SWARM_MAX_AGENTS` / `SWARM_MAX_MESSAGE_CHARS` 未实现；
   `SWARM_MAX_DEPTH = 4` 只在 `normalizeSwarmAgent` 夹取，`spawnAgent` 未在超限时拒绝。
-- 已知消息归属：`deliverParentReport` 的 system 汇报（`fromAgentId=child`、`toAgentId=parent`）按 `fromAgentId` 归档，
-  会出现在子代理 chat；修正点在 `swarmStore.applyAgentEvent`（归到 `toAgentId`），属 S07。
+- 消息归属：`deliverParentReport` 的 system 汇报（`fromAgentId=child`、`toAgentId=parent`）由 S07（`feat/s07-swarm-store` 17dc15b）
+  在 `swarmStore.ts` 的 `applyAgentEvent` / `refreshSwarm` 中按 `messageOwnerKey(msg, fallback)` 归档到 `toAgentId`（父代理），
+  子代理 chat 不再显示自己的完成汇报；实时事件与 `refreshSwarm` 回填一致。
 
 ## 5. 测试入口
 
