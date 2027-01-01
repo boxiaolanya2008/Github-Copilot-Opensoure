@@ -1,10 +1,8 @@
 import { useMemo, useState, type KeyboardEvent } from 'react';
 import { cn, StatusBadge } from '@/components/ui';
-import { useMediaQuery } from '@/features/rightPanel/useRightPanel';
 import {
   SWARM_STATUS_LABELS,
   SWARM_STATUS_TONES,
-  SwarmAgentList,
   type SwarmAgentItem,
   type SwarmAgentStatus,
 } from './SwarmAgentList';
@@ -32,8 +30,6 @@ export interface SwarmPanelProps {
   className?: string;
 }
 
-const SWARM_NARROW_QUERY = '(max-width: 900px)';
-
 function isAgentStatus(value: unknown): value is SwarmAgentStatus {
   return typeof value === 'string' && value in SWARM_STATUS_LABELS;
 }
@@ -44,16 +40,11 @@ export function SwarmPanel({
   agents = [],
   messagesByAgent = {},
   activeAgentId,
-  narrow,
-  onSelectAgent,
   onSendMessage,
   onBroadcast,
   onStop,
   className,
 }: SwarmPanelProps) {
-  const mediaNarrow = useMediaQuery(SWARM_NARROW_QUERY);
-  const isNarrow = narrow ?? mediaNarrow;
-  const [mobileView, setMobileView] = useState<'list' | 'chat'>('list');
   const [broadcastDraft, setBroadcastDraft] = useState('');
 
   const resolvedSwarmId = swarmId ?? swarm?.id ?? null;
@@ -64,11 +55,6 @@ export function SwarmPanel({
   const runningCount = agents.filter((agent) => agent.status === 'running').length;
   const swarmStatus = isAgentStatus(swarm?.status) ? swarm.status : runningCount > 0 ? 'running' : 'idle';
   const title = swarm?.title || swarm?.prompt || 'Swarm';
-
-  const handleSelect = (agentId: string) => {
-    onSelectAgent?.(agentId);
-    setMobileView('chat');
-  };
 
   const submitBroadcast = () => {
     const text = broadcastDraft.trim();
@@ -97,14 +83,11 @@ export function SwarmPanel({
     );
   }
 
-  const showList = !isNarrow || mobileView === 'list';
-  const showChat = !isNarrow || mobileView === 'chat';
-
   return (
     <section
       data-testid="swarm-panel"
       data-swarm-id={resolvedSwarmId}
-      data-layout={isNarrow ? 'single' : 'split'}
+      data-layout="single"
       className={cn('flex h-full min-h-0 flex-col bg-default', className)}
     >
       <header className="flex shrink-0 flex-col gap-2 border-b border-muted p-2">
@@ -156,26 +139,13 @@ export function SwarmPanel({
         </form>
       </header>
 
-      <div className="flex min-h-0 flex-1">
-        {showList ? (
-          <aside
-            className={cn(
-              'flex min-h-0 shrink-0 flex-col',
-              isNarrow ? 'w-full' : 'w-60 border-r border-muted',
-            )}
-          >
-            <SwarmAgentList agents={agents} activeAgentId={activeAgentId} onSelect={handleSelect} />
-          </aside>
-        ) : null}
-        {showChat ? (
-          <SwarmAgentChat
-            agent={activeAgent}
-            agents={agents}
-            messages={activeAgentId ? messagesByAgent[activeAgentId] ?? [] : []}
-            onSendMessage={onSendMessage}
-            onBack={isNarrow ? () => setMobileView('list') : undefined}
-          />
-        ) : null}
+      <div className="flex min-h-0 min-w-0 flex-1">
+        <SwarmAgentChat
+          agent={activeAgent}
+          agents={agents}
+          messages={activeAgentId ? messagesByAgent[activeAgentId] ?? [] : []}
+          onSendMessage={onSendMessage}
+        />
       </div>
     </section>
   );

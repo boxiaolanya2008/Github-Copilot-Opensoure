@@ -31,6 +31,7 @@ const SWARM_STORE_FILE = 'frontend/src/stores/swarmStore.ts';
 const SWARM_API_FILE = 'frontend/src/features/swarm/api.ts';
 const SWARM_PANEL_FILE = 'frontend/src/features/swarm/SwarmPanel.tsx';
 const SWARM_AGENT_LIST_FILE = 'frontend/src/features/swarm/SwarmAgentList.tsx';
+const SWARM_AGENT_STRIP_FILE = 'frontend/src/features/swarm/SwarmAgentStrip.tsx';
 const SWARM_AGENT_CHAT_FILE = 'frontend/src/features/swarm/SwarmAgentChat.tsx';
 const SWARM_GRAPH_FILE = 'frontend/src/features/swarm/SwarmGraph.tsx';
 const SWARM_LAYOUT_FILE = 'frontend/src/features/swarm/swarmLayout.ts';
@@ -235,10 +236,13 @@ describe.skipIf(!panelReady)('S15 ⑤ SwarmPanel / SwarmAgentList / SwarmAgentCh
     { id: 'a2', swarmId: 's1', parentAgentId: 'a1', sessionId: 'sess-a2', name: 'Researcher', role: 'researcher', title: 'Researcher', prompt: 'research', status: 'running' as const, createdAt: '', updatedAt: '', depth: 1 },
   ];
 
-  it('exposes the swarm panel, agent list and agent chat testids', () => {
+  it('exposes the swarm panel, agent strip, agent list and agent chat testids', () => {
     expect(read(SWARM_PANEL_FILE)).toContain('data-testid="swarm-panel"');
     expect(read(SWARM_AGENT_LIST_FILE)).toContain('data-testid="swarm-agent-list"');
     expect(read(SWARM_AGENT_LIST_FILE)).toContain('swarm-agent-item-');
+    const strip = read(SWARM_AGENT_STRIP_FILE);
+    expect(strip).toContain('data-testid="swarm-agent-strip"');
+    expect(strip).toContain('data-testid={`swarm-agent-item-${agent.id}`}');
     const chat = read(SWARM_AGENT_CHAT_FILE);
     expect(chat).toContain('data-testid="swarm-agent-chat"');
     expect(chat).toContain('data-testid="swarm-agent-input"');
@@ -254,8 +258,9 @@ describe.skipIf(!panelReady)('S15 ⑤ SwarmPanel / SwarmAgentList / SwarmAgentCh
     expect(html).toContain('/swarm');
   });
 
-  it('renders nested agents and the selected sub-agent chat', async () => {
+  it('renders the selected sub-agent chat inside the panel and the agent strip above the composer', async () => {
     const { SwarmPanel } = await import('../frontend/src/features/swarm/SwarmPanel');
+    const { SwarmAgentStrip } = await import('../frontend/src/features/swarm/SwarmAgentStrip');
     const messages = {
       a2: [{ id: 'm1', swarmId: 's1', fromAgentId: 'a2', toAgentId: null, kind: 'assistant' as const, content: 'Hello from sub-agent', createdAt: '' }],
     };
@@ -269,13 +274,24 @@ describe.skipIf(!panelReady)('S15 ⑤ SwarmPanel / SwarmAgentList / SwarmAgentCh
       }),
     );
     expect(html).toContain('data-testid="swarm-panel"');
-    expect(html).toContain('data-testid="swarm-agent-item-a1"');
-    expect(html).toContain('data-testid="swarm-agent-item-a2"');
-    expect(html).toContain('data-agent-depth="1"');
+    expect(html).not.toContain('data-testid="swarm-agent-list"');
     expect(html).toContain('data-testid="swarm-agent-chat"');
     expect(html).toContain('data-testid="swarm-agent-input"');
     expect(html).toContain('data-testid="swarm-agent-send"');
     expect(html).toContain('Hello from sub-agent');
+
+    const strip = renderToStaticMarkup(
+      React.createElement(SwarmAgentStrip as never, { agents, activeAgentId: 'a2' }),
+    );
+    expect(strip).toContain('data-testid="swarm-agent-strip"');
+    expect(strip).toContain('data-testid="swarm-agent-item-a1"');
+    expect(strip).toContain('data-testid="swarm-agent-item-a2"');
+    expect(strip).toContain('data-agent-depth="1"');
+    expect(strip).toContain('aria-selected="true"');
+    const page = read(CHAT_DETAIL_FILE);
+    expect(page).toContain('SwarmAgentStripHost');
+    expect(page.indexOf('<SwarmAgentStripHost')).toBeGreaterThan(page.indexOf('conversation-composer-area'));
+    expect(page.indexOf('<SwarmAgentStripHost')).toBeLessThan(page.indexOf('<MessageComposer'));
   });
 });
 

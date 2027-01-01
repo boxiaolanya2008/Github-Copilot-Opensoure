@@ -78,6 +78,28 @@ describe('S10 swarm wiring contracts', () => {
     expect(panel).toContain('Swarm');
   });
 
+  it('renders the horizontal agent strip inside conversation-composer-area above MessageComposer', () => {
+    const source = read('frontend/src/pages/ChatDetailPage.tsx');
+    const composerArea = source.indexOf('data-testid="conversation-composer-area"');
+    const strip = source.indexOf('<SwarmAgentStripHost');
+    const composer = source.indexOf('<MessageComposer');
+    expect(source).toContain("import { SwarmAgentStripHost } from '@/features/swarm/SwarmAgentStrip'");
+    expect(composerArea).toBeGreaterThan(-1);
+    expect(strip).toBeGreaterThan(composerArea);
+    expect(composer).toBeGreaterThan(strip);
+  });
+
+  it('opens the drawer on the selected agent when a strip item is clicked', () => {
+    const strip = read('frontend/src/features/swarm/SwarmAgentStrip.tsx');
+    expect(strip).toContain('data-testid="swarm-agent-strip"');
+    expect(strip).toContain('data-testid={`swarm-agent-item-${agent.id}`}');
+    expect(strip).toContain('swarmActions.selectAgent(swarmId, agentId)');
+    expect(strip).toContain('onClick={() => onSelect?.(agent.id)}');
+    const source = read('frontend/src/pages/ChatDetailPage.tsx');
+    expect(source).toContain('<SwarmAgentStripHost');
+    expect(source).toContain('setSwarmOpen(true)');
+  });
+
   it('keeps SwarmDrawer as a closable, Esc-dismissable 520px drawer with static S07/S08/S09 imports', () => {
     const source = read('frontend/src/features/swarm/SwarmDrawer.tsx');
     expect(source).toContain('SWARM_DRAWER_WIDTH = 520');
