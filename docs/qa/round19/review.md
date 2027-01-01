@@ -73,11 +73,11 @@
 
 ## 5. 剩余观察（非阻断，如实记录）
 
-1. **子代理 chat 中显示自己的完成汇报 system 消息**：researcher 的 chat 可见 `System Agent researcher finished: Child findings for Research topic A`。链路：S05 `deliverParentReport` → `manager.sendMessage(swarmId, child.id, parent.id, content, {kind:'system'})` → S02 写 `fromAgentId=child.id, toAgentId=parent.id, sessionId=parent.sessionId`；S07 `applyAgentEvent` 按 `message.fromAgentId` 归到 `messagesByAgent[child.id]`，S08 按 activeAgentId 显示。语义上这条是发给 parent 的汇报。建议 S07 对 `kind==='system' && toAgentId` 归到 `toAgentId` 或同时归档两侧；S10/S08 仅透传无需改。主代理(Main) chat 中汇报显示正确，故不影响主流程。
-2. **`/swarm N` 的 `count` 与 `SWARM_MAX_DEPTH=4` 未在后端强制**：S06 `parseSwarmCommand` 解析 `count`，ChatDetailPage 传给 `startSwarm`→`swarm_start`，但后端 `commands/swarm.ts` 的 `startHandler` / `manager.startSwarm` 未消费 `count`（shared `SwarmStartParams.maxAgents` 亦未用）；`manager.spawnAgent` 未阻止 depth>4 嵌套（`normalizeSwarmAgent` 只夹取）；docs 103 已注明「子代理数量上限/消息大小上限未实现」。即 `/swarm 3 任务` 与 `/swarm 任务` 行为相同。建议 docs 102/103 明确该规格未落地，或在 startHandler 读取 `options.count` 写入主代理 system prompt/提示。
+1. ~~**子代理 chat 中显示自己的完成汇报 system 消息**~~ → **已修复并复验**（S07 `feat/s07-swarm-store` 17dc15b 已合入 master `6c149b6`：`swarmStore.ts` 的 `applyAgentEvent`、`refreshSwarm` 与 `loadSwarms` 均按 `messageOwnerKey`，`kind==='system' && fromAgentId && toAgentId && fromAgentId!==toAgentId` 时归档到 `toAgentId`（父代理）；S07 单测 22 passed）。复验：live-probe 的 researcher childChat 只剩 `["researcher Child findings for Research topic A", "researcher Child findings for Please include a source link."]`，不再出现 `System Agent researcher finished: …`；主代理(Main) chat 的汇报不变。docs 102 已同步为已落地表述。
+2. **`/swarm N` 的 `count` 与 `SWARM_MAX_DEPTH=4` 未在后端强制**：S06 `parseSwarmCommand` 解析 `count`，S07 `startSwarm` 透传，ChatDetailPage 传给 `startSwarm`→`swarm_start`，但后端 `commands/swarm.ts` 的 `startHandler` / `manager.startSwarm` 未消费 `count`（shared `SwarmStartParams.maxAgents` 亦未用）；`manager.spawnAgent` 未阻止 depth>4 嵌套（`normalizeSwarmAgent` 只夹取）；docs 102/103 已注明「count 仅解析透传、后端未消费；数量/消息上限未实现」。即 `/swarm 3 任务` 与 `/swarm 任务` 行为相同。属于规格未落地，非阻断。
 3. **SwarmGraph header 在 520px 抽屉内图例换行**（3 agents / Running(0) / Done(3) … Aborted(0) 第二行），可用但略挤；S09 组件，可后续调整 `flex-wrap` 或字号。
 4. **S10 SwarmDrawer 默认宽度 520px**，在 1600px 视口下与右侧面板/对话区并存良好；窄屏（`(max-width:900px)`）时 SwarmPanel 切换单列（列表/chat），S08 已实现，未在本次探针中覆盖窄屏。
-5. **S07 的 `loadSwarms()` 仅拉 `swarm_list`（无 agents）**：刷新页面后已有 swarm 的 agents 不会自动回填，需打开抽屉触发 `refreshSwarm`（`SwarmDrawer` `useSwarmState` 在 `swarms` 为空时才 `loadSwarms`；`loadSwarms` 不取 per-swarm agents）。S20 曾报「页面加载时持久化的 swarm 不加载 agents」。实际体验：刷新后进入对话页会自动 `setSwarmOpen(true)`（若 session.swarmId 存在），但 `SwarmDrawer` 首次渲染只看到 `swarm` 状态、agents 为空，直到某个事件或 `refreshSwarm`。建议 S07 `loadSwarms` 之后对每个 swarm 调 `getSwarm`（或 S10 在打开抽屉时对 resolvedSwarmId 调 `refreshSwarm`）。本次探针为「新启动」路径，不触发该场景，故未判为阻断，但刷新恢复是真实使用路径，请 @sw-frontend-store/@sw-frontend-wire 确认。
+5. ~~**S07 的 `loadSwarms()` 仅拉 `swarm_list`（无 agents）**~~ → **已修复**（协调者 master `d84061a`：`loadSwarms()` 对每个 swarm 并发 `swarm_get` + `swarm_graph`，回填 agents / graph / messages；S20 视觉采集 `sidebarNesting` 与 `swarmPanel.agentItems` 在预置已持久化 swarm 的页面上均为 found）。
 
 ## 6. 未覆盖项（如实）
 
@@ -93,7 +93,7 @@
 
 `/swarm` 编排模式的核心用户路径在合并后代码上可走通：`/swarm` + 任务启动编排 → 主代理获得 5 个 swarm 工具 → `spawn_subagent` 等工具经真实 manager 创建/调度子代理 → 用户可在 SwarmPanel 查看每个子代理 chat、在 SwarmGraph 查看关系图、在侧栏看到嵌套子代理会话、在主会话工具卡片点击 `View sub-agent` 跳转、用 `/swarm-stop`/Stop swarm 中止。评审提出的 3 个阻断级集成缺陷（工具执行器未接线、签名不匹配、双引擎）与队列 flush / abort 重启 / 状态徽标 / 工具卡片 / 侧栏缩进 / i18n 对齐 / README 冲突等问题均已被对应 worker 修复并在合并树复验通过。
 
-剩余 5 项观察（§5）均非阻断：其中「子代理 chat 中 system 汇报归属」「`loadSwarms` 刷新恢复 agents」「`count`/深度上限未落地」建议在下一轮补齐或至少在 docs 102/103 明确。真实 LLM 与 Electron 环境的端到端验证（§6）留待后续。
+剩余观察（§5）均非阻断：其中第 1 项「子代理 chat 中 system 汇报归属」已由 S07 `17dc15b` 修复并复验，第 5 项「`loadSwarms` 刷新恢复 agents」已由协调者 master `d84061a` 修复；第 2 项「`count`/深度上限未落地」属规格未落地（docs 102/103 已如实标注）；第 3、4 项为视觉观察，留待后续轮次。真实 LLM 与 Electron 环境的端到端验证（§6）留待后续。
 
 ## 8. 协调者合并后复验（2027-01-01 19:05–19:10）
 
