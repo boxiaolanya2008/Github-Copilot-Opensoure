@@ -149,6 +149,7 @@ export class SwarmManager {
   private readonly engine: SwarmEngine;
   private readonly queues = new Map<string, QueuedDelivery[]>();
   private readonly lastAssistantContent = new Map<string, string>();
+  private readonly queueWatchers = new Map<string, ReturnType<typeof setInterval>>();
 
   constructor(deps: SwarmManagerDeps) {
     this.db = deps.db;
@@ -340,7 +341,7 @@ export class SwarmManager {
         sessionId: target.sessionId,
       });
       firstMessage ??= message;
-      this.deliver(target, from, text);
+      this.deliver(target, from, text, kind);
     }
     this.broadcast({ type: SWARM_EVENTS.message, swarmId, message: firstMessage });
     this.emitUpdated(swarmId);
@@ -357,11 +358,13 @@ export class SwarmManager {
     return target ? [target] : [];
   }
 
-  private deliver(agent: SwarmAgentRecord, fromAgentId: string | null, content: string): void {
+  private deliver(agent: SwarmAgentRecord, fromAgentId: string | null, content: string, kind: SwarmMessageKind = 'user'): void {
+    if (kind === 'system' && this.isAbortReport(agent, content, fromAgentId)) return;
     if (this.engine.isRunning?.(agent.sessionId)) {
       const queue = this.queues.get(agent.id) ?? [];
       queue.push({ fromAgentId, content });
       this.queues.set(agent.id, queue);
+      this.watchQueue(agent.id, agent.sessionId);
       return;
     }
     this.setAgentStatus(agent.id, 'running');
@@ -439,6 +442,7 @@ export class SwarmManager {
     if (!agent) return false;
     const agentId = agent.id;
     this.queues.delete(agentId);
+    this.stopQueueWatcher(agentId);
     const cancelled = this.engine.cancelRun(agent.sessionId);
     this.setAgentStatus(agentId, 'aborted');
     this.promoteSwarmStatus(agent.swarmId);
@@ -452,8 +456,9 @@ export class SwarmManager {
     let cancelled = 0;
     for (const agent of listAgents(this.db, swarmId)) {
       this.queues.delete(agent.id);
+      this.stopQueueWatcher(agent.id);
       if (this.engine.cancelRun(agent.sessionId)) cancelled += 1;
-      if (agent.status === 'running') this.setAgentStatus(agent.id, 'aborted');
+      if (agent.status !== 'aborted') this.setAgentStatus(agent.id, 'aborted');
     }
     updateSwarm(this.db, swarmId, { status: 'aborted' });
     this.emitUpdated(swarmId);
@@ -472,6 +477,7 @@ export class SwarmManager {
     const agent = getAgent(this.db, agentId);
     if (!agent) return false;
     this.queues.delete(agentId);
+    this.stopQueueWatcher(agentId);
     this.engine.cancelRun(agent.sessionId);
     const removed = deleteAgentRecord(this.db, agentId);
     this.promoteSwarmStatus(agent.swarmId);
@@ -570,18 +576,84 @@ export class SwarmManager {
     this.setAgentStatus(agent.id, agent.status === 'running' ? 'running' : agent.status, content);
   }
 
-  private flushQueue(agentId: string): void {
+  flushQueue(agentId: string): boolean {
     const queue = this.queues.get(agentId);
-    if (!queue || queue.length === 0) return;
+    if (!queue || queue.length === 0) {
+      this.stopQueueWatcher(agentId);
+      return false;
+    }
     const agent = getAgent(this.db, agentId);
     if (!agent) {
       this.queues.delete(agentId);
-      return;
+      this.stopQueueWatcher(agentId);
+      return false;
     }
     const next = queue.shift() as QueuedDelivery;
-    if (queue.length === 0) this.queues.delete(agentId);
+    if (queue.length === 0) {
+      this.queues.delete(agentId);
+      this.stopQueueWatcher(agentId);
+    }
     this.setAgentStatus(agentId, 'running');
     this.deliver({ ...agent, status: 'running' }, next.fromAgentId, next.content);
+    return true;
+  }
+
+  flushSessionQueue(sessionId: string): boolean {
+    const agent = findAgentBySession(this.db, sessionId);
+    return agent ? this.flushQueue(agent.id) : false;
+  }
+
+  handleRunStateChange(change: { sessionId: string; phase: string }): boolean {
+    const agent = change.sessionId ? findAgentBySession(this.db, change.sessionId) : undefined;
+    if (!agent) return false;
+    if (change.phase === 'completed') {
+      this.setAgentStatus(agent.id, 'done');
+    } else if (change.phase === 'failed') {
+      this.setAgentStatus(agent.id, 'error');
+    } else if (change.phase === 'aborted') {
+      this.setAgentStatus(agent.id, 'aborted');
+    } else if (change.phase === 'start') {
+      this.setAgentStatus(agent.id, 'running');
+    }
+    if (change.phase === 'completed' || change.phase === 'failed' || change.phase === 'aborted') {
+      this.promoteSwarmStatus(agent.swarmId);
+      this.flushQueue(agent.id);
+      this.emitUpdated(agent.swarmId);
+    }
+    return true;
+  }
+
+  private isAbortReport(agent: SwarmAgentRecord, content: string, fromAgentId?: string | null): boolean {
+    if (/finished:\s*aborted/i.test(content)) return true;
+    if (fromAgentId) {
+      const sender = getAgent(this.db, fromAgentId);
+      if (sender?.status === 'aborted') return true;
+    }
+    if (agent.status === 'aborted') return true;
+    return getSwarm(this.db, agent.swarmId)?.status === 'aborted';
+  }
+
+  private watchQueue(agentId: string, sessionId: string): void {
+    if (this.queueWatchers.has(agentId)) return;
+    const timer = setInterval(() => {
+      try {
+        if (this.engine.isRunning?.(sessionId)) return;
+        this.stopQueueWatcher(agentId);
+        this.flushQueue(agentId);
+        this.emitUpdated(getAgent(this.db, agentId)?.swarmId ?? '');
+      } catch {
+        this.stopQueueWatcher(agentId);
+      }
+    }, 25);
+    timer.unref?.();
+    this.queueWatchers.set(agentId, timer);
+  }
+
+  private stopQueueWatcher(agentId: string): void {
+    const timer = this.queueWatchers.get(agentId);
+    if (!timer) return;
+    clearInterval(timer);
+    this.queueWatchers.delete(agentId);
   }
 
   private deriveSwarmStatus(agents: SwarmAgentRecord[], fallback: SwarmStatus): SwarmStatus {
