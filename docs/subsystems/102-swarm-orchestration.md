@@ -15,6 +15,7 @@
 
 | 模块 | 位置 | 数据流 / 职责 |
 |---|---|---|
+| 前端模块 README | `frontend/src/features/swarm/README.md` | S14 统一维护的 `features/swarm` 模块说明（逐文件列出 slashSwarm / api / SwarmPanel / SwarmAgentList / SwarmAgentChat / SwarmGraph / swarmLayout / SwarmDrawer 与相关模块、测试命令）；S06/S09 分支曾各自新增，合并 s06/s09/s10/s12/s13 时以此文件为准 |
 | 契约 | `shared/src/domain/swarm.ts` | 命令名 `SWARM_COMMANDS`、事件名 `SWARM_EVENTS`、工具名 `SWARM_TOOL_NAMES`、状态常量、记录类型、`buildSwarmGraph` |
 | 存储 | `backend/src/swarm/store.ts` | SQLite 集合 `swarms` / `swarm_agents` / `swarm_messages` 的持久化 |
 | 编排器 | `backend/src/swarm/manager.ts` | 生命周期：`startSwarm` → 主代理；`spawnAgent` → 子会话 + `engine.startRun`；`sendMessage` → 投递；`abortSwarm` / `cancelAgent` → `engine.cancelRun`；`getGraph` / `getStatus` |

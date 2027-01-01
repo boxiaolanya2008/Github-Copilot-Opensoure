@@ -1,175 +1,24 @@
-import { useEffect, useState, type ComponentType } from 'react';
-
-export type SwarmAgentStatus = 'idle' | 'running' | 'done' | 'error' | 'aborted';
-
-export interface SwarmAgentView {
-  id: string;
-  swarmId: string;
-  parentAgentId: string | null;
-  sessionId: string;
-  name: string;
-  role: string;
-  title?: string;
-  prompt: string;
-  status: SwarmAgentStatus;
-  modelId?: string;
-  createdAt: string;
-  updatedAt: string;
-  lastMessage?: string;
-  depth: number;
-}
-
-export interface SwarmSummaryView {
-  id: string;
-  rootSessionId?: string;
-  title?: string;
-  prompt?: string;
-  status?: string;
-  agentIds?: string[];
-}
-
-export interface SwarmMessageView {
-  id: string;
-  swarmId?: string;
-  fromAgentId?: string | null;
-  toAgentId?: string | null;
-  kind: 'user' | 'assistant' | 'system' | 'tool' | 'broadcast';
-  content: string;
-  createdAt?: string;
-}
-
-export interface SwarmGraphNodeView {
-  id: string;
-  name: string;
-  role: string;
-  status: SwarmAgentStatus;
-  depth?: number;
-  parentAgentId?: string | null;
-}
-
-export interface SwarmGraphView {
-  nodes: SwarmGraphNodeView[];
-  edges: { from: string; to: string }[];
-}
-
-export interface SwarmStoreStateView {
-  swarms: Record<string, SwarmSummaryView>;
-  agents: Record<string, SwarmAgentView>;
-  messagesByAgent: Record<string, SwarmMessageView[]>;
-  graphBySwarm: Record<string, SwarmGraphView>;
-  activeSwarmId: string | null;
-  activeAgentId: string | null;
-  loading?: boolean;
-  error?: string | null;
-}
-
-export interface SwarmActionsLike {
-  loadSwarms?: () => Promise<void>;
-  startSwarm?: (
-    sessionId: string,
-    prompt: string,
-    options?: { name?: string; count?: number; modelId?: string },
-  ) => Promise<unknown>;
-  abortSwarm?: (swarmId: string) => Promise<void>;
-  selectAgent?: (swarmId: string, agentId: string | null) => void;
-  sendMessage?: (
-    swarmId: string,
-    content: string,
-    options?: { fromAgentId?: string | null; toAgentId?: string | null },
-  ) => Promise<unknown>;
-}
-
-export interface SwarmStoreLike {
-  getState(): SwarmStoreStateView;
-  subscribe(listener: (state: SwarmStoreStateView, previous: SwarmStoreStateView) => void): () => void;
-}
-
-interface SwarmStoreModule {
-  swarmStore?: SwarmStoreLike;
-  swarmActions?: SwarmActionsLike;
-}
-
-interface SwarmPanelComponentProps {
-  swarmId?: string | null;
-  swarm?: SwarmSummaryView | null;
-  agents?: readonly SwarmAgentView[];
-  messagesByAgent?: Record<string, readonly SwarmMessageView[]>;
-  activeAgentId?: string | null;
-  narrow?: boolean;
-  onSelectAgent?: (agentId: string) => void;
-  onSendMessage?: (agentId: string, text: string) => void;
-  onBroadcast?: (text: string) => void;
-  onStop?: () => void;
-  className?: string;
-}
-
-interface SwarmGraphComponentProps {
-  graph: SwarmGraphView;
-  width?: number;
-  height?: number;
-  activeAgentId?: string | null;
-  onSelectAgent?: (agentId: string) => void;
-  className?: string;
-}
-
-// S07/S08/S09 ship on separate branches; glob keeps this wiring compiling and rendering its
-// empty state until those modules land, then mounts the real components automatically.
-const swarmStoreModules = import.meta.glob<SwarmStoreModule>('../../stores/swarmStore.{ts,tsx}', { eager: true });
-const swarmPanelModules = import.meta.glob<{ SwarmPanel?: ComponentType<SwarmPanelComponentProps> }>(
-  './SwarmPanel.{tsx,ts}',
-  { eager: true },
-);
-const swarmGraphModules = import.meta.glob<{ SwarmGraph?: ComponentType<SwarmGraphComponentProps> }>(
-  './SwarmGraph.{tsx,ts}',
-  { eager: true },
-);
+import { useEffect, useState } from 'react';
+import { swarmActions, swarmStore } from '@/stores/swarmStore';
+import type { SwarmAgent, SwarmMessage } from './api';
+import { SwarmPanel } from './SwarmPanel';
+import { SwarmGraph } from './SwarmGraph';
+import type { SwarmGraphData } from './swarmLayout';
 
 const SWARM_DRAWER_WIDTH = 520;
 const SWARM_GRAPH_HEIGHT = 220;
 const SWARM_TAB_GRAPH_HEIGHT = 180;
 
-export function getSwarmRuntime(): { store: SwarmStoreLike | null; actions: SwarmActionsLike | null } | null {
-  const mod = Object.values(swarmStoreModules)[0];
-  if (!mod) return null;
-  return { store: mod.swarmStore ?? null, actions: mod.swarmActions ?? null };
+function agentsForSwarm(agents: Record<string, SwarmAgent>, swarmId: string | null): SwarmAgent[] {
+  if (!swarmId) return [];
+  return Object.values(agents).filter((agent) => agent.swarmId === swarmId);
 }
 
-function getSwarmPanel(): ComponentType<SwarmPanelComponentProps> | null {
-  return Object.values(swarmPanelModules)[0]?.SwarmPanel ?? null;
-}
-
-function getSwarmGraph(): ComponentType<SwarmGraphComponentProps> | null {
-  return Object.values(swarmGraphModules)[0]?.SwarmGraph ?? null;
-}
-
-function useSwarmView(): { actions: SwarmActionsLike | null; state: SwarmStoreStateView | null } {
-  const runtime = getSwarmRuntime();
-  const store = runtime?.store ?? null;
-  const actions = runtime?.actions ?? null;
-  const [state, setState] = useState<SwarmStoreStateView | null>(() => store?.getState() ?? null);
-
-  useEffect(() => {
-    if (!store) return;
-    setState(store.getState());
-    return store.subscribe((next) => setState(next));
-  }, [store]);
-
-  useEffect(() => {
-    if (!actions?.loadSwarms) return;
-    const current = store?.getState();
-    if (current && Object.keys(current.swarms).length > 0) return;
-    void actions.loadSwarms()?.catch(() => {});
-  }, [actions, store]);
-
-  return { actions, state };
-}
-
-function agentsForSwarm(state: SwarmStoreStateView | null, swarmId: string | null): SwarmAgentView[] {
-  if (!state || !swarmId) return [];
-  return Object.values(state.agents).filter((agent) => agent.swarmId === swarmId);
-}
-
-function buildGraphFromAgents(agents: SwarmAgentView[]): SwarmGraphView {
+function graphForSwarm(
+  graph: SwarmGraphData | undefined,
+  agents: SwarmAgent[],
+): SwarmGraphData {
+  if (graph) return graph;
   return {
     nodes: agents.map((agent) => ({
       id: agent.id,
@@ -185,6 +34,10 @@ function buildGraphFromAgents(agents: SwarmAgentView[]): SwarmGraphView {
   };
 }
 
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export function SwarmEmptyState() {
   return (
     <div
@@ -197,48 +50,32 @@ export function SwarmEmptyState() {
   );
 }
 
-function SwarmPanelHost({ swarmId }: { swarmId?: string | null }) {
-  const { actions, state } = useSwarmView();
-  const Panel = getSwarmPanel();
-  const resolvedSwarmId = swarmId ?? state?.activeSwarmId ?? null;
-  if (!Panel || !state || !resolvedSwarmId) return <SwarmEmptyState />;
-  const swarm = state.swarms[resolvedSwarmId] ?? null;
-  const agents = agentsForSwarm(state, resolvedSwarmId);
-  return (
-    <Panel
-      swarmId={resolvedSwarmId}
-      swarm={swarm ?? { id: resolvedSwarmId }}
-      agents={agents}
-      messagesByAgent={state.messagesByAgent}
-      activeAgentId={state.activeAgentId}
-      onSelectAgent={(agentId) => actions?.selectAgent?.(resolvedSwarmId, agentId)}
-      onSendMessage={(agentId, text) => {
-        void actions?.sendMessage?.(resolvedSwarmId, text, { toAgentId: agentId })?.catch(() => {});
-      }}
-      onBroadcast={(text) => {
-        void actions?.sendMessage?.(resolvedSwarmId, text, { toAgentId: null })?.catch(() => {});
-      }}
-      onStop={() => {
-        void actions?.abortSwarm?.(resolvedSwarmId)?.catch(() => {});
-      }}
-    />
-  );
+function useSwarmState() {
+  const [state, setState] = useState(() => swarmStore.getState());
+
+  useEffect(() => {
+    setState(swarmStore.getState());
+    const unsubscribe = swarmStore.subscribe((next) => setState(next));
+    if (Object.keys(swarmStore.getState().swarms).length === 0) {
+      void swarmActions.loadSwarms().catch(() => {});
+    }
+    return unsubscribe;
+  }, []);
+
+  return state;
 }
 
 function SwarmGraphSection({ swarmId, width, height }: { swarmId: string | null; width: number; height: number }) {
-  const { actions, state } = useSwarmView();
-  const Graph = getSwarmGraph();
+  const state = useSwarmState();
   if (!swarmId) return null;
-  const agents = agentsForSwarm(state, swarmId);
-  const graph = state?.graphBySwarm[swarmId] ?? buildGraphFromAgents(agents);
-  if (!Graph) return <SwarmEmptyState />;
+  const agents = agentsForSwarm(state.agents, swarmId);
   return (
-    <Graph
-      graph={graph}
+    <SwarmGraph
+      graph={graphForSwarm(state.graphBySwarm[swarmId], agents)}
       width={width}
       height={height}
-      activeAgentId={state?.activeAgentId ?? null}
-      onSelectAgent={(agentId) => actions?.selectAgent?.(swarmId, agentId)}
+      activeAgentId={state.activeAgentId}
+      onSelectAgent={(agentId) => swarmActions.selectAgent(swarmId, agentId)}
     />
   );
 }
@@ -248,10 +85,64 @@ export interface SwarmPanelHostProps {
   className?: string;
 }
 
+export function SwarmPanelHost({ swarmId, className }: SwarmPanelHostProps) {
+  const state = useSwarmState();
+  const [actionError, setActionError] = useState<string | null>(null);
+  const resolvedSwarmId = swarmId ?? state.activeSwarmId ?? null;
+  if (!resolvedSwarmId) return <SwarmEmptyState />;
+  const swarm = state.swarms[resolvedSwarmId] ?? null;
+  const agents = agentsForSwarm(state.agents, resolvedSwarmId);
+  const messagesByAgent: Record<string, readonly SwarmMessage[]> = state.messagesByAgent;
+  const report = (error: unknown) => {
+    const message = errorText(error);
+    setActionError(message);
+    console.error('swarm action failed:', error);
+  };
+  return (
+    <div data-testid="swarm-panel-host" className={`flex h-full min-h-0 flex-col ${className ?? ''}`.trim()}>
+      {actionError ? (
+        <div
+          role="alert"
+          data-testid="swarm-action-error"
+          className="flex shrink-0 items-center justify-between gap-2 border-b border-muted px-2 py-1 text-body-small text-danger"
+        >
+          <span className="min-w-0 truncate">{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="shrink-0 rounded-small px-1.5 text-body-small text-muted hover:bg-control-transparent-hover hover:text-default"
+          >
+            Dismiss
+          </button>
+        </div>
+      ) : null}
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <SwarmPanel
+          swarmId={resolvedSwarmId}
+          swarm={swarm ?? { id: resolvedSwarmId }}
+          agents={agents}
+          messagesByAgent={messagesByAgent}
+          activeAgentId={state.activeAgentId}
+          onSelectAgent={(agentId) => swarmActions.selectAgent(resolvedSwarmId, agentId)}
+          onSendMessage={(agentId, text) => {
+            void swarmActions.sendMessage(resolvedSwarmId, text, { toAgentId: agentId }).catch(report);
+          }}
+          onBroadcast={(text) => {
+            void swarmActions.sendMessage(resolvedSwarmId, text, { toAgentId: 'all' }).catch(report);
+          }}
+          onStop={() => {
+            void swarmActions.abortSwarm(resolvedSwarmId).catch(report);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function SwarmTab({ swarmId }: { swarmId?: string | null }) {
-  const { state } = useSwarmView();
+  const state = useSwarmState();
   const [graphOpen, setGraphOpen] = useState(true);
-  const resolvedSwarmId = swarmId ?? state?.activeSwarmId ?? null;
+  const resolvedSwarmId = swarmId ?? state.activeSwarmId ?? null;
   return (
     <div data-testid="swarm-tab" className="flex h-full min-h-0 flex-col">
       <div className="flex h-9 shrink-0 items-center gap-1 border-b border-muted pr-1 pl-2">
@@ -284,10 +175,10 @@ export interface SwarmDrawerProps {
 }
 
 export function SwarmDrawer({ swarmId, onClose, className }: SwarmDrawerProps) {
-  const { state } = useSwarmView();
+  const state = useSwarmState();
   const [graphOpen, setGraphOpen] = useState(true);
-  const resolvedSwarmId = swarmId ?? state?.activeSwarmId ?? null;
-  const agents = agentsForSwarm(state, resolvedSwarmId);
+  const resolvedSwarmId = swarmId ?? state.activeSwarmId ?? null;
+  const agents = agentsForSwarm(state.agents, resolvedSwarmId);
   const agentCountLabel = `${agents.length} ${agents.length === 1 ? 'agent' : 'agents'}`;
 
   useEffect(() => {

@@ -428,6 +428,67 @@ describe('read commands', () => {
   });
 });
 
+describe('swarm tool wiring', () => {
+  it('registers a global swarm tool handler backed by the command manager', async () => {
+    seedRootSession();
+    const { dispatch } = createHarness();
+    const started = await dispatch(SWARM_COMMANDS.start, { session_id: 'sess-root', prompt: 'go' });
+    const swarmId = (started.swarm as Record<string, unknown>).id as string;
+    const rootAgent = (started.agents as Array<Record<string, unknown>>)[0];
+
+    const { getSwarmToolHandler, executeSwarmTool } = await import('../backend/src/engine/swarmTools');
+    const handler = getSwarmToolHandler();
+    expect(handler).not.toBeNull();
+
+    const spawned = await executeSwarmTool(
+      'spawn_subagent',
+      { name: 'Researcher', role: 'researcher', prompt: 'inspect the repo' },
+      { swarm: { swarmId, parentAgentId: String(rootAgent.id) } },
+    );
+    expect(spawned.ok).toBe(true);
+    expect(spawned.content).toMatch(/^Spawned agent Researcher \(/);
+
+    const listed = await executeSwarmTool('list_agents', {}, { swarm: { swarmId, parentAgentId: String(rootAgent.id) } });
+    expect(listed.ok).toBe(true);
+    expect(listed.content).toContain('Researcher');
+    expect(listed.content).toContain('Main');
+
+    const agents = listAgentsInState(swarmId);
+    expect(agents).toHaveLength(2);
+    const child = agents.find((agent) => agent.name === 'Researcher');
+    expect(child?.parentAgentId).toBe(rootAgent.id);
+
+    const cancelled = await executeSwarmTool(
+      'cancel_agent',
+      { agent_id: child?.id },
+      { swarm: { swarmId, parentAgentId: String(rootAgent.id) } },
+    );
+    expect(cancelled.ok).toBe(true);
+    expect(listAgentsInState(swarmId).find((agent) => agent.id === child?.id)?.status).toBe('aborted');
+  });
+
+  it('derives swarm scope from the calling session when the engine does not pass one', async () => {
+    seedRootSession();
+    const { dispatch } = createHarness();
+    const started = await dispatch(SWARM_COMMANDS.start, { session_id: 'sess-root', prompt: 'go' });
+    const swarmId = (started.swarm as Record<string, unknown>).id as string;
+    const rootAgent = (started.agents as Array<Record<string, unknown>>)[0];
+
+    const { executeSwarmTool } = await import('../backend/src/engine/swarmTools');
+    const spawned = await executeSwarmTool('spawn_subagent', { name: 'Scout', prompt: 'look around' }, { sessionId: 'sess-root' });
+    expect(spawned.ok).toBe(true);
+    const child = listAgentsInState(swarmId).find((agent) => agent.name === 'Scout');
+    expect(child?.parentAgentId).toBe(rootAgent.id);
+  });
+});
+
+function listAgentsInState(swarmId: string): Array<Record<string, unknown>> {
+  return [...state.db.records.values()]
+    .filter((row) => row.collection === 'swarm_agents')
+    .map((row) => JSON.parse(row.data) as Record<string, unknown>)
+    .filter((agent) => agent.swarmId === swarmId);
+}
+
 describe('swarm_abort and swarm_delete_agent', () => {
   it('aborts every agent session and marks the swarm aborted', async () => {
     seedRootSession();
