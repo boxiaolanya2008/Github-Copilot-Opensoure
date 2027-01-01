@@ -47,6 +47,41 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+interface ScrollRect {
+  top: number;
+  bottom: number;
+}
+
+interface ScrollableList {
+  getBoundingClientRect(): ScrollRect;
+  scrollTop: number;
+}
+
+interface ScrollOption {
+  getBoundingClientRect(): ScrollRect;
+  scrollIntoView?(options?: ScrollIntoViewOptions): void;
+}
+
+function samePosition(a: MenuPosition | null, b: MenuPosition): boolean {
+  if (!a) return false;
+  return a.top === b.top && a.bottom === b.bottom && a.left === b.left && a.right === b.right
+    && a.width === b.width && a.maxHeight === b.maxHeight;
+}
+
+export function ensureOptionVisible(list: ScrollableList, option: ScrollOption): void {
+  const listRect = list.getBoundingClientRect();
+  const optionRect = option.getBoundingClientRect();
+  const above = optionRect.top < listRect.top;
+  const below = optionRect.bottom > listRect.bottom;
+  if (!above && !below) return;
+  if (typeof option.scrollIntoView === 'function') {
+    option.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (above) list.scrollTop -= listRect.top - optionRect.top;
+  else list.scrollTop += optionRect.bottom - listRect.bottom;
+}
+
 // Original `Rr`: matched characters render as a muted accent highlight inside the name/description.
 function highlightMatch(text: string, query: string, prefix = ''): ReactNode {
   const needle = query.trim().replace(/^\//, '');
@@ -88,18 +123,22 @@ export function SlashCommandMenu({
   const [position, setPosition] = useState<MenuPosition | null>(null);
   const [thumb, setThumb] = useState({ height: 0, top: 0, opacity: 0 });
 
-  const updatePosition = useCallback(() => {
+  const updatePosition = useCallback((event?: Event) => {
+    const list = listRef.current;
+    const target = event?.target;
+    if (list && target instanceof Node && list.contains(target)) return;
     const anchor = anchorRef.current;
     if (!anchor) return;
     const rect = anchor.getBoundingClientRect();
-    const next = computeComposerMenuPosition({
+    const computed = computeComposerMenuPosition({
       rect,
       viewport: { width: window.innerWidth, height: window.innerHeight },
       side: 'top',
       align: 'start',
       anchorWidth: true,
     });
-    setPosition({ ...next, maxHeight: Math.min(next.maxHeight, MENU_MAX_HEIGHT + GAP + EDGE) });
+    const next: MenuPosition = { ...computed, maxHeight: Math.min(computed.maxHeight, MENU_MAX_HEIGHT + GAP + EDGE) };
+    setPosition((previous) => (samePosition(previous, next) ? previous : next));
   }, []);
 
   useLayoutEffect(() => {
@@ -151,7 +190,7 @@ export function SlashCommandMenu({
       list.removeEventListener('scroll', updateScrollbar);
       observer?.disconnect();
     };
-  }, [open, options.length, position, updateScrollbar]);
+  }, [open, options.length, updateScrollbar]);
 
   useEffect(() => {
     if (!open) return;
@@ -159,12 +198,9 @@ export function SlashCommandMenu({
     if (!list) return;
     const option = list.querySelector<HTMLElement>(`[data-typeahead-option-index="${activeIndex}"]`);
     if (!option) return;
-    const top = option.offsetTop;
-    const bottom = top + option.offsetHeight;
-    if (top < list.scrollTop) list.scrollTop = top;
-    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+    ensureOptionVisible(list, option);
     updateScrollbar();
-  }, [activeIndex, options.length, open, position, updateScrollbar]);
+  }, [activeIndex, options.length, open, updateScrollbar]);
 
   useEffect(() => {
     if (!open) return;
