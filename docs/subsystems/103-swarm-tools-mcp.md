@@ -6,10 +6,10 @@
 
 | 文件 | 职责 | 状态 |
 |---|---|---|
-| `shared/src/domain/swarm.ts` | `SWARM_TOOL_NAMES`、`SwarmToolName`、`SWARM_MAX_DEPTH`、`SWARM_COMMANDS`、`SWARM_EVENTS`、`SwarmAgentRecord` / `SwarmRecord` / `SwarmMessage`、`buildSwarmGraph` | S01 分支，待合并 |
-| `backend/src/engine/swarmTools.ts` | `createSwarmToolExecutor(managerLike)`、`executeSwarmTool`、`setSwarmToolHandler`、`invokeSwarmToolHandler`、`SWARM_TOOL_EXECUTOR`、`SwarmManagerLike`；`DEFAULT_WAIT_TIMEOUT_MS` / `MAX_WAIT_TIMEOUT_MS` / `WAIT_POLL_INTERVAL_MS` | S04 分支，待合并 |
-| `backend/src/engine/toolsFallback.ts` | `FALLBACK_TOOL_DEFINITIONS` 增加五个工具定义；`executeFallbackTool` 把五个工具名路由到 `executeSwarmTool`；`MAX_TOOL_OUTPUT_CHARS` | S04 分支，待合并 |
-| `backend/src/agent/tools.ts` | `TOOL_SPECS` / `TOOL_NAMES` / `TOOL_DEFINITIONS` / `ANTHROPIC_TOOL_DEFINITIONS` 增加五个工具（OpenAI 与 Anthropic 两种 schema） | S04 分支，待合并 |
+| `shared/src/domain/swarm.ts` | `SWARM_TOOL_NAMES`、`SwarmToolName`、`SWARM_MAX_DEPTH`、`SWARM_COMMANDS`、`SWARM_EVENTS`、`SwarmAgentRecord` / `SwarmRecord` / `SwarmMessage`、`buildSwarmGraph` | 已在 master |
+| `backend/src/engine/swarmTools.ts` | `createSwarmToolExecutor(managerLike)`、`executeSwarmTool`、`setSwarmToolHandler`、`invokeSwarmToolHandler`、`SWARM_TOOL_EXECUTOR`、`SwarmManagerLike`；`DEFAULT_WAIT_TIMEOUT_MS` / `MAX_WAIT_TIMEOUT_MS` / `WAIT_POLL_INTERVAL_MS` | 已在 master |
+| `backend/src/engine/toolsFallback.ts` | `FALLBACK_TOOL_DEFINITIONS` 增加五个工具定义；`executeFallbackTool` 把五个工具名路由到 `executeSwarmTool`；`MAX_TOOL_OUTPUT_CHARS` | 已在 master |
+| `backend/src/agent/tools.ts` | `TOOL_SPECS` / `TOOL_NAMES` / `TOOL_DEFINITIONS` / `ANTHROPIC_TOOL_DEFINITIONS` 增加五个工具（OpenAI 与 Anthropic 两种 schema） | 已在 master |
 | `backend/src/engine/index.ts` | `normalizeToolResult` 把 `ToolResult` / `{ ok, output }` 统一归一化；工具循环 `MAX_TOOL_ROUNDS = 12` | 已在 master |
 | `backend/src/engine/llmClient.ts` | OpenAI `body.tools[].function.{name,description,parameters}`、Anthropic `body.tools[].{name,description,input_schema}` 的线上映射 | 已在 master |
 | `backend/src/commands/context.ts` | `readTools` 在未带 `tools` 时使用 `FALLBACK_TOOL_DEFINITIONS` 估算 `toolDefinitionsTokens` | 不在本轮修改 |
@@ -44,4 +44,4 @@ npx tsc --noEmit -p frontend/tsconfig.json
 ## 5. 未覆盖
 
 - 未将 swarm 工具包成真正的 MCP Server（无 `tools/list` / `tools/call` 的 JSON-RPC 传输），只保证 schema 与结果形状对应。
-- S01–S04 尚未合入 master；本文档中的工具定义、执行器与 `SWARM_MAX_DEPTH` 以分支内容为准，合并前对应测试断言为文档侧检查。
+- S01–S04 已合入 master（2027-01-01）；工具定义、执行器与 `SWARM_MAX_DEPTH` 以 master 代码为准。

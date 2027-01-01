@@ -110,9 +110,9 @@ npm run typecheck -w backend && npm run typecheck -w shared
 node tools/audit-coverage.mjs --write --write-index
 ```
 
-## 7. 未合并/待核对项（如实）
+## 7. 合并状态与待核对项（如实）
 
-- 本文件由 S14 文档任务写入时，S01–S20 各实现分支（`feat/s01-swarm-shared` … `feat/s20-swarm-visual`）仍在并行
-  开发/合并流程中；上表文件路径以各任务 brief 的 `files_owned` 约定为准，合并后如签名有调整由对应 owner 更新本文件。
+- S01–S20 已于 2027-01-01 全部合入 master（PR #574–#610，含 #606/#608/#610 后续修复）；上表文件路径与签名已按合并结果核对。
+- 遗留规格缺口（未实现）：`/swarm N` 的 `count` 未在后端强制（`startHandler` 未消费）；子代理数量上限与消息大小上限未实现；`SWARM_MAX_DEPTH` 常量已定义但 `spawnAgent` 未在超限时拒绝。详见 `docs/research/103-swarm-tools-mcp.md` 第 7 节。
 - 真实 LLM 端到端（真实模型发出 `spawn_subagent` 调用）未在文档任务内执行；后端 e2e（S17）使用假 LLM / 假 engine。
 - 相关工具协议与 MCP 形态对照见 `docs/research/103-swarm-tools-mcp.md`（S18）；人工验收步骤见 `docs/qa/round19/README.md`（S15）。

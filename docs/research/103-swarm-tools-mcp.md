@@ -4,8 +4,8 @@
 `docs/subsystems/103-swarm-tools-mcp.md` 与 `tests/s18-swarm-mcp-docs.test.ts`，不改 `backend/`、`shared/`、
 `frontend/` 源码。`backend/src/commands/context.ts` 不在本轮修改（原因见 §6）。
 
-> 本文件描述的是 S01–S04 并行分支约定的 swarm 工具协议；S01/S02/S03/S04 在写入时仍位于各自 worktree，
-> 尚未合入 master。第 7 节逐条说明已落地与未落地的边界，不把尚未实现的限制写成已完成。
+> 本文件描述的是 S01–S04 约定的 swarm 工具协议；上述分支已于 2027-01-01 合入 master（PR #574–#590）。
+> 第 7 节逐条说明已落地与未落地的边界，不把尚未实现的限制写成已完成。
 
 ## 1. 参照对象：Claude Code 的 fleet / swarm 模式
 
@@ -153,11 +153,11 @@ Anthropic 线（同一文件约 707 行）：
 
 | 产物 | 位置 | 状态 |
 |---|---|---|
-| 工具名常量 `SWARM_TOOL_NAMES` | `shared/src/domain/swarm.ts`（S01）、`backend/src/engine/swarmTools.ts`（S04） | 分支中，待合并 |
-| 执行器 `createSwarmToolExecutor` / `executeSwarmTool` / `setSwarmToolHandler` | `backend/src/engine/swarmTools.ts` | 分支中，待合并 |
-| 工具定义 | `backend/src/engine/toolsFallback.ts`、`backend/src/agent/tools.ts` | 分支中，待合并 |
-| 深度上限 `SWARM_MAX_DEPTH` | `shared/src/domain/swarm.ts` | 分支中，待合并 |
-| 等待上限 `DEFAULT_WAIT_TIMEOUT_MS` / `MAX_WAIT_TIMEOUT_MS` | `backend/src/engine/swarmTools.ts` | 分支中，待合并 |
+| 工具名常量 `SWARM_TOOL_NAMES` | `shared/src/domain/swarm.ts`（S01）、`backend/src/engine/swarmTools.ts`（S04） | 已在 master |
+| 执行器 `createSwarmToolExecutor` / `executeSwarmTool` / `setSwarmToolHandler` | `backend/src/engine/swarmTools.ts` | 已在 master |
+| 工具定义 | `backend/src/engine/toolsFallback.ts`、`backend/src/agent/tools.ts` | 已在 master |
+| 深度上限 `SWARM_MAX_DEPTH` | `shared/src/domain/swarm.ts` | 已在 master（常量与归一化；超限拒绝未实现） |
+| 等待上限 `DEFAULT_WAIT_TIMEOUT_MS` / `MAX_WAIT_TIMEOUT_MS` | `backend/src/engine/swarmTools.ts` | 已在 master |
 | 引擎轮数上限 `MAX_TOOL_ROUNDS`、输出上限 `MAX_TOOL_OUTPUT_CHARS` | `backend/src/engine/index.ts`、`backend/src/engine/toolsFallback.ts` | 已在 master |
 
 ```bash
