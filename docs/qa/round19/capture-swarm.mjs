@@ -321,11 +321,41 @@ async function waitForHttp(url, timeoutMs = 45000) {
 }
 
 const FAKE_CATALOG = ['claude-sonnet-4-5', 'gpt-4o-mini'];
+const providerState = { chatCalls: 0 };
+const openAiSse = (choices) => `data: ${JSON.stringify({ id: 'chatcmpl_r19', object: 'chat.completion.chunk', choices })}\n\n`;
 const providerServer = http.createServer((req, res) => {
   const url = new URL(req.url ?? '/', 'http://127.0.0.1');
   if (req.method === 'GET' && /\/models$/.test(url.pathname)) {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ object: 'list', data: FAKE_CATALOG.map((id) => ({ id, object: 'model' })) }));
+    return;
+  }
+  if (req.method === 'POST' && /chat\/completions$/.test(url.pathname)) {
+    let body = '';
+    req.on('data', (chunk) => { body += chunk; });
+    req.on('end', () => {
+      providerState.chatCalls += 1;
+      let hasToolResult = false;
+      let wantsSpawn = false;
+      try {
+        const parsed = JSON.parse(body);
+        const messages = Array.isArray(parsed.messages) ? parsed.messages : [];
+        hasToolResult = messages.some((m) => m && m.role === 'tool');
+        const systemText = messages.filter((m) => m && m.role === 'system').map((m) => String(m.content ?? '')).join('\n');
+        wantsSpawn = /swarm/i.test(systemText) && !hasToolResult;
+      } catch {}
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+      if (wantsSpawn) {
+        res.write(openAiSse([{ index: 0, delta: { role: 'assistant', content: 'Spawning a researcher sub-agent.' } }]));
+        res.write(openAiSse([{ index: 0, delta: { tool_calls: [{ index: 0, id: 'call_r19_spawn_live', type: 'function', function: { name: 'spawn_subagent', arguments: '{"name":"researcher","role":"sub-agent","prompt":"Map the workspace files."}' } }] } }]));
+        res.write(openAiSse([{ index: 0, delta: {}, finish_reason: 'tool_calls' }]));
+        res.end('data: [DONE]\n\n');
+        return;
+      }
+      res.write(openAiSse([{ index: 0, delta: { role: 'assistant', content: 'The sub-agent is mapping the workspace.' } }]));
+      res.write(openAiSse([{ index: 0, delta: {}, finish_reason: 'stop', usage: { prompt_tokens: 120, completion_tokens: 20, total_tokens: 140 } }]));
+      res.end('data: [DONE]\n\n');
+    });
     return;
   }
   res.writeHead(404, { 'content-type': 'application/json' });
@@ -705,6 +735,7 @@ async function captureSlashSwarm() {
   out.screenshot = (await shot('01-slash-swarm-menu.png')) ? 'screens/01-slash-swarm-menu.png' : null;
   if (out.slashMenu.hasSwarmCommand) {
     out.status = 'found';
+    out.liveStart = await submitSwarmCommand();
   } else {
     out.status = 'not-found';
     report.notes.push(
@@ -712,6 +743,53 @@ async function captureSlashSwarm() {
     );
   }
   await closeOverlays();
+  return out;
+}
+
+async function submitSwarmCommand() {
+  const out = { attempted: false, agents: 0, panelOpen: false, notice: null };
+  const clicked = await evaluate(`(() => {
+    const opt = [...document.querySelectorAll('[role="option"]')].find((el) => /^\\/swarm\\s/.test(window.__r19.text(el, 200)));
+    if (!opt) return false;
+    opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    opt.click();
+    return true;
+  })()`);
+  out.commandPicked = clicked;
+  await sleep(600);
+  await evaluate(`(() => {
+    const area = document.querySelector('[data-testid="conversation-composer-area"] textarea') || document.querySelector('textarea');
+    if (!area) return false;
+    area.focus();
+    window.__r19.setInput(area, '/swarm 2 research the workspace layout');
+    area.setSelectionRange(area.value.length, area.value.length);
+    return true;
+  })()`);
+  await sleep(400);
+  out.attempted = true;
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  const gotAgents = await waitFor(`document.querySelectorAll('[data-testid^="swarm-agent-item-"]').length > 0`, 20000);
+  out.agents = await evaluate(`document.querySelectorAll('[data-testid^="swarm-agent-item-"]').length`);
+  out.panelOpen = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-panel"]'))`);
+  out.notice = await evaluate(`(() => { const el = document.querySelector('[data-testid="chat-swarm-notice"]'); return el ? window.__r19.text(el, 160) : null; })()`);
+  out.gotAgents = gotAgents;
+  if (!gotAgents) {
+    const body = await evaluate(`(() => { const b = document.querySelector('[data-testid="conversation-body"]'); return b ? window.__r19.text(b, 600) : null; })()`);
+    out.bodyAfterSubmit = body;
+    report.notes.push(`Item 1 (/swarm live start): submitted "/swarm 2 research the workspace layout" but no [data-testid^="swarm-agent-item-"] appeared within 20s (notice=${out.notice ?? 'none'}).`);
+  } else {
+    await sleep(3500);
+    const bodyText = await evaluate(`(() => { const b = document.querySelector('[data-testid="conversation-body"]'); return b ? window.__r19.text(b, 4000) : null; })()`);
+    out.agentsAfter = await evaluate(`document.querySelectorAll('[data-testid^="swarm-agent-item-"]').length`);
+    out.spawnErrorShown = /no swarm manager is registered|Swarm tools are unavailable/i.test(bodyText || '');
+    if (out.spawnErrorShown) {
+      out.gap = 'spawn_subagent failed: Swarm tools are unavailable: no swarm manager is registered.';
+      report.notes.push(
+        'Item 1/2 (/swarm live start): /swarm created the root agent and opened the Swarm panel, but the root agent\'s spawn_subagent tool call failed with "Swarm tools are unavailable: no swarm manager is registered." The backend never attaches a SwarmManager to the agent engine (no setSwarmToolHandler / swarmHandler / swarmScope call outside swarmTools.ts), so sub-agents cannot be spawned and the agent list stays at 1 (root only).',
+      );
+    }
+  }
   return out;
 }
 
