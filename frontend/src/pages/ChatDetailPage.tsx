@@ -331,9 +331,23 @@ export default function ChatDetailPage() {
       setSwarmOpen(true);
       return;
     }
-    const current = swarmStore.getState();
-    const swarm = current.activeSwarmId ? current.swarms[current.activeSwarmId] : null;
-    if (swarm && swarm.rootSessionId === sessionId) setSwarmOpen(true);
+    let cancelled = false;
+    const openIfRoot = () => {
+      if (cancelled) return;
+      const current = swarmStore.getState();
+      const owned = Object.values(current.swarms).find((entry) => entry.rootSessionId === sessionId);
+      if (owned) {
+        setSwarmIdOverride(owned.id);
+        setSwarmOpen(true);
+      }
+    };
+    openIfRoot();
+    if (Object.keys(swarmStore.getState().swarms).length === 0) {
+      void swarmActions.loadSwarms().then(openIfRoot, () => {});
+    }
+    return () => {
+      cancelled = true;
+    };
   }, [sessionId, sessionSwarmId]);
 
   useEffect(() => {
