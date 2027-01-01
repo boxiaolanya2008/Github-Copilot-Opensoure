@@ -564,7 +564,13 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     onRunStateChange: handleRunStateChange,
     swarmScope: (sessionId) => {
       const agent = findAgentBySession(db, sessionId);
-      return agent ? { swarmId: agent.swarmId, parentAgentId: agent.id } : undefined;
+      return agent
+        ? {
+            swarmId: agent.swarmId,
+            parentAgentId: agent.id,
+            swarmRole: agent.parentAgentId === null ? 'main' : 'subagent',
+          }
+        : undefined;
     },
   });
   let swarmManagerRef: SwarmManagerLike | null = null;

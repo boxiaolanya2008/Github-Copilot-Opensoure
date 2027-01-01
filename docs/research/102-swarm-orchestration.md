@@ -127,3 +127,15 @@ node tools/audit-coverage.mjs --write --write-index
     （`feat/s07-swarm-store` 17dc15b）已在 `swarmStore.ts` 的 `applyAgentEvent` 与 `refreshSwarm` 中按 `messageOwnerKey(msg, fallback)`
     在 `kind==='system' && fromAgentId && toAgentId && fromAgentId!==toAgentId` 时归档到 `toAgentId`（父代理），子代理 chat
     不再出现自己的完成汇报；实时事件与 `refreshSwarm` 回填一致。
+
+## 8. Swarm 系统提示词（SW2）
+
+- 常量与位置：`shared/src/domain/prompts.ts` 的 `SWARM_MAIN_PROMPT`、`SWARM_SUBAGENT_PROMPT`（英文，风格与现有 mode prompt 一致）。
+- `BuildSystemPromptOptions` 新增 `swarm?: { role: SwarmPromptRole }`，`SWARM_PROMPTS` 映射到对应常量；
+  `buildSystemPrompt` 顺序为 `BASE_SYSTEM_PROMPT` → mode prompt → swarm prompt → `## Environment`。未传 `swarm` 时输出不含 SWARM 文本。
+- 角色判定：`SwarmManager.startSwarm` 创建的主 agent 记录 `parentAgentId: null`，其 root session 经 `findAgentBySession`
+  命中；`backend/src/commands/sessions.ts` 与 `backend/src/commands/swarm.ts` 的 `swarmScope` 回调额外返回
+  `swarmRole: agent.parentAgentId === null ? 'main' : 'subagent'`；`backend/src/engine/index.ts` 在 `executeRun` 中用
+  `swarmScope.swarmRole`（缺省按 `parentAgentId === null` 推导）传 `swarm: { role: swarmRole }` 给 `buildSystemPrompt`。
+- `SwarmToolScope`（`backend/src/engine/toolsFallback.ts`）新增可选 `swarmRole?: 'main' | 'subagent'`。
+- 测试：`tests/sw2-swarm-prompt.test.ts`（常量内容、buildSystemPrompt 无/有 swarm 选项、engine 与两处 swarmScope 源码接线、文档）。

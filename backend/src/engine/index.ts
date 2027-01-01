@@ -599,12 +599,17 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
       const workspace = loadWorkspaceContext(db, run.sessionId, run.options);
       const history = loadHistory(db, run.sessionId);
       const tooling = await resolveTooling();
+      const swarmScope = deps.swarmScope?.(run.sessionId);
+      const swarmRole = swarmScope
+        ? swarmScope.swarmRole ?? (swarmScope.parentAgentId === null ? 'main' : 'subagent')
+        : undefined;
       const systemPrompt = buildSystemPrompt({
         cwd: workspace.workspacePath,
         tools: tooling.definitions.map((definition) => definition.name),
         mode: promptModeForSessionType(workspace.sessionType),
         model: resolved.model,
         platform: process.platform,
+        ...(swarmRole ? { swarm: { role: swarmRole } } : {}),
       });
       const turnMessages = buildTurnMessages(history, systemPrompt);
       const assistantMessageId = run.assistantMessageId;
