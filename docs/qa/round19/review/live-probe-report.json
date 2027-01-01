@@ -1,0 +1,302 @@
+{
+  "backendReady": true,
+  "viteReady": true,
+  "steps": [
+    {
+      "step": "chat-ready",
+      "ready": true
+    },
+    {
+      "step": "swarm-command-sent",
+      "notice": true
+    },
+    {
+      "step": "drawer-open",
+      "drawerOpen": true
+    },
+    {
+      "step": "select-child",
+      "childClicked": "swarm-agent-item-agent_fd9b1a25-fbd5-4b06-8cb3-c30457d4e138"
+    },
+    {
+      "step": "expand-tool-group",
+      "groupClicked": true
+    },
+    {
+      "step": "open-agent-from-toolcard",
+      "opened": {
+        "drawer": true,
+        "chatSubtitle": "researcher · researcher · Aborted",
+        "activeItem": "R researcher researcher Aborted Sub-agent"
+      }
+    }
+  ],
+  "noticeText": "Swarm starting…\nDismiss",
+  "afterStart": {
+    "drawerPresent": true,
+    "drawerTitle": "Swarm · 3 agents",
+    "agentItems": [
+      "M Main coordinator Done Main agent",
+      "R researcher researcher Done Sub-agent",
+      "A analyst analyst Done Sub-agent"
+    ],
+    "graphNodes": [
+      "swarm-graph-node-agent_18eb5ed3-fd79-430f-a827-63570ee817d7",
+      "swarm-graph-node-agent_fd9b1a25-fbd5-4b06-8cb3-c30457d4e138",
+      "swarm-graph-node-agent_a16c1191-0b03-406f-becf-5f7c760a53f0"
+    ],
+    "graphEdges": [
+      "swarm-graph-edge-agent_18eb5ed3-fd79-430f-a827-63570ee817d7-agent_fd9b1a25-fbd5-4b06-8cb3-c30457d4e138",
+      "swarm-graph-edge-agent_18eb5ed3-fd79-430f-a827-63570ee817d7-agent_a16c1191-0b03-406f-becf-5f7c760a53f0"
+    ],
+    "chatText": "Main\nMain · coordinator · Done\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nUser\n\nPlease include a source link.\n\nTool call · Main\nMain\n\nDispatching two researchers.\n\nChecking the roster.\n\nAll subagents dispatched.\n\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nSend",
+    "messages": 13,
+    "notice": "Swarm started. Sub-agents will appear here as they spawn.\nDismiss"
+  },
+  "afterWait": {
+    "agentItems": [
+      "M Main coordinator Done Main agent",
+      "R researcher researcher Done Sub-agent",
+      "A analyst analyst Done Sub-agent"
+    ],
+    "graphNodes": 3,
+    "graphEdges": 2,
+    "chatText": "Main\nMain · coordinator · Done\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nTool call · Main\nUser\n\nPlease include a source link.\n\nTool call · Main\nMain\n\nDispatching two researchers.\n\nChecking the roster.\n\nAll subagents dispatched.\n\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nMain\n\nNoted the sub-agent report.\n\nSend",
+    "stopDisabled": false,
+    "panelStatus": "Done",
+    "statusCounts": [
+      "Running (0)",
+      "Done (3)",
+      "Error (0)",
+      "Idle (0)",
+      "Aborted (0)"
+    ],
+    "toolCardInMain": "Spawn subagent and 3 other tool calls",
+    "viewInSwarmInMenu": "not-opened"
+  },
+  "childChat": {
+    "subtitle": "researcher · researcher · Done",
+    "messages": [
+      "researcher Child findings for Research topic A",
+      "System Agent researcher finished: Child findings for Research topic A",
+      "researcher Child findings for Please include a source link.",
+      "System Agent researcher finished: Child findings for Please include a source link."
+    ],
+    "input": true
+  },
+  "sidebar": [
+    {
+      "text": "Swarm live probe",
+      "rectLeft": 8,
+      "padLeft": "28px",
+      "ariaLevel": "2",
+      "nested": null,
+      "agentDepth": null,
+      "hasBadge": false
+    },
+    {
+      "text": "researcher · Coordinate the research researcher",
+      "rectLeft": 24,
+      "padLeft": "48px",
+      "ariaLevel": "3",
+      "nested": "true",
+      "agentDepth": "1",
+      "hasBadge": true
+    },
+    {
+      "text": "analyst · Coordinate the research analyst",
+      "rectLeft": 24,
+      "padLeft": "48px",
+      "ariaLevel": "3",
+      "nested": "true",
+      "agentDepth": "1",
+      "hasBadge": true
+    }
+  ],
+  "afterStop": {
+    "notice": "Swarm started. Sub-agents will appear here as they spawn.\nDismiss",
+    "items": [
+      "M Main coordinator Aborted Main agent",
+      "R researcher researcher Aborted Sub-agent",
+      "A analyst analyst Aborted Sub-agent"
+    ]
+  },
+  "toolCard": {
+    "cardPresent": true,
+    "cardText": "Spawn agent researcher Completed 18:59 Agent researcher researcher Session sess_swarm_7fd5d41e-b1c5-4bd3-9782-325af6b666e5 Prompt Research topic A View sub-agent Plain text Copy Spawned agent researcher (agent_fd9b1a25-fbd5-4b06-8cb3-c30457",
+    "openBtn": "View sub-agent"
+  },
+  "openAgentResult": {
+    "drawer": true,
+    "chatSubtitle": "researcher · researcher · Aborted",
+    "activeItem": "R researcher researcher Aborted Sub-agent"
+  },
+  "consoleErrors": [],
+  "backendLogs": [
+    "[backend] ws://127.0.0.1:8102?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r19-probe-WSVu3M\\qa.db modules=31 methods=522"
+  ],
+  "providerLog": [
+    {
+      "text": "Coordinate the research",
+      "toolCount": 0,
+      "tools": [
+        "read_file",
+        "write_file",
+        "list_dir",
+        "search_files",
+        "run_command",
+        "git_status",
+        "git_diff",
+        "spawn_subagent",
+        "send_agent_message",
+        "list_agents",
+        "wait_agent",
+        "cancel_agent"
+      ]
+    },
+    {
+      "text": "Research topic A",
+      "toolCount": 0,
+      "tools": [
+        "read_file",
+        "write_file",
+        "list_dir",
+        "search_files",
+        "run_command",
+        "git_status",
+        "git_diff",
+        "spawn_subagent",
+        "send_agent_message",
+        "list_agents",
+        "wait_agent",
+        "cancel_agent"
+      ]
+    },
+    {
+      "text": "Coordinate the research",
+      "toolCount": 2,
+      "tools": [
+        "read_file",
+        "write_file",
+        "list_dir",
+        "search_files",
+        "run_command",
+        "git_status",
+        "git_diff",
+        "spawn_subagent",
+        "send_agent_message",
+        "list_agents",
+        "wait_agent",
+        "cancel_agent"
+      ]
+    },
+    {
+      "text": "Research topic B",
+      "toolCount": 0,
+      "tools": [
+        "read_file",
+        "write_file",
+        "list_dir",
+        "search_files",
+        "run_command",
+        "git_status",
+        "git_diff",
+        "spawn_subagent",
+        "send_agent_message",
+        "list_agents",
+        "wait_agent",
+        "cancel_agent"
+      ]
+    },
+    {
+      "text": "Coordinate the research",
+      "toolCount": 4,
+      "tools": [
+        "read_file",
+        "write_file",
+        "list_dir",
+        "search_files",
+        "run_command",
+        "git_status",
+        "git_diff",
+        "spawn_subagent",
+        "send_agent_message",
+        "list_agents",
+        "wait_agent",
+        "cancel_agent"
+      ]
+    },
+    {
+      "text": "Please include a source link.",
+      "toolCount": 0,
+      "tools": [
+        "read_file",
+        "write_file",
+        "list_dir",
+        "search_files",
+        "run_command",
+        "git_status",
+        "git_diff",
+        "spawn_subagent",
+        "send_agent_message",
+        "list_agents",
+        "wait_agent",
+        "cancel_agent"
+      ]
+    },
+    {
+      "text": "Agent analyst finished: Child findings for Research topic B",
+      "toolCount": 0,
+      "tools": [
+        "read_file",
+        "write_file",
+        "list_dir",
+        "search_files",
+        "run_command",
+        "git_status",
+        "git_diff",
+        "spawn_subagent",
+        "send_agent_message",
+        "list_agents",
+        "wait_agent",
+        "cancel_agent"
+      ]
+    },
+    {
+      "text": "Agent researcher finished: Child findings for Please include a source link.",
+      "toolCount": 0,
+      "tools": [
+        "read_file",
+        "write_file",
+        "list_dir",
+        "search_files",
+        "run_command",
+        "git_status",
+        "git_diff",
+        "spawn_subagent",
+        "send_agent_message",
+        "list_agents",
+        "wait_agent",
+        "cancel_agent"
+      ]
+    },
+    {
+      "text": "Agent researcher finished: Child findings for Research topic A",
+      "toolCount": 0,
+      "tools": [
+        "read_file",
+        "write_file",
+        "list_dir",
+        "search_files",
+        "run_command",
+        "git_status",
+        "git_diff",
+        "spawn_subagent",
+        "send_agent_message",
+        "list_agents",
+        "wait_agent",
+        "cancel_agent"
+      ]
+    }
+  ]
+}
