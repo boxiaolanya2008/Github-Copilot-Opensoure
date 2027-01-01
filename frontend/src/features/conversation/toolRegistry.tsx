@@ -15,6 +15,13 @@ import { PlanToolCard } from './PlanToolCard';
 import { ToolApprovalCard } from './ToolApprovalCard';
 import { QuestionToolCard } from './QuestionToolCard';
 import { McpElicitationDialog, type McpElicitationRequest } from './McpElicitationDialog';
+import {
+  SwarmCancelToolCard,
+  SwarmListToolCard,
+  SwarmMessageToolCard,
+  SwarmSpawnToolCard,
+  SwarmWaitToolCard,
+} from './SwarmTools';
 
 type ToolCardComponent = ComponentType<ToolCardProps>;
 
@@ -156,6 +163,13 @@ const TOOL_CARD_ALIASES: Record<string, ToolCardComponent> = {
   elicitation: ElicitationToolCard,
   mcp_elicitation: ElicitationToolCard,
   elicit: ElicitationToolCard,
+  spawn_subagent: SwarmSpawnToolCard,
+  spawn_agent: SwarmSpawnToolCard,
+  send_agent_message: SwarmMessageToolCard,
+  send_message_to_agent: SwarmMessageToolCard,
+  list_agents: SwarmListToolCard,
+  wait_agent: SwarmWaitToolCard,
+  cancel_agent: SwarmCancelToolCard,
 };
 
 const KIND_CARD_ROUTES: Record<string, ToolCardComponent> = {

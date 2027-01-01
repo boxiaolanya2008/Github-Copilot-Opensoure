@@ -1,0 +1,398 @@
+{
+  "meta": {
+    "capturedAt": "2027-01-01T11:04:28.890Z",
+    "baseUrl": "http://localhost:5512",
+    "attached": false,
+    "repo": "D:\\31702\\github-copilot-opensoure",
+    "repoAtStart": {
+      "branch": "master",
+      "commit": "d84061a"
+    },
+    "viewport": {
+      "width": 1600,
+      "height": 1000
+    },
+    "sessionId": "sess_r19_swarm",
+    "childSessionId": "sess_r19_swarm_child",
+    "screenshotDir": "screens",
+    "tempDb": "C:\\Users\\31702\\AppData\\Local\\Temp\\r19-swarm-qa-vOVuoV\\qa.db",
+    "workspaceDir": "C:\\Users\\31702\\AppData\\Local\\Temp\\r19-swarm-qa-vOVuoV\\workspace",
+    "items": {
+      "1-slash-swarm": "/swarm slash command in composer (Start swarm entry)",
+      "2-swarm-panel": "Swarm panel: agent list + sub-agent chat",
+      "3-swarm-graph": "Swarm relationship graph",
+      "4-sidebar-nesting": "Sidebar sub-agent nesting",
+      "5-spawn-subagent-toolcard": "spawn_subagent tool card in conversation"
+    },
+    "finishedAt": "2027-01-01T11:04:45.425Z",
+    "repoAtFinish": {
+      "branch": "master",
+      "commit": "d84061a"
+    }
+  },
+  "checks": {
+    "slashSwarm": {
+      "status": "found",
+      "screenshot": "screens/01-slash-swarm-menu.png",
+      "chatReady": true,
+      "chatText": "/swarm 2 research the workspace layout 19:02 Started a swarm with a root agent and two sub-agents. 19:03 Spawn agent researcher Completed 19:03 Agent researcher sub-agent Session sess_r19_swarm_child ",
+      "menuOpen": true,
+      "slashMenu": {
+        "listCount": 2,
+        "listAriaLabels": [
+          "Swarm agents",
+          "Slash command, skill, and MCP suggestions"
+        ],
+        "optionCount": 4,
+        "optionTexts": [
+          "L lead orchestrator Running Main agent",
+          "R researcher sub-agent Done Sub-agent",
+          "/swarm Start orchestration mode with multiple sub-agents. Accepts a message after the command.",
+          "/swarm-stop Stop and abort the active swarm and all of its sub-agents."
+        ],
+        "hasSwarmCommand": true,
+        "hasStartSwarmLabel": false,
+        "hasSwarmStopCommand": true,
+        "startSwarmOption": {
+          "text": "/swarm Start orchestration mode with multiple sub-agents. Accepts a message after the command.",
+          "command": null,
+          "selected": "true"
+        },
+        "inputValue": "/swarm"
+      },
+      "liveStart": {
+        "attempted": true,
+        "agents": 2,
+        "panelOpen": true,
+        "notice": "Swarm starting… Dismiss",
+        "commandPicked": true,
+        "gotAgents": true,
+        "agentsAfter": 1,
+        "spawnErrorShown": false
+      }
+    },
+    "swarmPanel": {
+      "status": "not-found",
+      "screenshot": "screens/02-swarm-panel.png",
+      "toggleClicked": "conversation-panel-toggle",
+      "panelTabs": [
+        {
+          "text": "Files",
+          "title": "Files",
+          "ariaLabel": null,
+          "selected": "false"
+        },
+        {
+          "text": "Changes",
+          "title": "Changes",
+          "ariaLabel": null,
+          "selected": "true"
+        },
+        {
+          "text": "Terminal",
+          "title": "Terminal",
+          "ariaLabel": null,
+          "selected": "false"
+        },
+        {
+          "text": "Context",
+          "title": "Context",
+          "ariaLabel": null,
+          "selected": "false"
+        },
+        {
+          "text": "Swarm",
+          "title": "Swarm",
+          "ariaLabel": null,
+          "selected": "false"
+        }
+      ],
+      "swarmTabClicked": true,
+      "swarmTabPresent": true,
+      "panel": {
+        "rightPanelPresent": true,
+        "rightPanelText": "Session Files Changes Terminal Context Swarm Agent graph 1 agent Running (0) Done (1) Error (0) Idle (0) Aborted (0) − 100% + Reset Main coordinator research the workspace layout Done 1 agent Stop swarm Broadcast M Main coordinator Done Main agent Main Main · coordinator · Done Main The sub-agent is mapping the workspace. Send",
+        "swarmPanelPresent": true,
+        "swarmPanelEmpty": null,
+        "swarmPanelRect": {
+          "left": 1181,
+          "top": 317,
+          "right": 1600,
+          "bottom": 1000,
+          "width": 419,
+          "height": 683
+        },
+        "agentListPresent": true,
+        "agentItems": [
+          {
+            "testid": "swarm-agent-item-agent_0fbdf9fb-6d59-46a7-8cc6-5b2cece873a7",
+            "text": "M Main coordinator Done Main agent",
+            "rect": {
+              "left": 1189,
+              "top": 414,
+              "right": 1412,
+              "bottom": 489.5,
+              "width": 223,
+              "height": 75.5
+            }
+          }
+        ],
+        "graphPresent": true,
+        "graphNodeCount": 1,
+        "graphEdgeCount": 0
+      }
+    },
+    "swarmGraph": {
+      "status": "found",
+      "screenshot": "screens/02-swarm-panel.png",
+      "nodeCount": 1,
+      "edgeCount": 0,
+      "present": true
+    },
+    "agentChat": {
+      "status": "found",
+      "screenshot": "screens/02b-swarm-agent-chat.png",
+      "chatPresent": true,
+      "listItemCount": 1,
+      "detail": {
+        "rect": {
+          "left": 1421,
+          "top": 406,
+          "right": 1600,
+          "bottom": 1000,
+          "width": 179,
+          "height": 594
+        },
+        "text": "Main Main · coordinator · Done Main The sub-agent is mapping the workspace. Send",
+        "subtitle": "Main · coordinator · Done",
+        "messageCount": 1,
+        "inputPresent": true,
+        "sendPresent": true,
+        "backPresent": false
+      }
+    },
+    "sidebarNesting": {
+      "status": "found",
+      "screenshot": "screens/04-sidebar-subagent-nesting.png",
+      "detail": {
+        "treePresent": true,
+        "rowCount": 3,
+        "rows": [
+          {
+            "sessionId": "sess_r19_swarm",
+            "text": "Round 19 swarm visual QA",
+            "rect": {
+              "left": 8,
+              "top": 418,
+              "right": 271,
+              "bottom": 446,
+              "width": 263,
+              "height": 28
+            },
+            "folder": "repository-group-children-workspace:ws_r19_1t",
+            "buttonLeft": 8,
+            "paddingLeft": 28,
+            "ariaLevel": "2",
+            "role": "treeitem",
+            "hasBadge": false,
+            "badgeText": null,
+            "badgeAgentId": null,
+            "dataKeys": []
+          },
+          {
+            "sessionId": "sess_swarm_93fb47e5-2055-46d4-8e39-606ce3dab869",
+            "text": "researcher · Workspace research swarm sub-agent",
+            "rect": {
+              "left": 24,
+              "top": 446,
+              "right": 271,
+              "bottom": 474,
+              "width": 247,
+              "height": 28
+            },
+            "folder": "repository-group-children-workspace:ws_r19_1t",
+            "buttonLeft": 24,
+            "paddingLeft": 28,
+            "ariaLevel": "3",
+            "role": "treeitem",
+            "hasBadge": true,
+            "badgeText": "sub-agent",
+            "badgeAgentId": "agent_e717eefb-edb9-4938-8da3-00e7e579e3a8",
+            "dataKeys": [
+              "data-agent-depth",
+              "data-subagent-nested"
+            ]
+          },
+          {
+            "sessionId": "sess_r19_swarm_child",
+            "text": "researcher sub-agent sub-agent",
+            "rect": {
+              "left": 24,
+              "top": 474,
+              "right": 271,
+              "bottom": 502,
+              "width": 247,
+              "height": 28
+            },
+            "folder": "repository-group-children-workspace:ws_r19_1t",
+            "buttonLeft": 24,
+            "paddingLeft": 28,
+            "ariaLevel": "3",
+            "role": "treeitem",
+            "hasBadge": true,
+            "badgeText": "sub-agent",
+            "badgeAgentId": "agent_r19_child",
+            "dataKeys": [
+              "data-agent-depth",
+              "data-subagent-nested"
+            ]
+          }
+        ],
+        "childRowPresent": true,
+        "badgeRowCount": 2,
+        "deeperIndentedRowCount": 2,
+        "sampleSeededChildRow": {
+          "sessionId": "sess_r19_swarm_child",
+          "text": "researcher sub-agent sub-agent",
+          "rect": {
+            "left": 24,
+            "top": 474,
+            "right": 271,
+            "bottom": 502,
+            "width": 247,
+            "height": 28
+          },
+          "folder": "repository-group-children-workspace:ws_r19_1t",
+          "buttonLeft": 24,
+          "paddingLeft": 28,
+          "ariaLevel": "3",
+          "role": "treeitem",
+          "hasBadge": true,
+          "badgeText": "sub-agent",
+          "badgeAgentId": "agent_r19_child",
+          "dataKeys": [
+            "data-agent-depth",
+            "data-subagent-nested"
+          ]
+        },
+        "sampleParentRow": {
+          "sessionId": "sess_r19_swarm",
+          "paddingLeft": 28,
+          "ariaLevel": "2"
+        },
+        "seededIndentDeltaPadding": 0
+      },
+      "nested": true
+    },
+    "spawnToolCard": {
+      "status": "found",
+      "screenshot": "screens/05-spawn-subagent-toolcard.png",
+      "detail": {
+        "bodyPresent": true,
+        "swarmCardPresent": true,
+        "swarmCardText": "Spawn agent researcher Completed 19:03 Agent researcher sub-agent Session sess_r19_swarm_child Prompt Map the workspace files. View sub-agent Plain text Copy Spawned agent researcher (agent_r19_child) session=sess_r19_swarm_child Started Jan 1, 2027 · 7:03 PM",
+        "openAgentButton": {
+          "text": "View sub-agent",
+          "rect": {
+            "left": 379,
+            "top": -6,
+            "right": 479.6,
+            "bottom": 22,
+            "width": 100.6,
+            "height": 28
+          }
+        },
+        "agentNameText": "researcher",
+        "genericCardCount": 4,
+        "spawnGenericRow": null,
+        "bodyHasSpawnSubagent": false
+      }
+    },
+    "missingSwarmTestIds": [
+      "swarm-agent-back",
+      "swarm-drawer"
+    ],
+    "swarmPrefixedTestIds": [
+      "swarm-tool-variant",
+      "swarm-tool-card",
+      "swarm-tool-spawn-body",
+      "swarm-tool-agent-name",
+      "swarm-tool-agent-role",
+      "swarm-tool-session-id",
+      "swarm-tool-prompt",
+      "swarm-open-agent",
+      "swarm-tab",
+      "swarm-tab-graph-toggle",
+      "swarm-tab-graph",
+      "swarm-graph",
+      "swarm-graph-total",
+      "swarm-graph-zoom-out",
+      "swarm-graph-zoom",
+      "swarm-graph-zoom-in",
+      "swarm-graph-reset",
+      "swarm-graph-node-agent_0fbdf9fb-6d59-46a7-8cc6-5b2cece873a7",
+      "swarm-panel-host",
+      "swarm-panel",
+      "swarm-panel-title",
+      "swarm-panel-status",
+      "swarm-panel-agent-count",
+      "swarm-stop",
+      "swarm-broadcast-input",
+      "swarm-broadcast-send",
+      "swarm-agent-list",
+      "swarm-agent-item-agent_0fbdf9fb-6d59-46a7-8cc6-5b2cece873a7",
+      "swarm-agent-status-agent_0fbdf9fb-6d59-46a7-8cc6-5b2cece873a7",
+      "swarm-agent-chat",
+      "swarm-agent-chat-subtitle",
+      "swarm-agent-messages",
+      "swarm-agent-message",
+      "swarm-agent-input",
+      "swarm-agent-send"
+    ],
+    "summary": {
+      "slashSwarm": "found",
+      "swarmPanel": "found",
+      "agentList": "found",
+      "agentChat": "found",
+      "swarmGraph": "found",
+      "sidebarNesting": "found",
+      "spawnToolCard": "found",
+      "swarmTestIdCount": 35
+    }
+  },
+  "consoleErrors": {
+    "slashSwarm": [],
+    "swarmPanel": [],
+    "sidebar": [],
+    "spawnToolCard": []
+  },
+  "existingSwarmTestIds": [
+    "swarm-panel",
+    "swarm-panel-title",
+    "swarm-panel-status",
+    "swarm-panel-agent-count",
+    "swarm-agent-list",
+    "swarm-agent-chat",
+    "swarm-agent-input",
+    "swarm-agent-send",
+    "swarm-graph",
+    "swarm-graph-total",
+    "swarm-tool-card",
+    "swarm-tool-agent-name",
+    "swarm-open-agent"
+  ],
+  "serverReady": {
+    "backend": true,
+    "vite": true
+  },
+  "notes": [],
+  "serverLogs": {
+    "backend": [
+      "[backend] ws://127.0.0.1:7992?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r19-swarm-qa-vOVuoV\\qa.db modules=31 methods=522"
+    ],
+    "vite": [
+      "\u001b[32m\u001b[1mVITE\u001b[22m v6.4.6\u001b[39m  \u001b[2mready in \u001b[0m\u001b[1m325\u001b[22m\u001b[2m\u001b[0m ms\u001b[22m",
+      "\u001b[32m➜\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://127.0.0.1:\u001b[1m5512\u001b[22m/\u001b[39m"
+    ]
+  }
+}

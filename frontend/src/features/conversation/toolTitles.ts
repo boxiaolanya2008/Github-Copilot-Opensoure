@@ -227,6 +227,38 @@ function applyPatchTitle(args: Record<string, unknown> | null): { label: string;
   return { label: 'Apply patch', summary: '' };
 }
 
+const AGENT_NAME_KEYS = ['name', 'agent_name', 'agentName', 'agent_id', 'agentId', 'target_agent_id', 'targetAgentId', 'to_agent_id', 'toAgentId', 'to', 'target'];
+
+function swarmToolTitle(toolKey: string, args: Record<string, unknown> | null): { label: string; summary: string } {
+  const agent = readArgumentString(args, AGENT_NAME_KEYS);
+  if (toolKey === 'spawn_subagent' || toolKey === 'spawn_agent') {
+    return { label: agent ? `Spawn agent ${agent}` : 'Spawn agent', summary: '' };
+  }
+  if (toolKey === 'send_agent_message' || toolKey === 'send_message_to_agent') {
+    return { label: agent ? `Send message to agent ${agent}` : 'Send message to agent', summary: '' };
+  }
+  if (toolKey === 'list_agents') {
+    return { label: 'List agents', summary: '' };
+  }
+  if (toolKey === 'wait_agent') {
+    return { label: agent ? `Wait for agent ${agent}` : 'Wait for agent', summary: '' };
+  }
+  if (toolKey === 'cancel_agent') {
+    return { label: agent ? `Cancel agent ${agent}` : 'Cancel agent', summary: '' };
+  }
+  return { label: '', summary: '' };
+}
+
+const SWARM_TOOL_KEYS = new Set([
+  'spawn_subagent',
+  'spawn_agent',
+  'send_agent_message',
+  'send_message_to_agent',
+  'list_agents',
+  'wait_agent',
+  'cancel_agent',
+]);
+
 // Produces the original-bundle style action title plus its one-line argument summary for a tool call.
 export function describeToolCall(toolName: string | undefined, args: Record<string, unknown> | null): ToolTitleInfo {
   const rawName = (toolName ?? '').trim();
@@ -279,6 +311,10 @@ export function describeToolCall(toolName: string | undefined, args: Record<stri
   if (toolKey === 'update_plan' || toolKey === 'update_todo' || toolKey === 'todo_write' || toolKey === 'write_todos') {
     const plan = planTitle(args);
     return { label: withDescription(plan.label, description), summary: plan.summary, command: '', path: '', titleAttr: description || undefined };
+  }
+  if (SWARM_TOOL_KEYS.has(toolKey)) {
+    const swarm = swarmToolTitle(toolKey, args);
+    return { label: withDescription(swarm.label, description), summary: swarm.summary, command: '', path: '', titleAttr: description || undefined };
   }
   if (toolKey === 'apply_patch') {
     const patch = applyPatchTitle(args);

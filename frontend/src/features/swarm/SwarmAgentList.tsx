@@ -1,0 +1,135 @@
+import { Avatar, StatusBadge, type StatusTone } from '@/components/ui';
+import { cn } from '@/components/ui';
+
+export type SwarmAgentStatus = 'idle' | 'running' | 'done' | 'error' | 'aborted';
+
+export interface SwarmAgentItem {
+  id: string;
+  parentAgentId?: string | null;
+  name: string;
+  role?: string;
+  title?: string;
+  status: SwarmAgentStatus;
+  modelId?: string;
+  lastMessage?: string;
+}
+
+export interface SwarmAgentListProps {
+  agents: readonly SwarmAgentItem[];
+  activeAgentId?: string | null;
+  onSelect?: (agentId: string) => void;
+  className?: string;
+}
+
+export interface SwarmAgentTreeNode {
+  agent: SwarmAgentItem;
+  depth: number;
+}
+
+export const SWARM_STATUS_LABELS: Record<SwarmAgentStatus, string> = {
+  idle: 'Idle',
+  running: 'Running',
+  done: 'Done',
+  error: 'Error',
+  aborted: 'Aborted',
+};
+
+export const SWARM_STATUS_TONES: Record<SwarmAgentStatus, StatusTone> = {
+  idle: 'neutral',
+  running: 'accent',
+  done: 'success',
+  error: 'danger',
+  aborted: 'muted',
+};
+
+const INDENT_CLASSES = ['', 'pl-4', 'pl-8', 'pl-12'];
+
+function indentClassOf(depth: number): string {
+  return INDENT_CLASSES[Math.min(depth, INDENT_CLASSES.length - 1)];
+}
+
+export function buildSwarmAgentTree(agents: readonly SwarmAgentItem[]): SwarmAgentTreeNode[] {
+  const ids = new Set(agents.map((agent) => agent.id));
+  const byParent = new Map<string | null, SwarmAgentItem[]>();
+  const roots: SwarmAgentItem[] = [];
+  for (const agent of agents) {
+    const parent = agent.parentAgentId ?? null;
+    if (parent && ids.has(parent) && parent !== agent.id) {
+      const siblings = byParent.get(parent);
+      if (siblings) siblings.push(agent);
+      else byParent.set(parent, [agent]);
+    } else {
+      roots.push(agent);
+    }
+  }
+  const ordered: SwarmAgentTreeNode[] = [];
+  const visited = new Set<string>();
+  const visit = (agent: SwarmAgentItem, depth: number) => {
+    if (visited.has(agent.id)) return;
+    visited.add(agent.id);
+    ordered.push({ agent, depth });
+    const children = byParent.get(agent.id) ?? [];
+    for (const child of children) visit(child, depth + 1);
+  };
+  for (const root of roots) visit(root, 0);
+  for (const agent of agents) visit(agent, 0);
+  return ordered;
+}
+
+export function SwarmAgentList({ agents, activeAgentId, onSelect, className }: SwarmAgentListProps) {
+  const tree = buildSwarmAgentTree(agents);
+  return (
+    <div
+      data-testid="swarm-agent-list"
+      role="listbox"
+      aria-label="Swarm agents"
+      className={cn('flex min-h-0 flex-col gap-1 overflow-y-auto p-2', className)}
+    >
+      {tree.map(({ agent, depth }) => {
+        const active = agent.id === activeAgentId;
+        const status = SWARM_STATUS_LABELS[agent.status] ? agent.status : 'idle';
+        return (
+          <button
+            key={agent.id}
+            type="button"
+            role="option"
+            aria-selected={active}
+            data-testid={`swarm-agent-item-${agent.id}`}
+            data-agent-depth={depth}
+            data-status={status}
+            onClick={() => onSelect?.(agent.id)}
+            className={cn(
+              'flex w-full min-w-0 cursor-pointer flex-col gap-1 rounded-medium p-2 text-left text-default transition-colors',
+              indentClassOf(depth),
+              active ? 'bg-control-transparent-selected' : 'bg-transparent hover:bg-control-transparent-hover',
+            )}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <Avatar fullName={agent.name} size={20} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-body-ui font-semibold">{agent.name}</span>
+                <span className="truncate text-body-small text-muted">{agent.role || agent.title || 'Agent'}</span>
+              </span>
+            </span>
+            <span className="flex items-center justify-between gap-2">
+              <StatusBadge
+                tone={SWARM_STATUS_TONES[status]}
+                data-testid={`swarm-agent-status-${agent.id}`}
+                data-swarm-status={status}
+              >
+                {SWARM_STATUS_LABELS[status]}
+              </StatusBadge>
+              {agent.parentAgentId ? (
+                <span className="truncate text-body-small text-muted">Sub-agent</span>
+              ) : (
+                <span className="truncate text-body-small text-muted">Main agent</span>
+              )}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export default SwarmAgentList;

@@ -11,9 +11,17 @@ import {
 } from './sessionPresentation';
 import { resolveSessionStatusMark } from './sessionStatusModel';
 
+export interface SessionRowSubagent {
+  agentId?: string;
+  name?: string;
+  role?: string;
+  status?: string;
+}
+
 export interface SessionRowProps {
   session: SessionRecord | SessionRecordState;
   isActive?: boolean;
+  subagent?: SessionRowSubagent;
   depth?: number;
   hasChildren?: boolean;
   isCollapsed?: boolean;
@@ -59,6 +67,38 @@ function ChevronIcon() {
   );
 }
 
+const SUBAGENT_STATUS_DOT_CLASS: Record<string, string> = {
+  running: 'bg-accent-emphasis',
+  done: 'bg-success-emphasis',
+  error: 'bg-danger-emphasis',
+  aborted: 'bg-neutral-muted',
+  idle: 'bg-neutral-muted',
+};
+
+function SubagentBadge({ subagent }: { subagent: SessionRowSubagent }) {
+  const status = subagent.status?.trim() || 'idle';
+  const role = subagent.role?.trim() || 'sub-agent';
+  const dotClass = SUBAGENT_STATUS_DOT_CLASS[status] ?? 'bg-neutral-muted';
+  const title = [subagent.name, role, status].filter(Boolean).join(' · ');
+  return (
+    <span
+      data-testid="session-row-subagent-badge"
+      data-subagent-agent-id={subagent.agentId ?? undefined}
+      data-subagent-role={role}
+      data-subagent-status={status}
+      title={title}
+      className="inline-flex max-w-[9rem] shrink-0 items-center gap-1 rounded-full border border-default px-1.5 text-caption leading-caption text-muted"
+    >
+      <span
+        aria-hidden="true"
+        data-testid="session-row-subagent-status-dot"
+        className={cx('size-1.5 shrink-0 rounded-full', dotClass)}
+      />
+      <span className="min-w-0 truncate">{role}</span>
+    </span>
+  );
+}
+
 function OwnWindowIndicator() {
   return (
     <span
@@ -77,6 +117,7 @@ function OwnWindowIndicator() {
 export function SessionRow({
   session,
   isActive = false,
+  subagent,
   depth = 0,
   hasChildren = false,
   isCollapsed = false,
@@ -179,14 +220,19 @@ export function SessionRow({
     if (!isEditing) sessionActions.setEditingSession(session.id);
   };
 
-  const paddingLeft = depth > 0 ? `${8 + depth * 20}px` : undefined;
+  const nestedSubagentDepth = subagent ? Math.max(0, depth - 1) : 0;
+  const paddingLeft = depth > 0 ? `${8 + (subagent ? 1 : depth) * 20}px` : undefined;
   const rowStyle = paddingLeft ? { paddingLeft } : undefined;
+  const rowContainerStyle = nestedSubagentDepth > 0 ? { marginLeft: `${nestedSubagentDepth * 16}px` } : undefined;
 
   return (
     <li
       id={rowId}
       className={cx('group/ws flex min-w-0 items-center', menuPosition ? 'relative' : undefined, className)}
+      style={rowContainerStyle}
       data-session-id={session.id}
+      data-agent-depth={nestedSubagentDepth > 0 ? nestedSubagentDepth : undefined}
+      data-subagent-nested={nestedSubagentDepth > 0 ? 'true' : undefined}
       data-bulk-selection-id={session.id}
       data-bulk-selection-kind="standalone"
       data-bulk-selection-name={label}
@@ -199,6 +245,8 @@ export function SessionRow({
         data-session-drag-handle=""
         data-selected={isActive}
         data-roving-item=""
+        data-agent-depth={nestedSubagentDepth > 0 ? nestedSubagentDepth : undefined}
+        data-subagent-nested={nestedSubagentDepth > 0 ? 'true' : undefined}
         role={treeLevel !== undefined ? 'treeitem' : undefined}
         aria-level={treeLevel}
         aria-expanded={hasChildren ? !isCollapsed : undefined}
@@ -269,7 +317,10 @@ export function SessionRow({
           />
         ) : description ? (
           <span className="grid min-w-0">
-            <span className="min-w-0 truncate">{label}</span>
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="min-w-0 truncate">{label}</span>
+              {subagent ? <SubagentBadge subagent={subagent} /> : null}
+            </span>
             <span
               data-testid="session-detail-row"
               className="-mt-0.5 overflow-hidden whitespace-nowrap text-body-small text-muted"
@@ -278,7 +329,10 @@ export function SessionRow({
             </span>
           </span>
         ) : (
-          <span className="min-w-0 truncate">{label}</span>
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="min-w-0 truncate">{label}</span>
+            {subagent ? <SubagentBadge subagent={subagent} /> : null}
+          </span>
         )}
 
         <span

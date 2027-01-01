@@ -51,13 +51,37 @@ import {
   upsertRecord,
   writeKv,
 } from '../db';
-import { createAgentEngine, type AgentRunStateChange } from '../engine/index';
+import { createAgentEngine, type AgentEngine, type AgentRunStateChange } from '../engine/index';
+import { createSwarmToolExecutor, setSwarmToolHandler } from '../engine/swarmTools';
+import { createSwarmBridge, createSwarmToolManagerAdapter, type SwarmManagerLike } from '../swarm/bridge';
+import { createSwarmManager } from '../swarm/manager';
+import { findAgentBySession } from '../swarm/store';
 import { defaultModelId, readActiveModelId, resolveModelSelection } from '../engine/llmClient';
 import type { CommandContext, CommandRegistry } from '../registry';
 
 interface SessionCommandDeps {
   db: DatabaseSync;
   broadcast: (payload: unknown) => void;
+}
+
+interface SessionSwarmRuntime {
+  engine: AgentEngine;
+  bridge: ReturnType<typeof createSwarmBridge>;
+  manager: ReturnType<typeof createSwarmManager>;
+}
+
+const swarmRuntimes = new WeakMap<DatabaseSync, SessionSwarmRuntime>();
+
+export function getSessionEngine(db: DatabaseSync): AgentEngine | undefined {
+  return swarmRuntimes.get(db)?.engine;
+}
+
+export function getSessionSwarmManager(db: DatabaseSync): ReturnType<typeof createSwarmManager> | undefined {
+  return swarmRuntimes.get(db)?.manager;
+}
+
+export function getSessionSwarmBridge(db: DatabaseSync): ReturnType<typeof createSwarmBridge> | undefined {
+  return swarmRuntimes.get(db)?.bridge;
 }
 
 function sessionError(message: string, code: string): Error & { code: string } {
@@ -477,8 +501,17 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
   const readRequestId = (params: Record<string, unknown>): string | undefined =>
     typeof params.request_id === 'string' && params.request_id.length > 0 ? params.request_id : undefined;
 
+  const forwardSessionEvent = (payload: unknown): void => {
+    try {
+      swarmBridge?.handlePayload(payload);
+    } catch {
+      // Swarm sync is best-effort and must never block the session event stream.
+    }
+    broadcast(payload);
+  };
+
   const broadcastSessionEvent = (sessionId: string, eventType: string, data?: Record<string, unknown>): void => {
-    broadcast({
+    forwardSessionEvent({
       type: SESSION_EVENTS.event,
       session_id: sessionId,
       event: { type: eventType, ...(data ? { data } : {}) },
@@ -486,6 +519,11 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
   };
 
   const handleRunStateChange = (change: AgentRunStateChange): void => {
+    try {
+      swarmBridge?.handleRunStateChange(change);
+    } catch {
+      // Swarm sync failures must not interrupt session state updates.
+    }
     const session = loadSession(db, change.sessionId);
     if (!session) return;
     const now = new Date().toISOString();
@@ -520,7 +558,28 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     broadcast({ type: SESSION_EVENTS.updated, session_id: session.id, session: updated });
   };
 
-  const engine = createAgentEngine({ db, broadcast, onRunStateChange: handleRunStateChange });
+  const engine = createAgentEngine({
+    db,
+    broadcast: forwardSessionEvent,
+    onRunStateChange: handleRunStateChange,
+    swarmScope: (sessionId) => {
+      const agent = findAgentBySession(db, sessionId);
+      return agent ? { swarmId: agent.swarmId, parentAgentId: agent.id } : undefined;
+    },
+  });
+  let swarmManagerRef: SwarmManagerLike | null = null;
+  const swarmBridge = createSwarmBridge({
+    db,
+    broadcast,
+    get manager(): SwarmManagerLike | null {
+      return swarmManagerRef;
+    },
+  });
+  swarmBridge.attachToEngine(engine);
+  const swarmManager = createSwarmManager({ db, broadcast, engine });
+  swarmManagerRef = swarmManager;
+  setSwarmToolHandler(createSwarmToolExecutor(createSwarmToolManagerAdapter(swarmManager)));
+  swarmRuntimes.set(db, { engine, bridge: swarmBridge, manager: swarmManager });
 
   const notifySessionsChanged = (): void => {
     broadcast({ type: SESSION_EVENTS.changed });
