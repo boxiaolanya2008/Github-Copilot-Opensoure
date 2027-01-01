@@ -57,6 +57,7 @@ export interface SwarmManagerLike {
     content: string,
     options?: { kind?: SwarmMessageKind },
   ) => unknown;
+  handleRunStateChange?: (change: { sessionId: string; phase: string }) => unknown;
 }
 
 export interface SwarmToolManagerAdapter {
@@ -131,7 +132,8 @@ export function createSwarmToolManagerAdapter(manager: SwarmToolManagerSource): 
       return agents as SwarmAgentShape[];
     },
     cancelAgent(agentId) {
-      return manager.abortAgent(agentId);
+      const cancellable = manager as unknown as { cancelAgent?: (id: string) => unknown };
+      return typeof cancellable.cancelAgent === 'function' ? cancellable.cancelAgent(agentId) : manager.abortAgent(agentId);
     },
     getAgent(agentId) {
       return manager.getAgent(agentId) as SwarmAgentShape | undefined;
@@ -349,6 +351,16 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     });
     broadcastAgentUpdated(updated);
     if (status !== 'aborted') deliverParentReport(updated, text.length > 0 ? text : status);
+    if (manager && typeof manager.handleRunStateChange === 'function') {
+      try {
+        manager.handleRunStateChange({
+          sessionId: agent.sessionId,
+          phase: status === 'done' ? 'completed' : status === 'error' ? 'failed' : 'aborted',
+        });
+      } catch {
+        // Queue flush after the terminal status is best-effort; the bridge already persisted it.
+      }
+    }
     return true;
   };
 
