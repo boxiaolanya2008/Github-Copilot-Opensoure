@@ -22,10 +22,18 @@ export interface SwarmAgentRecordLike {
   sessionId: string;
   name: string;
   role?: string;
+  title?: string;
+  prompt?: string;
+  modelId?: string;
   status: SwarmAgentStatus;
   lastMessage?: string;
   depth?: number;
+  workspaceId?: string;
+  createdAt?: string;
   updatedAt?: string;
+}
+
+interface SwarmAgentShape extends SwarmAgentRecordLike {
   [key: string]: unknown;
 }
 
@@ -51,10 +59,90 @@ export interface SwarmManagerLike {
   ) => unknown;
 }
 
+export interface SwarmToolManagerAdapter {
+  spawnAgent(input: {
+    swarmId?: string;
+    parentAgentId?: string | null;
+    name: string;
+    role?: string;
+    prompt: string;
+    modelId?: string;
+  }): SwarmAgentShape;
+  sendMessage(input: { swarmId?: string; fromAgentId?: string | null; agentId: string; message: string }): unknown;
+  listAgents(swarmId?: string): SwarmAgentShape[];
+  cancelAgent(agentId: string): unknown;
+  getAgent(agentId: string): SwarmAgentShape | undefined;
+}
+
+export interface SwarmToolManagerSource {
+  getAgent(agentId: string): SwarmAgentRecordLike | undefined;
+  listAgents(swarmId: string): SwarmAgentRecordLike[];
+  listSwarms?: () => Array<{ id: string }>;
+  spawnAgent: (...args: never[]) => unknown;
+  sendMessage: (...args: never[]) => unknown;
+  abortAgent(agentId: string): unknown;
+}
+
+export function createSwarmToolManagerAdapter(manager: SwarmToolManagerSource): SwarmToolManagerAdapter {
+  const resolveSwarmId = (candidate: string | undefined, fromAgentId: string | null | undefined): string => {
+    if (candidate) return candidate;
+    if (fromAgentId) {
+      const from = manager.getAgent(fromAgentId);
+      if (from) return from.swarmId;
+    }
+    const swarms = typeof manager.listSwarms === 'function' ? manager.listSwarms() : [];
+    return swarms.length > 0 ? swarms[swarms.length - 1].id : '';
+  };
+  const spawn = manager.spawnAgent as unknown as (
+    swarmId: string,
+    options: Record<string, unknown>,
+    parentAgentId?: string | null,
+  ) => SwarmAgentShape;
+  const send = manager.sendMessage as unknown as (
+    swarmId: string,
+    fromAgentId: string | null,
+    toAgentId: string | null,
+    content: string,
+    options?: { kind?: SwarmMessageKind },
+  ) => unknown;
+  return {
+    spawnAgent(input) {
+      const swarmId = resolveSwarmId(input.swarmId, input.parentAgentId ?? null);
+      return spawn(
+        swarmId,
+        {
+          parentAgentId: input.parentAgentId ?? null,
+          name: input.name,
+          ...(input.role ? { role: input.role } : {}),
+          prompt: input.prompt,
+          ...(input.modelId ? { modelId: input.modelId } : {}),
+        },
+        input.parentAgentId ?? null,
+      );
+    },
+    sendMessage(input) {
+      const swarmId = resolveSwarmId(input.swarmId, input.fromAgentId ?? null);
+      return send(swarmId, input.fromAgentId ?? null, input.agentId, input.message);
+    },
+    listAgents(swarmId) {
+      const agents = swarmId
+        ? manager.listAgents(swarmId)
+        : (typeof manager.listSwarms === 'function' ? manager.listSwarms() : []).flatMap((swarm) => manager.listAgents(swarm.id));
+      return agents as SwarmAgentShape[];
+    },
+    cancelAgent(agentId) {
+      return manager.abortAgent(agentId);
+    },
+    getAgent(agentId) {
+      return manager.getAgent(agentId) as SwarmAgentShape | undefined;
+    },
+  };
+}
+
 export interface SwarmBridgeDeps {
   db: DatabaseSync;
   broadcast: (payload: unknown) => void;
-  manager?: SwarmManagerLike;
+  manager?: SwarmManagerLike | null;
 }
 
 export interface SwarmBridge {
