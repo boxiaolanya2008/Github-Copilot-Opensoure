@@ -151,7 +151,7 @@ export function buildSessionRowTree(
 function flattenRowNodes(nodes: SessionRowNode[], nestDepth = 0): SessionTreeRow[] {
   return nodes.flatMap((node) => [
     { node, nestDepth },
-    ...flattenRowNodes(node.children, node.subagent ? nestDepth + 1 : nestDepth),
+    ...flattenRowNodes(node.children, node.children.length > 0 ? nestDepth + 1 : nestDepth),
   ]);
 }
 

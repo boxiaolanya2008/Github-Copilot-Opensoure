@@ -689,7 +689,15 @@ export class SwarmManager {
   syncSwarmStatus(swarmId: string): SwarmStatus | undefined {
     if (!swarmId) return undefined;
     this.promoteSwarmStatus(swarmId);
-    return getSwarm(this.db, swarmId)?.status;
+    const swarm = getSwarm(this.db, swarmId);
+    if (!swarm) return undefined;
+    this.broadcast({
+      type: SWARM_EVENTS.updated,
+      swarmId,
+      swarm,
+      agents: listAgents(this.db, swarmId),
+    });
+    return swarm.status;
   }
 
   private emitUpdated(swarmId: string): void {

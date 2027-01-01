@@ -1,12 +1,12 @@
 {
   "meta": {
-    "capturedAt": "2027-01-01T10:50:08.653Z",
+    "capturedAt": "2027-01-01T11:04:28.890Z",
     "baseUrl": "http://localhost:5512",
     "attached": false,
-    "repo": "D:\\31702\\github-copilot-opensoure-feat-s20-swarm-visual",
+    "repo": "D:\\31702\\github-copilot-opensoure",
     "repoAtStart": {
-      "branch": "feat/s20-swarm-visual",
-      "commit": "e0ee919"
+      "branch": "master",
+      "commit": "d84061a"
     },
     "viewport": {
       "width": 1600,
@@ -15,8 +15,8 @@
     "sessionId": "sess_r19_swarm",
     "childSessionId": "sess_r19_swarm_child",
     "screenshotDir": "screens",
-    "tempDb": "C:\\Users\\31702\\AppData\\Local\\Temp\\r19-swarm-qa-tyY0cj\\qa.db",
-    "workspaceDir": "C:\\Users\\31702\\AppData\\Local\\Temp\\r19-swarm-qa-tyY0cj\\workspace",
+    "tempDb": "C:\\Users\\31702\\AppData\\Local\\Temp\\r19-swarm-qa-vOVuoV\\qa.db",
+    "workspaceDir": "C:\\Users\\31702\\AppData\\Local\\Temp\\r19-swarm-qa-vOVuoV\\workspace",
     "items": {
       "1-slash-swarm": "/swarm slash command in composer (Start swarm entry)",
       "2-swarm-panel": "Swarm panel: agent list + sub-agent chat",
@@ -24,10 +24,10 @@
       "4-sidebar-nesting": "Sidebar sub-agent nesting",
       "5-spawn-subagent-toolcard": "spawn_subagent tool card in conversation"
     },
-    "finishedAt": "2027-01-01T10:50:25.330Z",
+    "finishedAt": "2027-01-01T11:04:45.425Z",
     "repoAtFinish": {
-      "branch": "feat/s20-swarm-visual",
-      "commit": "e0ee919"
+      "branch": "master",
+      "commit": "d84061a"
     }
   },
   "checks": {
@@ -35,7 +35,7 @@
       "status": "found",
       "screenshot": "screens/01-slash-swarm-menu.png",
       "chatReady": true,
-      "chatText": "/swarm 2 research the workspace layout 18:48 Started a swarm with a root agent and two sub-agents. 18:48 Spawn agent researcher Completed 18:48 Agent researcher sub-agent Prompt Map the workspace file",
+      "chatText": "/swarm 2 research the workspace layout 19:02 Started a swarm with a root agent and two sub-agents. 19:03 Spawn agent researcher Completed 19:03 Agent researcher sub-agent Session sess_r19_swarm_child ",
       "menuOpen": true,
       "slashMenu": {
         "listCount": 2,
@@ -43,8 +43,10 @@
           "Swarm agents",
           "Slash command, skill, and MCP suggestions"
         ],
-        "optionCount": 2,
+        "optionCount": 4,
         "optionTexts": [
+          "L lead orchestrator Running Main agent",
+          "R researcher sub-agent Done Sub-agent",
           "/swarm Start orchestration mode with multiple sub-agents. Accepts a message after the command.",
           "/swarm-stop Stop and abort the active swarm and all of its sub-agents."
         ],
@@ -60,9 +62,9 @@
       },
       "liveStart": {
         "attempted": true,
-        "agents": 1,
+        "agents": 2,
         "panelOpen": true,
-        "notice": "Swarm started. Sub-agents will appear here as they spawn. Dismiss",
+        "notice": "Swarm starting… Dismiss",
         "commandPicked": true,
         "gotAgents": true,
         "agentsAfter": 1,
@@ -109,7 +111,7 @@
       "swarmTabPresent": true,
       "panel": {
         "rightPanelPresent": true,
-        "rightPanelText": "Session Files Changes Terminal Context Swarm Agent graph 1 agent Running (0) Done (1) Error (0) Idle (0) Aborted (0) − 100% + Reset Main coordinator research the workspace layout Running 1 agent Stop swarm Broadcast M Main coordinator Done Main agent Main Main · coordinator · Done Main The sub-agent is mapping the workspace. Send",
+        "rightPanelText": "Session Files Changes Terminal Context Swarm Agent graph 1 agent Running (0) Done (1) Error (0) Idle (0) Aborted (0) − 100% + Reset Main coordinator research the workspace layout Done 1 agent Stop swarm Broadcast M Main coordinator Done Main agent Main Main · coordinator · Done Main The sub-agent is mapping the workspace. Send",
         "swarmPanelPresent": true,
         "swarmPanelEmpty": null,
         "swarmPanelRect": {
@@ -123,7 +125,7 @@
         "agentListPresent": true,
         "agentItems": [
           {
-            "testid": "swarm-agent-item-agent_ed94d168-52b9-49ce-838a-9cabb4aafb30",
+            "testid": "swarm-agent-item-agent_0fbdf9fb-6d59-46a7-8cc6-5b2cece873a7",
             "text": "M Main coordinator Done Main agent",
             "rect": {
               "left": 1189,
@@ -170,7 +172,7 @@
       }
     },
     "sidebarNesting": {
-      "status": "found-no-indent",
+      "status": "found",
       "screenshot": "screens/04-sidebar-subagent-nesting.png",
       "detail": {
         "treePresent": true,
@@ -198,71 +200,80 @@
             "dataKeys": []
           },
           {
-            "sessionId": "sess_swarm_b4392d6f-f09a-4bba-8e7f-c74f2d427aac",
+            "sessionId": "sess_swarm_93fb47e5-2055-46d4-8e39-606ce3dab869",
             "text": "researcher · Workspace research swarm sub-agent",
             "rect": {
-              "left": 8,
+              "left": 24,
               "top": 446,
               "right": 271,
               "bottom": 474,
-              "width": 263,
+              "width": 247,
               "height": 28
             },
             "folder": "repository-group-children-workspace:ws_r19_1t",
-            "buttonLeft": 8,
+            "buttonLeft": 24,
             "paddingLeft": 28,
-            "ariaLevel": "2",
+            "ariaLevel": "3",
             "role": "treeitem",
             "hasBadge": true,
             "badgeText": "sub-agent",
-            "badgeAgentId": "agent_4399a684-b328-470f-a135-d765d9fb854a",
-            "dataKeys": []
+            "badgeAgentId": "agent_e717eefb-edb9-4938-8da3-00e7e579e3a8",
+            "dataKeys": [
+              "data-agent-depth",
+              "data-subagent-nested"
+            ]
           },
           {
             "sessionId": "sess_r19_swarm_child",
             "text": "researcher sub-agent sub-agent",
             "rect": {
-              "left": 8,
+              "left": 24,
               "top": 474,
               "right": 271,
               "bottom": 502,
-              "width": 263,
+              "width": 247,
               "height": 28
             },
             "folder": "repository-group-children-workspace:ws_r19_1t",
-            "buttonLeft": 8,
+            "buttonLeft": 24,
             "paddingLeft": 28,
-            "ariaLevel": "2",
+            "ariaLevel": "3",
             "role": "treeitem",
             "hasBadge": true,
             "badgeText": "sub-agent",
             "badgeAgentId": "agent_r19_child",
-            "dataKeys": []
+            "dataKeys": [
+              "data-agent-depth",
+              "data-subagent-nested"
+            ]
           }
         ],
         "childRowPresent": true,
         "badgeRowCount": 2,
-        "deeperIndentedRowCount": 0,
+        "deeperIndentedRowCount": 2,
         "sampleSeededChildRow": {
           "sessionId": "sess_r19_swarm_child",
           "text": "researcher sub-agent sub-agent",
           "rect": {
-            "left": 8,
+            "left": 24,
             "top": 474,
             "right": 271,
             "bottom": 502,
-            "width": 263,
+            "width": 247,
             "height": 28
           },
           "folder": "repository-group-children-workspace:ws_r19_1t",
-          "buttonLeft": 8,
+          "buttonLeft": 24,
           "paddingLeft": 28,
-          "ariaLevel": "2",
+          "ariaLevel": "3",
           "role": "treeitem",
           "hasBadge": true,
           "badgeText": "sub-agent",
           "badgeAgentId": "agent_r19_child",
-          "dataKeys": []
+          "dataKeys": [
+            "data-agent-depth",
+            "data-subagent-nested"
+          ]
         },
         "sampleParentRow": {
           "sessionId": "sess_r19_swarm",
@@ -271,16 +282,26 @@
         },
         "seededIndentDeltaPadding": 0
       },
-      "nested": false
+      "nested": true
     },
     "spawnToolCard": {
-      "status": "found-without-open-agent",
+      "status": "found",
       "screenshot": "screens/05-spawn-subagent-toolcard.png",
       "detail": {
         "bodyPresent": true,
         "swarmCardPresent": true,
-        "swarmCardText": "Spawn agent researcher Completed 18:48 Agent researcher sub-agent Prompt Map the workspace files. Plain text Copy { \"content\": \"Spawned agent researcher (agent_r19_child) session=sess_r19_swarm_child\" } Started Jan 1, 2027 · 6:48 PM",
-        "openAgentButton": null,
+        "swarmCardText": "Spawn agent researcher Completed 19:03 Agent researcher sub-agent Session sess_r19_swarm_child Prompt Map the workspace files. View sub-agent Plain text Copy Spawned agent researcher (agent_r19_child) session=sess_r19_swarm_child Started Jan 1, 2027 · 7:03 PM",
+        "openAgentButton": {
+          "text": "View sub-agent",
+          "rect": {
+            "left": 379,
+            "top": -6,
+            "right": 479.6,
+            "bottom": 22,
+            "width": 100.6,
+            "height": 28
+          }
+        },
         "agentNameText": "researcher",
         "genericCardCount": 4,
         "spawnGenericRow": null,
@@ -289,8 +310,7 @@
     },
     "missingSwarmTestIds": [
       "swarm-agent-back",
-      "swarm-drawer",
-      "swarm-open-agent"
+      "swarm-drawer"
     ],
     "swarmPrefixedTestIds": [
       "swarm-tool-variant",
@@ -298,7 +318,9 @@
       "swarm-tool-spawn-body",
       "swarm-tool-agent-name",
       "swarm-tool-agent-role",
+      "swarm-tool-session-id",
       "swarm-tool-prompt",
+      "swarm-open-agent",
       "swarm-tab",
       "swarm-tab-graph-toggle",
       "swarm-tab-graph",
@@ -308,7 +330,7 @@
       "swarm-graph-zoom",
       "swarm-graph-zoom-in",
       "swarm-graph-reset",
-      "swarm-graph-node-agent_ed94d168-52b9-49ce-838a-9cabb4aafb30",
+      "swarm-graph-node-agent_0fbdf9fb-6d59-46a7-8cc6-5b2cece873a7",
       "swarm-panel-host",
       "swarm-panel",
       "swarm-panel-title",
@@ -318,8 +340,8 @@
       "swarm-broadcast-input",
       "swarm-broadcast-send",
       "swarm-agent-list",
-      "swarm-agent-item-agent_ed94d168-52b9-49ce-838a-9cabb4aafb30",
-      "swarm-agent-status-agent_ed94d168-52b9-49ce-838a-9cabb4aafb30",
+      "swarm-agent-item-agent_0fbdf9fb-6d59-46a7-8cc6-5b2cece873a7",
+      "swarm-agent-status-agent_0fbdf9fb-6d59-46a7-8cc6-5b2cece873a7",
       "swarm-agent-chat",
       "swarm-agent-chat-subtitle",
       "swarm-agent-messages",
@@ -333,9 +355,9 @@
       "agentList": "found",
       "agentChat": "found",
       "swarmGraph": "found",
-      "sidebarNesting": "found-no-indent",
-      "spawnToolCard": "found-without-open-agent",
-      "swarmTestIdCount": 33
+      "sidebarNesting": "found",
+      "spawnToolCard": "found",
+      "swarmTestIdCount": 35
     }
   },
   "consoleErrors": {
@@ -356,22 +378,20 @@
     "swarm-graph",
     "swarm-graph-total",
     "swarm-tool-card",
-    "swarm-tool-agent-name"
+    "swarm-tool-agent-name",
+    "swarm-open-agent"
   ],
   "serverReady": {
     "backend": true,
     "vite": true
   },
-  "notes": [
-    "Item 4 (sidebar nesting): the seeded child session sess_r19_swarm_child renders with its sub-agent badge, but sits at the same padding/aria-level as its parent (parent paddingLeft=28 ariaLevel=2, child paddingLeft=28 ariaLevel=2); only deeper descendants show indentation (0 rows). flattenRowNodes() only bumps nestDepth under nodes whose resolveSwarmSubagent() is non-null, and the root agent has parentAgentId=null so its direct children stay at depth 0.",
-    "Item 5 (spawn_subagent tool card): [data-testid=\"swarm-tool-card\"] renders (agent name/role/prompt/result), but no [data-testid=\"swarm-open-agent\"] button is rendered. The persisted tool_call as the backend writes it has arguments {name, role, prompt} and result {content}, with no agent_id; SwarmSpawnToolCard derives the button id only from argument/result fields (agent_id/agentId/id/session_id...) and does not parse the \"Spawned agent <name> (<id>) session=<sid>\" result text, and the engine drops tool metadata before persisting, so \"View sub-agent\" stays hidden."
-  ],
+  "notes": [],
   "serverLogs": {
     "backend": [
-      "[backend] ws://127.0.0.1:7992?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r19-swarm-qa-tyY0cj\\qa.db modules=31 methods=522"
+      "[backend] ws://127.0.0.1:7992?token=dev-token db=C:\\Users\\31702\\AppData\\Local\\Temp\\r19-swarm-qa-vOVuoV\\qa.db modules=31 methods=522"
     ],
     "vite": [
-      "\u001b[32m\u001b[1mVITE\u001b[22m v6.4.6\u001b[39m  \u001b[2mready in \u001b[0m\u001b[1m393\u001b[22m\u001b[2m\u001b[0m ms\u001b[22m",
+      "\u001b[32m\u001b[1mVITE\u001b[22m v6.4.6\u001b[39m  \u001b[2mready in \u001b[0m\u001b[1m325\u001b[22m\u001b[2m\u001b[0m ms\u001b[22m",
       "\u001b[32m➜\u001b[39m  \u001b[1mLocal\u001b[22m:   \u001b[36mhttp://127.0.0.1:\u001b[1m5512\u001b[22m/\u001b[39m"
     ]
   }

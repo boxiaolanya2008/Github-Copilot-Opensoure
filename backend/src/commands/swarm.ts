@@ -133,6 +133,12 @@ export function createSwarmRuntime(deps: SwarmCommandDeps): SwarmRuntime {
     manager: {
       sendMessage: (swarmId, fromAgentId, toAgentId, content, options) =>
         runtime.manager.sendMessage(swarmId, fromAgentId, toAgentId, content, options),
+      syncSwarmStatus: (swarmId) => runtime.manager.syncSwarmStatus(swarmId),
+      flushQueue: (agentId) => {
+        runtime.manager.flushQueue(agentId);
+      },
+      onAgentIdle: (agentId) => runtime.manager.onAgentIdle(agentId),
+      handleRunStateChange: (change) => runtime.manager.handleRunStateChange(change),
     },
   });
   const broadcast = (payload: unknown): void => {
