@@ -31,9 +31,10 @@
 |---|---|---|
 | `origin/feat/s01-swarm-shared`、`s02-swarm-store`、`s03-swarm-commands`、`s04-swarm-tools`、`s05-swarm-bridge`、`s06-swarm-slash`、`s07-swarm-store`、`s09-swarm-graph`、`s11-swarm-i18n`、`s14-swarm-docs` | 19 passed / 4 skipped（drawer、wire、sidebar、toolCards 未合） | ①–④、⑤面板/图、⑥全部通过 |
 | 再合并 `origin/feat/s08-swarm-panel`、`origin/feat/s10-swarm-wire`、S12 工作区未提交文件 | 22 passed / 1 skipped（sidebar） | ⑤ 抽屉/页面接线/工具卡片通过；`npx tsc --noEmit -p frontend/tsconfig.json` exit 0 |
+| 合并全部已推送的 S01–S14（含 `origin/feat/s12-swarm-toolcards` 0fed4f7、`origin/feat/s13-swarm-sidebar` 21615c3） | **23 passed / 0 skipped / 0 failed**；frontend tsc exit 0 | 所有 11 组生效并通过（合并时 `frontend/src/features/swarm/README.md` 有一次 add/add 冲突，取 theirs 解决） |
 
 - `S10` 的断言按实际实现修订：`RightPanel.tsx` 新增的是 `SwarmTab` 与 `right-panel-swarm-tab`（并非直接渲染 `SwarmPanel`/`SwarmGraph`），面板与关系图由 `SwarmDrawer.tsx` 懒加载渲染，故 `SwarmPanel`/`SwarmGraph` 改在 `SwarmDrawer.tsx` 上断言。
-- `S13`（`feat/s13-swarm-sidebar`）在编写时尚未推送（仅有未提交的 `SessionContextMenu.tsx`、`SessionRow.tsx`、`SessionWorkspaceTree.tsx` 改动），对应分组在当前环境跳过；S13 推送并合并后该组自动生效，无需改测试。
+- `S13`（`feat/s13-swarm-sidebar` 21615c3）已推送并核对：`SessionRow` 的 `subagent` prop 与 `SessionWorkspaceTree` 的 `swarmAgents`/`useSwarmStore` 满足 S15 侧栏断言，侧栏嵌套分组无需修改即通过。
 
 ## 2. 手工验收前置条件
 
