@@ -5,6 +5,7 @@ import { cx } from '@/lib/utils';
 import { getFileManagerLabel, openExternalUrl, writeClipboardText } from '@/lib/native';
 import { getSessionDisplayStatus } from './sessionPresentation';
 import { sessionActions, sessionStore, type SessionRecordState } from '@/stores/sessionStore';
+import { swarmActions, swarmStore } from '@/stores/swarmStore';
 import { showToast } from '@/stores/notificationStore';
 import type { ChatMessage } from './chatEvents';
 import { ChevronRightIcon } from '@/features/conversation/icons';
@@ -44,6 +45,42 @@ function desktopPathBridge(): DesktopPathBridge | null {
   return (window as Window & { copilotDesktop?: DesktopPathBridge }).copilotDesktop ?? null;
 }
 
+export const SWARM_OPEN_EVENT = 'copilot:swarm-open';
+
+type SwarmSessionFields = SessionRecord & { swarmAgentId?: string; swarmId?: string };
+
+export interface SwarmSessionTarget {
+  swarmId: string;
+  agentId: string | null;
+}
+
+export function resolveSwarmTargetForSession(session: SessionRecord): SwarmSessionTarget | null {
+  const fields = session as SwarmSessionFields;
+  const agents = Object.values(swarmStore.getState().agents);
+  const agent =
+    (fields.swarmAgentId ? swarmStore.getState().agents[fields.swarmAgentId] : undefined) ??
+    agents.find((entry) => entry.sessionId === session.id);
+  if (agent) return { swarmId: agent.swarmId || fields.swarmId || '', agentId: agent.id };
+  const swarms = Object.values(swarmStore.getState().swarms);
+  const swarm =
+    (fields.swarmId ? swarmStore.getState().swarms[fields.swarmId] : undefined) ??
+    swarms.find((entry) => entry.rootSessionId === session.id);
+  if (!swarm) {
+    if (fields.swarmId) return { swarmId: fields.swarmId, agentId: fields.swarmAgentId ?? null };
+    return null;
+  }
+  const rootAgent = agents.find((entry) => entry.swarmId === swarm.id && entry.sessionId === session.id && entry.parentAgentId === null);
+  return { swarmId: swarm.id, agentId: rootAgent?.id ?? null };
+}
+
+function dispatchSwarmOpen(detail: { swarmId: string; agentId: string | null; sessionId: string }) {
+  swarmActions.selectAgent(detail.swarmId, detail.agentId);
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  const CustomEventCtor = (window as Window & { CustomEvent?: typeof CustomEvent }).CustomEvent;
+  if (!CustomEventCtor) return;
+  window.dispatchEvent(new CustomEventCtor(SWARM_OPEN_EVENT, { detail }));
+}
+
 export interface SessionContextMenuProps {
   session: SessionRecord;
   position: { x: number; y: number };
@@ -69,6 +106,27 @@ const SUBMENU_PANEL_CLASS =
 const SUBMENU_WIDTH_ESTIMATE = 200;
 
 const MENU_ITEM_ICON_CLASS = 'flex size-4 shrink-0 items-center justify-center text-current';
+
+function SwarmIcon({ size = 16 }: ChatMenuIconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="8" cy="3.25" r="1.75" />
+      <circle cx="3.25" cy="12" r="1.75" />
+      <circle cx="12.75" cy="12" r="1.75" />
+      <path d="M7 4.6 4 10.4M9 4.6l3 5.8M5 12h6" />
+    </svg>
+  );
+}
 
 function MenuIcon({ icon: Icon }: { icon: ComponentType<ChatMenuIconProps> }) {
   return (
@@ -566,6 +624,26 @@ export function SessionContextMenu({
       <span className="min-w-0 flex-1 truncate">Create nested session</span>
     </button>,
   );
+
+  const swarmTarget = resolveSwarmTargetForSession(session);
+  if (swarmTarget) {
+    items.push(
+      <button
+        key="view-in-swarm"
+        type="button"
+        role="menuitem"
+        data-testid="session-menu-view-in-swarm"
+        className={MENU_ITEM_CLASS}
+        onClick={() => {
+          dispatchSwarmOpen({ swarmId: swarmTarget.swarmId, agentId: swarmTarget.agentId, sessionId: session.id });
+          onClose();
+        }}
+      >
+        <MenuIcon icon={SwarmIcon} />
+        <span className="min-w-0 flex-1 truncate">View in swarm</span>
+      </button>,
+    );
+  }
 
   if (onSelect && status !== 'idle') {
     items.push(
