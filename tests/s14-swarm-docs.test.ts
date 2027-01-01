@@ -86,6 +86,26 @@ describe('S14 swarm documentation conventions', () => {
     expect(zh.indexOf('## Swarm 模式')).toBeLessThan(zh.indexOf('## 第十八轮变更'));
   });
 
+  it('ships the unified features/swarm module README owned by S14', () => {
+    const readme = read('frontend/src/features/swarm/README.md');
+    for (const name of [
+      'slashSwarm.ts',
+      'api.ts',
+      'SwarmAgentList.tsx',
+      'SwarmAgentChat.tsx',
+      'SwarmPanel.tsx',
+      'swarmLayout.ts',
+      'SwarmGraph.tsx',
+      'SwarmDrawer.tsx',
+      'swarmStore.ts',
+      'SwarmTools.tsx',
+      'SessionWorkspaceTree.tsx',
+    ]) {
+      expect(readme, name).toContain(name);
+    }
+    expect(read('docs/subsystems/102-swarm-orchestration.md')).toContain('frontend/src/features/swarm/README.md');
+  });
+
   it('keeps required repository convention files', () => {
     for (const rel of [
       'LICENSE',
