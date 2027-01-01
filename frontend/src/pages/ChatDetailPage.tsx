@@ -370,6 +370,10 @@ export default function ChatDetailPage() {
     (parsed: { command: '/swarm' | '/swarm-stop' | null; prompt: string; name?: string; count?: number }): boolean => {
       if (!parsed.command) return false;
       if (parsed.command === '/swarm-stop') {
+        if (typeof swarmActions.abortSwarm !== 'function') {
+          setSwarmNotice('Swarm is not available in this build yet.');
+          return false;
+        }
         const targetSwarmId =
           swarmIdOverride ??
           readSessionSwarmId(sessionStore.getState().sessions.get(sessionId)) ??
@@ -380,7 +384,6 @@ export default function ChatDetailPage() {
           return true;
         }
         setSwarmOpen(true);
-        setSwarmNotice('Stopping swarm…');
         void swarmActions
           .abortSwarm(targetSwarmId)
           .then(() => setSwarmNotice('Swarm stopped.'))
@@ -389,6 +392,10 @@ export default function ChatDetailPage() {
       }
       if (!parsed.prompt) {
         setSwarmNotice('Add a task after /swarm, for example: /swarm 2 Refactor the API layer');
+        return false;
+      }
+      if (typeof swarmActions.startSwarm !== 'function') {
+        setSwarmNotice('Swarm is not available in this build yet.');
         return false;
       }
       setSwarmOpen(true);
@@ -410,7 +417,8 @@ export default function ChatDetailPage() {
           setSwarmNotice('Swarm started. Sub-agents will appear here as they spawn.');
         })
         .catch((error: unknown) => {
-          setSwarmNotice(`Could not start the swarm${error instanceof Error && error.message ? `: ${error.message}` : '.'}`);
+          const reason = error instanceof Error && error.message ? error.message : '';
+          setSwarmNotice(reason ? `Could not start the swarm: ${reason}` : 'Could not start the swarm.');
         });
       return true;
     },
