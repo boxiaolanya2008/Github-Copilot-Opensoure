@@ -1,4 +1,3 @@
-import { useState, type KeyboardEvent } from 'react';
 import { cn, StatusBadge } from '@/components/ui';
 import {
   SWARM_STATUS_LABELS,
@@ -24,7 +23,6 @@ export interface SwarmPanelProps {
   graph?: SwarmGraphData | null;
   activeAgentId?: string | null;
   onSelectAgent?: (agentId: string) => void;
-  onBroadcast?: (text: string) => void;
   onStop?: () => void;
   className?: string;
 }
@@ -42,12 +40,9 @@ export function SwarmPanel({
   graph,
   activeAgentId,
   onSelectAgent,
-  onBroadcast,
   onStop,
   className,
 }: SwarmPanelProps) {
-  const [broadcastDraft, setBroadcastDraft] = useState('');
-
   const resolvedSwarmId = swarmId ?? swarm?.id ?? null;
   const runningCount = agents.filter((agent) => agent.status === 'running').length;
   const swarmStatus = isAgentStatus(swarm?.status) ? swarm.status : runningCount > 0 ? 'running' : 'idle';
@@ -55,20 +50,6 @@ export function SwarmPanel({
 
   const counts: Record<SwarmAgentStatus, number> = { running: 0, done: 0, error: 0, idle: 0, aborted: 0 };
   for (const agent of agents) counts[isAgentStatus(agent.status) ? agent.status : 'idle'] += 1;
-
-  const submitBroadcast = () => {
-    const text = broadcastDraft.trim();
-    if (!text) return;
-    onBroadcast?.(text);
-    setBroadcastDraft('');
-  };
-
-  const onBroadcastKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      submitBroadcast();
-    }
-  };
 
   if (!resolvedSwarmId) {
     return (
@@ -110,32 +91,6 @@ export function SwarmPanel({
             Stop swarm
           </button>
         </div>
-        <form
-          className="flex min-w-0 items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            submitBroadcast();
-          }}
-        >
-          <input
-            type="text"
-            data-testid="swarm-broadcast-input"
-            aria-label="Broadcast to all agents"
-            placeholder="Broadcast to all agents"
-            value={broadcastDraft}
-            onChange={(event) => setBroadcastDraft(event.target.value)}
-            onKeyDown={onBroadcastKeyDown}
-            className="h-8 min-w-0 flex-1 rounded-small border border-muted bg-default px-2 text-body-ui text-default outline-none"
-          />
-          <button
-            type="submit"
-            data-testid="swarm-broadcast-send"
-            disabled={broadcastDraft.trim().length === 0}
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-small bg-control-transparent-selected px-2 text-body-small font-semibold text-default hover:bg-control-transparent-hover"
-          >
-            Broadcast
-          </button>
-        </form>
       </header>
 
       <div

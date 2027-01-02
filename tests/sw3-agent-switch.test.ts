@@ -85,40 +85,38 @@ describe('SW3 SwarmAgentStrip collapsible agent list', () => {
     expect(source).toContain('swarmActions.selectAgent(swarmId, agentId)');
   });
 
-  it('wires sub-agent selection into the main chat area and back to main', () => {
-    const source = read('frontend/src/pages/ChatDetailPage.tsx');
-    expect(source).toContain("import { SwarmAgentChat, type SwarmChatMessage } from '@/features/swarm/SwarmAgentChat'");
-    expect(source).toContain('const [activeSwarmChatAgentId, setActiveSwarmChatAgentId] = useState<string | null>(null)');
-    expect(source).toContain('const activeChatAgent = activeSwarmChatAgentId');
-    expect(source).toContain('setActiveSwarmChatAgentId(agent && !agent.parentAgentId ? null : agentId)');
-    expect(source).toContain('activeAgentId={activeSwarmChatAgentId}');
-    expect(source).toContain('onSelect={handleSelectSwarmAgent}');
-    expect(source).toContain('data-testid="swarm-agent-chat-back-to-main"');
-    expect(source).toContain('onClick={() => setActiveSwarmChatAgentId(null)}');
-    expect(source).toContain('<SwarmAgentChat');
-    expect(source).toContain('agent={activeChatAgent}');
-    expect(source).toContain('agents={swarmAgents}');
-    expect(source).toContain('messages={activeChatMessages}');
-    expect(source).toContain('swarmActions.sendMessage(targetSwarmId, text, { toAgentId: agentId })');
-    expect(source).toContain('activeChatAgent ? null : (');
-    expect(source).toContain('SwarmDrawer');
+  it('wires sub-agent selection into the workbench result pane and back to main', () => {
+    const page = read('frontend/src/pages/ChatDetailPage.tsx');
+    expect(page).toContain("import { SwarmWorkbench, type SwarmWorkbenchTab } from '@/features/swarm/SwarmWorkbench'");
+    expect(page).toContain('const [activeSwarmChatAgentId, setActiveSwarmChatAgentId] = useState<string | null>(null)');
+    expect(page).toContain('setActiveSwarmChatAgentId(agent && !agent.parentAgentId ? null : agentId)');
+    expect(page).toContain('selectedAgentId={activeSwarmChatAgentId}');
+    expect(page).toContain('onSelectAgent={handleSelectSwarmAgent}');
+    expect(page).not.toContain('<SwarmDrawer');
+
+    const workbench = read('frontend/src/features/swarm/SwarmWorkbench.tsx');
+    expect(workbench).toContain('data-testid="swarm-agent-chat-back-to-main"');
+    expect(workbench).toContain('onClick={() => selectAgent(null)}');
+    expect(workbench).toContain('<SwarmAgentChat');
+    expect(workbench).toContain('agent={selectedSubAgent}');
+    expect(workbench).toContain('agents={agents}');
+    expect(workbench).toContain('messages={agentMessages}');
+    expect(workbench).toContain('swarmActions.sendMessage(swarmId, text, { toAgentId: agentId })');
+    expect(workbench).toContain('<SwarmArtifactPreview');
   });
 
-  it('keeps the agent chat inside conversation-body above the composer area', () => {
-    const source = read('frontend/src/pages/ChatDetailPage.tsx');
-    const body = source.indexOf('data-testid="conversation-body"');
-    const chat = source.indexOf('data-testid="swarm-agent-chat-main"');
-    const composerArea = source.indexOf('data-testid="conversation-composer-area"');
-    const strip = source.indexOf('<SwarmAgentStripHost');
-    const composer = source.indexOf('<MessageComposer');
+  it('keeps the sub-agent chat and composer available from the main conversation', () => {
+    const page = read('frontend/src/pages/ChatDetailPage.tsx');
+    const body = page.indexOf('data-testid="conversation-body"');
+    const composerArea = page.indexOf('data-testid="conversation-composer-area"');
+    const composer = page.indexOf('<MessageComposer');
     expect(body).toBeGreaterThan(-1);
-    expect(chat).toBeGreaterThan(body);
-    expect(composerArea).toBeGreaterThan(chat);
-    expect(strip).toBeGreaterThan(composerArea);
-    expect(composer).toBeGreaterThan(strip);
+    expect(composerArea).toBeGreaterThan(body);
+    expect(composer).toBeGreaterThan(composerArea);
+    expect(page).toContain('conversationPane');
   });
 
-  it('routes tool card and context menu events into the main agent chat view', () => {
+  it('routes tool card and context menu events into the sub-agent result view', () => {
     const source = read('frontend/src/pages/ChatDetailPage.tsx');
     expect(source).toContain('window.addEventListener(OPEN_SWARM_AGENT_EVENT, openAgent)');
     expect(source).toContain('window.addEventListener(SWARM_OPEN_EVENT, swarmOpen)');
