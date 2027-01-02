@@ -219,6 +219,7 @@ Stop swarm/agent 列表；Flow graph 全宽唯一；子代理视图有 `Back to 
 `sw5-ux-02c-swarm-workbench-graph.png` 后，三张确为合并后的新布局：左侧 `swarm-overview-sidebar` 已消失、顶部为
 `swarm-overview-band`（Main/researcher 扁平行）、右栏只剩 Files/Changes/Terminal/Context 无 Agent graph、右上 Run 图标 + 面板图标。
 上一轮判断系读取到旧缓存图片所致，撤回「02/02b/02c 不通过」。T4 复核通过。
+状态（16:05）：`ux` 已 `[done]`（PR #640，commit 400d6fd；测试 s15/s19/s11/sw5-ux 103 passed，tsc 通过）。
 截图中仍可见的 `Main · coordinator · Done` 横幅（layout c533d28 已删，待合入）、`Sub-agent sub-agent` 重复（output）、
 空态预览大空白（output 3f62702 已改紧凑）与子代理气泡卡片（output 旧 SwarmAgentChat）分别归属 layout/output，不计在 ux。
 
