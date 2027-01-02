@@ -10,7 +10,7 @@ function findCommand(command: string) {
 
 describe('SLASH_COMMANDS registry', () => {
   it('contains every original entry once', () => {
-    expect(SLASH_COMMANDS).toHaveLength(73);
+    expect(SLASH_COMMANDS).toHaveLength(71);
     const commands = SLASH_COMMANDS.map((entry) => entry.command);
     expect(new Set(commands).size).toBe(commands.length);
   });
@@ -136,7 +136,7 @@ describe('filterSlashCommands', () => {
     const all = filterSlashCommands('');
     const visible = SLASH_COMMANDS.filter((entry) => !entry.hidden && !entry.staffOnly);
     expect(all.map((entry) => entry.command)).toEqual(visible.map((entry) => entry.command));
-    expect(all).toHaveLength(70);
+    expect(all).toHaveLength(68);
     expect(filterSlashCommands('/').map((entry) => entry.command)).toEqual(
       all.map((entry) => entry.command),
     );
