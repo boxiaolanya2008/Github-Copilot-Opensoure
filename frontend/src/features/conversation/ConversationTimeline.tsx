@@ -133,12 +133,18 @@ interface TimelineGroup {
 
 function groupTimelineMessages(messages: ConversationMessage[]): TimelineGroup[] {
   const groups: TimelineGroup[] = [];
+  const keyCounts = new Map<string, number>();
+  const claimKey = (base: string): string => {
+    const seen = keyCounts.get(base) ?? 0;
+    keyCounts.set(base, seen + 1);
+    return seen === 0 ? base : `${base}#${seen}`;
+  };
   let pendingTools: ConversationMessage[] = [];
   const flushTools = () => {
     if (pendingTools.length === 0) return;
     groups.push({
       kind: 'tool-list',
-      key: `tool-list:${pendingTools[0].id}`,
+      key: claimKey(`tool-list:${pendingTools[0].id}`),
       items: pendingTools,
     });
     pendingTools = [];
@@ -149,7 +155,7 @@ function groupTimelineMessages(messages: ConversationMessage[]): TimelineGroup[]
       continue;
     }
     flushTools();
-    groups.push({ kind: 'row', key: message.id, items: [message] });
+    groups.push({ kind: 'row', key: claimKey(message.id), items: [message] });
   }
   flushTools();
   return groups;
@@ -423,6 +429,11 @@ export function ConversationTimeline({
               </div>
             );
           }
+          const streamThisRow = streaming && isLast && message.role === 'assistant';
+          const rowStatus =
+            message.role === 'assistant' && !streamThisRow && message.status === 'streaming'
+              ? 'complete'
+              : message.status;
           return (
             <div key={group.key} className="pr-6 pl-5" data-conversation-row-layout="">
               <MessageBubble
@@ -430,8 +441,8 @@ export function ConversationTimeline({
                 content={message.content}
                 messageId={message.id}
                 createdAt={message.createdAt}
-                streaming={streaming && isLast && message.role === 'assistant'}
-                status={message.status}
+                streaming={streamThisRow}
+                status={rowStatus}
                 onEditMessage={onEditMessage}
               />
             </div>
