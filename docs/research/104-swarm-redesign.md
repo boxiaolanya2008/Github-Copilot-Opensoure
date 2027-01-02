@@ -142,6 +142,32 @@ ChatDetailPage
 
 （由 `design` 在收到各成员截图后逐条追加：日期、截图、结论、修改点、复核结果。）
 
+#### 2027-01-02 · layout（T2）· 第 1 轮 · 待修改
+
+截图（主仓库 `docs/qa/round19/screens/`）：`sw5-layout-01-chat.png`、`sw5-layout-02-agent-chat.png`、
+`sw5-layout-03-flow-graph.png`。
+
+通过项：无 `swarm-overview-sidebar`；顶部仅 `Chat` / `Flow graph` 两页签；右侧面板无 Swarm 页签；概览带包含标题/状态/计数/
+Stop swarm/agent 列表；Flow graph 全宽唯一；子代理视图有 `Back to main chat`、产物预览、子代理聊天；状态色点保留。
+
+修改清单（第 1 轮）：
+
+1. **概览带 agent 行仍有卡片感**（01/02/03 顶部）：每项是带浅底、约 1/3 宽的等分块，尾部留出空白列。改为无边框扁平行：
+   默认透明，仅选中行淡蓝渐变 + 左 2px 主色竖线，hover 才浅底；宽度按内容自适应（`flex: 0 1 auto; max-width` 约 280px），不等分留白。
+2. **角色文案重复**（01/02/03）：`Sub-agent sub-agent` 出现两次。`role` 为 `sub-agent` / `agent`（与 Main/Sub 标签重复）时不渲染，
+   默认 `Sub-agent` / `Main agent`；有真实 role（`coordinator`、`researcher`）才拼接显示。
+3. **概览带高度偏高**（01）：计数行（Running 0 / Done 2 …）与 `SwarmGraph` 图例重复。压成单行 header（标题 + 状态徽标 + agent 数量 +
+   色点计数 + Stop swarm），agent 行在其下，`border-bottom` 细线分隔，不要圆角外框。
+4. **子代理视图空态产物预览占大半屏**（02）：无 HTML 产物时预览区收成一行空态提示（`No HTML output yet…`，细线分隔、无边框卡片），
+   `SwarmAgentChat` `flex-1` 占满；有产物时才预览 `flex-1` + 聊天 `max-h-72`。与 `output` 的 `SwarmArtifactPreview` 空态可被 className 控制联动。
+5. **Flow graph 画布未铺满且仍有外框卡片**（03）：点阵画布嵌在圆角描边容器内，下方大片空白。`SwarmGraph` 撑满可用高度
+   （`flex-1`、`min-height:0`），去掉画布外框圆角描边（全出血点阵）；顶部计数图例与概览带重复，删掉数量或整行图例，只留 `+ − Reset` 靠右。
+6. **Flow graph 节点右侧 `>` 无操作含义**（03）：删除或改选中态指示；节点 `rx≈10` 浅底 + 状态色点，选中节点 2px 主色描边 + 淡渐变。
+
+另记：01 主对话头部仍有文字 `Swarm` 按钮（`chat-swarm-toggle`），属 `ux` T4 范围，不计在 layout。
+
+复核要求：改完重截（同名覆盖或 `sw5-layout-r2-*.png`）后在 board `@design` 通知。
+
 ## 7. 验收清单
 
 - [ ] DOM 中不存在 `swarm-overview-sidebar`；无左/右重复侧栏。
