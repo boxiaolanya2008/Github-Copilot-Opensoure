@@ -200,6 +200,28 @@ describe('sw3 swarm runtime', () => {
     expect(child?.parentAgentId).toBe(root.id);
   });
 
+  it('resolves the newest agent row when an old swarm left a root agent on the same session', async () => {
+    seedRootSession();
+    const { runtime } = createHarness();
+    const previous = runtime.manager.startSwarm('sess-root', 'Older swarm', { name: 'OldMain' });
+    const second = runtime.manager.startSwarm('sess-root', 'Newer swarm', { name: 'NewMain' });
+    const newRoot = second.agents.find((agent) => agent.parentAgentId === null)!;
+    expect(store.findAgentBySession(state.db as never, 'sess-root')?.id).toBe(newRoot.id);
+    expect(store.listAgents(state.db as never, second.swarm.id)).toHaveLength(1);
+
+    const executor = createSwarmToolExecutor(runtime.manager);
+    const spawned = await executor.execute(
+      'spawn_subagent',
+      { name: 'Worker', prompt: 'Work' },
+      { sessionId: 'sess-root' },
+    );
+    expect(spawned.ok).toBe(true);
+    const newAgents = store.listAgents(state.db as never, second.swarm.id);
+    const oldAgents = store.listAgents(state.db as never, previous.swarm.id);
+    expect(newAgents.some((agent) => agent.name === 'Worker' && agent.parentAgentId === newRoot.id)).toBe(true);
+    expect(oldAgents).toHaveLength(1);
+  });
+
   it('delivers send_agent_message from a sub-agent session to the main agent and a sibling', async () => {
     seedRootSession();
     const { runtime, starts, engine } = createHarness();

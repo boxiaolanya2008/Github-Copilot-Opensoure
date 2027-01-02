@@ -881,7 +881,8 @@ async function captureAgentChat() {
   out.listItemCount = await evaluate(`document.querySelectorAll('[data-testid^="swarm-agent-item-"]').length`);
   if (!out.chatPresent && out.listItemCount > 0) {
     out.agentItemClicked = await evaluate(`(() => {
-      const item = document.querySelector('[data-testid^="swarm-agent-item-"]');
+      const items = [...document.querySelectorAll('[data-testid^="swarm-agent-item-"]')];
+      const item = items.find((el) => el.getAttribute('data-agent-depth') !== '0') || items[0];
       if (!item) return false;
       (item.querySelector('button') || item).click();
       return true;
@@ -894,7 +895,7 @@ async function captureAgentChat() {
   if (!out.chatPresent) {
     out.status = 'not-found';
     report.notes.push(
-      `Item 2 (agent chat): swarm panel rendered=${Boolean(await evaluate(`Boolean(document.querySelector('[data-testid="swarm-panel"]'))`))}, but no swarm agent items [data-testid="swarm-agent-item-*"] were listed (count=0), so no agent chat can be opened.`,
+      `Item 2 (agent chat): [data-testid="swarm-agent-chat"] not rendered; agent list items present=${out.listItemCount}; clicked=${Boolean(out.agentItemClicked)}.`,
     );
     return out;
   }
@@ -903,6 +904,13 @@ async function captureAgentChat() {
     await shot('02b-swarm-agent-chat.png');
     out.screenshot = 'screens/02b-swarm-agent-chat.png';
     out.status = 'found';
+    out.returnedToMain = await evaluate(`(() => {
+      const back = document.querySelector('[data-testid="swarm-agent-chat-back-to-main"]');
+      if (!back) return false;
+      back.click();
+      return true;
+    })()`);
+    if (out.returnedToMain) await sleep(500);
   } else {
     out.status = 'found-placeholder';
     report.notes.push(

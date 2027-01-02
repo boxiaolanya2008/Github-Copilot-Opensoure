@@ -208,7 +208,9 @@ export function listAgents(db: DatabaseSync, swarmId: string): SwarmAgentRecord[
 }
 
 export function findAgentBySession(db: DatabaseSync, sessionId: string): SwarmAgentRecord | undefined {
-  return listRecords<SwarmAgentRecord>(db, SWARM_AGENT_COLLECTION).find((agent) => agent && agent.sessionId === sessionId);
+  const matches = listRecords<SwarmAgentRecord>(db, SWARM_AGENT_COLLECTION).filter((agent) => agent && agent.sessionId === sessionId);
+  if (matches.length <= 1) return matches[0];
+  return matches.sort((left, right) => byCreatedAt(right, left))[0];
 }
 
 export function deleteAgent(db: DatabaseSync, agentId: string): boolean {

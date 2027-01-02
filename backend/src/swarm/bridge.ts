@@ -280,8 +280,11 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     return agents;
   };
 
-  const findAgentBySessionId = (sessionId: string): SwarmAgentRecordLike | null =>
-    readAgents().find((agent) => agent.sessionId === sessionId) ?? null;
+  const findAgentBySessionId = (sessionId: string): SwarmAgentRecordLike | null => {
+    const matches = readAgents().filter((agent) => agent.sessionId === sessionId);
+    if (matches.length <= 1) return matches[0] ?? null;
+    return matches.sort((left, right) => String(right.createdAt ?? '').localeCompare(String(left.createdAt ?? '')))[0] ?? null;
+  };
 
   const findAgentById = (agentId: string): SwarmAgentRecordLike | null => {
     const raw = getRecord<unknown>(db, SWARM_AGENT_COLLECTION, agentId);
