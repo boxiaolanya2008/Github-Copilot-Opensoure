@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Round-19 Swarm visual QA capture: /swarm slash command in composer, Swarm panel (agent list + agent chat),
-// Swarm relationship graph, sidebar sub-agent nesting and spawn_subagent tool card.
+// Round-19 Swarm visual QA capture: /swarm slash command in composer, Swarm workbench (top navbar Chat / Flow graph,
+// left overview with agent list, right conversation/agent result or HTML artifact preview), Swarm relationship graph,
+// sidebar sub-agent nesting and spawn_subagent tool card.
 // Seeds a temp SQLite DB, starts backend + Vite from a checkout with node_modules (or attaches to a running
 // dev server with --attach <url>), drives headless Edge over CDP and writes screens/ + report.json.
 // Any /swarm UI that is not merged into the checked-out branch is recorded as "not-found" instead of faked.
@@ -66,6 +67,16 @@ const SWARM_TESTIDS = [
   'swarm-tool-card',
   'swarm-tool-agent-name',
   'swarm-open-agent',
+  'swarm-navbar',
+  'swarm-nav-chat',
+  'swarm-nav-graph',
+  'swarm-overview-sidebar',
+  'swarm-graph-view',
+  'swarm-artifact-preview',
+  'swarm-artifact-frame',
+  'swarm-artifact-empty',
+  'swarm-artifact-reload',
+  'swarm-agent-error',
 ];
 
 fs.mkdirSync(screensDir, { recursive: true });
@@ -769,15 +780,19 @@ async function submitSwarmCommand() {
   out.attempted = true;
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
-  const gotAgents = await waitFor(`document.querySelectorAll('[data-testid^="swarm-agent-item-"]').length > 0`, 20000);
+  const swarmUiVisible = `document.querySelectorAll('[data-testid^="swarm-agent-item-"]').length > 0 || Boolean(document.querySelector('[data-testid="swarm-panel"]')) || Boolean(document.querySelector('[data-testid="swarm-graph"]')) || Boolean(document.querySelector('[data-testid="swarm-navbar"]'))`;
+  const gotAgents = await waitFor(swarmUiVisible, 20000);
   out.agents = await evaluate(`document.querySelectorAll('[data-testid^="swarm-agent-item-"]').length`);
   out.panelOpen = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-panel"]'))`);
+  out.graphOpen = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-graph"]'))`);
+  out.navbarPresent = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-navbar"]'))`);
+  out.drawerPresent = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-drawer"]'))`);
   out.notice = await evaluate(`(() => { const el = document.querySelector('[data-testid="chat-swarm-notice"]'); return el ? window.__r19.text(el, 160) : null; })()`);
   out.gotAgents = gotAgents;
   if (!gotAgents) {
     const body = await evaluate(`(() => { const b = document.querySelector('[data-testid="conversation-body"]'); return b ? window.__r19.text(b, 600) : null; })()`);
     out.bodyAfterSubmit = body;
-    report.notes.push(`Item 1 (/swarm live start): submitted "/swarm 2 research the workspace layout" but no [data-testid^="swarm-agent-item-"] appeared within 20s (notice=${out.notice ?? 'none'}).`);
+    report.notes.push(`Item 1 (/swarm live start): submitted "/swarm 2 research the workspace layout" but no swarm UI ([data-testid^="swarm-agent-item-"], swarm-panel, swarm-graph or swarm-navbar) appeared within 20s (notice=${out.notice ?? 'none'}).`);
   } else {
     await sleep(3500);
     const bodyText = await evaluate(`(() => { const b = document.querySelector('[data-testid="conversation-body"]'); return b ? window.__r19.text(b, 4000) : null; })()`);
@@ -866,20 +881,27 @@ async function captureAgentChat() {
   const out = { status: 'not-found', screenshot: null };
   const inspect = `(() => {
     const chat = document.querySelector('[data-testid="swarm-agent-chat"]');
-    if (!chat) return null;
+    const preview = document.querySelector('[data-testid="swarm-artifact-preview"]');
+    const root = chat || preview;
+    if (!root) return null;
     return {
-      rect: window.__r19.rect(chat),
-      text: window.__r19.text(chat, 800),
+      chatPresent: Boolean(chat),
+      artifactPreviewPresent: Boolean(preview),
+      rect: window.__r19.rect(root),
+      text: window.__r19.text(root, 800),
       subtitle: (() => { const el = document.querySelector('[data-testid="swarm-agent-chat-subtitle"]'); return el ? window.__r19.text(el, 120) : null; })(),
-      messageCount: chat.querySelectorAll('[data-testid="swarm-agent-message"]').length,
-      inputPresent: Boolean(chat.querySelector('[data-testid="swarm-agent-input"]')),
-      sendPresent: Boolean(chat.querySelector('[data-testid="swarm-agent-send"]')),
-      backPresent: Boolean(chat.querySelector('[data-testid="swarm-agent-back"]')),
+      messageCount: chat ? chat.querySelectorAll('[data-testid="swarm-agent-message"]').length : 0,
+      inputPresent: Boolean(document.querySelector('[data-testid="swarm-agent-input"]')),
+      sendPresent: Boolean(document.querySelector('[data-testid="swarm-agent-send"]')),
+      backPresent: Boolean(document.querySelector('[data-testid="swarm-agent-back"]')),
+      artifactFramePresent: Boolean(document.querySelector('[data-testid="swarm-artifact-frame"]')),
     };
   })()`;
+  const hasAgentView = `Boolean(document.querySelector('[data-testid="swarm-agent-chat"]')) || Boolean(document.querySelector('[data-testid="swarm-artifact-preview"]'))`;
   out.chatPresent = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-agent-chat"]'))`);
+  out.artifactPreviewPresent = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-artifact-preview"]'))`);
   out.listItemCount = await evaluate(`document.querySelectorAll('[data-testid^="swarm-agent-item-"]').length`);
-  if (!out.chatPresent && out.listItemCount > 0) {
+  if (!out.chatPresent && !out.artifactPreviewPresent && out.listItemCount > 0) {
     out.agentItemClicked = await evaluate(`(() => {
       const items = [...document.querySelectorAll('[data-testid^="swarm-agent-item-"]')];
       const item = items.find((el) => el.getAttribute('data-agent-depth') !== '0') || items[0];
@@ -889,32 +911,93 @@ async function captureAgentChat() {
     })()`);
     if (out.agentItemClicked) {
       await sleep(700);
-      out.chatPresent = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-agent-chat"]'))`);
+      out.chatPresent = await evaluate(hasAgentView);
+      out.artifactPreviewPresent = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-artifact-preview"]'))`);
     }
   }
-  if (!out.chatPresent) {
+  if (!out.chatPresent && !out.artifactPreviewPresent) {
     out.status = 'not-found';
     report.notes.push(
-      `Item 2 (agent chat): [data-testid="swarm-agent-chat"] not rendered; agent list items present=${out.listItemCount}; clicked=${Boolean(out.agentItemClicked)}.`,
+      `Item 2 (agent chat): neither [data-testid="swarm-agent-chat"] nor [data-testid="swarm-artifact-preview"] rendered after selecting an agent; agent list items present=${out.listItemCount}; clicked=${Boolean(out.agentItemClicked)}.`,
     );
     return out;
   }
   out.detail = await evaluate(inspect);
-  if (out.detail?.inputPresent) {
+  const agentViewReady = Boolean(out.detail?.inputPresent || out.detail?.artifactFramePresent);
+  if (agentViewReady) {
     await shot('02b-swarm-agent-chat.png');
     out.screenshot = 'screens/02b-swarm-agent-chat.png';
     out.status = 'found';
     out.returnedToMain = await evaluate(`(() => {
-      const back = document.querySelector('[data-testid="swarm-agent-chat-back-to-main"]');
-      if (!back) return false;
-      back.click();
-      return true;
+      const back = document.querySelector('[data-testid="swarm-agent-chat-back-to-main"]') || document.querySelector('[data-testid="swarm-agent-back"]');
+      if (back) { back.click(); return true; }
+      const chatTab = document.querySelector('[data-testid="swarm-nav-chat"]');
+      if (chatTab) { chatTab.click(); return true; }
+      return false;
     })()`);
     if (out.returnedToMain) await sleep(500);
   } else {
     out.status = 'found-placeholder';
     report.notes.push(
-      `Item 2 (agent chat): swarm-agent-chat placeholder rendered ("${out.detail?.text}") without swarm-agent-input/swarm-agent-send; agents were not loaded into the store (seeded swarm_agents exist in DB).`,
+      `Item 2 (agent chat): swarm-agent-chat rendered ("${out.detail?.text}") without swarm-agent-input/swarm-agent-send and no swarm-artifact-frame; agents were not loaded into the store (seeded swarm_agents exist in DB).`,
+    );
+  }
+  return out;
+}
+
+async function captureWorkbench() {
+  const out = { status: 'not-found', screenshot: null };
+  out.broadcastInputPresent = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-broadcast-input"]'))`);
+  if (out.broadcastInputPresent) {
+    report.notes.push(
+      'Workbench (SW4): [data-testid="swarm-broadcast-input"] is still rendered after the workbench refactor (expected: no Broadcast input/button in SwarmPanel).',
+    );
+  }
+  out.drawerPresent = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-drawer"]'))`);
+  if (out.drawerPresent) {
+    report.notes.push('Workbench (SW4): [data-testid="swarm-drawer"] is still rendered in a swarm session (expected: SwarmWorkbench layout instead of the separate drawer).');
+  }
+  out.nav = await evaluate(`(() => {
+    const navbar = document.querySelector('[data-testid="swarm-navbar"]');
+    return {
+      navbarPresent: Boolean(navbar),
+      navbarText: navbar ? window.__r19.text(navbar, 160) : null,
+      chatTabPresent: Boolean(document.querySelector('[data-testid="swarm-nav-chat"]')),
+      graphTabPresent: Boolean(document.querySelector('[data-testid="swarm-nav-graph"]')),
+      overviewPresent: Boolean(document.querySelector('[data-testid="swarm-overview-sidebar"]')),
+      panelPresent: Boolean(document.querySelector('[data-testid="swarm-panel"]')),
+      agentItems: document.querySelectorAll('[data-testid^="swarm-agent-item-"]').length,
+      graphPresentBeforeClick: Boolean(document.querySelector('[data-testid="swarm-graph"]')),
+    };
+  })()`);
+  if (!out.nav.navbarPresent || !out.nav.chatTabPresent || !out.nav.graphTabPresent) {
+    report.notes.push(
+      `Workbench (SW4): [data-testid="swarm-navbar"] / swarm-nav-chat / swarm-nav-graph not all rendered (navbar=${out.nav.navbarPresent} chat=${out.nav.chatTabPresent} graph=${out.nav.graphTabPresent}).`,
+    );
+    return out;
+  }
+  out.graphTabClicked = await evaluate(`(() => {
+    const tab = document.querySelector('[data-testid="swarm-nav-graph"]');
+    if (!tab) return false;
+    tab.click();
+    return true;
+  })()`);
+  if (out.graphTabClicked) await sleep(600);
+  out.graphShown = await waitFor(`Boolean(document.querySelector('[data-testid="swarm-graph"]'))`, 5000);
+  out.graphViewPresent = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-graph-view"]'))`);
+  out.screenshot = (await shot('02c-swarm-workbench-graph.png')) ? 'screens/02c-swarm-workbench-graph.png' : null;
+  out.chatTabClicked = await evaluate(`(() => {
+    const tab = document.querySelector('[data-testid="swarm-nav-chat"]');
+    if (!tab) return false;
+    tab.click();
+    return true;
+  })()`);
+  if (out.chatTabClicked) await sleep(600);
+  out.backToChat = await evaluate(`Boolean(document.querySelector('[data-testid="swarm-overview-sidebar"]')) || Boolean(document.querySelector('[data-testid="conversation-body"]')) || Boolean(document.querySelector('[data-testid="swarm-agent-chat"]'))`);
+  out.status = out.graphTabClicked && out.graphShown && out.chatTabClicked && out.backToChat ? 'found' : 'not-found';
+  if (out.status === 'not-found') {
+    report.notes.push(
+      `Workbench (SW4): navbar present=${out.nav.navbarPresent}, graphTabClicked=${Boolean(out.graphTabClicked)}, graphShown=${Boolean(out.graphShown)}, chatTabClicked=${Boolean(out.chatTabClicked)}, backToChat=${Boolean(out.backToChat)}.`,
     );
   }
   return out;
@@ -1074,6 +1157,7 @@ async function runChecks() {
     present: Boolean(panel.panel?.graphPresent),
   };
   checks.agentChat = await captureAgentChat();
+  checks.workbench = await captureWorkbench();
   flushLogs('swarmPanel');
 
   checks.sidebarNesting = await captureSidebarNesting();
@@ -1106,6 +1190,7 @@ async function runChecks() {
     sidebarNesting: checks.sidebarNesting.status,
     spawnToolCard: checks.spawnToolCard.status,
     swarmTestIdCount: prefixIds.length,
+    workbench: checks.workbench.status,
   };
 }
 

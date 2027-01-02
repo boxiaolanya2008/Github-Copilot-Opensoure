@@ -136,9 +136,11 @@ The conversation timeline (`frontend/src/features/conversation/`) reproduces the
   `swarm_start` creates a swarm and the main agent; the main agent's LLM tools include `spawn_subagent`,
   `send_agent_message`, `list_agents`, `wait_agent` and `cancel_agent` so it can spawn and coordinate sub-agents.
 - Each sub-agent runs in its own session; engine events are bridged to swarm messages (`swarm_updated` /
-  `swarm_agent_event`). Open the `Swarm` drawer or the right-panel swarm tab to view every sub-agent chat
-  (`SwarmPanel`), the agent graph (`SwarmGraph`), nested sub-agent sessions in the sidebar, and clickable
-  swarm tool cards in the main timeline. See `docs/research/102-swarm-orchestration.md`.
+  `swarm_agent_event`). A swarm session opens the `SwarmWorkbench` layout: a top navigation bar switches between
+  Chat and Flow graph (`SwarmGraph`), the left overview lists agents with status counts and Stop swarm, and the
+  right side shows the conversation or the selected agent's result (Done agents preview their written `.html`
+  artifacts, failed agents show the error reason). The sidebar nests sub-agent sessions and swarm tool cards in
+  the main timeline open a sub-agent. See `docs/research/102-swarm-orchestration.md`.
 
 ## Round 18 changes
 

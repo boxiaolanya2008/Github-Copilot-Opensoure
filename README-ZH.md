@@ -130,9 +130,10 @@ npm test           # vitest 套件
 - 在输入框输入 `/swarm [数量] [--name 名称] 任务` 启动多子代理编排（`/swarm-stop` 停止）。`swarm_start` 创建
   swarm 与主代理；主代理的 LLM 工具包含 `spawn_subagent`、`send_agent_message`、`list_agents`、`wait_agent`、
   `cancel_agent`，可派生并调度多个子代理。
-- 每个子代理运行在各自会话中，引擎事件实时桥接为 swarm 消息（`swarm_updated` / `swarm_agent_event`）。打开
-  `Swarm` 抽屉或右侧面板 swarm 页签可查看每个子代理 chat（`SwarmPanel`）、关系图（`SwarmGraph`）、侧栏嵌套的子代理
-  会话以及主时间线里可点击打开子代理的 swarm 工具卡片。详见 `docs/research/102-swarm-orchestration.md`。
+- 每个子代理运行在各自会话中，引擎事件实时桥接为 swarm 消息（`swarm_updated` / `swarm_agent_event`）。swarm 会话
+  使用 `SwarmWorkbench` 工作台布局：顶部导航栏切换 Chat 与 Flow graph（`SwarmGraph`），左侧概览列出 agent、状态计数
+  与 Stop swarm，右侧显示对话或选中子代理的结果（Done 子代理可预览其写入的 `.html` 产物，失败 agent 显示错误原因）。
+  侧栏嵌套子代理会话，主时间线里的 swarm 工具卡片可打开子代理。详见 `docs/research/102-swarm-orchestration.md`。
 
 ## 第十八轮变更
 

@@ -13,8 +13,13 @@ All notable changes to the reconstruction workspace are recorded here.
 
 ### Changed
 - `README.md` / `README-ZH.md` 增加 Swarm mode 简短说明（原结构不变）。
+- **Swarm 主界面重构（SW4）**：swarm 会话在 `ChatDetailPage` 中改为 `SwarmWorkbench` 工作台布局——顶部导航栏 `swarm-navbar` 切 Chat / Flow graph 两个页签（`swarm-nav-chat`、`swarm-nav-graph`），左侧概览 `swarm-overview-sidebar`（agent 列表、状态计数、Stop swarm，不再有 Broadcast 输入/按钮），右侧为对话/选中 agent 结果视图；Flow graph 全宽显示 `SwarmGraph`（`swarm-graph-view`）；不再渲染独立 `SwarmDrawer` 抽屉，页面保留唯一 `MessageComposer` 对主会话说话。新增 `SwarmWorkbench.tsx`（`tests/sw4-workbench.test.ts`）。
+- **Swarm HTML 产物预览（SW4）**：新增 `SwarmArtifactPreview.tsx`（`swarm-artifact-preview` / `swarm-artifact-frame` / `swarm-artifact-empty` / `swarm-artifact-reload`），从子代理会话的工具消息里找出写入的 `.html` 并以 iframe `srcDoc` 预览（`tests/sw4-artifact.test.ts`）。
+- **Swarm 提示词精简（SW4）**：`SWARM_MAIN_PROMPT` / `SWARM_SUBAGENT_PROMPT` 收紧为默认 1–3 个子代理，并禁止装饰性横幅注释（`<!-- ===== 标题 ===== -->` / `// ===== 标题 =====`）。
+- `frontend/src/features/swarm/README.md`、`docs/research/102-swarm-orchestration.md`、`docs/subsystems/102-swarm-orchestration.md` 同步工作台布局、产物预览、引擎汇总与错误写入说明；`docs/qa/round19/capture-swarm.mjs` 新增 `checks.workbench` 并适配新布局。
 
 ### Fixed
+- **Swarm 引擎轮次耗尽与失败原因**：引擎工具轮次（`MAX_TOOL_ROUNDS`）耗尽后不再直接报错，改为追加一次不带 tools 的最终汇总调用；swarm bridge/manager 在 agent failed 时把可读错误（`change.error` / `data.message`）写入 `agent.lastMessage`，前端 agent 列表与结果视图显示错误原因（`swarm-agent-error`）（`tests/sw4-swarm-errors.test.ts`）。
 - **OpenCode Go 供应商 `x-opencode-session` 适配**：`baseUrl` 为 `opencode.ai` / `*.opencode.ai` 时，chat 请求（`backend/src/llm/client.ts` 与 `backend/src/engine/llmClient.ts` 的 OpenAI 兼容 / Anthropic 路径）与模型目录 `GET /models` 自动附加 `x-opencode-session: ses_<sessionId>`；引擎传入 `run.sessionId`、workflow 提示步骤传入 `run.id`，目录/连接测试使用进程内随机回退值。`shared/src/domain/llm.ts` 新增 `OPENCODE_SESSION_HEADER` / `isOpenCodeBaseUrl` / `openCodeSessionId` / `openCodeSessionHeaders`；修复 OpenCode Go 返回 `400 MissingSessionID`（"Request is missing x-opencode-session and cannot be routed efficiently"）。其它主机不附加该头。测试：`tests/opencode-session-header.test.ts`。
 
 ## [3.12.0] - 2026-12-31 — 第十八轮收敛：供应商自定义请求头、工作区右键删除与菜单图标、上下文弹层间距、Pulse 旁 token 箭头、编辑消息回退代码
