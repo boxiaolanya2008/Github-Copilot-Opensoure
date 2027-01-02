@@ -133,18 +133,22 @@ export function createSwarmToolManagerAdapter(manager: SwarmToolManagerSource): 
     const swarms = typeof manager.listSwarms === 'function' ? manager.listSwarms() : [];
     return swarms.length > 0 ? swarms[swarms.length - 1].id : '';
   };
-  const spawn = manager.spawnAgent as unknown as (
-    groupIdOrInput: string | Record<string, unknown>,
-    options?: Record<string, unknown>,
-    parentAgentId?: string | null,
-  ) => SwarmAgentShape;
-  const send = manager.sendMessage as unknown as (
-    groupId: string,
-    fromAgentId: string | null,
-    toAgentId: string | null,
-    content: string,
-    options?: { kind?: SwarmMessageKind },
-  ) => unknown;
+  const spawn = (
+    manager.spawnAgent as unknown as (
+      groupIdOrInput: string | Record<string, unknown>,
+      options?: Record<string, unknown>,
+      parentAgentId?: string | null,
+    ) => SwarmAgentShape
+  ).bind(manager);
+  const send = (
+    manager.sendMessage as unknown as (
+      groupId: string,
+      fromAgentId: string | null,
+      toAgentId: string | null,
+      content: string,
+      options?: { kind?: SwarmMessageKind },
+    ) => unknown
+  ).bind(manager);
   return {
     spawnAgent(input) {
       const parentSessionId = input.parentSessionId ?? input.sessionId;
@@ -509,7 +513,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     } catch {
       // Try the object-call shape used by newer registry managers.
     }
-    const flexible = manager.sendMessage as unknown as (input: Record<string, unknown>) => unknown;
+    const flexible = (manager.sendMessage as unknown as (input: Record<string, unknown>) => unknown).bind(manager);
     try {
       flexible({
         swarmId: groupId,
