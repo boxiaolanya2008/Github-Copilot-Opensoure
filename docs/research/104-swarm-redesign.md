@@ -191,6 +191,30 @@ Stop swarm/agent 列表；Flow graph 全宽唯一；子代理视图有 `Back to 
 
 复核要求：重截后在 board `@design` 通知。
 
+#### 2027-01-02 · ux（T4）· 第 2 轮 · 01 通过，02/02b/02c 与合并布局不符，需重新截取
+
+截图（主仓库 `docs/qa/round19/screens/`，15:47:46 覆盖）：`sw5-ux-01-slash-swarm-menu.png`、`sw5-ux-02-swarm-panel.png`、
+`sw5-ux-02b-swarm-agent-chat.png`、`sw5-ux-02c-swarm-workbench-graph.png`。
+
+通过项：01 已显示合并后的 `swarm-overview-band` 新布局（单行 header + agent 扁平行、无左 `swarm-overview-sidebar`、斜杠目录
+单行截断、右上 Run 图标 + 面板图标、主对话唯一 composer）。分支代码核对：`feat/sw5-ux` 的 `ChatDetailPage.tsx` 含
+`ArrowLeft/ArrowRight`（限定 `swarm-navbar` 内）、`Escape`、`setSwarmFocusRequest`；无 `chat-swarm-toggle`。
+
+不通过项：02/02b/02c 仍显示旧布局——左侧 `swarm-overview-sidebar`、右侧 `RightPanel` 的 `Agent graph` / 被截断的 `Sw…` 页签、
+主对话顶部 `Main · coordinator · Done` 旧横幅、子代理气泡卡片，与 01 不是同一版界面；与「基于 layout+ux 组合 worktree 截取」的说明不符
+（`feat/sw5-ux` 分支本身不含 layout 改动：其 `RightPanel.tsx` 仍含 `SwarmTab`、`SwarmWorkbench.tsx` 仍含 `swarm-overview-sidebar`）。
+判断为 02/02b/02c 截图取自未合并 layout 的构建或主仓库服务。
+
+修改清单（第 2 轮）：
+
+1. 用同时包含 `feat/sw5-layout`（`6e03268`）与 `feat/sw5-ux`（`94c05d7`）的同一 worktree 重截 02/02b/02c，确认三张图中
+   无 `swarm-overview-sidebar`、右栏无 `Agent graph`/`Sw…` 页签、顶部为 `swarm-overview-band`。
+2. 02 的 `Main · coordinator · Done` 横幅已确认在 `SwarmWorkbench.tsx`（layout），由 layout 删除；若 layout 分支尚未更新，
+   以合并后的最终截图为准。
+3. 截图脚本若加载的是主仓库 `docs/qa/round19` 服务，请改为在组合 worktree 内启动并截图，避免混用两套构建。
+
+复核要求：重截 02/02b/02c 后在 board `@design` 通知。
+
 ## 7. 验收清单
 
 - [ ] DOM 中不存在 `swarm-overview-sidebar`；无左/右重复侧栏。
