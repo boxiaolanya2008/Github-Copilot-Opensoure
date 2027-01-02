@@ -78,19 +78,42 @@
 - `node tools/audit-coverage.mjs --write-index`：执行成功，`docs/INDEX.md` 无内容变更（仅工作副本 CRLF 提示），`R102/R103/R104` 均 complete。
 - `git diff master -- frontend/src/styles/original`：空（未修改原版 CSS）。
 
-### 5.2 失败项（待修）
-- `tests/s04-swarm-tools.test.ts:322`：旧断言期望 `'active swarm'`，现文案 `'spawn_subagent needs an active session context...'`（W2 已改文案，属 W4 更新范围，尚未合入）。
-- `tests/sw4-swarm-errors.test.ts:186-188`：用 `started.assistantMessageId` 的持久化消息期望含 `'Final summary.'`；W5 分段后该 id 为首段 `'Round 1 '`，应改为取该 session 最后一条 assistant text 段（W4 范围，尚未合入）。
-- `tests/s15-swarm-integration.test.ts` 2 条失败（W8 的 s15 与 W10/W16 新契约不一致）：
-  - L386 S15⑤ 仍断言旧标题 `['Spawn agent', 'Send message to agent', 'List agents', 'Wait for agent', 'Cancel agent']`，W10 已改为 `'Spawn sub-agent'` / `'Send message to sub-agent'` / `'List sub-agents'` / `'Wait for sub-agent'` / `'Cancel sub-agent'`。
-  - L396/L400 S15⑥ 仍要求 102 文档含 `SwarmPanel`、`SwarmGraph`、`/swarm`，W16 已改写为子代理文档（无编排组件/无 /swarm）。
-- 全量 `npx vitest run`（master@8b5c685）：146 files，143 passed / 3 failed；1934 tests，1898 passed / 32 skipped / 4 failed（即上述 s04:1、s15:2、sw4-errors:1）。
+### 5.2 中间态失败项（均已在最终 master 修复）
+- `tests/s04-swarm-tools.test.ts:322` 旧断言 `'active swarm'` → W4 已改为 `'active session context'`（master 含 W4 `7be7752`），通过。
+- `tests/sw4-swarm-errors.test.ts:186-188` 首段 `assistantMessageId` 断言 → W4 已改为取最后一段 assistant text，通过。
+- `tests/s15-swarm-integration.test.ts` S15⑤ 旧工具标题 / S15⑥ 旧 102 文档 marker → W8 `72ad01f` 已更新为 W10 标题与 W16 子代理文档标记，通过（panel/drawer/graph 旧用例 skip）。
+- 生产路径 `spawn_subagent`/`send_agent_message` 经适配器抛 `Cannot read properties of undefined (reading 'isLegacySwarm')` → W2 `7b81b4f` `.bind(manager)` 修复，通过。
+- 子代理完成报告未送达父会话/父会话不唤醒（e2e 复现）→ 根因 `bridge.ts` 创建时解构 `deps.manager` 常量，`sessions.ts` 的 `get manager()` 在赋值前为 null；W2 `5e26598` 改为 lazy manager 取值修复，`tests/sw6-subagent-e2e.test.ts` 2/2 通过。
+- `backend/src/commands/swarm.ts` `sendHandler` 对 `to_agent_id 'main'/'root'` 抛 `Agent not found: main` → W2 `2cb80c2` 放行别名，通过（工具层本已支持）。
 
-### 5.3 未合入 / 待办
-- W4（后端测试，含上述 2 处旧断言修正）未提交/未合入；W18（`tests/sw6-subagent-e2e.test.ts`、`tests/sw6-subagent-order-e2e.test.ts`）未提交/未合入（当前 master 无 `sw6-subagent-*.test.ts`）。
-- `backend/src/commands/swarm.ts:361-367` `sendHandler` 对 `to_agent_id 'main'/'root'` 仍抛 `Agent not found: main`（#174，修复 `2cb80c2` 在 feat/sw6-w2 未入 master；工具层已支持，属 RPC 兼容路径）。
-- `s15` 上述 2 条断言需 W8/协调者更新（`s15` 不在 W20 files_owned）。
+## 6. 最终验收（master@519eb8f，含 W1–W19 全部合并）
 
-## 6. 最终验收（待 W4/W18 合入后执行）
+执行环境：worktree `feat/sw6-w20` 合入 `master@519eb8f` 后运行（`node_modules`/`frontend/node_modules` 为指向主仓库的 junction，被 `.gitignore` 忽略，不提交）。
 
-待协调者合入 W4、W18 及 s15 修正后执行 `npm run typecheck`、`npm run build`、`npx vitest run` 全量、`node tools/audit-coverage.mjs --write-index` 与 rg 扫描并填写此处。
+### 6.1 类型与构建
+- `npm run typecheck`（shared / backend / frontend）：通过。
+- `npm run build`（frontend vite 构建）：通过（4.73s，仅有既有的 >500 kB chunk 体积警告）。
+
+### 6.2 测试
+- 全量 `npx vitest run`：**148 files / 148 passed；1960 tests / 1928 passed / 32 skipped / 0 failed**。
+- 定向验收套件（12 files）：`sw6-subagent-e2e` 2、`sw6-subagent-order-e2e` 1、`sw6-order-frontend` 10、`sw6-order-timeline` 7、`round11-turn-message` 7、`conversation-components` 17(2 skipped)、`s12-swarm-toolcards` 21、`s06-swarm-slash` 8、`s15-swarm-integration` 23(10 skipped)、`s19-swarm-regression` 5、`s10-swarm-wire` 5、`sw5-ux` 6 → **12 files / 100 passed / 12 skipped / 0 failed**。
+- 后端/输出顺序/i18n 套件（13 files）：`backend/test/conversation-events`、`backend/test/streaming-tool-args`、`s04-swarm-tools`、`sw4-swarm-errors`、`s02-swarm-store`、`s03-swarm-commands`、`s05-swarm-bridge`、`s17-swarm-e2e`、`sw2-swarm-live`、`sw3-swarm-runtime`、`sw2-swarm-prompt`、`backend/test/system-prompt`、`s11-swarm-i18n` → **13 files / 183 passed / 1 skipped / 0 failed**。
+
+### 6.3 关键验收（最终 master 实测）
+- `rg -n "SwarmWorkbench|SwarmGraph|SwarmDrawer|SwarmPanel|SwarmAgentChat|SwarmArtifactPreview" frontend/src`：无 UI 组件/import 命中；仅剩 `frontend/src/stores/swarmStore.ts` 中类型名 `SwarmGraph*`/`graphBySwarm` 与 `frontend/src/features/swarm/README.md` 的说明文字（无用户可见界面）。
+- `frontend/src/features/swarm/` 仅含 `README.md`、`api.ts`、`slashSwarm.ts`（已删 9 个编排 UI 文件）。
+- `frontend/src/features/composer/slashCommands.ts`：无 `/swarm`、`/swarm-stop`。
+- `frontend/src/pages/ChatDetailPage.tsx`：无 `SwarmWorkbench`、`chat-swarm-toggle`、`onSwarmCommand`；监听 `copilot:open-agent` → `navigate(\`/chats/${target}\`)`（由 `s10-swarm-wire`/`s15`/`sw5-ux` 断言）。
+- `frontend/src/features/rightPanel/RightPanel.tsx`：无 `SwarmTab`、`right-panel-swarm-tab`。
+- 普通会话（无 swarmId）自动子代理、主/子/兄弟/`'all'` 互发消息、`Agent <name> finished:` 报告唤醒父会话：由 `tests/sw6-subagent-e2e.test.ts`（真实 engine + fake LLM + 内存 db，普通用户消息 → spawn researcher/analyst → analyst→sibling、researcher→sibling+main 互发 → 两条完成报告进入父会话并唤醒）实测通过；无需 `swarm_start`，registry 无该命令。
+- 子代理入口直达：`sw6-subagent-e2e` 第 2 条验证 `SwarmTools` 卡片 `data-testid="swarm-open-agent"`、`data-session-id`、`View sub-agent`、`OPEN_SWARM_AGENT_EVENT='copilot:open-agent'`、`ChatDetailPage` 跳转 `/chats/${target}`。
+- 输出顺序：`tests/sw6-subagent-order-e2e.test.ts` + `round11-turn-message` + `backend/test/conversation-events` + `streaming-tool-args` + `sw6-order-frontend` + `sw6-order-timeline` 实测「工具前文本 → tool_call → 最终文本」（事件、持久化、Timeline 渲染一致）。
+- 子代理完成报告/队列：bridge 对 manager 的 lazy 取值（W2 `5e26598`）修复后 e2e 全过。
+- `node tools/audit-coverage.mjs --write-index`：成功，R102/R103/R104 均 `complete`，`docs/INDEX.md` 无实质内容变化（仅工作副本 CRLF 提示，已还原）。
+- `git diff master -- frontend/src/styles/original`：空（原版 CSS 未改）。
+- 必需文件存在：`LICENSE`、`README.md`、`README-ZH.md`、`AGENTS.md`、`CHANGELOG.md`；`README.md` 有 `## Sub-agents`、`README-ZH.md` 有 `## 子代理`、`CHANGELOG.md` 顶部有 `[3.14.0]`，`docs/research|subsystems/{102,103,104}` 已更新，`frontend/src/features/swarm/README.md` 已改写。
+
+### 6.4 残余（非阻断，无用户可见影响）
+- `frontend/src/stores/swarmStore.ts` 与 `frontend/src/features/swarm/api.ts` 内部仍保留 `SwarmGraph*`/`graphBySwarm`/`SWARM_COMMANDS.graph` 兼容类型；`slashSwarm.ts` 保留退役的恒 `null` 解析兼容导出；`shared/src/domain/swarm.ts` 与后端 `swarm_*` RPC 作为内部兼容保留。
+- `docs/qa/round19/regression.md` 等历史 QA 记录中的旧 S10 marker 描述未同步（历史归档，非子系统文档）。
+- 验收结论：**通过**。
