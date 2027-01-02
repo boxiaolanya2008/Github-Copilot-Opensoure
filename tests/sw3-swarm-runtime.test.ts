@@ -316,3 +316,61 @@ describe('sw3 swarm runtime', () => {
     expect(second.manager).toBe(runtime.manager);
   });
 });
+
+describe('sw3 plain-session runtime', () => {
+  it('spawns and messages sub-agents through the runtime without any SwarmRecord', async () => {
+    seedRootSession('sess-plain');
+    const { runtime, starts, engine } = createHarness();
+    const executor = createSwarmToolExecutor(runtime.manager);
+    const spawned = await executor.execute(
+      'spawn_subagent',
+      { name: 'Researcher', role: 'researcher', prompt: 'Read the docs' },
+      { sessionId: 'sess-plain' },
+    );
+    expect(spawned.ok).toBe(true);
+    const metadata = spawned.metadata as Record<string, string>;
+    const agents = store.listAgents(state.db as never, 'sess-plain');
+    const root = agents.find((agent) => agent.parentAgentId === null)!;
+    expect(root.name).toBe('Main');
+    expect(root.sessionId).toBe('sess-plain');
+    const child = agents.find((agent) => agent.id === metadata.agentId)!;
+    expect(child.parentAgentId).toBe(root.id);
+    expect(child.parentSessionId).toBe('sess-plain');
+    expect(store.listSwarms(state.db as never)).toEqual([]);
+    expect(starts.some((entry) => entry.sessionId === child.sessionId && entry.text === 'Read the docs')).toBe(true);
+
+    const second = await executor.execute('spawn_subagent', { name: 'Analyst', prompt: 'Check numbers' }, { sessionId: 'sess-plain' });
+    expect(second.ok).toBe(true);
+    const analyst = store.listAgents(state.db as never, 'sess-plain').find((agent) => agent.name === 'Analyst')!;
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    starts.length = 0;
+
+    const toSibling = await executor.execute('send_agent_message', { agent_id: 'Analyst', message: 'Cross-check this' }, { sessionId: child.sessionId });
+    expect(toSibling.ok).toBe(true);
+    expect(starts.at(-1)).toMatchObject({ sessionId: analyst.sessionId, text: 'Cross-check this' });
+
+    const toMain = await executor.execute('send_agent_message', { agent_id: 'main', message: 'Ready for review' }, { sessionId: analyst.sessionId });
+    expect(toMain.ok).toBe(true);
+    expect(starts.at(-1)).toMatchObject({ sessionId: 'sess-plain', text: 'Ready for review' });
+
+    const all = await executor.execute('send_agent_message', { agent_id: 'all', message: 'Sync up' }, { sessionId: child.sessionId });
+    expect(all.ok).toBe(true);
+    expect(starts.slice(-2).map((entry) => entry.sessionId)).toEqual([child.sessionId, analyst.sessionId]);
+  });
+
+  it('emits swarm_updated for the parent session without a SwarmRecord', () => {
+    seedRootSession('sess-plain');
+    const { runtime, broadcasts, engine } = createHarness();
+    const child = runtime.manager.spawnAgent('sess-plain', { name: 'Worker', prompt: 'Work' });
+    const payload = latestUpdated(broadcasts);
+    expect(payload?.swarmId).toBe('sess-plain');
+    expect(payload?.swarm).toBeUndefined();
+    expect(agentsOf(payload).map((agent) => agent.name)).toEqual(['Main', 'Worker']);
+
+    broadcasts.length = 0;
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    runtime.handleRunStateChange({ sessionId: child.sessionId, phase: 'completed' });
+    const done = latestUpdated(broadcasts);
+    expect(agentsOf(done).find((agent) => agent.id === child.id)?.status).toBe('done');
+  });
+});

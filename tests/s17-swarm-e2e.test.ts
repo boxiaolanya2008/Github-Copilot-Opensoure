@@ -511,3 +511,93 @@ describe.skipIf(hasSwarmModules)('S17 swarm e2e (pending S01-S05 merge)', () => 
     expect(swarmFiles).toContain('backend/src/swarm/bridge.ts');
   });
 });
+
+describe.skipIf(!hasSwarmModules)('S17 plain-session auto sub-agent end-to-end (no /swarm, no startSwarm)', () => {
+  it('spawns two sub-agents from an ordinary session message, lets them talk, and reports back to the parent', async () => {
+    seedRootSession('sess_root');
+    state.scenario = state.createScenario('delegate');
+    const harness = createHarness();
+    harness.engine.startRun('sess_root', 'Coordinate the research', { modelId: 'fake-model' });
+
+    await waitFor(() => {
+      const agents: AnyRecord[] = store!.listAgents(harness.db, 'sess_root');
+      const children = agents.filter((agent) => agent.parentAgentId !== null);
+      if (children.length !== 2 || !children.every((agent) => agent.status === 'done')) return false;
+      const rootTurns = records('messages').filter(
+        (message) =>
+          message.sessionId === 'sess_root' &&
+          message.role === 'user' &&
+          /^Agent (researcher|analyst) finished: Findings for Research topic/.test(String(message.content)),
+      );
+      return new Set(rootTurns.map((message) => message.content)).size === 2;
+    });
+
+    const agents: AnyRecord[] = store!.listAgents(harness.db, 'sess_root');
+    const root = agents.find((agent) => agent.parentAgentId === null)!;
+    expect(root.name).toBe('Main');
+    expect(root.sessionId).toBe('sess_root');
+    const children = agents.filter((agent) => agent.parentAgentId === root.id);
+    expect(children.map((agent) => agent.name).sort()).toEqual(['analyst', 'researcher']);
+    expect(store!.listSwarms(harness.db)).toEqual([]);
+
+    for (const child of children) {
+      const session = records('sessions').find((row) => row.id === child.sessionId)!;
+      expect(session.parentSessionId).toBe('sess_root');
+      expect(session.subagentName).toBe(child.name);
+      expect(session.swarmAgentId).toBe(child.id);
+      expect(session.swarmId).toBe('sess_root');
+    }
+
+    const spawned = harness.events
+      .filter((envelope) => envelope.type === 'session_event' && envelope.event?.type === 'tool_result')
+      .map((envelope) => envelope.event.data as AnyRecord)
+      .filter((data) => data.toolName === 'spawn_subagent');
+    expect(spawned).toHaveLength(2);
+    expect(spawned.every((data) => data.success === true && String(data.result?.content).startsWith('Spawned agent ') && String(data.result?.content).includes('session=sess_swarm_'))).toBe(true);
+
+    const sendResult = harness.events
+      .filter((envelope) => envelope.type === 'session_event' && envelope.event?.type === 'tool_result')
+      .map((envelope) => envelope.event.data as AnyRecord)
+      .find((data) => data.toolName === 'send_agent_message');
+    expect(sendResult?.success).toBe(true);
+    const sentMessage = records('swarm_messages').find(
+      (message) => message.kind === 'user' && message.fromAgentId === root.id && message.content === 'Please include a source link.',
+    );
+    expect(sentMessage).toBeTruthy();
+
+    const finished = records('swarm_messages').filter(
+      (message) => message.kind === 'system' && message.toAgentId === root.id && /^Agent (researcher|analyst) finished: /.test(String(message.content)),
+    );
+    const finishedContents = new Set(finished.map((message) => message.content));
+    expect(finishedContents.has('Agent researcher finished: Findings for Research topic A')).toBe(true);
+    expect(finishedContents.has('Agent analyst finished: Findings for Research topic B')).toBe(true);
+
+    await waitFor(
+      () =>
+        !harness.engine.isRunning('sess_root') &&
+        children.every((child) => !harness.engine.isRunning(child.sessionId)),
+    );
+    expect(state.scenario.childPrompts).toEqual(expect.arrayContaining(['Research topic A', 'Research topic B']));
+    harness.engine.dispose();
+  });
+
+  it('lets sub-agents message each other and the main agent through send_agent_message', async () => {
+    seedRootSession('sess_root');
+    const harness = createHarness();
+    const executor = swarmTools!.createSwarmToolExecutor(harness.manager as never) as AnyRecord;
+    const one = (await executor.execute('spawn_subagent', { name: 'One', prompt: 'A' }, { sessionId: 'sess_root' })).metadata as AnyRecord;
+    const two = (await executor.execute('spawn_subagent', { name: 'Two', prompt: 'B' }, { sessionId: 'sess_root' })).metadata as AnyRecord;
+    const root = store!.listAgents(harness.db, 'sess_root').find((agent) => agent.parentAgentId === null)!;
+
+    const toSibling = await executor.execute('send_agent_message', { agent_id: 'Two', message: 'Sync findings' }, { sessionId: one.sessionId });
+    expect(toSibling.ok).toBe(true);
+    const toMain = await executor.execute('send_agent_message', { agent_id: 'main', message: 'Found the bug' }, { sessionId: two.sessionId });
+    expect(toMain.ok).toBe(true);
+
+    const messages = records('swarm_messages');
+    expect(messages.some((message) => message.fromAgentId === one.agentId && message.toAgentId === two.agentId && message.content === 'Sync findings')).toBe(true);
+    expect(messages.some((message) => message.fromAgentId === two.agentId && message.toAgentId === root.id && message.content === 'Found the bug')).toBe(true);
+    await waitFor(() => !harness.engine.isRunning('sess_root') && !harness.engine.isRunning(one.sessionId) && !harness.engine.isRunning(two.sessionId));
+    harness.engine.dispose();
+  });
+});

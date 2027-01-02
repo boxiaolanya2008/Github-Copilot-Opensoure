@@ -332,3 +332,76 @@ describe('SW2 inter-agent messaging', () => {
     expect(messages.some((message) => message.fromAgentId === second.id && message.toAgentId === root.id && message.content === 'Ready for review')).toBe(true);
   });
 });
+
+describe('SW2 plain-session sub-agent live updates', () => {
+  function seedPlainSession(id = 'sess-plain'): void {
+    state.db.records.set(rowKey('sessions', id), {
+      collection: 'sessions',
+      id,
+      data: JSON.stringify({ id, title: 'Plain', cwd: '/repo', workspaceId: 'ws-plain', status: 'idle' }),
+      updated_at: '2027-01-02T00:00:00.000Z',
+    });
+  }
+
+  it('emits swarm_updated without a SwarmRecord when a plain session spawns and finishes sub-agents', () => {
+    seedPlainSession();
+    const { manager, broadcasts, engine } = createHarness();
+    broadcasts.length = 0;
+    const child = manager.spawnAgent('sess-plain', { name: 'Worker', prompt: 'Work' });
+
+    let payload = latestUpdated(broadcasts);
+    expect(payload?.swarmId).toBe('sess-plain');
+    expect(payload?.swarm).toBeUndefined();
+    expect(updatedAgents(payload).map((agent) => agent.name)).toEqual(['Main', 'Worker']);
+    expect(updatedAgents(payload).find((agent) => agent.id === child.id)?.status).toBe('running');
+
+    broadcasts.length = 0;
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    manager.handleRunStateChange({ sessionId: child.sessionId, phase: 'completed' });
+    payload = latestUpdated(broadcasts);
+    expect(updatedAgents(payload).find((agent) => agent.id === child.id)?.status).toBe('done');
+    expect(updatedAgents(payload)).toHaveLength(2);
+  });
+
+  it('allows a sub-agent to message its sibling and the main agent by name and alias, and broadcast to all', () => {
+    seedPlainSession();
+    const { manager, runs, engine, broadcasts } = createHarness();
+    const one = manager.spawnAgent('sess-plain', { name: 'One', prompt: 'A' });
+    const two = manager.spawnAgent('sess-plain', { name: 'Two', prompt: 'B' });
+    runs.length = 0;
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    broadcasts.length = 0;
+
+    const toSibling = manager.sendMessage('sess-plain', one.id, 'Two', 'Coordinate on the parser');
+    expect(toSibling).toMatchObject({ fromAgentId: one.id, toAgentId: two.id, kind: 'user', sessionId: two.sessionId });
+    expect(runs.at(-1)).toMatchObject({ sessionId: two.sessionId, text: 'Coordinate on the parser' });
+    expect(broadcasts.some((payload) => payload.type === SWARM_EVENTS.agentEvent && (payload.message as Record<string, unknown>)?.id === toSibling.id)).toBe(true);
+
+    const toMain = manager.sendMessage('sess-plain', two.id, 'main', 'Need a decision');
+    expect(toMain.toAgentId).toBeTruthy();
+    expect(toMain.toAgentId).not.toBe(two.id);
+    expect(runs.at(-1)).toMatchObject({ sessionId: 'sess-plain', text: 'Need a decision' });
+
+    manager.sendMessage('sess-plain', one.id, 'all', 'Everyone sync');
+    expect(runs.slice(-2).map((run) => run.sessionId)).toEqual([one.sessionId, two.sessionId]);
+    expect(store.listMessages(state.db as never, 'sess-plain').filter((message) => message.content === 'Everyone sync').map((message) => message.toAgentId).sort()).toEqual([one.id, two.id].sort());
+  });
+
+  it('wakes the parent session with the Agent <name> finished report and queues while it is busy', () => {
+    seedPlainSession();
+    const { manager, runs, engine } = createHarness();
+    const child = manager.spawnAgent('sess-plain', { name: 'Worker', prompt: 'Work' });
+    const root = store.listAgents(state.db as never, 'sess-plain').find((agent) => agent.parentAgentId === null)!;
+    runs.length = 0;
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+    manager.sendMessage('sess-plain', child.id, root.id, 'Agent Worker finished: all done', { kind: 'system' });
+    expect(runs.at(-1)).toMatchObject({ sessionId: 'sess-plain', text: 'Agent Worker finished: all done' });
+
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(true);
+    runs.length = 0;
+    manager.sendMessage('sess-plain', child.id, root.id, 'Agent Worker finished: more', { kind: 'system' });
+    expect(runs).toEqual([]);
+    expect(manager.pendingQueuedCount(root.id)).toBe(1);
+  });
+});

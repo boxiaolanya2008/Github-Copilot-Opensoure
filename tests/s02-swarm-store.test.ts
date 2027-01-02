@@ -567,3 +567,130 @@ describe('SwarmManager abort and delete', () => {
     expect(cancelled.length).toBeGreaterThan(0);
   });
 });
+
+function putSession(id: string, extra: Record<string, unknown> = {}): void {
+  state.db.records.set(rowKey('sessions', id), {
+    collection: 'sessions',
+    id,
+    data: JSON.stringify({
+      id,
+      title: 'Plain session',
+      cwd: '/repo',
+      workspaceId: 'ws-plain',
+      modelId: 'prov::plain',
+      status: 'idle',
+      createdAt: '2027-01-02T00:00:00.000Z',
+      updatedAt: '2027-01-02T00:00:00.000Z',
+      ...extra,
+    }),
+    updated_at: '2027-01-02T00:00:00.000Z',
+  });
+}
+
+describe('SwarmManager plain-session sub-agent registry', () => {
+  it('spawns a sub-agent under an ordinary session without any SwarmRecord or startSwarm', () => {
+    putSession('sess-plain');
+    const { manager, runs, broadcasts } = createHarness();
+    const child = manager.spawnAgent({ sessionId: 'sess-plain', parentSessionId: 'sess-plain', name: 'Researcher', prompt: 'Dig into the parser' });
+
+    expect(store.listSwarms(state.db as never)).toEqual([]);
+    expect(child.parentSessionId).toBe('sess-plain');
+    expect(child.swarmId).toBe('sess-plain');
+    expect(child.parentAgentId).toBeTruthy();
+    expect(child.depth).toBe(1);
+    expect(child.role).toBe('sub-agent');
+    expect(child.modelId).toBe('prov::plain');
+    expect(child.status).toBe('running');
+    expect(child.sessionId).toMatch(/^sess_swarm_/);
+
+    const root = store.listAgents(state.db as never, 'sess-plain').find((agent) => agent.parentAgentId === null);
+    expect(root).toMatchObject({ sessionId: 'sess-plain', name: 'Main', role: 'main', depth: 0 });
+    expect(child.parentAgentId).toBe(root?.id);
+    expect(store.findAgentBySession(state.db as never, 'sess-plain')?.id).toBe(root?.id);
+
+    const storedSession = JSON.parse(state.db.records.get(rowKey('sessions', child.sessionId))!.data) as Record<string, unknown>;
+    expect(storedSession).toMatchObject({
+      parentSessionId: 'sess-plain',
+      subagentName: 'Researcher',
+      subagentRole: 'sub-agent',
+      swarmId: 'sess-plain',
+      swarmAgentId: child.id,
+      workspaceId: 'ws-plain',
+      modelId: 'prov::plain',
+    });
+    expect(runs).toEqual([{ sessionId: child.sessionId, text: 'Dig into the parser', options: { modelId: 'prov::plain', workspaceId: 'ws-plain' } }]);
+    expect(broadcasts.some((payload) => payload.type === 'session_created' && payload.session_id === child.sessionId)).toBe(true);
+    expect(broadcasts.some((payload) => payload.type === SWARM_EVENTS.updated && payload.swarmId === 'sess-plain' && !('swarm' in payload))).toBe(true);
+  });
+
+  it('supports positional spawn on a plain session and main/sibling/all messaging', () => {
+    putSession('sess-plain');
+    const { manager, runs, engine } = createHarness();
+    const one = manager.spawnAgent('sess-plain', { name: 'One', prompt: 'A' });
+    const two = manager.spawnAgent('sess-plain', { name: 'Two', prompt: 'B' });
+    const root = store.listAgents(state.db as never, 'sess-plain').find((agent) => agent.parentAgentId === null)!;
+    expect(one.parentAgentId).toBe(root.id);
+    expect(two.parentAgentId).toBe(root.id);
+    runs.length = 0;
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+    const sibling = manager.sendMessage('sess-plain', one.id, two.id, 'sibling ping');
+    expect(sibling).toMatchObject({ fromAgentId: one.id, toAgentId: two.id, sessionId: two.sessionId, kind: 'user' });
+    expect(runs.at(-1)).toMatchObject({ sessionId: two.sessionId, text: 'sibling ping' });
+
+    manager.sendMessage({ sessionId: 'sess-plain', fromAgentId: one.id, agentId: 'main', message: 'to main' });
+    expect(runs.at(-1)).toMatchObject({ sessionId: 'sess-plain', text: 'to main' });
+
+    manager.sendMessage('sess-plain', root.id, 'all', 'broadcast');
+    expect(runs.slice(-2).map((run) => run.sessionId)).toEqual([one.sessionId, two.sessionId]);
+
+    const byName = manager.sendMessage('sess-plain', two.id, 'One', 'by name');
+    expect(byName.toAgentId).toBe(one.id);
+    expect(runs.at(-1)).toMatchObject({ sessionId: one.sessionId, text: 'by name' });
+
+    const bySession = manager.sendMessage('sess-plain', root.id, two.sessionId, 'by session');
+    expect(bySession.toAgentId).toBe(two.id);
+  });
+
+  it('wakes an idle parent with a finished system report and queues it while the parent runs', () => {
+    putSession('sess-plain');
+    const { manager, runs, engine } = createHarness();
+    const child = manager.spawnAgent('sess-plain', { name: 'One', prompt: 'A' });
+    const root = store.listAgents(state.db as never, 'sess-plain').find((agent) => agent.parentAgentId === null)!;
+    runs.length = 0;
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+
+    const report = manager.sendMessage('sess-plain', child.id, root.id, 'Agent One finished: done digging', { kind: 'system' });
+    expect(report).toMatchObject({ kind: 'system', toAgentId: root.id, content: 'Agent One finished: done digging' });
+    expect(runs.at(-1)).toMatchObject({ sessionId: 'sess-plain', text: 'Agent One finished: done digging' });
+    expect(manager.getAgent(root.id)?.status).toBe('running');
+
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(true);
+    runs.length = 0;
+    manager.sendMessage('sess-plain', child.id, root.id, 'Agent One finished: again', { kind: 'system' });
+    expect(runs).toEqual([]);
+    expect(manager.pendingQueuedCount(root.id)).toBe(1);
+
+    (engine.isRunning as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    manager.handleRunStateChange({ sessionId: 'sess-plain', phase: 'completed' });
+    expect(runs.map((run) => run.text)).toContain('Agent One finished: again');
+  });
+
+  it('resolves plain sessions and sub-agent sessions in findScopeBySession', () => {
+    putSession('sess-plain');
+    const { manager } = createHarness();
+    const child = manager.spawnAgent('sess-plain', { name: 'One', prompt: 'A' });
+    const root = store.listAgents(state.db as never, 'sess-plain').find((agent) => agent.parentAgentId === null)!;
+    expect(manager.findScopeBySession('sess-plain')).toEqual({ swarmId: 'sess-plain', agentId: root.id });
+    expect(manager.findScopeBySession(child.sessionId)).toEqual({ swarmId: 'sess-plain', agentId: child.id });
+    expect(manager.findScopeBySession('sess-missing')).toBeUndefined();
+    expect(manager.listAgents('sess-plain').map((agent) => agent.id)).toEqual([root.id, child.id]);
+  });
+
+  it('keeps the legacy startSwarm path available for compatibility', () => {
+    const { manager } = createHarness();
+    const started = manager.startSwarm('sess-legacy', 'Legacy orchestration');
+    expect(started.swarm.rootSessionId).toBe('sess-legacy');
+    expect(started.agents[0]).toMatchObject({ parentAgentId: null, depth: 0, sessionId: 'sess-legacy' });
+  });
+});
