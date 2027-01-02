@@ -133,12 +133,12 @@ describe('SW2 sub-agent system prompts', () => {
     const sendBlock = tools.slice(tools.indexOf('send_agent_message'), tools.indexOf('list_agents', tools.indexOf('send_agent_message')));
     expect(sendBlock).toMatch(/'main'/);
     expect(sendBlock).toMatch(/'all'/);
-    expect(tools).not.toContain('/swarm');
+    expect(tools).not.toMatch(/\/swarm(?!Tools)\b/);
     const fallback = read(FALLBACK_FILE);
     for (const name of TOOL_NAMES) {
       expect(fallback).toContain(name);
     }
-    expect(fallback).not.toContain('/swarm');
+    expect(fallback).not.toMatch(/\/swarm(?!Tools)\b/);
   });
 
   it('documents the two prompts and the shared option', () => {

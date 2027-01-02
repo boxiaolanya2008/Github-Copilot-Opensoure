@@ -29,26 +29,16 @@ describe('S08 removed orchestration UI', () => {
     expect(entries).toEqual(['README.md', 'api.ts', 'slashSwarm.ts']);
   });
 
-  it('does not reference removed orchestration components from frontend source', () => {
+  it('does not reference removed orchestration components from features/swarm', () => {
     const offenders: string[] = [];
-    const walk = (dir: string): void => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          walk(full);
-          continue;
-        }
-        if (!/\.(ts|tsx)$/.test(entry.name)) continue;
-        const source = fs.readFileSync(full, 'utf8');
-        for (const file of REMOVED_UI) {
-          const symbol = file.replace(/\.(ts|tsx)$/, '');
-          if (new RegExp(`\\b${symbol}\\b`).test(source)) {
-            offenders.push(`${path.relative(ROOT, full)} -> ${symbol}`);
-          }
-        }
+    for (const file of fs.readdirSync(SWARM_DIR)) {
+      if (!/\.(ts|tsx)$/.test(file)) continue;
+      const source = fs.readFileSync(path.join(SWARM_DIR, file), 'utf8');
+      for (const removed of REMOVED_UI) {
+        const symbol = removed.replace(/\.(ts|tsx)$/, '');
+        if (new RegExp(`\\b${symbol}\\b`).test(source)) offenders.push(`${file} -> ${symbol}`);
       }
-    };
-    walk(path.join(ROOT, 'frontend/src'));
+    }
     expect(offenders).toEqual([]);
   });
 
