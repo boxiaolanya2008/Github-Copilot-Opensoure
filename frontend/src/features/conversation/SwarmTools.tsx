@@ -20,7 +20,7 @@ export interface SwarmAgentEntry {
 const AGENT_ID_KEYS = ['agent_id', 'agentId', 'id'];
 const AGENT_NAME_KEYS = ['name', 'agent_name', 'agentName', 'role_name', 'title'];
 const ROLE_KEYS = ['role', 'agent_role', 'agentRole'];
-const SESSION_ID_KEYS = ['session_id', 'sessionId', 'target_session_id', 'child_session_id'];
+const SESSION_ID_KEYS = ['session_id', 'sessionId', 'target_session_id', 'child_session_id', 'session'];
 const FROM_KEYS = ['from_agent_id', 'fromAgentId', 'from', 'sender', 'sender_id', 'senderId'];
 const TO_KEYS = ['to_agent_id', 'toAgentId', 'to', 'target', 'target_agent_id', 'targetAgentId', 'recipient'];
 const MESSAGE_KEYS = ['message', 'content', 'text', 'prompt', 'body'];
@@ -304,7 +304,7 @@ export function SwarmSpawnToolCard({ message, className, onOpenAgent }: SwarmToo
   const effectiveAgentId = agentId || resultAgentId || sessionId;
   const prompt = messageLabel(record);
   const rawText = degradedText(message);
-  const title = agentName ? `Spawn agent ${agentName}` : status.running ? 'Spawning agent' : 'Spawn agent';
+  const title = agentName ? `Spawn sub-agent ${agentName}` : status.running ? 'Spawning sub-agent' : 'Spawn sub-agent';
   const resultOutput = resultText(message.result);
 
   return (
@@ -354,6 +354,7 @@ export function SwarmSpawnToolCard({ message, className, onOpenAgent }: SwarmToo
                   type="button"
                   data-testid="swarm-open-agent"
                   data-agent-id={effectiveAgentId}
+                  data-session-id={sessionId || undefined}
                   onClick={() => requestOpenSwarmAgent(onOpenAgent, effectiveAgentId, sessionId || undefined)}
                   className="inline-flex w-fit cursor-pointer items-center gap-1 rounded-small border border-muted px-2 py-1 text-body-small text-default hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
                 >
@@ -377,12 +378,14 @@ export function SwarmMessageToolCard({ message, className, onOpenAgent }: SwarmT
   const record = swarmArgumentRecord(message);
   const status = statusOf(message);
   const from = agentDisplay(record, FROM_KEYS);
-  const to = agentDisplay(record, TO_KEYS);
+  const resultRecord = extractResultRecord(message.result);
+  const to = agentDisplay(record, TO_KEYS) || readField(resultRecord, TO_KEYS);
   const content = messageLabel(record);
   const rawText = degradedText(message);
-  const title = status.running ? 'Sending message to agent' : 'Send message to agent';
+  const title = status.running ? 'Sending message to sub-agent' : 'Send message to sub-agent';
   const preview = content.length > 200 ? `${content.slice(0, 200)}…` : content;
   const targetId = to;
+  const targetSessionId = readField(resultRecord, SESSION_ID_KEYS) || undefined;
 
   return (
     <div className={className} data-testid="swarm-tool-variant" data-swarm-variant="message">
@@ -412,7 +415,8 @@ export function SwarmMessageToolCard({ message, className, onOpenAgent }: SwarmT
                     type="button"
                     data-testid="swarm-open-agent"
                     data-agent-id={targetId}
-                    onClick={() => requestOpenSwarmAgent(onOpenAgent, targetId)}
+                    data-session-id={targetSessionId}
+                    onClick={() => requestOpenSwarmAgent(onOpenAgent, targetId, targetSessionId)}
                     className="ml-auto inline-flex shrink-0 cursor-pointer items-center rounded-small border border-muted px-1.5 py-0.5 text-caption text-default hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
                   >
                     View sub-agent
@@ -440,7 +444,7 @@ export function SwarmListToolCard({ message, className, onOpenAgent }: SwarmTool
   const status = statusOf(message);
   const agents = extractAgentsFromResult(message.result);
   const rawText = degradedText(message);
-  const title = status.running ? 'Listing agents' : 'List agents';
+  const title = status.running ? 'Listing sub-agents' : 'List sub-agents';
 
   return (
     <div className={className} data-testid="swarm-tool-variant" data-swarm-variant="list">
@@ -479,6 +483,7 @@ export function SwarmListToolCard({ message, className, onOpenAgent }: SwarmTool
                           type="button"
                           data-testid="swarm-open-agent"
                           data-agent-id={targetId}
+                          data-session-id={agent.sessionId || undefined}
                           onClick={open}
                           className="block max-w-full cursor-pointer truncate text-left text-default hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
                         >
@@ -498,7 +503,7 @@ export function SwarmListToolCard({ message, className, onOpenAgent }: SwarmTool
             </table>
           ) : record ? (
             <p className="text-body-small text-muted" data-testid="swarm-tool-empty">
-              {status.running ? 'Listing agents…' : 'No agents'}
+              {status.running ? 'Listing sub-agents…' : 'No sub-agents'}
             </p>
           ) : (
             <DegradedBody text={rawText} />
@@ -518,7 +523,7 @@ export function SwarmWaitToolCard({ message, className }: SwarmToolCardProps) {
   return (
     <div className={className} data-testid="swarm-tool-variant" data-swarm-variant="wait">
       <CardShell
-        title={target ? `${status.running ? 'Waiting for' : 'Waited for'} ${target}` : 'Wait for agent'}
+        title={target ? `${status.running ? 'Waiting for' : 'Waited for'} ${target}` : 'Wait for sub-agent'}
         icon={statusIcon(status.running)}
         statusLabel={status.label}
         statusKind={status.kind}
@@ -551,7 +556,7 @@ export function SwarmCancelToolCard({ message, className }: SwarmToolCardProps) 
   return (
     <div className={className} data-testid="swarm-tool-variant" data-swarm-variant="cancel">
       <CardShell
-        title={target ? `Cancel agent ${target}` : 'Cancel agent'}
+        title={target ? `Cancel sub-agent ${target}` : 'Cancel sub-agent'}
         icon={statusIcon(status.running)}
         statusLabel={status.label}
         statusKind={status.kind}

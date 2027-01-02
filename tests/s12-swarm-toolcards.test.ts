@@ -2,10 +2,12 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
+  OPEN_SWARM_AGENT_EVENT,
   SwarmCancelToolCard,
   SwarmListToolCard,
   SwarmMessageToolCard,
   SwarmSpawnToolCard,
+  requestOpenSwarmAgent,
 } from '../frontend/src/features/conversation/SwarmTools';
 import { resolveToolCard } from '../frontend/src/features/conversation/toolRegistry';
 import { describeToolCall } from '../frontend/src/features/conversation/toolTitles';
@@ -36,6 +38,49 @@ describe('SwarmTools cards', () => {
     expect(html).toContain('sess-42');
     expect(html).toContain('data-testid="swarm-open-agent"');
     expect(html).toContain('View sub-agent');
+    expect(html).toContain('Spawn sub-agent researcher');
+    expect(html).not.toMatch(/Swarm/);
+  });
+
+  it('spawn card parses session from metadata.session and data-session-id on the button', () => {
+    const html = render(SwarmSpawnToolCard, {
+      message: msg({
+        toolName: 'spawn_subagent',
+        arguments: { name: 'researcher', prompt: 'Research topic' },
+        result: { content: 'Spawned agent researcher (agent_m)', metadata: { agentId: 'agent_m', session: 'sess_meta' } },
+      }),
+    });
+    expect(html).toContain('data-agent-id="agent_m"');
+    expect(html).toContain('data-session-id="sess_meta"');
+    expect(html).toContain('sess_meta');
+  });
+
+  it('open-agent request dispatches window event with agentId and sessionId when no host handler is given', () => {
+    const events: Array<{ type: string; detail: unknown }> = [];
+    const originalWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = {
+      dispatchEvent: (event: { type: string; detail: unknown }) => {
+        events.push({ type: event.type, detail: event.detail });
+        return true;
+      },
+    };
+    try {
+      requestOpenSwarmAgent(undefined, 'agent-1', 'sess-1');
+      requestOpenSwarmAgent(undefined, 'agent-1');
+    } finally {
+      (globalThis as { window?: unknown }).window = originalWindow;
+    }
+    expect(events).toEqual([
+      { type: OPEN_SWARM_AGENT_EVENT, detail: { agentId: 'agent-1', sessionId: 'sess-1' } },
+      { type: OPEN_SWARM_AGENT_EVENT, detail: { agentId: 'agent-1' } },
+    ]);
+    expect(OPEN_SWARM_AGENT_EVENT).toBe('copilot:open-agent');
+  });
+
+  it('open-agent request prefers the host onOpenAgent callback', () => {
+    const calls: Array<[string, string | undefined]> = [];
+    requestOpenSwarmAgent((agentId, sessionId) => calls.push([agentId, sessionId]), 'agent-2', 'sess-2');
+    expect(calls).toEqual([['agent-2', 'sess-2']]);
   });
 
   it('spawn card parses JSON string arguments', () => {
@@ -182,7 +227,7 @@ describe('SwarmTools cards', () => {
       message: msg({ toolName: 'list_agents', arguments: {}, result: { content: 'No agents.' } }),
     });
     expect(empty).toContain('data-testid="swarm-tool-empty"');
-    expect(empty).toContain('No agents');
+    expect(empty).toContain('No sub-agents');
   });
 
   it('list card with no agents shows empty state', () => {
@@ -190,15 +235,53 @@ describe('SwarmTools cards', () => {
       message: msg({ toolName: 'list_agents', arguments: {}, result: { agents: [] } }),
     });
     expect(html).toContain('data-testid="swarm-tool-empty"');
-    expect(html).toContain('No agents');
+    expect(html).toContain('No sub-agents');
   });
 
   it('wait and cancel cards render titles and status', () => {
     const waitHtml = render(SwarmCancelToolCard, {
       message: msg({ toolName: 'cancel_agent', arguments: { agent_id: 'agent-9' }, status: 'completed' }),
     });
-    expect(waitHtml).toContain('Cancel agent agent-9');
+    expect(waitHtml).toContain('Cancel sub-agent agent-9');
     expect(waitHtml).toContain('data-testid="swarm-tool-card"');
+    const runningWait = render(SwarmCancelToolCard, {
+      message: msg({ toolName: 'wait_agent', arguments: { agent_id: 'agent-9' }, status: 'running' }),
+    });
+    expect(runningWait).toContain('Cancel sub-agent agent-9');
+  });
+
+  it('cards use sub-agent wording without swarm orchestration wording', () => {
+    const spawn = render(SwarmSpawnToolCard, {
+      message: msg({ toolName: 'spawn_subagent', arguments: { name: 'researcher' } }),
+    });
+    expect(spawn).toContain('Spawn sub-agent');
+    const message = render(SwarmMessageToolCard, {
+      message: msg({ toolName: 'send_agent_message', arguments: { to: 'a2', message: 'hi' } }),
+    });
+    expect(message).toContain('Send message to sub-agent');
+    const list = render(SwarmListToolCard, {
+      message: msg({ toolName: 'list_agents', arguments: {}, result: { agents: [] } }),
+    });
+    expect(list).toContain('List sub-agents');
+    expect(list).toContain('No sub-agents');
+    for (const html of [spawn, message, list]) {
+      expect(html).not.toMatch(/\bSwarm\b/);
+      expect(html).not.toContain('Spawn agent');
+      expect(html).not.toContain('List agents');
+    }
+  });
+
+  it('message card resolves the target agent and session from the tool result to open it directly', () => {
+    const html = render(SwarmMessageToolCard, {
+      message: msg({
+        toolName: 'send_agent_message',
+        arguments: { from: 'main', message: 'hi there' },
+        result: { content: 'sent', to_agent_id: 'agent-7', session_id: 'sess-7' },
+      }),
+    });
+    expect(html).toContain('data-testid="swarm-open-agent"');
+    expect(html).toContain('data-agent-id="agent-7"');
+    expect(html).toContain('data-session-id="sess-7"');
   });
 });
 
@@ -218,12 +301,23 @@ describe('swarm tool registry routing', () => {
 });
 
 describe('swarm tool titles', () => {
-  it('produces labels and extracts agent names', () => {
-    expect(describeToolCall('spawn_subagent', { name: 'researcher' }).label).toBe('Spawn agent researcher');
-    expect(describeToolCall('spawn_subagent', {}).label).toBe('Spawn agent');
-    expect(describeToolCall('send_agent_message', { agent_id: 'a1', message: 'hi' }).label).toBe('Send message to agent a1');
-    expect(describeToolCall('list_agents', {}).label).toBe('List agents');
-    expect(describeToolCall('wait_agent', { agent_id: 'a2' }).label).toBe('Wait for agent a2');
-    expect(describeToolCall('cancel_agent', { name: 'coder' }).label).toBe('Cancel agent coder');
+  it('produces sub-agent labels and extracts agent names', () => {
+    expect(describeToolCall('spawn_subagent', { name: 'researcher' }).label).toBe('Spawn sub-agent researcher');
+    expect(describeToolCall('spawn_subagent', {}).label).toBe('Spawn sub-agent');
+    expect(describeToolCall('send_agent_message', { agent_id: 'a1', message: 'hi' }).label).toBe('Send message to sub-agent a1');
+    expect(describeToolCall('list_agents', {}).label).toBe('List sub-agents');
+    expect(describeToolCall('wait_agent', { agent_id: 'a2' }).label).toBe('Wait for sub-agent a2');
+    expect(describeToolCall('cancel_agent', { name: 'coder' }).label).toBe('Cancel sub-agent coder');
+  });
+
+  it('keeps alias tool names on sub-agent titles', () => {
+    expect(describeToolCall('spawn_agent', { name: 'x' }).label).toBe('Spawn sub-agent x');
+    expect(describeToolCall('send_message_to_agent', {}).label).toBe('Send message to sub-agent');
+    expect(describeToolCall('wait_agent', {}).label).toBe('Wait for sub-agent');
+    expect(describeToolCall('cancel_agent', {}).label).toBe('Cancel sub-agent');
+    for (const tool of ['spawn_subagent', 'send_agent_message', 'list_agents', 'wait_agent', 'cancel_agent']) {
+      expect(describeToolCall(tool, {}).label).not.toContain('/swarm');
+      expect(describeToolCall(tool, {}).label).not.toMatch(/\bSwarm\b/);
+    }
   });
 });
