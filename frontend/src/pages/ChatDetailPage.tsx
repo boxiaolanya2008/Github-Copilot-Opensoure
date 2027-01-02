@@ -19,14 +19,18 @@ import { sessionActions, sessionStore, useSessionStore } from '@/stores/sessionS
 import { EditMessageDialog } from '@/features/conversation/EditMessageDialog';
 import { SwarmDrawer } from '@/features/swarm/SwarmDrawer';
 import { SwarmAgentStripHost } from '@/features/swarm/SwarmAgentStrip';
+import { SwarmAgentChat, type SwarmChatMessage } from '@/features/swarm/SwarmAgentChat';
+import type { SwarmAgentItem } from '@/features/swarm/SwarmAgentList';
 import { rightPanelStore } from '@/stores/rightPanelStore';
-import { swarmActions, swarmStore } from '@/stores/swarmStore';
+import { swarmActions, swarmStore, useSwarmStore } from '@/stores/swarmStore';
 import { OPEN_SWARM_AGENT_EVENT } from '@/features/conversation';
 
 const STEER_PLACEHOLDER = 'Steer this session…';
 const MODEL_SETTINGS_TAB = 'model-providers';
 const SETTINGS_TAB_STORAGE_KEY = 'copilot:settings:active-tab';
 const EMPTY_MESSAGES: ConversationMessage[] = [];
+const EMPTY_SWARM_AGENTS: SwarmAgentItem[] = [];
+const EMPTY_SWARM_MESSAGES: readonly SwarmChatMessage[] = [];
 const sentInitialPrompts = new Set<string>();
 const COMPOSER_BOTTOM_GAP = 64;
 const COMPOSER_BUTTON_GAP = 16;
@@ -147,6 +151,9 @@ export default function ChatDetailPage() {
   const [swarmNotice, setSwarmNotice] = useState<string | null>(null);
   const [swarmOpen, setSwarmOpen] = useState(false);
   const [swarmIdOverride, setSwarmIdOverride] = useState<string | null>(null);
+  const [activeSwarmChatAgentId, setActiveSwarmChatAgentId] = useState<string | null>(null);
+  const swarmAgentsRecord = useSwarmStore((state) => state.agents);
+  const swarmMessagesByAgent = useSwarmStore((state) => state.messagesByAgent);
 
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerAreaRef = useRef<HTMLDivElement>(null);
@@ -320,11 +327,37 @@ export default function ChatDetailPage() {
   const sessionSwarmId = readSessionSwarmId(session);
   const activeSwarmId = swarmIdOverride ?? sessionSwarmId;
   const showSwarmDrawer = swarmOpen;
+  const swarmAgents = useMemo(
+    () =>
+      activeSwarmId
+        ? Object.values(swarmAgentsRecord).filter((agent) => agent.swarmId === activeSwarmId)
+        : EMPTY_SWARM_AGENTS,
+    [swarmAgentsRecord, activeSwarmId],
+  );
+  const activeChatAgent = activeSwarmChatAgentId
+    ? swarmAgents.find((agent) => agent.id === activeSwarmChatAgentId && agent.parentAgentId) ?? null
+    : null;
+  const activeChatMessages: readonly SwarmChatMessage[] = activeChatAgent
+    ? swarmMessagesByAgent[activeChatAgent.id] ?? EMPTY_SWARM_MESSAGES
+    : EMPTY_SWARM_MESSAGES;
+
+  const handleSelectSwarmAgent = useCallback(
+    (agentId: string) => {
+      const state = swarmStore.getState();
+      const agent = state.agents[agentId];
+      const targetSwarmId = agent?.swarmId ?? activeSwarmId;
+      if (targetSwarmId) setSwarmIdOverride(targetSwarmId);
+      if (targetSwarmId) swarmActions.selectAgent(targetSwarmId, agentId);
+      setActiveSwarmChatAgentId(agent && !agent.parentAgentId ? null : agentId);
+    },
+    [activeSwarmId],
+  );
 
   useEffect(() => {
     setSwarmNotice(null);
     setSwarmIdOverride(null);
     setSwarmOpen(false);
+    setActiveSwarmChatAgentId(null);
   }, [sessionId]);
 
   useEffect(() => {
@@ -361,6 +394,10 @@ export default function ChatDetailPage() {
       setSwarmIdOverride(targetSwarmId);
       setSwarmOpen(true);
       setSwarmNotice(null);
+      if (detail.agentId) {
+        const agent = swarmStore.getState().agents[detail.agentId];
+        setActiveSwarmChatAgentId(agent && !agent.parentAgentId ? null : detail.agentId);
+      }
       void swarmActions.refreshSwarm(targetSwarmId).catch(() => {});
     };
     const swarmOpen = (event: Event) => {
@@ -371,6 +408,10 @@ export default function ChatDetailPage() {
       setSwarmIdOverride(targetSwarmId);
       setSwarmOpen(true);
       setSwarmNotice(null);
+      if (detail?.agentId) {
+        const agent = swarmStore.getState().agents[detail.agentId];
+        setActiveSwarmChatAgentId(agent && !agent.parentAgentId ? null : detail.agentId);
+      }
       void swarmActions.refreshSwarm(targetSwarmId).catch(() => {});
     };
     window.addEventListener(OPEN_SWARM_AGENT_EVENT, openAgent);
@@ -585,7 +626,34 @@ export default function ChatDetailPage() {
               style={{ overflowAnchor: 'none', scrollPaddingBottom: composerHeight + COMPOSER_BOTTOM_GAP }}
             >
               <div ref={transcriptRef}>
-                {showEmptyState ? (
+                {activeChatAgent ? (
+                  <div data-testid="swarm-agent-chat-main" className="flex min-h-0 min-w-0 flex-col">
+                    <div className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-1.5">
+                      <button
+                        type="button"
+                        data-testid="swarm-agent-chat-back-to-main"
+                        onClick={() => setActiveSwarmChatAgentId(null)}
+                        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-small border border-muted bg-default px-2 text-body-small text-default hover:bg-control-transparent-hover"
+                      >
+                        Back to main chat
+                      </button>
+                      <span className="min-w-0 truncate text-body-small text-muted">
+                        Viewing {activeChatAgent.name}
+                      </span>
+                    </div>
+                    <SwarmAgentChat
+                      agent={activeChatAgent}
+                      agents={swarmAgents}
+                      messages={activeChatMessages}
+                      onBack={() => setActiveSwarmChatAgentId(null)}
+                      onSendMessage={(agentId, text) => {
+                        const targetSwarmId = activeSwarmId ?? swarmStore.getState().activeSwarmId;
+                        if (!targetSwarmId) return;
+                        void swarmActions.sendMessage(targetSwarmId, text, { toAgentId: agentId }).catch(() => {});
+                      }}
+                    />
+                  </div>
+                ) : showEmptyState ? (
                   <div className="w-full pt-[10px] pb-6" data-conversation-empty-state="">
                     <div className="pr-6 pl-5" data-conversation-row-layout="">
                       <div className="flex min-w-0 flex-col pt-3 pb-2">
@@ -698,26 +766,26 @@ export default function ChatDetailPage() {
                   ) : null}
                   <SwarmAgentStripHost
                     swarmId={activeSwarmId}
-                    onSelect={() => {
-                      if (activeSwarmId) setSwarmIdOverride(activeSwarmId);
-                      setSwarmOpen(true);
-                    }}
+                    activeAgentId={activeSwarmChatAgentId}
+                    onSelect={handleSelectSwarmAgent}
                   />
-                  <MessageComposer
-                    surface="chat"
-                    placeholder={STEER_PLACEHOLDER}
-                    showFooter={false}
-                    mode={mode}
-                    onModeChange={setMode}
-                    models={composerModels}
-                    onModelChange={setSelectedModelId}
-                    workspaceId={session?.workspaceId ?? activeWorkspaceId ?? undefined}
-                    busy={running}
-                    onStop={handleStop}
-                    onSend={(text, attachments) => void handleSend(text, attachments)}
-                    onSwarmCommand={handleSwarmCommand}
-                    className="pointer-events-auto"
-                  />
+                  {activeChatAgent ? null : (
+                    <MessageComposer
+                      surface="chat"
+                      placeholder={STEER_PLACEHOLDER}
+                      showFooter={false}
+                      mode={mode}
+                      onModeChange={setMode}
+                      models={composerModels}
+                      onModelChange={setSelectedModelId}
+                      workspaceId={session?.workspaceId ?? activeWorkspaceId ?? undefined}
+                      busy={running}
+                      onStop={handleStop}
+                      onSend={(text, attachments) => void handleSend(text, attachments)}
+                      onSwarmCommand={handleSwarmCommand}
+                      className="pointer-events-auto"
+                    />
+                  )}
                   <ConversationStatusBar
                     status={statusBarStatus}
                     sessionId={sessionId}
