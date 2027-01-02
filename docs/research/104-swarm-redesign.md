@@ -254,6 +254,13 @@ Stop swarm/agent 列表；Flow graph 全宽唯一；子代理视图有 `Back to 
 
 复核要求：修改后合并 `feat/sw5-layout` 重截 `sw5-output-r2-*.png` 并在 board `@design` 通知。
 
+**进展（16:02，bd4d217 / 3f62702，重读主仓库 `sw5-output-02-panel.png`、`sw5-output-02b-agent-chat.png`、`sw5-output-02c-graph.png`）：**
+通过项：`SwarmArtifactPreview` 空态已收为单行细线提示（02b 顶部一行 `No HTML output yet…`，无大空白）；`SwarmGraph` 图例行已移除（只留
+`− 100% + Reset`）、画布全出血点阵带淡蓝径向底、节点 `>` 已删除、选中节点有 2px 主色描边 + 淡渐变（右栏图 researcher 选中态可见）。
+未通过/待办（仍属 output）：第 1 项 `SwarmAgentChat` 标题仍两行重复（02b：顶部 `researcher` + `Done`，下一行 `researcher · sub-agent · Done`）；
+第 2 项 `Sub-agent sub-agent` 在两处仍重复（02/02b 列表项与右栏底部）；第 3 项子代理消息与 header 间距仍偏紧；第 7 项 error/tool 状态截图仍未提供。
+这三张仍基于 master 旧 `SwarmWorkbench`（左侧 `swarm-overview-sidebar`、右栏 `Agent graph`、头部文字 `Swarm`），合并 `feat/sw5-layout` 后需重截 `sw5-output-r2-*.png`。
+
 #### 2027-01-02 · layout（T2）· 第 2 轮 · 大部分通过，剩 3 项
 
 截图：`sw5-layout-r2-01-chat.png`、`sw5-layout-r2-02-agent-chat.png`、`sw5-layout-r2-03-flow-graph.png`（`feat/sw5-layout` fd402b7）。
