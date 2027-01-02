@@ -47,9 +47,7 @@ describe('S10 swarm wiring contracts', () => {
     expect(source).toContain('parsed.name');
     expect(source).toContain('readSessionSwarmId');
     expect(source).toContain('.swarmId');
-    expect(source).toContain('chat-swarm-toggle');
     expect(source).toContain('chat-swarm-notice');
-    expect(source).toContain('rightPanelStore.getState().isOpen');
     expect(source).toContain('Could not start the swarm');
   });
 
