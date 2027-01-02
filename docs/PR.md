@@ -245,3 +245,4 @@
 | #606 | docs(swarm): unify features/swarm README from S14 | feat/s09-swarm-readme-unified | merged | 2027-01-01 | — | Closes #605；统一 frontend/src/features/swarm/README.md。 |
 | #608 | test(swarm): S17 end-to-end swarm flow with fake LLM tool calls | feat/s17-swarm-e2e | merged | 2027-01-01 | — | Closes #607；tests/s17-swarm-e2e.test.ts。 |
 | #610 | docs(s16): round19 /swarm review report and live probe | feat/s16-swarm-review | merged | 2027-01-01 | — | Closes #609；docs/qa/round19/review.md、live-probe.mjs 与探针报告/截图。 |
+| #661 | feat(sidebar): drop Swarm panel tab, open sub-agent chat from menu and tree | feat/sw6-w9 | open | 2027-01-02 | — | Closes #658；RightPanel/SessionWorkspaceTree/SessionContextMenu 子代理直达入口与测试。 |

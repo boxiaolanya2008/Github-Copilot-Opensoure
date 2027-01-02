@@ -209,3 +209,4 @@ stay in `open` status until pushed.
 | #605 | S09 follow-up: 统一 features/swarm/README.md | closed | P3 | 2027-01-01 | 统一 swarm 模块 README。PR #606。 |
 | #607 | S17 后端 /swarm 端到端测试 | closed | P1 | 2027-01-01 | tests/s17-swarm-e2e.test.ts。PR #608。 |
 | #609 | S16: round19 /swarm orchestration review report and live probe | closed | P2 | 2027-01-01 | docs/qa/round19/review.md 与 live-probe。PR #610。 |
+| #658 | W9: 右侧栏/侧栏/会话菜单去 Swarm 页签与 View in swarm，改子代理直达入口 | open | P1 | 2027-01-02 | RightPanel 去 Swarm 页签；SessionWorkspaceTree 子代理嵌套 + 直达导航；SessionContextMenu View in swarm → Open sub-agent；s13/sw3 测试更新。PR #661。 |
