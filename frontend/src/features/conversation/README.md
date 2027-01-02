@@ -51,7 +51,7 @@ wired to real `session_event` streaming through `features/chats/chatEvents.ts`.
 - `PlanToolCard.tsx` (`PlanToolCard`) — `update_plan` / `todo` / `plan`.
 - `ToolApprovalCard.tsx` (`ToolApprovalCard`) — approval / permission tools and kinds.
 - `QuestionToolCard.tsx` (`QuestionToolCard`) — `ask_user` / `question` tools and kinds.
-- `SwarmTools.tsx` (`SwarmSpawnToolCard`, `SwarmMessageToolCard`, `SwarmListToolCard`, `SwarmWaitToolCard`, `SwarmCancelToolCard`) — `spawn_subagent` / `send_agent_message` / `list_agents` / `wait_agent` / `cancel_agent`; built on `ToolCardShell` / `ToolCodeView` with `swarm-tool-card`, `swarm-tool-agent-name`, `swarm-open-agent`; malformed JSON arguments fall back to plain text; "View sub-agent" calls optional `onOpenAgent(agentId, sessionId)` or dispatches `copilot:open-agent`.
+- `SwarmTools.tsx` (`SwarmSpawnToolCard`, `SwarmMessageToolCard`, `SwarmListToolCard`, `SwarmWaitToolCard`, `SwarmCancelToolCard`) — 子代理工具卡片, `spawn_subagent` / `send_agent_message` / `list_agents` / `wait_agent` / `cancel_agent`; built on `ToolCardShell` / `ToolCodeView` with `swarm-tool-card`, `swarm-tool-agent-name`, `swarm-open-agent`; 文案使用子代理语义（Spawn sub-agent / Send message to sub-agent / List sub-agents / Wait for sub-agent / Cancel sub-agent），不含 Swarm 编排措辞；malformed JSON arguments fall back to plain text; 「View sub-agent」按钮（消息目标与列出子代理表格的每行名称同样可点）调用可选 `onOpenAgent(agentId, sessionId)`，未传入时由 `requestOpenSwarmAgent` 派发 `copilot:open-agent` 事件（detail 含 `agentId` 与 `sessionId`，session 从 `metadata.session` / `session=` 文本回退解析），宿主页面直接跳转到对应子代理会话。
 
 ### Message-level components
 
