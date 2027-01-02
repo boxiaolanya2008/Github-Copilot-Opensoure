@@ -401,3 +401,76 @@ describe('S05 plain-session bridge delivery', () => {
     expect(storedAgent('agent-child').lastMessage).toBe('progress');
   });
 });
+
+describe('S05 lazy manager resolution', () => {
+  it('uses a manager getter that is assigned after createSwarmBridge was called', () => {
+    state.records.clear();
+    state.records.set(rowKey('sessions', 'sess-parent'), {
+      collection: 'sessions',
+      id: 'sess-parent',
+      data: JSON.stringify({ id: 'sess-parent', title: 'Parent', cwd: '/repo', status: 'working', isRunning: true }),
+      updated_at: '2027-01-02T00:00:00.000Z',
+    });
+    seedAgent({
+      id: 'agent-child',
+      swarmId: 'sess-parent',
+      parentAgentId: 'agent-main',
+      parentSessionId: 'sess-parent',
+      sessionId: 'sess-child',
+      name: 'Researcher',
+      status: 'running',
+    });
+    seedAgent({
+      id: 'agent-main',
+      swarmId: 'sess-parent',
+      parentAgentId: null,
+      parentSessionId: 'sess-parent',
+      sessionId: 'sess-parent',
+      name: 'Main',
+      role: 'main',
+      status: 'running',
+    });
+    let lateManager: Record<string, unknown> | undefined;
+    const deps = {
+      db,
+      broadcast: vi.fn(),
+      get manager() {
+        return lateManager as never;
+      },
+    };
+    const bridge = createSwarmBridge(deps);
+
+    const sendMessage = vi.fn();
+    lateManager = { sendMessage, listAgents: () => [], getAgent: (id: string) => (id === 'agent-child' ? storedAgent('agent-child') : id === 'agent-main' ? storedAgent('agent-main') : undefined) };
+
+    bridge.handlePayload(envelope('sess-child', 'message_completed', SESSION_EVENT_SOURCE_TYPES.message, { messageId: 'm1', content: 'Done: lazy' }));
+    const finished = bridge.handleRunStateChange({ sessionId: 'sess-child', runId: 'run-1', phase: 'completed' });
+
+    expect(finished).toBe(true);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(sendMessage.mock.calls[0][3]).toBe('Agent Researcher finished: Done: lazy');
+    expect(sendMessage.mock.calls[0][4]).toEqual({ kind: 'system' });
+    expect(storedAgent('agent-child').status).toBe('done');
+  });
+
+  it('still finishes the agent and persists the report when no manager is ever assigned', () => {
+    state.records.clear();
+    seedAgent({ id: 'agent-child', swarmId: 'sess-parent', parentAgentId: 'agent-main', parentSessionId: 'sess-parent', sessionId: 'sess-child', name: 'Researcher', status: 'running' });
+    seedAgent({ id: 'agent-main', swarmId: 'sess-parent', parentAgentId: null, parentSessionId: 'sess-parent', sessionId: 'sess-parent', name: 'Main', role: 'main', status: 'running' });
+    const broadcast = vi.fn();
+    const deps = {
+      db,
+      broadcast,
+      get manager() {
+        return undefined as never;
+      },
+    };
+    const bridge = createSwarmBridge(deps);
+
+    bridge.handlePayload(envelope('sess-child', 'message_completed', SESSION_EVENT_SOURCE_TYPES.message, { messageId: 'm1', content: 'Done: alone' }));
+    expect(bridge.handleRunStateChange({ sessionId: 'sess-child', runId: 'run-1', phase: 'completed' })).toBe(true);
+    expect(storedAgent('agent-child').status).toBe('done');
+    const report = storedMessages().find((message) => message.kind === 'system' && message.toAgentId === 'agent-main');
+    expect(report?.content).toBe('Agent Researcher finished: Done: alone');
+  });
+});
