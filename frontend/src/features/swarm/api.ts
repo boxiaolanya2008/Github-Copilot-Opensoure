@@ -17,6 +17,7 @@ export type SwarmCommandName = (typeof SWARM_COMMANDS)[keyof typeof SWARM_COMMAN
 export const SWARM_EVENTS = {
   updated: 'swarm_updated',
   agentEvent: 'swarm_agent_event',
+  message: 'swarm_message',
   agentMessage: 'swarm_agent_message',
 } as const;
 
@@ -27,6 +28,7 @@ export type SwarmStatus = 'idle' | 'running' | 'done' | 'error' | 'aborted';
 export interface SwarmAgent {
   id: string;
   swarmId: string;
+  parentSessionId?: string;
   parentAgentId: string | null;
   sessionId: string;
   name: string;
@@ -69,25 +71,6 @@ export interface SwarmMessage {
   sessionId?: string;
 }
 
-export interface SwarmGraphNode {
-  id: string;
-  name: string;
-  role: string;
-  status: SwarmAgentStatus;
-  depth: number;
-  parentAgentId: string | null;
-}
-
-export interface SwarmGraphEdge {
-  from: string;
-  to: string;
-}
-
-export interface SwarmGraph {
-  nodes: SwarmGraphNode[];
-  edges: SwarmGraphEdge[];
-}
-
 export interface SwarmStartOptions {
   name?: string;
   count?: number;
@@ -96,13 +79,14 @@ export interface SwarmStartOptions {
 }
 
 export interface SwarmStartResponse {
-  swarm: Swarm;
+  swarm?: Swarm;
   agents?: SwarmAgent[];
+  agent?: SwarmAgent;
   sessionId?: string;
 }
 
 export interface SwarmGetResponse {
-  swarm: Swarm;
+  swarm: Swarm | null;
   agents?: SwarmAgent[];
   messages?: SwarmMessage[];
 }
@@ -112,7 +96,8 @@ export interface SwarmListResponse {
 }
 
 export interface SpawnAgentInput {
-  parentAgentId: string | null;
+  parentAgentId?: string | null;
+  parentSessionId?: string;
   name: string;
   role?: string;
   prompt: string;
@@ -124,6 +109,7 @@ export interface SendAgentMessageOptions {
   toAgentId?: string | 'all' | null;
 }
 
+// Legacy orchestration entry; the UI spawns sub-agents automatically, this RPC stays for compatibility only.
 export async function startSwarm(
   sessionId: string,
   prompt: string,
@@ -146,14 +132,17 @@ export async function startSwarm(
 }
 
 export async function spawnAgent(swarmId: string, input: SpawnAgentInput): Promise<SwarmAgent> {
-  return wsInvoke<SwarmAgent>(SWARM_COMMANDS.spawn, {
-    swarm_id: swarmId,
-    parent_agent_id: input.parentAgentId,
+  const params: Record<string, unknown> = {
+    parent_agent_id: input.parentAgentId ?? null,
     name: input.name,
-    ...(input.role ? { role: input.role } : {}),
     prompt: input.prompt,
-    ...(input.modelId ? { model_id: input.modelId } : {}),
-  });
+  };
+  if (swarmId) params.swarm_id = swarmId;
+  if (input.parentSessionId) params.session_id = input.parentSessionId;
+  if (input.role) params.role = input.role;
+  if (input.modelId) params.model_id = input.modelId;
+  const response = await wsInvoke<SwarmAgent | { agent?: SwarmAgent }>(SWARM_COMMANDS.spawn, params);
+  return (response as { agent?: SwarmAgent })?.agent ?? (response as SwarmAgent);
 }
 
 export async function sendAgentMessage(
@@ -161,12 +150,14 @@ export async function sendAgentMessage(
   content: string,
   options: SendAgentMessageOptions = {},
 ): Promise<SwarmMessage> {
-  return wsInvoke<SwarmMessage>(SWARM_COMMANDS.send, {
-    swarm_id: swarmId,
+  const params: Record<string, unknown> = {
     from_agent_id: options.fromAgentId ?? null,
     to_agent_id: options.toAgentId ?? null,
     content,
-  });
+  };
+  if (swarmId) params.swarm_id = swarmId;
+  const response = await wsInvoke<SwarmMessage | { message?: SwarmMessage }>(SWARM_COMMANDS.send, params);
+  return (response as { message?: SwarmMessage })?.message ?? (response as SwarmMessage);
 }
 
 export async function listSwarms(): Promise<Swarm[]> {
@@ -177,10 +168,6 @@ export async function listSwarms(): Promise<Swarm[]> {
 
 export async function getSwarm(swarmId: string): Promise<SwarmGetResponse> {
   return wsInvoke<SwarmGetResponse>(SWARM_COMMANDS.get, { swarm_id: swarmId });
-}
-
-export async function getSwarmGraph(swarmId: string): Promise<SwarmGraph> {
-  return wsInvoke<SwarmGraph>(SWARM_COMMANDS.graph, { swarm_id: swarmId });
 }
 
 export async function abortSwarm(swarmId: string): Promise<unknown> {
