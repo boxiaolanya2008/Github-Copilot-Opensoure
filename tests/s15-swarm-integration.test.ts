@@ -386,7 +386,7 @@ describe.skipIf(!toolCardsReady)('S15 ⑤ swarm tool cards (owner: sw-toolcards 
     for (const label of ['Spawn agent', 'Send message to agent', 'List agents', 'Wait for agent', 'Cancel agent']) {
       expect(titles, `${TOOL_TITLES_FILE} missing "${label}"`).toContain(label);
     }
-    expect(exists(I18N_CATALOG_FILE) && read(I18N_CATALOG_FILE)).toContain('Start swarm');
+    expect(exists(I18N_CATALOG_FILE) && read(I18N_CATALOG_FILE)).toContain('Sub-agents');
   });
 });
 
