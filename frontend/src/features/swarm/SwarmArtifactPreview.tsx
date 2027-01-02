@@ -174,12 +174,15 @@ export function SwarmArtifactPreview({
   }, [sessionId, workspaceId, reloadKey]);
 
   const showFrame = !loading && path !== null && content !== null;
+  const compact = !loading && !showFrame;
 
   return (
     <div
       data-testid="swarm-artifact-preview"
+      data-compact={compact ? 'true' : 'false'}
       className={cn(
-        'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
+        'flex min-w-0 flex-col overflow-hidden',
+        compact ? 'shrink-0' : 'min-h-0 flex-1',
         className,
       )}
       style={{ background: 'var(--background-color-default)' }}
@@ -234,8 +237,8 @@ export function SwarmArtifactPreview({
       ) : (
         <div
           data-testid="swarm-artifact-empty"
-          className="flex min-h-0 flex-1 items-center justify-center p-4 text-body-ui text-muted"
-          style={{ minHeight: 240 }}
+          className="flex shrink-0 items-center justify-center p-4 text-center text-body-ui text-muted"
+          style={{ flex: '0 0 auto' }}
         >
           No HTML output yet. Generated files appear here when the agent finishes.
         </div>
