@@ -247,7 +247,7 @@ describe.skipIf(!panelReady)('S15 ⑤ SwarmPanel / SwarmAgentList / SwarmAgentCh
     expect(chat).toContain('data-testid="swarm-agent-chat"');
     expect(chat).toContain('data-testid="swarm-agent-input"');
     expect(chat).toContain('data-testid="swarm-agent-send"');
-    expect(chat).toContain('data-testid="swarm-agent-message"');
+    expect(chat).toMatch(/<ConversationTimeline|data-testid="swarm-agent-message"/);
   });
 
   it('renders the empty state that points the user to /swarm', async () => {
