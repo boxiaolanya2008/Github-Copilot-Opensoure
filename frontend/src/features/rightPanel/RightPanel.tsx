@@ -236,7 +236,8 @@ export function RightPanel({ sessionId, workspaceId, className, onClose }: Right
           <div
             role="tablist"
             aria-label="Session panel tabs"
-            className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto"
+            className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           >
             {panel.tabs.map((tab) => {
               const selected = panel.activeTab === tab;

@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { swarmActions, swarmStore } from '@/stores/swarmStore';
-import type { SwarmAgent, SwarmMessage } from './api';
+import type { SwarmAgent } from './api';
 import { SwarmPanel } from './SwarmPanel';
 import { SwarmGraph } from './SwarmGraph';
 import type { SwarmGraphData } from './swarmLayout';
 
 const SWARM_DRAWER_WIDTH = 520;
 const SWARM_GRAPH_HEIGHT = 220;
-const SWARM_TAB_GRAPH_HEIGHT = 180;
+const SWARM_TAB_GRAPH_HEIGHT = 480;
 
 function agentsForSwarm(agents: Record<string, SwarmAgent>, swarmId: string | null): SwarmAgent[] {
   if (!swarmId) return [];
@@ -65,14 +65,14 @@ function useSwarmState() {
   return state;
 }
 
-function SwarmGraphSection({ swarmId, width, height }: { swarmId: string | null; width: number; height: number }) {
+function SwarmGraphSection({ swarmId, height }: { swarmId: string | null; height: number }) {
   const state = useSwarmState();
   if (!swarmId) return null;
   const agents = agentsForSwarm(state.agents, swarmId);
   return (
     <SwarmGraph
       graph={graphForSwarm(state.graphBySwarm[swarmId], agents)}
-      width={width}
+      width={SWARM_DRAWER_WIDTH}
       height={height}
       activeAgentId={state.activeAgentId}
       onSelectAgent={(agentId) => swarmActions.selectAgent(swarmId, agentId)}
@@ -92,7 +92,6 @@ export function SwarmPanelHost({ swarmId, className }: SwarmPanelHostProps) {
   if (!resolvedSwarmId) return <SwarmEmptyState />;
   const swarm = state.swarms[resolvedSwarmId] ?? null;
   const agents = agentsForSwarm(state.agents, resolvedSwarmId);
-  const messagesByAgent: Record<string, readonly SwarmMessage[]> = state.messagesByAgent;
   const report = (error: unknown) => {
     const message = errorText(error);
     setActionError(message);
@@ -121,12 +120,8 @@ export function SwarmPanelHost({ swarmId, className }: SwarmPanelHostProps) {
           swarmId={resolvedSwarmId}
           swarm={swarm ?? { id: resolvedSwarmId }}
           agents={agents}
-          messagesByAgent={messagesByAgent}
           activeAgentId={state.activeAgentId}
           onSelectAgent={(agentId) => swarmActions.selectAgent(resolvedSwarmId, agentId)}
-          onSendMessage={(agentId, text) => {
-            void swarmActions.sendMessage(resolvedSwarmId, text, { toAgentId: agentId }).catch(report);
-          }}
           onBroadcast={(text) => {
             void swarmActions.sendMessage(resolvedSwarmId, text, { toAgentId: 'all' }).catch(report);
           }}
@@ -157,11 +152,11 @@ export function SwarmTab({ swarmId }: { swarmId?: string | null }) {
         </button>
       </div>
       {resolvedSwarmId && graphOpen ? (
-        <div data-testid="swarm-tab-graph" className="shrink-0 overflow-auto border-b border-muted">
-          <SwarmGraphSection swarmId={resolvedSwarmId} width={420} height={SWARM_TAB_GRAPH_HEIGHT} />
+        <div data-testid="swarm-tab-graph" className="min-h-0 shrink-0 overflow-auto p-2">
+          <SwarmGraphSection swarmId={resolvedSwarmId} height={SWARM_TAB_GRAPH_HEIGHT} />
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-hidden border-t border-muted">
         <SwarmPanelHost swarmId={resolvedSwarmId} />
       </div>
     </div>
@@ -226,10 +221,16 @@ export function SwarmDrawer({ swarmId, onClose, className }: SwarmDrawerProps) {
         </button>
       </header>
       {resolvedSwarmId && graphOpen ? (
-        <div data-testid="swarm-drawer-graph" className="shrink-0 overflow-auto border-b border-muted">
-          <SwarmGraphSection swarmId={resolvedSwarmId} width={SWARM_DRAWER_WIDTH} height={SWARM_GRAPH_HEIGHT} />
+        <div data-testid="swarm-drawer-graph" className="shrink-0 overflow-auto border-b border-muted p-2">
+          <SwarmGraphSection swarmId={resolvedSwarmId} height={SWARM_GRAPH_HEIGHT} />
         </div>
       ) : null}
+      <div
+        data-testid="swarm-drawer-hint"
+        className="shrink-0 border-b border-muted px-2 py-1 text-body-small text-muted"
+      >
+        Manage agents from the list above the composer.
+      </div>
       <div className="min-h-0 flex-1 overflow-hidden">
         <SwarmPanelHost swarmId={resolvedSwarmId} />
       </div>

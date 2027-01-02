@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { cn, StatusBadge } from '@/components/ui';
 import {
   SWARM_STATUS_LABELS,
@@ -6,7 +6,8 @@ import {
   type SwarmAgentItem,
   type SwarmAgentStatus,
 } from './SwarmAgentList';
-import { SwarmAgentChat, type SwarmChatMessage } from './SwarmAgentChat';
+import { SwarmGraph } from './SwarmGraph';
+import type { SwarmGraphData } from './swarmLayout';
 
 export interface SwarmSummary {
   id: string;
@@ -20,15 +21,15 @@ export interface SwarmPanelProps {
   swarmId?: string | null;
   swarm?: SwarmSummary | null;
   agents?: readonly SwarmAgentItem[];
-  messagesByAgent?: Record<string, readonly SwarmChatMessage[]>;
+  graph?: SwarmGraphData | null;
   activeAgentId?: string | null;
-  narrow?: boolean;
   onSelectAgent?: (agentId: string) => void;
-  onSendMessage?: (agentId: string, text: string) => void;
   onBroadcast?: (text: string) => void;
   onStop?: () => void;
   className?: string;
 }
+
+const STATUS_ORDER: SwarmAgentStatus[] = ['running', 'done', 'error', 'idle', 'aborted'];
 
 function isAgentStatus(value: unknown): value is SwarmAgentStatus {
   return typeof value === 'string' && value in SWARM_STATUS_LABELS;
@@ -38,9 +39,9 @@ export function SwarmPanel({
   swarmId,
   swarm,
   agents = [],
-  messagesByAgent = {},
+  graph,
   activeAgentId,
-  onSendMessage,
+  onSelectAgent,
   onBroadcast,
   onStop,
   className,
@@ -48,13 +49,12 @@ export function SwarmPanel({
   const [broadcastDraft, setBroadcastDraft] = useState('');
 
   const resolvedSwarmId = swarmId ?? swarm?.id ?? null;
-  const activeAgent = useMemo(
-    () => agents.find((agent) => agent.id === activeAgentId) ?? null,
-    [agents, activeAgentId],
-  );
   const runningCount = agents.filter((agent) => agent.status === 'running').length;
   const swarmStatus = isAgentStatus(swarm?.status) ? swarm.status : runningCount > 0 ? 'running' : 'idle';
   const title = swarm?.title || swarm?.prompt || 'Swarm';
+
+  const counts: Record<SwarmAgentStatus, number> = { running: 0, done: 0, error: 0, idle: 0, aborted: 0 };
+  for (const agent of agents) counts[isAgentStatus(agent.status) ? agent.status : 'idle'] += 1;
 
   const submitBroadcast = () => {
     const text = broadcastDraft.trim();
@@ -87,7 +87,6 @@ export function SwarmPanel({
     <section
       data-testid="swarm-panel"
       data-swarm-id={resolvedSwarmId}
-      data-layout="single"
       className={cn('flex h-full min-h-0 flex-col bg-default', className)}
     >
       <header className="flex shrink-0 flex-col gap-2 border-b border-muted p-2">
@@ -139,14 +138,32 @@ export function SwarmPanel({
         </form>
       </header>
 
-      <div className="flex min-h-0 min-w-0 flex-1">
-        <SwarmAgentChat
-          agent={activeAgent}
-          agents={agents}
-          messages={activeAgentId ? messagesByAgent[activeAgentId] ?? [] : []}
-          onSendMessage={onSendMessage}
-        />
+      <div
+        data-testid="swarm-panel-summary"
+        className="flex shrink-0 flex-wrap items-center gap-2 border-b border-muted px-2 py-1 text-body-small text-muted"
+      >
+        {STATUS_ORDER.map((status) => (
+          <span
+            key={status}
+            data-testid={`swarm-panel-count-${status}`}
+            data-status={status}
+            className="inline-flex items-center gap-1"
+          >
+            <span>{SWARM_STATUS_LABELS[status]}</span>
+            <span className="font-semibold text-default">{counts[status]}</span>
+          </span>
+        ))}
       </div>
+
+      {graph ? (
+        <div data-testid="swarm-panel-graph" className="min-h-0 min-w-0 flex-1 overflow-auto p-2">
+          <SwarmGraph
+            graph={graph}
+            activeAgentId={activeAgentId}
+            onSelectAgent={onSelectAgent}
+          />
+        </div>
+      ) : null}
     </section>
   );
 }

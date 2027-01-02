@@ -201,20 +201,17 @@ describe('S08 SwarmPanel', () => {
     expect(html).toContain('/swarm');
   });
 
-  it('renders title, status, agent count, broadcast, chat and stop without a side list', () => {
+  it('renders overview header, status counts and controls without any agent chat or agent list', () => {
     const html = renderToStaticMarkup(
       createElement(SwarmPanel, {
         swarm: { id: 'swarm-1', title: 'Refactor project', status: 'running' },
         agents,
-        messagesByAgent: messages,
         activeAgentId: 'child-1',
-        narrow: false,
         onStop: () => {},
         onBroadcast: () => {},
       }),
     );
     expect(html).toContain('data-testid="swarm-panel"');
-    expect(html).toContain('data-layout="single"');
     expect(html).toContain('Refactor project');
     expect(html).toContain('data-testid="swarm-panel-status"');
     expect(html).toContain('data-testid="swarm-panel-agent-count"');
@@ -222,23 +219,46 @@ describe('S08 SwarmPanel', () => {
     expect(html).toContain('data-testid="swarm-broadcast-input"');
     expect(html).toContain('data-testid="swarm-broadcast-send"');
     expect(html).toContain('data-testid="swarm-stop"');
-    expect(html).toContain('data-testid="swarm-agent-chat"');
-    expect(html).toContain('data-testid="swarm-agent-input"');
+    expect(html).toContain('data-testid="swarm-panel-summary"');
+    expect(html).toContain('data-testid="swarm-panel-count-running"');
+    expect(html).toContain('data-testid="swarm-panel-count-done"');
+    expect(html).toContain('data-testid="swarm-panel-count-error"');
+    expect(html).toContain('data-testid="swarm-panel-count-idle"');
+    expect(html).toContain('data-testid="swarm-panel-count-aborted"');
+    expect(html).not.toContain('data-testid="swarm-agent-chat"');
+    expect(html).not.toContain('data-testid="swarm-agent-input"');
     expect(html).not.toContain('data-testid="swarm-agent-list"');
+    expect(html).not.toContain('data-testid="swarm-panel-graph"');
   });
 
-  it('keeps the single-column chat view on narrow viewports (no side list, no back button)', () => {
+  it('renders the embedded graph only when a graph payload is passed', () => {
     const html = renderToStaticMarkup(
       createElement(SwarmPanel, {
         swarm: { id: 'swarm-1', title: 'Refactor project' },
         agents,
+        graph: {
+          nodes: [
+            { id: 'root', name: 'Lead', role: 'Coordinator', status: 'running', depth: 0, parentAgentId: null },
+            { id: 'child-1', name: 'Researcher', role: 'Research', status: 'done', depth: 1, parentAgentId: 'root' },
+          ],
+          edges: [{ from: 'root', to: 'child-1' }],
+        },
         activeAgentId: 'child-1',
-        narrow: true,
       }),
     );
-    expect(html).toContain('data-layout="single"');
+    expect(html).toContain('data-testid="swarm-panel-graph"');
+    expect(html).toContain('data-testid="swarm-graph"');
+    expect(html).toContain('data-testid="swarm-graph-node-root"');
+    expect(html).toContain('data-testid="swarm-graph-node-child-1"');
+    expect(html).not.toContain('data-testid="swarm-agent-chat"');
     expect(html).not.toContain('data-testid="swarm-agent-list"');
-    expect(html).toContain('data-testid="swarm-agent-chat"');
-    expect(html).not.toContain('data-testid="swarm-agent-back"');
+  });
+
+  it('never imports the agent chat or agent list rendering', () => {
+    const source = fs.readFileSync(path.join(ROOT, 'frontend/src/features/swarm/SwarmPanel.tsx'), 'utf8');
+    expect(source).not.toContain('SwarmAgentChat');
+    expect(source).not.toContain('messagesByAgent');
+    expect(source).not.toContain('swarm-agent-list');
+    expect(source).not.toContain('swarm-agent-chat');
   });
 });
