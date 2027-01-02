@@ -5,7 +5,7 @@ import { cx } from '@/lib/utils';
 import { getFileManagerLabel, openExternalUrl, writeClipboardText } from '@/lib/native';
 import { getSessionDisplayStatus } from './sessionPresentation';
 import { sessionActions, sessionStore, type SessionRecordState } from '@/stores/sessionStore';
-import { swarmActions, swarmStore } from '@/stores/swarmStore';
+import { swarmStore } from '@/stores/swarmStore';
 import { showToast } from '@/stores/notificationStore';
 import type { ChatMessage } from './chatEvents';
 import { ChevronRightIcon } from '@/features/conversation/icons';
@@ -45,40 +45,48 @@ function desktopPathBridge(): DesktopPathBridge | null {
   return (window as Window & { copilotDesktop?: DesktopPathBridge }).copilotDesktop ?? null;
 }
 
-export const SWARM_OPEN_EVENT = 'copilot:swarm-open';
+export const OPEN_SUBAGENT_EVENT = 'copilot:open-agent';
 
-type SwarmSessionFields = SessionRecord & { swarmAgentId?: string; swarmId?: string };
+type SubagentSessionFields = SessionRecord & { swarmAgentId?: string; subagentName?: string; subagentRole?: string };
 
-export interface SwarmSessionTarget {
-  swarmId: string;
-  agentId: string | null;
+export interface SubagentTarget {
+  agentId: string;
+  sessionId: string;
+  name: string;
+  role: string;
 }
 
-export function resolveSwarmTargetForSession(session: SessionRecord): SwarmSessionTarget | null {
-  const fields = session as SwarmSessionFields;
+export function resolveSubagentTargetForSession(session: SessionRecord): SubagentTarget | null {
+  const fields = session as SubagentSessionFields;
   const agents = Object.values(swarmStore.getState().agents);
   const agent =
     (fields.swarmAgentId ? swarmStore.getState().agents[fields.swarmAgentId] : undefined) ??
     agents.find((entry) => entry.sessionId === session.id);
-  if (agent) return { swarmId: agent.swarmId || fields.swarmId || '', agentId: agent.id };
-  const swarms = Object.values(swarmStore.getState().swarms);
-  const swarm =
-    (fields.swarmId ? swarmStore.getState().swarms[fields.swarmId] : undefined) ??
-    swarms.find((entry) => entry.rootSessionId === session.id);
-  if (!swarm) {
-    if (fields.swarmId) return { swarmId: fields.swarmId, agentId: fields.swarmAgentId ?? null };
-    return null;
+  if (agent) {
+    if (!agent.parentAgentId) return null;
+    return {
+      agentId: agent.id,
+      sessionId: agent.sessionId || session.id,
+      name: agent.name || agent.id,
+      role: agent.role || 'sub-agent',
+    };
   }
-  const rootAgent = agents.find((entry) => entry.swarmId === swarm.id && entry.sessionId === session.id && entry.parentAgentId === null);
-  return { swarmId: swarm.id, agentId: rootAgent?.id ?? null };
+  if (session.parentSessionId && session.parentSessionId !== session.id) {
+    return {
+      agentId: fields.swarmAgentId ?? '',
+      sessionId: session.id,
+      name: fields.subagentName || session.title || session.id,
+      role: fields.subagentRole || 'sub-agent',
+    };
+  }
+  return null;
 }
 
-function dispatchSwarmOpen(detail: { swarmId: string; agentId: string | null; sessionId: string }) {
-  swarmActions.selectAgent(detail.swarmId, detail.agentId);
+function dispatchOpenSubagent(detail: { agentId: string; sessionId: string }) {
   if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
   const CustomEventCtor = (window as Window & { CustomEvent?: typeof CustomEvent }).CustomEvent;
   if (!CustomEventCtor) return;
-  window.dispatchEvent(new CustomEventCtor(SWARM_OPEN_EVENT, { detail }));
+  window.dispatchEvent(new CustomEventCtor(OPEN_SUBAGENT_EVENT, { detail }));
 }
 
 export interface SessionContextMenuProps {
@@ -107,7 +115,7 @@ const SUBMENU_WIDTH_ESTIMATE = 200;
 
 const MENU_ITEM_ICON_CLASS = 'flex size-4 shrink-0 items-center justify-center text-current';
 
-function SwarmIcon({ size = 16 }: ChatMenuIconProps) {
+function SubagentIcon({ size = 16 }: ChatMenuIconProps) {
   return (
     <svg
       width={size}
@@ -120,10 +128,8 @@ function SwarmIcon({ size = 16 }: ChatMenuIconProps) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <circle cx="8" cy="3.25" r="1.75" />
-      <circle cx="3.25" cy="12" r="1.75" />
-      <circle cx="12.75" cy="12" r="1.75" />
-      <path d="M7 4.6 4 10.4M9 4.6l3 5.8M5 12h6" />
+      <circle cx="8" cy="4" r="2" />
+      <path d="M4 13.25v-1a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v1" />
     </svg>
   );
 }
@@ -625,22 +631,23 @@ export function SessionContextMenu({
     </button>,
   );
 
-  const swarmTarget = resolveSwarmTargetForSession(session);
-  if (swarmTarget) {
+  const subagentTarget = resolveSubagentTargetForSession(session);
+  if (subagentTarget) {
     items.push(
       <button
-        key="view-in-swarm"
+        key="open-subagent"
         type="button"
         role="menuitem"
-        data-testid="session-menu-view-in-swarm"
-        className={MENU_ITEM_CLASS}
-        onClick={() => {
-          dispatchSwarmOpen({ swarmId: swarmTarget.swarmId, agentId: swarmTarget.agentId, sessionId: session.id });
-          onClose();
-        }}
+        data-testid="session-menu-open-subagent"
+        onClick={() =>
+          run(() => {
+            if (onSelect) onSelect(subagentTarget.sessionId);
+            else dispatchOpenSubagent({ agentId: subagentTarget.agentId, sessionId: subagentTarget.sessionId });
+          })
+        }
       >
-        <MenuIcon icon={SwarmIcon} />
-        <span className="min-w-0 flex-1 truncate">View in swarm</span>
+        <MenuIcon icon={SubagentIcon} />
+        <span className="min-w-0 flex-1 truncate">Open sub-agent</span>
       </button>,
     );
   }

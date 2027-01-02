@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { SessionRecord } from '../shared/src/domain/sessions';
 import { SessionRow } from '../frontend/src/features/chats/SessionRow';
 import {
-  SWARM_OPEN_EVENT,
+  OPEN_SUBAGENT_EVENT,
   SessionContextMenu,
-  resolveSwarmTargetForSession,
+  resolveSubagentTargetForSession,
 } from '../frontend/src/features/chats/SessionContextMenu';
 import {
   buildSessionRowTree,
@@ -301,9 +301,24 @@ describe('S13 SessionWorkspaceTree wiring', () => {
     expect(source).toContain("import { SessionRow } from '@/features/chats/SessionRow'");
   });
 
-  it('selects the swarm agent when navigating to a subagent session', () => {
+  it('navigates straight to the subagent chat session without swarm workbench selection', () => {
     expect(source).toContain("navigate(`/chats/${encodeURIComponent(sessionId)}`)");
-    expect(source).toContain('swarmActions.selectAgent(agent.swarmId, agent.agentId)');
+    expect(source).not.toContain('swarmActions.selectAgent');
+    expect(source).not.toContain('SwarmWorkbench');
+  });
+
+  it('nests subagent sessions by parentSessionId even before their agent record is loaded', () => {
+    const tree = buildSessionRowTree(
+      [
+        makeSession('root-session'),
+        makeSession('child-session', { parentSessionId: 'root-session', subagentRole: 'researcher' } as Partial<SessionRecord>),
+      ],
+      {},
+    );
+    expect(tree).toHaveLength(1);
+    expect(tree[0].session.id).toBe('root-session');
+    expect(tree[0].children.map((node) => node.session.id)).toEqual(['child-session']);
+    expect(tree[0].children[0].subagent).toMatchObject({ role: 'researcher', parentSessionId: 'root-session' });
   });
 
   it('SessionRow declares the optional subagent prop without breaking defaults', () => {
@@ -316,29 +331,17 @@ describe('S13 SessionWorkspaceTree wiring', () => {
   });
 });
 
-describe('S13 session context menu "View in swarm"', () => {
+describe('S13 session context menu "Open sub-agent"', () => {
   const source = readSource(MENU_PATH);
 
   beforeEach(() => {
     swarmStore.setState({ ...EMPTY_STATE, swarms: {}, agents: {}, messagesByAgent: {}, graphBySwarm: {} });
   });
 
-  it('resolves the swarm/agent target for subagent and root sessions', () => {
-    expect(resolveSwarmTargetForSession(makeSession('plain-session'))).toBeNull();
+  it('resolves only sub-agent sessions and falls back to parentSessionId when the agent is not loaded', () => {
+    expect(resolveSubagentTargetForSession(makeSession('plain-session'))).toBeNull();
     swarmStore.setState({
       ...EMPTY_STATE,
-      swarms: {
-        'swarm-1': {
-          id: 'swarm-1',
-          rootSessionId: 'root-session',
-          title: 'Squad',
-          prompt: 'go',
-          createdAt: '2026-12-30T00:00:00.000Z',
-          updatedAt: '2026-12-30T00:00:00.000Z',
-          status: 'running',
-          agentIds: ['a1', 'a2'],
-        },
-      },
       agents: {
         a1: {
           id: 'a1',
@@ -368,15 +371,22 @@ describe('S13 session context menu "View in swarm"', () => {
         },
       },
     });
-    expect(resolveSwarmTargetForSession(makeSession('child-session'))).toEqual({ swarmId: 'swarm-1', agentId: 'a2' });
-    expect(resolveSwarmTargetForSession(makeSession('root-session'))).toEqual({ swarmId: 'swarm-1', agentId: 'a1' });
+    expect(resolveSubagentTargetForSession(makeSession('child-session'))).toEqual({
+      agentId: 'a2',
+      sessionId: 'child-session',
+      name: 'Researcher',
+      role: 'researcher',
+    });
+    expect(resolveSubagentTargetForSession(makeSession('root-session'))).toBeNull();
     expect(
-      resolveSwarmTargetForSession(makeSession('unloaded-child', { swarmId: 'swarm-x', swarmAgentId: 'a9' } as Partial<SessionRecord>)),
-    ).toEqual({ swarmId: 'swarm-x', agentId: 'a9' });
-    expect(resolveSwarmTargetForSession(makeSession('plain-session'))).toBeNull();
+      resolveSubagentTargetForSession(
+        makeSession('unloaded-child', { parentSessionId: 'root-session', subagentRole: 'tester' } as Partial<SessionRecord>),
+      ),
+    ).toMatchObject({ sessionId: 'unloaded-child', role: 'tester' });
+    expect(resolveSubagentTargetForSession(makeSession('plain-session'))).toBeNull();
   });
 
-  it('renders View in swarm with an icon only for sessions belonging to a swarm', () => {
+  it('renders Open sub-agent with an icon only for sub-agent sessions', () => {
     const plainMarkup = renderToStaticMarkup(
       createElement(SessionContextMenu, {
         session: makeSession('plain-session'),
@@ -384,6 +394,7 @@ describe('S13 session context menu "View in swarm"', () => {
         onClose: () => {},
       }),
     );
+    expect(plainMarkup).not.toContain('Open sub-agent');
     expect(plainMarkup).not.toContain('View in swarm');
 
     swarmStore.setState({
@@ -414,10 +425,11 @@ describe('S13 session context menu "View in swarm"', () => {
         onClose: () => {},
       }),
     );
-    expect(markup).toContain('View in swarm');
-    expect(markup).toContain('data-testid="session-menu-view-in-swarm"');
+    expect(markup).toContain('Open sub-agent');
+    expect(markup).not.toContain('View in swarm');
+    expect(markup).toContain('data-testid="session-menu-open-subagent"');
     expect(markup).toContain('data-session-menu-icon=""');
-    const item = markup.slice(markup.indexOf('data-testid="session-menu-view-in-swarm"'));
+    const item = markup.slice(markup.indexOf('data-testid="session-menu-open-subagent"'));
     const button = item.slice(0, item.indexOf('</button>'));
     expect(button).toContain('<svg');
     const svg = button.match(/<svg[^>]*>/)?.[0] ?? '';
@@ -426,12 +438,15 @@ describe('S13 session context menu "View in swarm"', () => {
     expect(svg).toContain('aria-hidden="true"');
   });
 
-  it('selects the agent in the swarm store and broadcasts the open event', () => {
-    expect(SWARM_OPEN_EVENT).toBe('copilot:swarm-open');
-    expect(source).toContain("export const SWARM_OPEN_EVENT = 'copilot:swarm-open'");
-    expect(source).toContain('resolveSwarmTargetForSession(session)');
-    expect(source).toContain('swarmActions.selectAgent(detail.swarmId, detail.agentId)');
-    expect(source).toContain('window.dispatchEvent(new CustomEventCtor(SWARM_OPEN_EVENT, { detail }))');
-    expect(source).toContain("import { swarmActions, swarmStore } from '@/stores/swarmStore'");
+  it('opens the sub-agent session directly and broadcasts the open event', () => {
+    expect(OPEN_SUBAGENT_EVENT).toBe('copilot:open-agent');
+    expect(source).toContain("export const OPEN_SUBAGENT_EVENT = 'copilot:open-agent'");
+    expect(source).toContain('resolveSubagentTargetForSession(session)');
+    expect(source).toContain('dispatchOpenSubagent({ agentId: subagentTarget.agentId, sessionId: subagentTarget.sessionId })');
+    expect(source).toContain('window.dispatchEvent(new CustomEventCtor(OPEN_SUBAGENT_EVENT, { detail }))');
+    expect(source).toContain('if (onSelect) onSelect(subagentTarget.sessionId)');
+    expect(source).not.toContain('swarmActions.selectAgent');
+    expect(source).not.toContain('View in swarm');
+    expect(source).toContain("import { swarmStore } from '@/stores/swarmStore'");
   });
 });
