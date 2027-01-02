@@ -18,7 +18,6 @@ import { RightPanel, RightPanelToggle } from '@/features/rightPanel';
 import { sessionActions, sessionStore, useSessionStore } from '@/stores/sessionStore';
 import { EditMessageDialog } from '@/features/conversation/EditMessageDialog';
 import { SwarmWorkbench, type SwarmWorkbenchTab } from '@/features/swarm/SwarmWorkbench';
-import { rightPanelStore } from '@/stores/rightPanelStore';
 import { swarmActions, swarmStore } from '@/stores/swarmStore';
 import { OPEN_SWARM_AGENT_EVENT } from '@/features/conversation';
 
@@ -148,11 +147,16 @@ export default function ChatDetailPage() {
   const [swarmIdOverride, setSwarmIdOverride] = useState<string | null>(null);
   const [activeSwarmChatAgentId, setActiveSwarmChatAgentId] = useState<string | null>(null);
   const [swarmTab, setSwarmTab] = useState<SwarmWorkbenchTab>('chat');
+  const [swarmFocusRequest, setSwarmFocusRequest] = useState(0);
 
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerAreaRef = useRef<HTMLDivElement>(null);
   const headerActionsRef = useRef<HTMLDivElement>(null);
   const initialPromptRef = useRef<string | null>(null);
+  const savedScrollTopRef = useRef<number | null>(null);
+  const previousSwarmAgentRef = useRef<string | null>(null);
+  const scrollAgentSessionRef = useRef(sessionId);
+  const previousSwarmTabRef = useRef<SwarmWorkbenchTab>('chat');
 
   const { scrollRef, atBottomRef, showScrollToBottom, scrollToBottom, handleScroll, handleWheel, autoFollow } =
     useConversationScroll({ sessionId, contentRef: transcriptRef });
@@ -324,6 +328,7 @@ export default function ChatDetailPage() {
 
   const handleSelectSwarmAgent = useCallback(
     (agentId: string | null) => {
+      setSwarmFocusRequest((count) => count + 1);
       if (!agentId) {
         setActiveSwarmChatAgentId(null);
         return;
@@ -344,7 +349,96 @@ export default function ChatDetailPage() {
     setSwarmOpen(false);
     setActiveSwarmChatAgentId(null);
     setSwarmTab('chat');
+    savedScrollTopRef.current = null;
+    previousSwarmAgentRef.current = null;
+    previousSwarmTabRef.current = 'chat';
   }, [sessionId]);
+
+  useEffect(() => {
+    if (scrollAgentSessionRef.current !== sessionId) {
+      scrollAgentSessionRef.current = sessionId;
+      previousSwarmAgentRef.current = null;
+      savedScrollTopRef.current = null;
+      return;
+    }
+    const previous = previousSwarmAgentRef.current;
+    previousSwarmAgentRef.current = activeSwarmChatAgentId;
+    if (previous === activeSwarmChatAgentId) return;
+    if (activeSwarmChatAgentId) {
+      if (previous === null && scrollRef.current) savedScrollTopRef.current = scrollRef.current.scrollTop;
+      return;
+    }
+    const savedTop = savedScrollTopRef.current;
+    savedScrollTopRef.current = null;
+    const frame = requestAnimationFrame(() => {
+      const element = scrollRef.current;
+      if (element && savedTop !== null) element.scrollTop = savedTop;
+      composerAreaRef.current?.querySelector('textarea')?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [sessionId, activeSwarmChatAgentId, scrollRef]);
+
+  useEffect(() => {
+    const previous = previousSwarmTabRef.current;
+    previousSwarmTabRef.current = swarmTab;
+    if (previous === swarmTab) return;
+    if (previous === 'chat') {
+      savedScrollTopRef.current = scrollRef.current?.scrollTop ?? null;
+      return;
+    }
+    const savedTop = savedScrollTopRef.current;
+    savedScrollTopRef.current = null;
+    const frame = requestAnimationFrame(() => {
+      const element = scrollRef.current;
+      if (element && savedTop !== null) element.scrollTop = savedTop;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [swarmTab, scrollRef]);
+
+  useEffect(() => {
+    if (swarmFocusRequest === 0 || !showSwarmWorkbench) return;
+    const frame = requestAnimationFrame(() => {
+      const root = document.querySelector<HTMLElement>('[data-testid="swarm-workbench"]');
+      if (!root) return;
+      const target = activeSwarmChatAgentId
+        ? root.querySelector<HTMLElement>('[data-testid="swarm-agent-chat"] textarea, [data-testid="swarm-agent-input"]')
+        : root.querySelector<HTMLElement>('[data-testid="conversation-composer-area"] textarea');
+      if (target) target.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [swarmFocusRequest, showSwarmWorkbench, activeSwarmChatAgentId]);
+
+  useEffect(() => {
+    if (!showSwarmWorkbench) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && target?.closest('[data-testid="swarm-navbar"]')) {
+        event.preventDefault();
+        const next: SwarmWorkbenchTab = swarmTab === 'chat' ? 'graph' : 'chat';
+        setSwarmTab(next);
+        requestAnimationFrame(() => {
+          document
+            .querySelector<HTMLElement>(next === 'graph' ? '[data-testid="swarm-nav-graph"]' : '[data-testid="swarm-nav-chat"]')
+            ?.focus();
+        });
+        return;
+      }
+      if (event.key !== 'Escape' || event.defaultPrevented || pendingEdit) return;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
+      if (activeSwarmChatAgentId) {
+        event.preventDefault();
+        handleSelectSwarmAgent(null);
+        return;
+      }
+      if (swarmTab === 'graph') {
+        event.preventDefault();
+        setSwarmTab('chat');
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showSwarmWorkbench, activeSwarmChatAgentId, swarmTab, pendingEdit, handleSelectSwarmAgent]);
 
   useEffect(() => {
     if (sessionSwarmId) {
@@ -441,6 +535,7 @@ export default function ChatDetailPage() {
         return false;
       }
       setSwarmOpen(true);
+      setSwarmFocusRequest((count) => count + 1);
       setSwarmNotice('Swarm starting…');
       void swarmActions
         .startSwarm(sessionId, parsed.prompt, {
@@ -553,29 +648,6 @@ export default function ChatDetailPage() {
                   <PlayIcon size={16} />
                 </span>
               </span>
-            </button>
-            <button
-              type="button"
-              data-testid="chat-swarm-toggle"
-              aria-label="Swarm"
-              aria-pressed={showSwarmWorkbench}
-              title="Swarm · /swarm <task>"
-              onClick={() => {
-                setSwarmOpen((open) => {
-                  const next = !open;
-                  if (!next) {
-                    setSwarmIdOverride((current) => (current ? null : current));
-                    setActiveSwarmChatAgentId(null);
-                  }
-                  return next;
-                });
-                if (rightPanelStore.getState().isOpen) rightPanelStore.setState({ isOpen: false });
-              }}
-              className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-small px-2 text-body-ui ${
-                showSwarmWorkbench ? 'text-default' : 'text-muted'
-              } hover:bg-control-transparent-hover hover:text-default`}
-            >
-              <span className="truncate">Swarm</span>
             </button>
             <RightPanelToggle tab="changes" testId="conversation-panel-toggle" className={GHOST_ICON_BUTTON_CLASS} />
           </div>
