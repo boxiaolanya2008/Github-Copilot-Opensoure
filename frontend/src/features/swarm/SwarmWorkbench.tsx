@@ -49,6 +49,21 @@ const STATUS_ORDER: SwarmAgentStatus[] = ['running', 'done', 'error', 'idle', 'a
 const EMPTY_MESSAGES: readonly SwarmChatMessage[] = [];
 const AGENT_ITEM_MAX_WIDTH = 280;
 
+function roleLabelOf(agent: SwarmAgentItem): string | null {
+  const role = (agent.role || agent.title || '').trim();
+  if (!role) return null;
+  const normalized = role.toLowerCase();
+  if (normalized === 'agent' || normalized === 'sub-agent' || normalized === 'main-agent' || normalized === 'main agent') return null;
+  return role;
+}
+
+function hasHtmlArtifact(messages: readonly SwarmChatMessage[]): boolean {
+  for (const message of messages) {
+    if (message.kind === 'tool' && /\.html?\b/i.test(message.content)) return true;
+  }
+  return false;
+}
+
 const NAV_TAB_BASE = 'inline-flex h-7 shrink-0 cursor-pointer items-center px-2 text-body-small font-semibold';
 const NAV_TAB_ACTIVE = 'bg-control-transparent-selected text-default';
 const NAV_TAB_IDLE = 'bg-transparent text-muted hover:bg-control-transparent-hover hover:text-default';
@@ -150,6 +165,7 @@ export function SwarmWorkbench({
   const agentMessages = selectedSubAgent
     ? ((messagesByAgent[selectedSubAgent.id] ?? EMPTY_MESSAGES) as readonly SwarmChatMessage[])
     : EMPTY_MESSAGES;
+  const subAgentHasArtifact = hasHtmlArtifact(agentMessages);
 
   const overviewBand = (
     <section
@@ -184,6 +200,8 @@ export function SwarmWorkbench({
               key={status}
               data-testid={`swarm-panel-count-${status}`}
               data-status={status}
+              title={SWARM_STATUS_LABELS[status]}
+              aria-label={`${SWARM_STATUS_LABELS[status]} ${counts[status]}`}
               className="inline-flex shrink-0 items-center gap-1"
             >
               <span
@@ -191,7 +209,6 @@ export function SwarmWorkbench({
                 className="inline-block shrink-0 rounded-full"
                 style={{ width: 6, height: 6, background: SUMMARY_DOT_COLORS[status] }}
               />
-              <span>{SWARM_STATUS_LABELS[status]}</span>
               <span className="font-semibold text-default">{counts[status]}</span>
             </span>
           ))}
@@ -221,7 +238,7 @@ export function SwarmWorkbench({
           tree.map(({ agent, depth }) => {
             const active = agent.id === effectiveSelectedId;
             const status = agentStatusOf(agent.status);
-            const role = agent.role || agent.title || 'Agent';
+            const role = roleLabelOf(agent);
             return (
               <button
                 key={agent.id}
@@ -237,13 +254,19 @@ export function SwarmWorkbench({
                   selectAgent(agent.parentAgentId ? agent.id : null);
                 }}
                 className={cn(
-                  'flex min-w-0 shrink-0 cursor-pointer flex-col gap-1 py-2 pr-3 text-left text-default transition-colors',
-                  active ? 'bg-control-transparent-selected' : 'bg-transparent hover:bg-control-transparent-hover',
+                  'flex min-w-0 shrink-0 cursor-pointer flex-col gap-1 px-3 py-2 text-left text-default transition-colors',
+                  active ? 'bg-transparent' : 'bg-transparent hover:bg-control-transparent-hover',
                 )}
                 style={{
                   maxWidth: AGENT_ITEM_MAX_WIDTH,
-                  paddingLeft: 12 + Math.min(depth, 3) * 10,
-                  borderRight: '1px solid var(--border-color-muted)',
+                  marginLeft: Math.min(depth, 3) * 10,
+                  ...(active
+                    ? {
+                        background:
+                          'linear-gradient(90deg, color-mix(in srgb, var(--true-color-blue, #2f81f7) 12%, transparent), transparent)',
+                        boxShadow: 'inset 2px 0 0 var(--true-color-blue, #2f81f7)',
+                      }
+                    : {}),
                 }}
               >
                 <span className="flex min-w-0 items-center gap-1">
@@ -263,7 +286,12 @@ export function SwarmWorkbench({
                 </span>
                 <span className="flex min-w-0 items-center gap-1 text-body-small text-muted">
                   <span className="shrink-0">{agent.parentAgentId ? 'Sub-agent' : 'Main agent'}</span>
-                  <span className="min-w-0 truncate">{role}</span>
+                  {role ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="min-w-0 truncate">{role}</span>
+                    </>
+                  ) : null}
                   {agent.modelId ? (
                     <span
                       data-testid={`swarm-agent-model-${agent.id}`}
@@ -315,7 +343,7 @@ export function SwarmWorkbench({
           </button>
           <span className="min-w-0 flex-1 truncate text-body-ui font-semibold text-default">{selectedSubAgent.name}</span>
           <span className="min-w-0 shrink truncate text-body-small text-muted">
-            {selectedSubAgent.role || selectedSubAgent.title || 'Agent'}
+            {roleLabelOf(selectedSubAgent) ?? (selectedSubAgent.parentAgentId ? 'Sub-agent' : 'Main agent')}
           </span>
           <StatusBadge tone={SWARM_STATUS_TONES[agentStatusOf(selectedSubAgent.status)]}>
             {SWARM_STATUS_LABELS[agentStatusOf(selectedSubAgent.status)]}
@@ -324,15 +352,25 @@ export function SwarmWorkbench({
         <ErrorReason agent={selectedSubAgent} testId={`swarm-agent-detail-error-${selectedSubAgent.id}`} />
       </header>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div
+          data-testid="swarm-artifact-slot"
+          data-has-artifact={subAgentHasArtifact ? 'true' : 'false'}
+          className={cn('flex min-w-0 flex-col overflow-hidden', subAgentHasArtifact ? 'min-h-0 flex-1' : 'shrink-0')}
+          style={subAgentHasArtifact ? undefined : { borderBottom: '1px solid var(--border-color-muted)' }}
+        >
           <SwarmArtifactPreview
             sessionId={isSwarmAgent(selectedSubAgent) ? selectedSubAgent.sessionId || null : null}
             workspaceId={selectedWorkspaceId}
             agentName={selectedSubAgent.name}
-            className="min-h-0 min-w-0 flex-1"
+            className={cn('min-w-0', subAgentHasArtifact ? 'min-h-0 flex-1' : 'shrink-0')}
           />
         </div>
-        <div className="flex max-h-72 min-h-0 min-w-0 shrink-0 flex-col overflow-hidden border-t border-muted">
+        <div
+          className={cn(
+            'flex min-h-0 min-w-0 flex-col overflow-hidden border-t border-muted',
+            subAgentHasArtifact ? 'max-h-72 shrink-0' : 'flex-1',
+          )}
+        >
           <SwarmAgentChat
             agent={selectedSubAgent}
             agents={agents}
@@ -388,7 +426,7 @@ export function SwarmWorkbench({
         {activeTab === 'graph' ? (
           <div
             data-testid="swarm-graph-view"
-            className="min-h-0 min-w-0 flex-1 overflow-auto p-3"
+            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto"
             style={{
               background:
                 'radial-gradient(circle at 15% 0%, color-mix(in srgb, var(--true-color-blue, #2f81f7) 6%, transparent), transparent 60%)',
@@ -396,6 +434,7 @@ export function SwarmWorkbench({
           >
             <SwarmGraph
               graph={graph}
+              className="min-h-0 flex-1"
               activeAgentId={effectiveSelectedId}
               onSelectAgent={(agentId) => {
                 const agent = agents.find((entry) => entry.id === agentId);
