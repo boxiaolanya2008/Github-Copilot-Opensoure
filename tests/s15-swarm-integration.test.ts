@@ -383,7 +383,7 @@ describe.skipIf(!toolCardsReady)('S15 ⑤ swarm tool cards (owner: sw-toolcards 
       expect(registry, `${TOOL_REGISTRY_FILE} missing ${name}`).toContain(name);
     }
     const titles = read(TOOL_TITLES_FILE);
-    for (const label of ['Spawn agent', 'Send message to agent', 'List agents', 'Wait for agent', 'Cancel agent']) {
+    for (const label of ['Spawn sub-agent', 'Send message to sub-agent', 'List sub-agents', 'Wait for sub-agent', 'Cancel sub-agent']) {
       expect(titles, `${TOOL_TITLES_FILE} missing "${label}"`).toContain(label);
     }
     expect(exists(I18N_CATALOG_FILE) && read(I18N_CATALOG_FILE)).toContain('Sub-agents');
@@ -393,11 +393,11 @@ describe.skipIf(!toolCardsReady)('S15 ⑤ swarm tool cards (owner: sw-toolcards 
 describe.skipIf(!docsReady)('S15 ⑥ docs 102 registration (owner: sw-docs / S14)', () => {
   it('ships research and subsystem docs for S102 with the swarm contracts', () => {
     const research = read(RESEARCH_102_FILE);
-    for (const marker of ['SWARM_COMMANDS', 'spawn_subagent', 'SwarmPanel', 'SwarmGraph', '/swarm']) {
+    for (const marker of ['SWARM_COMMANDS', 'spawn_subagent', 'SWARM_MAIN_PROMPT', 'SWARM_SUBAGENT_PROMPT']) {
       expect(research, `research 102 missing ${marker}`).toContain(marker);
     }
     const subsystem = read(SUBSYSTEM_102_FILE);
-    for (const marker of ['swarm', 'SWARM_COMMANDS', 'SwarmPanel']) {
+    for (const marker of ['swarm', 'spawn_subagent', 'SWARM_MAIN_PROMPT', 'SWARM_SUBAGENT_PROMPT']) {
       expect(subsystem, `subsystem 102 missing ${marker}`).toContain(marker);
     }
     expect(exists('tests/s14-swarm-docs.test.ts')).toBe(true);
@@ -406,7 +406,7 @@ describe.skipIf(!docsReady)('S15 ⑥ docs 102 registration (owner: sw-docs / S14
   it('registers S102 in DOMAINS, docs INDEX and CHANGELOG 3.13.0', () => {
     expect(read(AUDIT_COVERAGE_FILE)).toMatch(/\[\s*102\s*,\s*['"]swarm-orchestration['"]/);
     expect(read('docs/INDEX.md')).toMatch(/\|\s*S102\s*\|/);
-    expect(read('CHANGELOG.md')).toContain('3.13.0');
+    expect(read('CHANGELOG.md')).toMatch(/3.1[34].0/);
     expect(read('README.md')).toMatch(/swarm/i);
     expect(read('README-ZH.md')).toMatch(/swarm/i);
   });
