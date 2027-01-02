@@ -269,6 +269,7 @@ function parsePayload(payload: unknown): ParsedEvent | null {
 export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
   const { db, broadcast, manager } = deps;
   const lastAssistantText = new Map<string, string>();
+  const lastErrorText = new Map<string, string>();
   const attachedEngines = new WeakSet<object>();
 
   const readAgents = (): SwarmAgentRecordLike[] => {
@@ -352,6 +353,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     const agent = findAgentBySessionId(sessionId);
     if (!agent || agent.status === 'running') return false;
     lastAssistantText.delete(sessionId);
+    lastErrorText.delete(sessionId);
     broadcastAgentUpdated(saveAgent({ ...agent, status: 'running' }));
     syncSwarmStatus(agent.swarmId);
     return true;
@@ -390,6 +392,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     if (TERMINAL_STATUSES.has(agent.status)) return false;
     const text = truncate(summary, MAX_SUMMARY_LENGTH);
     lastAssistantText.delete(agent.sessionId);
+    lastErrorText.delete(agent.sessionId);
     const updated = saveAgent({
       ...agent,
       status,
@@ -447,7 +450,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
       return finished;
     }
     if (change.phase === 'failed') {
-      const finished = finishAgent(agent, 'error', change.error ?? 'failed');
+      const finished = finishAgent(agent, 'error', readString(change.error) ?? 'Agent run failed');
       flushAgentQueue(findAgentBySessionId(change.sessionId) ?? agent);
       return finished;
     }
@@ -507,7 +510,10 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     }
 
     if (eventType === 'error' || sourceType === 'session.error') {
-      const content = readString(data.message) ?? readString(data.error) ?? 'error';
+      const message = readString(data.message) ?? readString(data.error) ?? 'error';
+      const errorType = readString(data.errorType);
+      const content = errorType ? `[${errorType}] ${message}` : message;
+      lastErrorText.set(parsed.sessionId, content);
       appendMessage({ agent, kind: 'system', content: `Error: ${content}`, ...(parsed.eventId ? { eventId: parsed.eventId } : {}), ...(timestamp ? { timestamp } : {}) });
       return true;
     }
@@ -515,7 +521,11 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     if (sourceType === 'session.idle' || (eventType === 'status' && data.phase === 'idle')) {
       const status: 'done' | 'error' | 'aborted' = data.failed === true ? 'error' : data.interrupted === true ? 'aborted' : 'done';
       const summary =
-        status === 'done' ? lastAssistantText.get(parsed.sessionId) ?? agent.lastMessage ?? '' : status;
+        status === 'done'
+          ? lastAssistantText.get(parsed.sessionId) ?? agent.lastMessage ?? ''
+          : status === 'aborted'
+            ? 'Aborted'
+            : readString(data.message) ?? readString(data.error) ?? lastErrorText.get(parsed.sessionId) ?? agent.lastMessage ?? 'Agent run failed';
       return finishAgent(agent, status, summary);
     }
 

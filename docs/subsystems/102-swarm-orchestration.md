@@ -121,3 +121,5 @@
   `backend/src/commands/sessions.ts` 与 `backend/src/commands/swarm.ts` 的 `swarmScope` 回调按
   `agent.parentAgentId === null ? 'main' : 'subagent'` 传入（`parentAgentId` 字段仍为当前 agent 自身 id，供 swarm 工具定位）。
 - 测试入口：`tests/sw2-swarm-prompt.test.ts`。
+- SW4 精简：`SWARM_MAIN_PROMPT` 默认只派发 1-3 个必要子 agent（单文件等小任务自己做）、拿到足够结果即给最终汇总；`SWARM_SUBAGENT_PROMPT` 要求尽快返回简短结论、失败说明具体原因、禁止在生成代码/HTML 中写装饰性横幅分割注释。
+- SW4 错误原因：bridge 与 manager 在 run `failed` 时把 `change.error`（缺省 `Agent run failed`）写入 `lastMessage`，abort 写 `Aborted`，error 事件带出 `errorType` + `message`；引擎用完 `MAX_TOOL_ROUNDS` 后改做一次无 tools 的最终汇总调用而非直接失败（见 31-agent-engine）。测试入口：`tests/sw4-swarm-errors.test.ts`。

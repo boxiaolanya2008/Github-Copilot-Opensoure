@@ -31,7 +31,7 @@
 - 执行器对 `managerLike` 做鸭子类型依赖（`spawnAgent`、`sendMessage`、`listAgents`、`cancelAgent` / `abortAgent`、`getAgent`），未注入 manager 时返回 `Swarm tools are unavailable: no swarm manager is attached to this session.`。
 - 参数校验失败返回 `ok:false`：`spawn_subagent requires a "name" argument.`、`spawn_subagent requires a "prompt" argument.`、`send_agent_message requires an "agent_id" argument.`、`send_agent_message requires a "message" argument.`、`wait_agent requires an "agent_id" argument.`、`cancel_agent requires an "agent_id" argument.`。
 - `fromAgentId` 与 `swarmId` 由 `ToolContext.swarm` 注入，工具参数不接受调用方自填的来源 id。
-- 上限常量：`SWARM_MAX_DEPTH = 4`（共享）、`DEFAULT_WAIT_TIMEOUT_MS = 60_000`、`MAX_WAIT_TIMEOUT_MS = 600_000`、`WAIT_POLL_INTERVAL_MS = 200`、`MAX_TOOL_ROUNDS = 12`、`MAX_TOOL_OUTPUT_CHARS = 20_000`。
+- 上限常量：`SWARM_MAX_DEPTH = 4`（共享）、`DEFAULT_WAIT_TIMEOUT_MS = 60_000`、`MAX_WAIT_TIMEOUT_MS = 600_000`、`WAIT_POLL_INTERVAL_MS = 200`、`MAX_TOOL_ROUNDS = 12`（用尽后做一次无 tools 的最终汇总）、`MAX_TOOL_OUTPUT_CHARS = 20_000`。
 - 未实现的上限（需后续 worker 补）：子代理数量上限（建议 `SWARM_MAX_AGENTS`）、消息大小上限（建议 `SWARM_MAX_MESSAGE_CHARS`）、按会话权限模式拦截 swarm 工具调用。
 
 ## 4. 验证
