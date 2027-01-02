@@ -47,9 +47,7 @@ describe('S10 swarm wiring contracts', () => {
     expect(source).toContain('parsed.name');
     expect(source).toContain('readSessionSwarmId');
     expect(source).toContain('.swarmId');
-    expect(source).toContain('chat-swarm-toggle');
     expect(source).toContain('chat-swarm-notice');
-    expect(source).toContain('rightPanelStore.getState().isOpen');
     expect(source).toContain('Could not start the swarm');
   });
 
@@ -77,13 +75,12 @@ describe('S10 swarm wiring contracts', () => {
     expect(source).toContain('resolveSwarmIdForAgent');
   });
 
-  it('exposes the swarm tab in RightPanel without changing the persisted tab list', () => {
+  it('removes the duplicated swarm tab from RightPanel', () => {
     const panel = read('frontend/src/features/rightPanel/RightPanel.tsx');
-    expect(panel).toContain("import { SwarmTab } from '@/features/swarm/SwarmDrawer'");
-    expect(panel).toContain('SwarmTab');
-    expect(panel).toContain("data-panel-tab={swarmView ? 'swarm' : panel.activeTab}");
-    expect(panel).toContain('right-panel-swarm-tab');
-    expect(panel).toContain('Swarm');
+    expect(panel).not.toContain('SwarmTab');
+    expect(panel).not.toContain('right-panel-swarm-tab');
+    expect(panel).not.toContain("'swarm'");
+    expect(panel).toContain('data-panel-tab={panel.activeTab}');
   });
 
   it('keeps one MessageComposer in conversation-composer-area and no swarm strip above it', () => {
@@ -99,7 +96,8 @@ describe('S10 swarm wiring contracts', () => {
 
   it('keeps the agent overview and selection inside the workbench', () => {
     const workbench = read('frontend/src/features/swarm/SwarmWorkbench.tsx');
-    expect(workbench).toContain('data-testid="swarm-overview-sidebar"');
+    expect(workbench).not.toContain('data-testid="swarm-overview-sidebar"');
+    expect(workbench).toContain('data-testid="swarm-overview-band"');
     expect(workbench).toContain('data-testid={`swarm-agent-item-${agent.id}`}');
     expect(workbench).toContain('swarmActions.selectAgent(swarmId, agentId)');
     expect(workbench).toContain('data-testid="swarm-agent-chat-back-to-main"');

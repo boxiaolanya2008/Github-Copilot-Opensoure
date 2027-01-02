@@ -93,8 +93,9 @@ describe('SW3 swarm panel is overview-only (no duplicated Main chat)', () => {
     expect(page).not.toContain('<SwarmAgentStripHost');
     const workbench = read(SWARM_WORKBENCH_FILE);
     expect(workbench).toContain('data-testid="swarm-navbar"');
-    expect(workbench).toContain('data-testid="swarm-overview-sidebar"');
-    expect(workbench).toContain('<SwarmGraph');
+    expect(workbench).not.toContain('data-testid="swarm-overview-sidebar"');
+    expect(workbench).toContain('data-testid="swarm-overview-band"');
+    expect(workbench.match(/<SwarmGraph[\s>]/g)?.length).toBe(1);
   });
 
   it('SwarmTab renders the standalone graph view and selects agents on click', async () => {
@@ -123,11 +124,10 @@ describe('SW3 right panel tab bar scrollbar fix', () => {
     expect(panel).toContain('[&::-webkit-scrollbar]:hidden');
   });
 
-  it('keeps the swarm tab and data-panel-tab wiring unchanged', () => {
+  it('keeps data-panel-tab wiring and removes the duplicated swarm tab', () => {
     const panel = read(RIGHT_PANEL_FILE);
-    expect(panel).toContain('data-testid="right-panel-swarm-tab"');
-    expect(panel).toContain("data-panel-tab={swarmView ? 'swarm' : panel.activeTab}");
-    expect(panel).toContain("import { SwarmTab } from '@/features/swarm/SwarmDrawer'");
-    expect(panel).toContain('<SwarmTab />');
+    expect(panel).not.toContain('right-panel-swarm-tab');
+    expect(panel).not.toContain('SwarmTab');
+    expect(panel).toContain('data-panel-tab={panel.activeTab}');
   });
 });
