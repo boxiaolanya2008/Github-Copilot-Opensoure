@@ -1,0 +1,163 @@
+# 104 — Swarm 工作台现代化重构（SW5 设计规范）
+
+任务：SW5 T1（worker `design`，分支 `feat/sw5-design`）。范围：只产出设计规范与评审记录
+（`docs/research/104-swarm-redesign.md`、`docs/subsystems/104-swarm-redesign.md`）并更新
+`frontend/src/features/swarm/README.md`；不改前端/后端/共享/样式源码。子系统登记沿用
+`docs/subsystems/102-swarm-orchestration.md`（slug `swarm-orchestration`），本文件是 SW5 的视觉与交互规范。
+
+依据：用户原话与两张截图（`b0116e8d268a2d349edf.jpg` 当前缺陷图、`2b4f58ed0bf06759203f.png` 顶部栏图标样式）、
+登录页参考（`D:\tmp\session-images\turn01-img01.jpg`，风格源：`frontend/src/features/auth/AuthWaveBackdrop.tsx`、
+`AuthBrandShell.tsx`）、`frontend/src/features/swarm/**`、`frontend/src/pages/ChatDetailPage.tsx`、
+`frontend/src/features/rightPanel/RightPanel.tsx`、`frontend/src/features/conversation/**`。
+
+## 0. 用户要求逐条对照
+
+| 用户原话 | 当前问题（截图证据） | SW5 目标 |
+|---|---|---|
+| 「侧边栏做了重复的」 | `SwarmWorkbench` 左侧 `swarm-overview-sidebar` 与主窗口侧栏并列，形成双栏；agent 列表又被 `SwarmPanel`/`SwarmAgentStrip` 在别处重复渲染 | 删除 `swarm-overview-sidebar`；agent 概览改为页签下一行紧凑状态条（非侧栏、非卡片） |
+| 「还多做了 swarm 入口，去掉」 | 右侧栏 `RightPanel` 有 `right-panel-swarm-tab`（Swarm 页签）；`ChatDetailPage` 头部有文字按钮 `chat-swarm-toggle`（"Swarm"）；`SwarmDrawer.tsx` 的 `SwarmTab` 是第三个流程图入口 | 三处重复入口全部移除；不新增任何 Swarm 按钮入口，`/swarm` 命令与会话自带 `swarmId` 自动打开工作台 |
+| 「流程图界面到底需要几个，按图片来」 | 顶部 `swarm-nav-graph`、`RightPanel` 的 `SwarmTab`（`swarm-tab-graph`）、`SwarmPanel` 内嵌图（`swarm-panel-graph`）三处 | 只保留一个：顶部 `swarm-nav-graph`（Flow graph）页签全宽的 `SwarmGraph`（`swarm-graph-view`） |
+| 「查看模型输出的组件直接用主智能体那套」 | 子代理 chat 自造气泡（`RELATION_CLASSES` 圆角底色块）+ 大段黄色横幅 system 卡片，和主时间线观感割裂 | `SwarmAgentChat` 用 `ConversationTimeline` + `MessageBubble`/`MarkdownLite`/`ToolCallRow` 渲染映射后的消息 |
+| 「别再无脑用卡片，用现代化设计」 | 每项 agent 都是带圆角/底色的块；大块白色空面板；边框卡片堆叠 | 扁平列表行 + 细线分隔 + 状态色点 + 淡渐变背景；整页无缝浅背景 |
+| 「按 [Image #2] 的样式改界面」 | 头部多出文字 "Swarm" 按钮 | 头部只留 `Run`（`DEFAULT_SMALL_BUTTON_CLASS` 图标按钮）与 `RightPanelToggle`（面板图标），紧凑图标排列 |
+| 「用 4 个编排…每个子代理完成后截屏发给设计子代理，设计子代理告诉它哪里要改」 | — | T1 作为评审方，对 layout/output/ux 三份截图逐一给出修改清单（见第 6 节评审记录） |
+
+## 1. 视觉基调（取自登录页与 Image #2）
+
+- 底色：`var(--background-color-default)`，整页无卡片容器；区域之间用 `1px solid var(--border-color-muted)` 细线分隔，不用阴影、不用大圆角外框。
+- 强调：主色渐变只做**淡底**，不铺大色块——`linear-gradient(135deg, color-mix(in srgb, var(--true-color-blue) 10%, transparent), transparent 60%)`；选中行/选中页签用 `color-mix` 8%–12% 的蓝色底或现有 `bg-control-transparent-selected`。
+- 状态色只用色点 + 徽标文字，不用整行底色：
+  - running → `var(--true-color-blue)`（既有 `bg-accent-emphasis`）
+  - done → `var(--true-color-green)`（`bg-success-emphasis`）
+  - error → `var(--true-color-red)`（`bg-danger-emphasis`）
+  - idle / aborted → `var(--true-color-neutral)`（`bg-neutral-muted`）
+- 字体与间距沿用既有 token 类：`text-body-ui` / `text-body-small` / `text-body-medium`、`border-muted`、`bg-default`、`bg-muted`、`rounded-small`、`rounded-medium`。
+- 图标风格参考 Image #2：顶部 `Run` 是带浅描边的方形图标按钮，面板切换是纯图标按钮；界面中不出现多余的文字型入口按钮。
+- 动效克制：仅 hover/selected 的 `transition-colors`；不使用位移、弹跳动画。
+
+## 2. 布局层级（唯一 layout）
+
+```text
+ChatDetailPage
+└─ header: 标题…… [Run(图标)] [面板切换(图标)]            ← 无 Swarm 文字按钮
+└─ SwarmWorkbench (data-testid="swarm-workbench")
+   ├─ nav  swarm-navbar (role=tablist, h-9, 底部 1px 细线)
+   │    ├─ swarm-nav-chat   "Chat"
+   │    └─ swarm-nav-graph  "Flow graph"                  ← 全应用唯一流程图入口
+   ├─ overview strip (细线分隔的一行/可换行状态条，data-testid 见下)
+   │    ├─ swarm-panel-title / swarm-panel-status / swarm-panel-agent-count / swarm-stop
+   │    ├─ swarm-panel-summary（Running/Done/Error/Idle/Aborted 计数，色点+数字）
+   │    └─ swarm-agent-strip（role=listbox，横向可滚动或换行的扁平 agent 行）
+   │         └─ swarm-agent-item-<id>（色点 + 名字 + 状态徽标 + 角色/模型 + 错误或末条消息）
+   └─ 视图区 (flex-1)
+        ├─ tab=graph → swarm-graph-view > SwarmGraph（全宽唯一流程图）
+        ├─ tab=chat 且选中子代理 → swarm-agent-result
+        │     ├─ 头部：swarm-agent-chat-back-to-main「Back to main chat」+ 名字/角色/状态
+        │     ├─ SwarmArtifactPreview（HTML 产物，无边框、无缝浅底）
+        │     └─ SwarmAgentChat（复用主时间线组件，底部输入栏）
+        └─ tab=chat 且选中 Main/未选 → swarm-main-pane > mainChat（唯一 MessageComposer 对主会话）
+```
+
+硬性约束：
+
+1. `swarm-overview-sidebar` 必须消失（不再出现在 DOM、不再被测试断言）。
+2. `RightPanel` 不再有 `right-panel-swarm-tab`、`SwarmTab` import 与 `swarmView` 状态；`SwarmDrawer.tsx` 的 `SwarmTab` 仅可作为旧测试兼容导出存在，不得被任何页面渲染。
+3. `SwarmPanel` 的 `graph` prop 不再由工作台传入；内嵌图（`swarm-panel-graph`）只保留给组件级测试，生产布局只有 `swarm-graph-view` 一处。
+4. `ChatDetailPage` 不再渲染 `chat-swarm-toggle`；`/swarm` 命令（`onSwarmCommand`）、会话 `swarmId`、`copilot:swarm-open` / `OPEN_SWARM_AGENT_EVENT` 仍自动打开工作台。
+5. 全页唯一 `MessageComposer` 位于主对话；子代理只在 `SwarmAgentChat` 内自有输入栏，不额外增加第二个主 composer。
+
+保留的 `data-testid` 契约（不因重构丢失）：
+`swarm-workbench`、`swarm-navbar`、`swarm-nav-chat`、`swarm-nav-graph`、`swarm-graph-view`、`swarm-graph`、
+`swarm-graph-node-<id>`、`swarm-graph-edge-<from>-<to>`、`swarm-panel-title`、`swarm-panel-status`、
+`swarm-panel-agent-count`、`swarm-stop`、`swarm-panel-summary`、`swarm-panel-count-<status>`、`swarm-agent-strip`、
+`swarm-agent-item-<id>`（含 `data-agent-depth`、`data-status`、`aria-selected`）、`swarm-agent-status-dot-<id>`、
+`swarm-agent-status-<id>`（`data-swarm-status`）、`swarm-agent-error-<id>`、`swarm-agent-last-message-<id>`、
+`swarm-agent-model-<id>`、`swarm-agent-result`、`swarm-agent-chat-back-to-main`、`swarm-main-pane`、
+`swarm-agent-chat`、`swarm-agent-input`、`swarm-agent-send`、`swarm-agent-back`、
+`swarm-artifact-preview`、`swarm-artifact-frame`、`swarm-artifact-empty`、`swarm-artifact-reload`。
+新增的紧凑概览条可加 `swarm-overview-strip`（可选），不得恢复 `swarm-overview-sidebar`。
+
+## 3. 非卡片现代化视觉细则
+
+- **概览条**：`display:flex; flex-wrap:wrap; align-items:stretch; border-bottom:1px solid var(--border-color-muted)`，背景
+  `linear-gradient(180deg, color-mix(in srgb, var(--true-color-blue) 6%, transparent), transparent)`；内部各段用
+  `border-right` 细线分隔而不是各自成卡。
+- **agent 行**：`button` 扁平行，`border-radius` 不高于 `rounded-small`（8px），默认透明底；hover 用
+  `var(--background-color-control-transparent-hover)`（或 `color-mix` 4% 蓝）；选中（`aria-selected="true"`）用
+  `color-mix(in srgb, var(--true-color-blue) 12%, transparent)` + 左 2px 蓝色竖线（inset box-shadow 或 border-left）。
+  行内不用独立边框、不用阴影。深层子代理用 `padding-left` 递进（`INDENT_CLASSES`），不用嵌套卡片。
+- **状态徽标**：`StatusBadge` 保持既有 tone，尺寸不放大；错误原因用 `text-danger` 小字，不加底色条。
+- **空态**：直接居中文字（`text-muted`），不加虚线框、不加大卡片；文案保持
+  `No HTML output yet. Generated files appear here when the agent finishes.`。
+- **流程图**：无重阴影、无逐节点卡片描边堆叠；连线细（1–1.5px），节点用 `rx=10–12` 的浅底矩形 + 状态色点/细描边，
+  选中节点用 2px 主色描边 + 淡蓝渐变填充；缩放按钮 `+ − Reset` 为透明描边小按钮。
+- **class 使用规则**：swarm 目录内不得新增任意值 Tailwind class（`s08` 有 class hygiene 测试）；需要新样式时用
+  内联 `style` 或复用现有类；不改 `frontend/src/styles/original/**`。
+
+## 4. 子代理模型输出：复用主智能体组件
+
+`SwarmAgentChat` 不再自造气泡，而是把 `SwarmChatMessage[]` 映射为 `ConversationMessage[]` 后交给
+`ConversationTimeline` 渲染：
+
+| Swarm 消息 | ConversationMessage 映射 |
+|---|---|
+| `kind: 'user'` | `role: 'user'`，`content` 为原文 |
+| `kind: 'broadcast'` | `role: 'user'`，`content` 前缀 `[Broadcast] `（或保留发送者标签行） |
+| `kind: 'assistant'` | `role: 'assistant'`，正文走 `MessageBubble` + `MarkdownLite` |
+| `kind: 'system'` | `role: 'system'`，`kind: 'error'`（error 文案）/普通系统行；不再用整宽黄色横幅卡片 |
+| `kind: 'tool'` | `role: 'tool'`，`kind: 'tool_call'`，`content` 解析为 `arguments`/`result` 后由 `ToolCallRow` 渲染，未知结构降级为文本 |
+
+- 发送者信息（self / parent / child / other）以时间线里的小字标签或 `MessageBubble` 内容头部一行呈现，不再用底色块区分关系。
+- `streaming` 绑定 `agent.status === 'running'`，`sessionId` 传子代理 sessionId（若有）。
+- 错误仍展示 `swarm-agent-error`（agent 级错误条，在 header 下方，细线 + 文字，不用黄色大卡片）。
+- 外层保留 `swarm-agent-chat`、header（标题/状态/`swarm-agent-chat-subtitle`）、底部输入栏
+  `swarm-agent-input` / `swarm-agent-send` / `swarm-agent-back`；旧 `swarm-agent-message` 断言改为主组件的
+  `conversation-message-row` / `conversation-message-body`（或在包装层保留兼容标记）。
+- 主时间线的工具卡片、流式指示、复制/编辑按钮行为不因复用而改变（不破坏 `conversation-components` / `conversation-css` 测试）。
+
+## 5. 交互规范
+
+1. **打开**：输入 `/swarm …` 后自动进入工作台并默认 Chat 页签；带 `swarmId` 的会话进入页面自动显示工作台。
+2. **页签**：`Chat` / `Flow graph` 点击切换，`aria-selected` 同步；切换不丢滚动位置（Chat 视图保持主对话滚动容器挂载或记忆位置）。
+3. **点击 agent 行**：Main/根代理 → 切回 Chat 并显示 `mainChat`；子代理 → 切到 Chat 并显示 `swarm-agent-result`（产物预览 + 子代理时间线）。
+4. **Flow graph 节点**：点击节点选中对应 agent（与概览条选中态同步）；点根节点返回主对话；选中子代理后保持在 Flow graph，切到 Chat 即进入该 agent 结果视图。
+5. **返回主对话**：`Back to main chat`（`swarm-agent-chat-back-to-main`）清空选中，回到 `mainChat`；Esc 在子代理视图中同样返回。
+6. **子代理发消息**：输入框 Enter 发送，Shift+Enter 换行；发送后聚焦保持；禁用态只在非 running/done 或缺少 swarmId 时处理。
+7. **键盘与焦点**：概览条 `role=listbox` 支持 Tab 聚焦每行、Enter/Space 选中；页签支持左右方向键切换；可见焦点环 `focus-visible:outline-focus-default`。
+8. **错误可见**：失败 agent 在概览行与结果视图 header 均显示错误原因；无错误原因回退 `Agent stopped with an error.`。
+
+## 6. 成员分工与评审闭环（按用户「4 个编排，不要 QA/计划」）
+
+| 成员 | 范围 | 交付 |
+|---|---|---|
+| `design`（T1，本文件） | 规范 + 截图评审 | 本文件、子系统、swarm README；逐张截图给修改清单 |
+| `layout`（T2） | `SwarmWorkbench` 去重复侧栏、紧凑概览条、单一流程图、`RightPanel`/`SwarmDrawer` 去重复入口 | 代码 + `sw5-layout-*.png` 截图 |
+| `output`（T3） | `SwarmAgentChat` 复用主时间线、agent 列表/条/图/产物预览去卡片化 | 代码 + `sw5-output-*.png` 截图 |
+| `ux`（T4） | `ChatDetailPage` 去文字 Swarm 入口、`/swarm` 自动打开、键盘/焦点/滚动交互 | 代码 + `sw5-ux-*.png` 截图 |
+
+评审流程：成员在 board 发 `@design` + 截图绝对路径 → `design` 实际读图 → 回 `@成员名` 具体修改清单
+（布局/间距/颜色/组件/缺失项）→ 成员修改复截 → `design` 复核 → 全部通过后 `design` `[done]`。
+
+### 6.1 截图评审记录
+
+（由 `design` 在收到各成员截图后逐条追加：日期、截图、结论、修改点、复核结果。）
+
+## 7. 验收清单
+
+- [ ] DOM 中不存在 `swarm-overview-sidebar`；无左/右重复侧栏。
+- [ ] `RightPanel` 无 `right-panel-swarm-tab`、无 `SwarmTab` 渲染；`ChatDetailPage` 无 `chat-swarm-toggle` 文字按钮；头部只有 Run 图标与面板切换图标。
+- [ ] 全应用只有一个流程图界面：`swarm-nav-graph` → `swarm-graph-view` → `SwarmGraph`。
+- [ ] 顶部只有 `swarm-nav-chat` 与 `swarm-nav-graph` 两个页签。
+- [ ] 概览条/agent 行/空态/流程图/产物预览无明显卡片堆叠（无大圆角外框、无重阴影），使用细线分隔、淡渐变与状态色点，颜色来自现有 `--true-color-*` / `--background-color-*` tokens。
+- [ ] `SwarmAgentChat` 由 `ConversationTimeline` 渲染，消息含用户/助手/工具/系统时分别匹配主对话组件形态。
+- [ ] 点击 Main 返回主对话；点击子代理直达其时间线与产物预览；Flow graph 节点点击选中；Esc/键盘可操作。
+- [ ] `/swarm` 命令仍能启动并自动打开工作台；`/swarm-stop` 与 Stop swarm 可用。
+- [ ] 保留第 2 节列出的全部 `data-testid`；`s08` class hygiene 测试通过（无新增任意值 class）。
+- [ ] 目标测试通过：`tests/sw4-workbench.test.ts`、`tests/sw4-artifact.test.ts`、`tests/sw4-swarm-errors.test.ts`、`tests/sw3-swarm-panel-graph.test.ts`、`tests/s10-swarm-wire.test.ts`、`tests/s08-swarm-panel.test.ts`、`tests/s15-swarm-integration.test.ts`、`tests/s19-swarm-regression.test.ts`、`tests/s11-swarm-i18n.test.ts`、`tests/conversation-components.test.ts`、`tests/conversation-css.test.ts`；`npx tsc --noEmit -p frontend/tsconfig.json` 通过。
+- [ ] 三份成员截图（layout/output/ux）均已评审并由 `design` 复核通过。
+
+## 8. 验证命令（文档侧）
+
+```bash
+npx vitest run tests/s14-swarm-docs.test.ts tests/r7-conventions.test.ts tests/r8-conventions.test.ts
+```
