@@ -60,7 +60,7 @@ const storeReady = exists(SWARM_STORE_FILE);
 const panelReady = exists(SWARM_PANEL_FILE) && exists(SWARM_AGENT_LIST_FILE) && exists(SWARM_AGENT_CHAT_FILE);
 const graphReady = exists(SWARM_GRAPH_FILE) && exists(SWARM_LAYOUT_FILE);
 const drawerReady = exists(SWARM_DRAWER_FILE);
-const wireReady = matches(CHAT_DETAIL_FILE, /onSwarmCommand/) && matches(CHAT_DETAIL_FILE, /SwarmWorkbench/);
+const wireReady = matches(CHAT_DETAIL_FILE, /OPEN_SWARM_AGENT_EVENT/) && matches(CHAT_DETAIL_FILE, /\/chats\/\$\{target\}/);
 const sidebarReady =
   matches(SESSION_ROW_FILE, /subagent/i) && matches(SIDEBAR_TREE_FILE, /subagent|sub-agent/i);
 const toolCardsReady = exists(SWARM_TOOL_CARDS_FILE) && matches(TOOL_REGISTRY_FILE, /spawn_subagent/);
@@ -196,7 +196,7 @@ describe.skipIf(!storeReady)('S15 ④ frontend swarmStore and api (owner: sw-fro
     expect(typeof store.selectSwarmAgents).toBe('function');
     expect(typeof store.selectAgentMessages).toBe('function');
     const api = read(SWARM_API_FILE);
-    for (const command of ['swarm_start', 'swarm_spawn', 'swarm_send', 'swarm_list', 'swarm_get', 'swarm_status', 'swarm_abort', 'swarm_graph', 'swarm_delete_agent']) {
+    for (const command of ['swarm_start', 'swarm_spawn', 'swarm_send', 'swarm_list', 'swarm_get', 'swarm_status', 'swarm_abort', 'swarm_delete_agent']) {
       expect(api, `${SWARM_API_FILE} missing ${command}`).toContain(command);
     }
   });
@@ -285,13 +285,10 @@ describe.skipIf(!panelReady)('S15 ⑤ SwarmPanel / SwarmAgentList / SwarmAgentCh
     expect(strip).toContain('data-agent-depth="1"');
     expect(strip).toContain('aria-selected="true"');
     const page = read(CHAT_DETAIL_FILE);
-    expect(page).toContain('<SwarmWorkbench');
-    expect(page).toContain('mainChat={conversationPane}');
+    expect(page).not.toContain('<SwarmWorkbench');
     expect(page).not.toContain('<SwarmAgentStripHost');
+    expect(page).toContain('{conversationPane}');
     expect(page.match(/<MessageComposer\b/g)?.length).toBe(1);
-    const workbench = read('frontend/src/features/swarm/SwarmWorkbench.tsx');
-    expect(workbench).toContain('data-testid="swarm-overview-sidebar"');
-    expect(workbench).toContain('data-testid="swarm-navbar"');
   });
 });
 
@@ -351,22 +348,17 @@ describe.skipIf(!drawerReady)('S15 ⑤ SwarmDrawer component (owner: sw-frontend
   });
 });
 
-describe.skipIf(!wireReady)('S15 ⑤ ChatDetailPage and RightPanel wiring (owner: sw-frontend-wire / S10)', () => {
-  it('routes /swarm commands to the swarm store and opens the drawer / right-panel tab', () => {
+describe.skipIf(!wireReady)('S15 ⑤ ChatDetailPage sub-agent jump wiring (owner: sw-frontend-wire / S10)', () => {
+  it('jumps to the sub-agent conversation instead of mounting an orchestration workbench', () => {
     const page = read(CHAT_DETAIL_FILE);
-    expect(page).toContain('onSwarmCommand');
-    expect(page).toContain('startSwarm');
-    expect(page).toContain('abortSwarm');
-    expect(page).toContain('SwarmWorkbench');
-    expect(page).not.toContain('<SwarmDrawer');
-    const panel = read(RIGHT_PANEL_FILE);
-    expect(panel).toMatch(/['"]swarm['"]/);
-    expect(panel).toContain('SwarmTab');
-    expect(panel).toContain('right-panel-swarm-tab');
-    const drawer = read(SWARM_DRAWER_FILE);
-    expect(drawer).toContain('SwarmPanel');
-    expect(drawer).toContain('SwarmGraph');
-    expect(drawer).toContain('swarm-drawer');
+    expect(page).not.toContain('SwarmWorkbench');
+    expect(page).not.toContain('onSwarmCommand');
+    expect(page).not.toContain('chat-swarm-toggle');
+    expect(page).not.toMatch(/\/swarm\b/);
+    expect(page).toContain('OPEN_SWARM_AGENT_EVENT');
+    expect(page).toContain('SWARM_OPEN_EVENT');
+    expect(page).toContain('navigate(`/chats/${target}`)');
+    expect(page).toContain('resolveAgentSessionId');
   });
 });
 
@@ -391,21 +383,21 @@ describe.skipIf(!toolCardsReady)('S15 ⑤ swarm tool cards (owner: sw-toolcards 
       expect(registry, `${TOOL_REGISTRY_FILE} missing ${name}`).toContain(name);
     }
     const titles = read(TOOL_TITLES_FILE);
-    for (const label of ['Spawn agent', 'Send message to agent', 'List agents', 'Wait for agent', 'Cancel agent']) {
+    for (const label of ['Spawn sub-agent', 'Send message to sub-agent', 'List sub-agents', 'Wait for sub-agent', 'Cancel sub-agent']) {
       expect(titles, `${TOOL_TITLES_FILE} missing "${label}"`).toContain(label);
     }
-    expect(exists(I18N_CATALOG_FILE) && read(I18N_CATALOG_FILE)).toContain('Start swarm');
+    expect(exists(I18N_CATALOG_FILE) && read(I18N_CATALOG_FILE)).toContain('Sub-agents');
   });
 });
 
 describe.skipIf(!docsReady)('S15 ⑥ docs 102 registration (owner: sw-docs / S14)', () => {
   it('ships research and subsystem docs for S102 with the swarm contracts', () => {
     const research = read(RESEARCH_102_FILE);
-    for (const marker of ['SWARM_COMMANDS', 'spawn_subagent', 'SwarmPanel', 'SwarmGraph', '/swarm']) {
+    for (const marker of ['SWARM_COMMANDS', 'spawn_subagent', 'SWARM_MAIN_PROMPT', 'SWARM_SUBAGENT_PROMPT']) {
       expect(research, `research 102 missing ${marker}`).toContain(marker);
     }
     const subsystem = read(SUBSYSTEM_102_FILE);
-    for (const marker of ['swarm', 'SWARM_COMMANDS', 'SwarmPanel']) {
+    for (const marker of ['swarm', 'spawn_subagent', 'SWARM_MAIN_PROMPT', 'SWARM_SUBAGENT_PROMPT']) {
       expect(subsystem, `subsystem 102 missing ${marker}`).toContain(marker);
     }
     expect(exists('tests/s14-swarm-docs.test.ts')).toBe(true);
@@ -414,7 +406,7 @@ describe.skipIf(!docsReady)('S15 ⑥ docs 102 registration (owner: sw-docs / S14
   it('registers S102 in DOMAINS, docs INDEX and CHANGELOG 3.13.0', () => {
     expect(read(AUDIT_COVERAGE_FILE)).toMatch(/\[\s*102\s*,\s*['"]swarm-orchestration['"]/);
     expect(read('docs/INDEX.md')).toMatch(/\|\s*S102\s*\|/);
-    expect(read('CHANGELOG.md')).toContain('3.13.0');
+    expect(read('CHANGELOG.md')).toMatch(/3.1[34].0/);
     expect(read('README.md')).toMatch(/swarm/i);
     expect(read('README-ZH.md')).toMatch(/swarm/i);
   });

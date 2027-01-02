@@ -232,19 +232,19 @@ const AGENT_NAME_KEYS = ['name', 'agent_name', 'agentName', 'agent_id', 'agentId
 function swarmToolTitle(toolKey: string, args: Record<string, unknown> | null): { label: string; summary: string } {
   const agent = readArgumentString(args, AGENT_NAME_KEYS);
   if (toolKey === 'spawn_subagent' || toolKey === 'spawn_agent') {
-    return { label: agent ? `Spawn agent ${agent}` : 'Spawn agent', summary: '' };
+    return { label: agent ? `Spawn sub-agent ${agent}` : 'Spawn sub-agent', summary: '' };
   }
   if (toolKey === 'send_agent_message' || toolKey === 'send_message_to_agent') {
-    return { label: agent ? `Send message to agent ${agent}` : 'Send message to agent', summary: '' };
+    return { label: agent ? `Send message to sub-agent ${agent}` : 'Send message to sub-agent', summary: '' };
   }
   if (toolKey === 'list_agents') {
-    return { label: 'List agents', summary: '' };
+    return { label: 'List sub-agents', summary: '' };
   }
   if (toolKey === 'wait_agent') {
-    return { label: agent ? `Wait for agent ${agent}` : 'Wait for agent', summary: '' };
+    return { label: agent ? `Wait for sub-agent ${agent}` : 'Wait for sub-agent', summary: '' };
   }
   if (toolKey === 'cancel_agent') {
-    return { label: agent ? `Cancel agent ${agent}` : 'Cancel agent', summary: '' };
+    return { label: agent ? `Cancel sub-agent ${agent}` : 'Cancel sub-agent', summary: '' };
   }
   return { label: '', summary: '' };
 }

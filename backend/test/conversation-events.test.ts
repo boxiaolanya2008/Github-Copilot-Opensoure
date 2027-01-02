@@ -480,6 +480,76 @@ describe('agent engine session events', () => {
     expect(types.at(-1)).toBe('session.idle');
   });
 
+  it('emits pre-tool text before the tool events and post-tool text as a separate completed message', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'conv-order-'));
+    tempDirs.push(dir);
+    writeFileSync(join(dir, 'a.txt'), 'hello file', 'utf8');
+
+    const db = createFakeDb();
+    seedProvider(db);
+    db.kv.set('active_model', JSON.stringify('p1::gpt-test'));
+    let call = 0;
+    globalThis.fetch = vi.fn(async () => {
+      call += 1;
+      if (call === 1) {
+        return sseResponse([
+          openAiSse({ choices: [{ delta: { content: 'Let me read it.' } }] }),
+          openAiSse({
+            choices: [
+              {
+                delta: {
+                  tool_calls: [{ index: 0, id: 'call_1', type: 'function', function: { name: 'read_file', arguments: '{"path":"a.txt"}' } }],
+                },
+              },
+            ],
+          }),
+          openAiSse({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] }),
+          'data: [DONE]\n\n',
+        ]);
+      }
+      return sseResponse([
+        openAiSse({ choices: [{ delta: { content: 'Done reading.' } }] }),
+        openAiSse({ choices: [{ delta: {}, finish_reason: 'stop' }] }),
+        'data: [DONE]\n\n',
+      ]);
+    }) as unknown as typeof fetch;
+
+    const { engine, events, finished } = createEngineRecorder(db);
+    engine.startRun('s1', 'read the file', { workspacePath: dir });
+    expect(await finished).toBe('completed');
+    expect(call).toBe(2);
+
+    const types = events().map((event) => event.source_type);
+    const preTextIndex = types.indexOf('assistant.message');
+    const toolStartIndex = types.indexOf('tool.execution_start');
+    const toolCompleteIndex = types.indexOf('tool.execution_complete');
+    const postTextIndex = types.lastIndexOf('assistant.message');
+    expect(preTextIndex).toBeGreaterThan(-1);
+    expect(preTextIndex).toBeLessThan(toolStartIndex);
+    expect(toolCompleteIndex).toBeLessThan(postTextIndex);
+
+    const completed = events().filter((event) => event.type === 'message_completed');
+    expect(completed.map((event) => event.data.content)).toEqual(['Let me read it.', 'Done reading.']);
+    const ids = completed.map((event) => String(event.data.messageId));
+    expect(ids[0]).not.toBe(ids[1]);
+    expect(completed.every((event) => event.data.status === 'complete')).toBe(true);
+
+    const persisted = listCollection(db, 'messages')
+      .filter((message) => message.sessionId === 's1')
+      .sort((left, right) => String(left.createdAt).localeCompare(String(right.createdAt)));
+    expect(persisted.map((message) => `${message.role}:${message.kind}`)).toEqual([
+      'user:text',
+      'assistant:text',
+      'tool:tool_call',
+      'assistant:text',
+    ]);
+    expect(persisted.filter((message) => message.role === 'assistant').map((message) => message.id)).toEqual(ids);
+    expect(persisted.filter((message) => message.role === 'assistant').map((message) => message.content)).toEqual([
+      'Let me read it.',
+      'Done reading.',
+    ]);
+  });
+
   it('emits non-retryable session.error when no model provider is configured', async () => {
     const db = createFakeDb();
     const { engine, events, finished } = createEngineRecorder(db);

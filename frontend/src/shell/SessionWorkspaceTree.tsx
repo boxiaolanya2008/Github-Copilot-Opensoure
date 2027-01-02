@@ -67,7 +67,7 @@ export interface SessionTreeRow {
   nestDepth: number;
 }
 
-type SwarmSessionFields = SessionRecord & { swarmAgentId?: string; swarmId?: string };
+type SwarmSessionFields = SessionRecord & { swarmAgentId?: string; swarmId?: string; subagentName?: string; subagentRole?: string };
 
 export interface SwarmAgentLike {
   id: string;
@@ -103,7 +103,19 @@ export function resolveSwarmSubagent(
     (fields.swarmAgentId ? agents[fields.swarmAgentId] : undefined) ??
     Object.values(agents).find((entry) => entry.sessionId === session.id) ??
     null;
-  if (!agent || !agent.parentAgentId) return null;
+  if (!agent) {
+    const parentSessionId = session.parentSessionId || null;
+    if (!parentSessionId || parentSessionId === session.id) return null;
+    return {
+      agentId: fields.swarmAgentId ?? '',
+      swarmId: fields.swarmId ?? '',
+      name: fields.subagentName || session.title || session.id,
+      role: fields.subagentRole || 'sub-agent',
+      status: session.isRunning ? 'running' : 'idle',
+      parentSessionId,
+    };
+  }
+  if (!agent.parentAgentId) return null;
   const parentAgent = agents[agent.parentAgentId];
   const parentSessionId = parentAgent?.sessionId || session.parentSessionId || null;
   return {
@@ -140,8 +152,9 @@ export function buildSessionRowTree(
   const byId = new Map(nodes.map((node) => [node.session.id, node]));
   const roots: SessionRowNode[] = [];
   for (const node of nodes) {
-    const parentId = node.subagent?.parentSessionId ?? null;
-    const parent = parentId ? byId.get(parentId) : undefined;
+    const fallbackParent = node.session.parentSessionId || null;
+    const parentId = node.subagent?.parentSessionId ?? fallbackParent;
+    const parent = parentId && parentId !== node.session.id ? byId.get(parentId) : undefined;
     if (parent && parent !== node && !wouldCycle(parent, node, byId)) parent.children.push(node);
     else roots.push(node);
   }
@@ -397,13 +410,9 @@ export function SessionWorkspaceTree({
     if (next) workspaceMenuActions.setOrder(next);
   };
 
-
   const handleSelectSession = (sessionId: string) => {
     sessionActions.openSession(sessionId);
     navigate(`/chats/${encodeURIComponent(sessionId)}`);
-    const session = sessions.get(sessionId) as SwarmSessionFields | undefined;
-    const agent = resolveSwarmSubagent(session ?? ({ id: sessionId } as SessionRecord), swarmAgents);
-    if (agent) swarmActions.selectAgent(agent.swarmId, agent.agentId);
   };
 
   const handleArchiveSession = (sessionId: string) => {

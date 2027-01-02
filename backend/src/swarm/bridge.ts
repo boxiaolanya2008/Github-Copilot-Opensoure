@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { AgentRunStateChange } from '../engine/index';
-import { isRecord } from '../../../shared/src/domain/sessions';
+import { SESSION_COLLECTION, SESSION_EVENTS, isRecord } from '../../../shared/src/domain/sessions';
 import { getRecord, listRecords, upsertRecord } from '../db';
 
 
@@ -10,6 +10,7 @@ export const SWARM_MESSAGE_COLLECTION = 'swarm_messages';
 export const SWARM_EVENTS = {
   updated: 'swarm_updated',
   agentEvent: 'swarm_agent_event',
+  message: 'swarm_agent_message',
 } as const;
 
 export type SwarmAgentStatus = 'idle' | 'running' | 'done' | 'error' | 'aborted';
@@ -19,6 +20,7 @@ export interface SwarmAgentRecordLike {
   id: string;
   swarmId: string;
   parentAgentId: string | null;
+  parentSessionId?: string;
   sessionId: string;
   name: string;
   role?: string;
@@ -63,19 +65,30 @@ export interface SwarmManagerLike {
   syncSwarmStatus?: (swarmId: string) => unknown;
   findScopeBySession?: (sessionId: string) => { swarmId: string; agentId?: string } | undefined;
   getAgent?: (agentId: string) => SwarmAgentRecordLike | undefined;
+  listAgents?: (groupId: string) => SwarmAgentRecordLike[];
+  listSwarms?: () => Array<{ id: string }>;
 }
 
 export interface SwarmToolManagerAdapter {
   spawnAgent(input: {
     swarmId?: string;
+    sessionId?: string;
+    parentSessionId?: string;
     parentAgentId?: string | null;
     name: string;
     role?: string;
     prompt: string;
     modelId?: string;
   }): SwarmAgentShape;
-  sendMessage(input: { swarmId?: string; fromAgentId?: string | null; agentId: string; message: string }): unknown;
-  listAgents(swarmId?: string): SwarmAgentShape[];
+  sendMessage(input: {
+    swarmId?: string;
+    sessionId?: string;
+    parentSessionId?: string;
+    fromAgentId?: string | null;
+    agentId: string;
+    message: string;
+  }): unknown;
+  listAgents(groupId?: string): SwarmAgentShape[];
   cancelAgent(agentId: string): unknown;
   getAgent(agentId: string): SwarmAgentShape | undefined;
   findScopeBySession?(sessionId: string): { swarmId: string; agentId?: string } | undefined;
@@ -92,65 +105,91 @@ export interface SwarmToolManagerSource {
 }
 
 export function createSwarmToolManagerAdapter(manager: SwarmToolManagerSource): SwarmToolManagerAdapter {
-  const resolveSwarmId = (candidate: string | undefined, fromAgentId: string | null | undefined): string => {
+  const agentOf = (agentId: string | null | undefined): SwarmAgentRecordLike | undefined => {
+    if (!agentId) return undefined;
+    try {
+      return manager.getAgent(agentId);
+    } catch {
+      return undefined;
+    }
+  };
+  const scopeOf = (sessionId: string | undefined): { swarmId: string; agentId?: string } | undefined => {
+    if (!sessionId || typeof manager.findScopeBySession !== 'function') return undefined;
+    try {
+      return manager.findScopeBySession(sessionId);
+    } catch {
+      return undefined;
+    }
+  };
+  const resolveGroup = (candidate: string | undefined, fromAgentId: string | null | undefined, sessionId?: string): string => {
     if (candidate) return candidate;
-    if (fromAgentId) {
-      const from = manager.getAgent(fromAgentId);
-      if (from) return from.swarmId;
+    const from = agentOf(fromAgentId);
+    if (from) return from.parentSessionId ?? from.swarmId;
+    if (sessionId) {
+      const scope = scopeOf(sessionId);
+      if (scope) return scope.swarmId;
+      return sessionId;
     }
     const swarms = typeof manager.listSwarms === 'function' ? manager.listSwarms() : [];
     return swarms.length > 0 ? swarms[swarms.length - 1].id : '';
   };
-  const spawn = manager.spawnAgent as unknown as (
-    swarmId: string,
-    options: Record<string, unknown>,
-    parentAgentId?: string | null,
-  ) => SwarmAgentShape;
-  const send = manager.sendMessage as unknown as (
-    swarmId: string,
-    fromAgentId: string | null,
-    toAgentId: string | null,
-    content: string,
-    options?: { kind?: SwarmMessageKind },
-  ) => unknown;
+  const spawn = (
+    manager.spawnAgent as unknown as (
+      groupIdOrInput: string | Record<string, unknown>,
+      options?: Record<string, unknown>,
+      parentAgentId?: string | null,
+    ) => SwarmAgentShape
+  ).bind(manager);
+  const send = (
+    manager.sendMessage as unknown as (
+      groupId: string,
+      fromAgentId: string | null,
+      toAgentId: string | null,
+      content: string,
+      options?: { kind?: SwarmMessageKind },
+    ) => unknown
+  ).bind(manager);
   return {
     spawnAgent(input) {
-      const swarmId = resolveSwarmId(input.swarmId, input.parentAgentId ?? null);
-      return spawn(
-        swarmId,
-        {
-          parentAgentId: input.parentAgentId ?? null,
-          name: input.name,
-          ...(input.role ? { role: input.role } : {}),
-          prompt: input.prompt,
-          ...(input.modelId ? { modelId: input.modelId } : {}),
-        },
-        input.parentAgentId ?? null,
-      );
+      const parentSessionId = input.parentSessionId ?? input.sessionId;
+      const parentScope = scopeOf(parentSessionId);
+      const parentAgentId = input.parentAgentId ?? parentScope?.agentId ?? null;
+      const groupId = resolveGroup(input.swarmId, parentAgentId, parentSessionId);
+      const options = {
+        parentAgentId,
+        ...(parentSessionId ? { parentSessionId, sessionId: parentSessionId } : {}),
+        name: input.name,
+        ...(input.role ? { role: input.role } : {}),
+        prompt: input.prompt,
+        ...(input.modelId ? { modelId: input.modelId } : {}),
+      };
+      if (!groupId) return spawn(options) as SwarmAgentShape;
+      return spawn(groupId, options, parentAgentId) as SwarmAgentShape;
     },
     sendMessage(input) {
-      const swarmId = resolveSwarmId(input.swarmId, input.fromAgentId ?? null);
-      return send(swarmId, input.fromAgentId ?? null, input.agentId, input.message);
+      const parentSessionId = input.parentSessionId ?? input.sessionId;
+      const groupId = resolveGroup(input.swarmId, input.fromAgentId ?? null, parentSessionId);
+      return send(groupId, input.fromAgentId ?? null, input.agentId, input.message);
     },
-    listAgents(swarmId) {
-      const agents = swarmId
-        ? manager.listAgents(swarmId)
-        : (typeof manager.listSwarms === 'function' ? manager.listSwarms() : []).flatMap((swarm) => manager.listAgents(swarm.id));
-      return agents as SwarmAgentShape[];
+    listAgents(groupId) {
+      if (groupId) return manager.listAgents(groupId) as SwarmAgentShape[];
+      const swarms = typeof manager.listSwarms === 'function' ? manager.listSwarms() : [];
+      if (swarms.length > 0) return swarms.flatMap((swarm) => manager.listAgents(swarm.id)) as SwarmAgentShape[];
+      return manager.listAgents('') as SwarmAgentShape[];
     },
     cancelAgent(agentId) {
       const cancellable = manager as unknown as { cancelAgent?: (id: string) => unknown };
       return typeof cancellable.cancelAgent === 'function' ? cancellable.cancelAgent(agentId) : manager.abortAgent(agentId);
     },
     getAgent(agentId) {
-      return manager.getAgent(agentId) as SwarmAgentShape | undefined;
+      return agentOf(agentId) as SwarmAgentShape | undefined;
     },
     findScopeBySession(sessionId) {
-      if (typeof manager.findScopeBySession === 'function') {
-        return manager.findScopeBySession(sessionId);
-      }
-      const agent = readAgentsSafe(manager).find((entry) => entry.sessionId === sessionId);
-      if (agent) return { swarmId: agent.swarmId, agentId: agent.id };
+      const scope = scopeOf(sessionId);
+      if (scope) return scope;
+      const agents = readAgentsSafe(manager);
+      const agent = agents.find((entry) => entry.sessionId === sessionId);
+      if (agent) return { swarmId: agent.parentSessionId ?? agent.swarmId, agentId: agent.id };
       const swarms = typeof manager.listSwarms === 'function' ? manager.listSwarms() : [];
       const swarm = swarms.find((entry) => (entry as { rootSessionId?: string }).rootSessionId === sessionId);
       if (!swarm) return undefined;
@@ -161,12 +200,21 @@ export function createSwarmToolManagerAdapter(manager: SwarmToolManagerSource): 
 }
 
 function readAgentsSafe(manager: SwarmToolManagerSource): SwarmAgentRecordLike[] {
-  const swarms = typeof manager.listSwarms === 'function' ? manager.listSwarms() : [];
-  const rows: SwarmAgentRecordLike[] = [];
-  for (const swarm of swarms) {
-    for (const agent of manager.listAgents(swarm.id)) rows.push(agent);
+  try {
+    if (typeof manager.listSwarms === 'function') {
+      const swarms = manager.listSwarms();
+      if (swarms.length > 0) {
+        const rows: SwarmAgentRecordLike[] = [];
+        for (const swarm of swarms) {
+          for (const agent of manager.listAgents(swarm.id)) rows.push(agent);
+        }
+        return rows;
+      }
+    }
+    return manager.listAgents('');
+  } catch {
+    return [];
   }
-  return rows;
 }
 
 export interface SwarmBridgeDeps {
@@ -193,8 +241,9 @@ function normalizeAgent(raw: unknown): SwarmAgentRecordLike | null {
   if (!isRecord(raw)) return null;
   const sessionId = readString(raw.sessionId) ?? readString(raw.session_id);
   const id = readString(raw.id);
-  const swarmId = readString(raw.swarmId) ?? readString(raw.swarm_id);
-  if (!id || !sessionId || !swarmId) return null;
+  if (!id || !sessionId) return null;
+  const parentSessionId = readString(raw.parentSessionId) ?? readString(raw.parent_session_id);
+  const swarmId = readString(raw.swarmId) ?? readString(raw.swarm_id) ?? parentSessionId ?? readString(raw.parentAgentId) ?? 'default';
   const statusRaw = raw.status;
   const status: SwarmAgentStatus =
     statusRaw === 'idle' || statusRaw === 'running' || statusRaw === 'done' || statusRaw === 'error' || statusRaw === 'aborted'
@@ -206,6 +255,7 @@ function normalizeAgent(raw: unknown): SwarmAgentRecordLike | null {
     id,
     swarmId,
     sessionId,
+    ...(parentSessionId ? { parentSessionId } : {}),
     parentAgentId,
     name: readString(raw.name) ?? id,
     status,
@@ -267,10 +317,13 @@ function parsePayload(payload: unknown): ParsedEvent | null {
 }
 
 export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
-  const { db, broadcast, manager } = deps;
+  const { db, broadcast } = deps;
+  // sessions.ts attaches the bridge with a manager getter resolved after construction, so read it lazily.
+  const currentManager = (): SwarmManagerLike | null | undefined => deps.manager;
   const lastAssistantText = new Map<string, string>();
   const lastErrorText = new Map<string, string>();
   const attachedEngines = new WeakSet<object>();
+  let engineRef: { startRun?: (sessionId: string, text: string, options?: Record<string, unknown>) => unknown; isRunning?: (sessionId: string) => boolean; cancelRun?: (sessionId: string) => unknown } | null = null;
 
   const readAgents = (): SwarmAgentRecordLike[] => {
     const agents: SwarmAgentRecordLike[] = [];
@@ -281,13 +334,49 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     return agents;
   };
 
+  const listGroupAgents = (agent: SwarmAgentRecordLike): SwarmAgentRecordLike[] => {
+    const manager = currentManager();
+    if (manager && typeof manager.listAgents === 'function') {
+      try {
+        const listed = manager.listAgents(agent.parentSessionId ?? agent.swarmId);
+        if (Array.isArray(listed) && listed.length > 0) {
+          return listed.map((row) => normalizeAgent(row)).filter((row): row is SwarmAgentRecordLike => row !== null);
+        }
+      } catch {
+        // Fall back to the stored agent collection.
+      }
+    }
+    return readAgents().filter((entry) => entry.swarmId === agent.swarmId);
+  };
+
   const findAgentBySessionId = (sessionId: string): SwarmAgentRecordLike | null => {
+    const manager = currentManager();
+    if (manager && typeof manager.findScopeBySession === 'function' && typeof manager.getAgent === 'function') {
+      try {
+        const scope = manager.findScopeBySession(sessionId);
+        if (scope && typeof scope.agentId === 'string') {
+          const agent = normalizeAgent(manager.getAgent(scope.agentId));
+          if (agent) return agent;
+        }
+      } catch {
+        // Fall through to collection lookup.
+      }
+    }
     const matches = readAgents().filter((agent) => agent.sessionId === sessionId);
     if (matches.length <= 1) return matches[0] ?? null;
     return matches.sort((left, right) => String(right.createdAt ?? '').localeCompare(String(left.createdAt ?? '')))[0] ?? null;
   };
 
   const findAgentById = (agentId: string): SwarmAgentRecordLike | null => {
+    const manager = currentManager();
+    if (manager && typeof manager.getAgent === 'function') {
+      try {
+        const agent = normalizeAgent(manager.getAgent(agentId));
+        if (agent) return agent;
+      } catch {
+        // Fall through to collection lookup.
+      }
+    }
     const raw = getRecord<unknown>(db, SWARM_AGENT_COLLECTION, agentId);
     return normalizeAgent(raw);
   };
@@ -323,7 +412,10 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
       broadcast({
         type: SWARM_EVENTS.agentEvent,
         swarm_id: input.agent.swarmId,
+        swarmId: input.agent.swarmId,
         agent_id: input.agent.id,
+        agentId: input.agent.id,
+        sessionId: input.agent.sessionId,
         message,
       });
     }
@@ -332,7 +424,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
 
   const broadcastAgentUpdated = (agent: SwarmAgentRecordLike): void => {
     const swarm = getRecord<Record<string, unknown>>(db, 'swarms', agent.swarmId);
-    const siblings = readAgents().filter((entry) => entry.swarmId === agent.swarmId);
+    const siblings = listGroupAgents(agent);
     const agents = siblings.some((entry) => entry.id === agent.id)
       ? siblings.map((entry) => (entry.id === agent.id ? agent : entry))
       : [...siblings, agent];
@@ -344,14 +436,68 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
       agents,
       agent_id: agent.id,
       agentId: agent.id,
+      session_id: agent.sessionId,
+      sessionId: agent.sessionId,
+      parent_session_id: agent.parentSessionId ?? agent.swarmId,
       status: agent.status,
       agent,
     });
   };
 
+  const ensureSubagentSession = (agent: SwarmAgentRecordLike): void => {
+    const parentAgent = agent.parentAgentId ? findAgentById(agent.parentAgentId) : null;
+    const parentSessionId = agent.parentSessionId ?? parentAgent?.sessionId ?? agent.sessionId;
+    const existingRaw = getRecord<Record<string, unknown>>(db, SESSION_COLLECTION, agent.sessionId);
+    const now = new Date().toISOString();
+    if (!existingRaw) {
+      const parentSession = getRecord<Record<string, unknown>>(db, SESSION_COLLECTION, parentSessionId);
+      const record: Record<string, unknown> = {
+        id: agent.sessionId,
+        title: `${agent.name} · Sub-agent`.slice(0, 120),
+        cwd: typeof parentSession?.cwd === 'string' ? parentSession.cwd : '',
+        createdAt: now,
+        updatedAt: now,
+        sessionType: 'general_chat',
+        executionLocation: 'local',
+        ...(typeof parentSession?.workspaceId === 'string' ? { workspaceId: parentSession.workspaceId } : {}),
+        ...(agent.modelId ? { model: agent.modelId, modelId: agent.modelId } : {}),
+        status: 'working',
+        isRunning: true,
+        isLoading: false,
+        hasUnread: false,
+        pinned: false,
+        archivedAt: null,
+        parentSessionId,
+        subagentName: agent.name,
+        ...(agent.role ? { subagentRole: agent.role } : {}),
+        swarmId: agent.swarmId,
+        swarmAgentId: agent.id,
+      };
+      upsertRecord(db, SESSION_COLLECTION, agent.sessionId, record);
+      broadcast({ type: SESSION_EVENTS.created, session_id: agent.sessionId, session: record });
+      broadcast({ type: SESSION_EVENTS.changed });
+      return;
+    }
+    const patch: Record<string, unknown> = {};
+    if (existingRaw.parentSessionId !== parentSessionId) patch.parentSessionId = parentSessionId;
+    if (existingRaw.subagentName !== agent.name) patch.subagentName = agent.name;
+    if (agent.role && existingRaw.subagentRole !== agent.role) patch.subagentRole = agent.role;
+    if (agent.modelId && existingRaw.modelId !== agent.modelId) patch.modelId = agent.modelId;
+    if (Object.keys(patch).length === 0) return;
+    const updated = { ...existingRaw, ...patch, updatedAt: now };
+    upsertRecord(db, SESSION_COLLECTION, agent.sessionId, updated);
+    broadcast({ type: SESSION_EVENTS.updated, session_id: agent.sessionId, session: updated });
+  };
+
   const markRunning = (sessionId: string): boolean => {
     const agent = findAgentBySessionId(sessionId);
-    if (!agent || agent.status === 'running') return false;
+    if (!agent) return false;
+    try {
+      ensureSubagentSession(agent);
+    } catch {
+      // Session record sync is best-effort; agent status remains authoritative.
+    }
+    if (agent.status === 'running') return false;
     lastAssistantText.delete(sessionId);
     lastErrorText.delete(sessionId);
     broadcastAgentUpdated(saveAgent({ ...agent, status: 'running' }));
@@ -359,29 +505,68 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     return true;
   };
 
+  const deliverViaManager = (
+    child: SwarmAgentRecordLike,
+    parent: SwarmAgentRecordLike,
+    content: string,
+  ): boolean => {
+    const manager = currentManager();
+    if (!manager || typeof manager.sendMessage !== 'function') return false;
+    const groupId = child.parentSessionId ?? child.swarmId;
+    try {
+      manager.sendMessage(groupId, child.id, parent.id, content, { kind: 'system' });
+      return true;
+    } catch {
+      // Try the object-call shape used by newer registry managers.
+    }
+    const flexible = (manager.sendMessage as unknown as (input: Record<string, unknown>) => unknown).bind(manager);
+    try {
+      flexible({
+        swarmId: groupId,
+        sessionId: groupId,
+        parentSessionId: groupId,
+        fromAgentId: child.id,
+        toAgentId: parent.id,
+        agentId: parent.id,
+        message: content,
+        content,
+        kind: 'system',
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const wakeParentSession = (parent: SwarmAgentRecordLike, content: string): void => {
+    const engine = engineRef;
+    if (!engine || typeof engine.startRun !== 'function') return;
+    try {
+      if (typeof engine.isRunning === 'function' && engine.isRunning(parent.sessionId)) return;
+      engine.startRun(parent.sessionId, content, { ...(parent.modelId ? { modelId: parent.modelId } : {}) });
+    } catch {
+      // Parent wake-up is best-effort; the report is already persisted.
+    }
+  };
+
   const deliverParentReport = (child: SwarmAgentRecordLike, summary: string): void => {
     if (!child.parentAgentId) return;
     const parent = findAgentById(child.parentAgentId);
     if (!parent) return;
     const content = `Agent ${child.name} finished: ${summary}`;
-    let deliveredViaManager = false;
-    if (manager && typeof manager.sendMessage === 'function') {
-      try {
-        manager.sendMessage(child.swarmId, child.id, parent.id, content, { kind: 'system' });
-        deliveredViaManager = true;
-      } catch {
-        deliveredViaManager = false;
-      }
+    if (deliverViaManager(child, parent, content)) {
+      wakeParentSession(parent, content);
+      return;
     }
-    if (!deliveredViaManager) {
-      appendMessage({
-        agent: { ...parent },
-        kind: 'system',
-        content,
-        fromAgentId: parent.id,
-        toAgentId: parent.id,
-      });
-    }
+    const message = appendMessage({
+      agent: { ...parent },
+      kind: 'system',
+      content,
+      fromAgentId: parent.id,
+      toAgentId: parent.id,
+    });
+    broadcast({ type: SWARM_EVENTS.message, swarmId: parent.swarmId, swarm_id: parent.swarmId, message, sessionId: parent.sessionId });
+    wakeParentSession(parent, content);
   };
 
   const finishAgent = (
@@ -390,6 +575,11 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     summary: string,
   ): boolean => {
     if (TERMINAL_STATUSES.has(agent.status)) return false;
+    try {
+      ensureSubagentSession(agent);
+    } catch {
+      // Session record sync is best-effort.
+    }
     const text = truncate(summary, MAX_SUMMARY_LENGTH);
     lastAssistantText.delete(agent.sessionId);
     lastErrorText.delete(agent.sessionId);
@@ -401,6 +591,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     broadcastAgentUpdated(updated);
     if (status !== 'aborted') deliverParentReport(updated, text.length > 0 ? text : status);
     const flushQueued = (): void => {
+      const manager = currentManager();
       try {
         if (typeof manager?.onAgentIdle === 'function') {
           manager.onAgentIdle(agent.id);
@@ -422,6 +613,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
   };
 
   const flushAgentQueue = (agent: SwarmAgentRecordLike): void => {
+    const manager = currentManager();
     if (!manager || typeof manager.flushQueue !== 'function') return;
     try {
       manager.flushQueue(agent.id);
@@ -431,11 +623,12 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
   };
 
   const syncSwarmStatus = (swarmId: string): void => {
+    const manager = currentManager();
     if (manager && typeof manager.syncSwarmStatus === 'function') {
       try {
         manager.syncSwarmStatus(swarmId);
       } catch {
-        // Swarm status promotion is best-effort; agent records remain authoritative.
+        // Status promotion is best-effort; agent records remain authoritative.
       }
     }
   };
@@ -541,6 +734,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
   const attachToEngine = <T extends object>(engine: T): T => {
     if (!engine || attachedEngines.has(engine)) return engine;
     attachedEngines.add(engine);
+    engineRef = engine as unknown as typeof engineRef;
     const candidate = engine as unknown as {
       startRun?: (sessionId: string, text: string, options?: unknown) => unknown;
       cancelRun?: (sessionId: string) => unknown;

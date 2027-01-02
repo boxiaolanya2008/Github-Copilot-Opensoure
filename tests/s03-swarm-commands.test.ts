@@ -723,3 +723,93 @@ describe('swarm_abort and swarm_delete_agent', () => {
     ).rejects.toMatchObject({ code: 'agent_not_found' });
   });
 });
+
+describe('plain-session sub-agent commands (no /swarm or swarm_start required)', () => {
+  it('spawns a sub-agent for an ordinary session via swarm_spawn with session_id only', async () => {
+    seedRootSession('sess-plain');
+    const { dispatch, broadcasts, engine } = createHarness();
+    const result = await dispatch(SWARM_COMMANDS.spawn, {
+      session_id: 'sess-plain',
+      name: 'Scout',
+      role: 'researcher',
+      prompt: 'Read the docs',
+      model_id: 'model-y',
+    });
+    const agent = result.agent as Record<string, unknown>;
+    expect(result.swarm).toBeNull();
+    expect(agent.name).toBe('Scout');
+    expect(agent.parentSessionId).toBe('sess-plain');
+    expect(agent.swarmId).toBe('sess-plain');
+    expect(agent.depth).toBe(1);
+    expect(agent.status).toBe('running');
+    expect(agent.parentAgentId).toBeTruthy();
+    expect(String(agent.sessionId)).toMatch(/^sess_swarm_/);
+    expect(hasRecord('swarm_agents', String(agent.parentAgentId))).toBe(true);
+    expect(hasRecord('sessions', String(agent.sessionId))).toBe(true);
+    const childSession = JSON.parse(state.db.records.get(rowKey('sessions', String(agent.sessionId)))!.data) as Record<string, unknown>;
+    expect(childSession).toMatchObject({ parentSessionId: 'sess-plain', subagentName: 'Scout', subagentRole: 'researcher' });
+    expect(engine.startRun).toHaveBeenCalledWith(String(agent.sessionId), 'Read the docs', expect.objectContaining({ modelId: 'model-y' }));
+    expect(eventsOf(broadcasts, 'session_created').some((event) => event.session_id === agent.sessionId)).toBe(true);
+    expect(eventsOf(broadcasts, SWARM_EVENTS.updated).some((event) => event.swarmId === 'sess-plain')).toBe(true);
+  });
+
+  it('routes main and sibling messages by session_id without a SwarmRecord', async () => {
+    seedRootSession('sess-plain');
+    const { dispatch, engine } = createHarness();
+    const one = ((await dispatch(SWARM_COMMANDS.spawn, { session_id: 'sess-plain', name: 'One', prompt: 'A' })).agent as Record<string, unknown>);
+    const two = ((await dispatch(SWARM_COMMANDS.spawn, { session_id: 'sess-plain', name: 'Two', prompt: 'B' })).agent as Record<string, unknown>);
+    engine.startRun.mockClear();
+
+    const sibling = await dispatch(SWARM_COMMANDS.send, {
+      session_id: 'sess-plain',
+      from_agent_id: one.id,
+      to_agent_id: two.id,
+      content: 'Please check the parser',
+    });
+    expect(sibling.message as Record<string, unknown>).toMatchObject({ fromAgentId: one.id, toAgentId: two.id, kind: 'user' });
+    expect(engine.startRun).toHaveBeenCalledWith(String(two.sessionId), 'Please check the parser', expect.any(Object));
+
+    await dispatch(SWARM_COMMANDS.send, {
+      session_id: 'sess-plain',
+      from_agent_id: two.id,
+      to_agent_id: 'main',
+      content: 'Ready for review',
+    });
+    expect(engine.startRun).toHaveBeenCalledWith('sess-plain', 'Ready for review', expect.any(Object));
+
+    await dispatch(SWARM_COMMANDS.send, {
+      session_id: 'sess-plain',
+      from_agent_id: one.id,
+      to_agent_id: 'all',
+      content: 'Everyone report',
+    });
+    expect(engine.startRun).toHaveBeenCalledWith(String(one.sessionId), 'Everyone report', expect.any(Object));
+    expect(engine.startRun).toHaveBeenCalledWith(String(two.sessionId), 'Everyone report', expect.any(Object));
+  });
+
+  it('runs spawn_subagent from a plain session context with the derived swarm scope', async () => {
+    seedRootSession('sess-plain');
+    const { dispatch, engine } = createHarness();
+    await dispatch(SWARM_COMMANDS.spawn, { session_id: 'sess-plain', name: 'Existing', prompt: 'x' });
+    engine.startRun.mockClear();
+
+    const { executeSwarmTool } = await import('../backend/src/engine/swarmTools');
+    const spawned = await executeSwarmTool(
+      'spawn_subagent',
+      { name: 'Helper', prompt: 'Do the thing' },
+      { sessionId: 'sess-plain' },
+    );
+    expect(spawned.ok).toBe(true);
+    expect(spawned.content).toMatch(/^Spawned agent Helper \(agent_/);
+    const metadata = spawned.metadata as Record<string, unknown>;
+    const agents = listAgentsInState('sess-plain');
+    const helper = agents.find((agent) => agent.name === 'Helper')!;
+    expect(helper.id).toBe(metadata.agentId);
+    expect(helper.parentSessionId).toBe('sess-plain');
+    expect(engine.startRun).toHaveBeenCalledWith(String(helper.sessionId), 'Do the thing', expect.any(Object));
+
+    const sent = await executeSwarmTool('send_agent_message', { agent_id: 'main', message: 'Need a decision' }, { sessionId: String(helper.sessionId) });
+    expect(sent.ok).toBe(true);
+    expect(engine.startRun).toHaveBeenCalledWith('sess-plain', 'Need a decision', expect.any(Object));
+  });
+});

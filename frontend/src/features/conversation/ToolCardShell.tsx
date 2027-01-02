@@ -13,9 +13,11 @@ import {
 export type ToolStatusKind = 'running' | 'success' | 'error' | 'cancelled';
 
 export const TOOL_DISCLOSURE_TRIGGER_CLASS =
-  'group flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
+  'group flex w-full cursor-pointer items-center gap-2 rounded-small text-left text-body-ui leading-body-ui text-muted transition-colors hover:text-default focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default';
 
 export const TOOL_CARD_BODY_CLASS = 'w-full overflow-hidden rounded-medium border border-muted bg-default';
+
+const PLAIN_BODY_CLASS = 'w-full';
 
 const COPY_BUTTON_CLASS =
   'inline-flex size-5 shrink-0 items-center justify-center rounded-small text-muted transition-colors hover:bg-control-transparent-hover hover:text-default focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-default disabled:pointer-events-none disabled:opacity-50';
@@ -82,6 +84,7 @@ export interface ToolCardShellProps {
   expandable?: boolean;
   cardTestId?: string;
   cardClassName?: string;
+  plain?: boolean;
   announcement?: string;
   announcementId?: string;
   listItemKey?: string;
@@ -125,7 +128,7 @@ export function ToolStatusChip({ label, kind }: { label: string; kind: ToolStatu
   return (
     <span
       data-testid="tool-call-status"
-      className={`inline-flex shrink-0 items-center gap-1 text-caption ${toneClass}`}
+      className={`inline-flex shrink-0 items-center gap-1 text-caption leading-caption ${toneClass}`}
     >
       <StatusIcon kind={kind} />
       <span>{label}</span>
@@ -159,6 +162,7 @@ export function ToolCardShell({
   expandable = true,
   cardTestId,
   cardClassName,
+  plain = false,
   announcement,
   announcementId,
   listItemKey,
@@ -246,7 +250,7 @@ export function ToolCardShell({
             {hasAdded || hasRemoved ? (
               <span
                 data-testid="tool-card-diff-stat"
-                className="flex shrink-0 items-center gap-1 text-caption tabular-nums"
+                className="flex shrink-0 items-center gap-1 text-caption leading-caption tabular-nums"
               >
                 {hasAdded ? (
                   <span data-testid="tool-card-added" className="text-success">
@@ -265,7 +269,7 @@ export function ToolCardShell({
               {streaming ? (
                 <span
                   data-testid="tool-card-streaming"
-                  className="inline-flex shrink-0 items-center gap-1 text-caption text-accent"
+                  className="inline-flex shrink-0 items-center gap-1 text-caption leading-caption text-accent"
                 >
                   <span className="size-1.5 animate-pulse rounded-full bg-accent-emphasis" aria-hidden="true" />
                   <span>Streaming</span>
@@ -273,12 +277,17 @@ export function ToolCardShell({
               ) : null}
               {statusLabel ? <ToolStatusChip label={statusLabel} kind={statusKind} /> : null}
               {durationLabel ? (
-                <span data-testid="tool-call-duration" className="shrink-0 text-caption text-muted tabular-nums">
+                <span
+                  data-testid="tool-call-duration"
+                  className="shrink-0 text-caption leading-caption text-muted tabular-nums"
+                >
                   {durationLabel}
                 </span>
               ) : null}
               {createdAt ? (
-                <span className="shrink-0 text-caption text-muted tabular-nums">{formatTimestamp(createdAt)}</span>
+                <span className="shrink-0 text-caption leading-caption text-muted tabular-nums">
+                  {formatTimestamp(createdAt)}
+                </span>
               ) : null}
               <ChevronRightIcon
                 size={12}
@@ -287,7 +296,7 @@ export function ToolCardShell({
             </span>
           </button>
           {errorPreview && !open ? (
-            <p className="mt-0.5 truncate pl-5.5 text-caption text-danger" data-testid="tool-call-error-preview">
+            <p className="mt-0.5 truncate pl-5.5 text-caption leading-caption text-danger" data-testid="tool-call-error-preview">
               {errorPreview}
             </p>
           ) : null}
@@ -301,7 +310,7 @@ export function ToolCardShell({
               <div className={DISCLOSURE_PANEL_INNER_CLASS}>
                 <div
                   data-testid="tool-call-card"
-                  className={`${TOOL_CARD_BODY_CLASS} ${cardClassName ?? ''}`.trim()}
+                  className={`${plain ? PLAIN_BODY_CLASS : TOOL_CARD_BODY_CLASS} ${cardClassName ?? ''}`.trim()}
                 >
                   <div className="relative w-full">
                     {canCopy ? (

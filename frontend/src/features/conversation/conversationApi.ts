@@ -398,9 +398,16 @@ export function normalizeConversationMessages(payload: unknown, sessionId?: stri
   const list = extractMessageArray(payload);
   if (list === null) return null;
   const messages: ConversationMessage[] = [];
+  const usedIds = new Map<string, number>();
   list.forEach((entry, index) => {
     const normalized = normalizeConversationMessage(entry, index, sessionId);
-    if (normalized) messages.push(normalized);
+    if (!normalized) return;
+    const seen = usedIds.get(normalized.id) ?? 0;
+    usedIds.set(normalized.id, seen + 1);
+    if (seen > 0 && normalized.role === 'assistant' && (!normalized.kind || normalized.kind === 'text')) {
+      normalized.id = `${normalized.id}${TEXT_SEGMENT_SEPARATOR}${seen + 1}`;
+    }
+    messages.push(normalized);
   });
   return messages;
 }
@@ -494,6 +501,10 @@ export function sortMessages(messages: ConversationMessage[]): ConversationMessa
       const aTime = a.message.createdAt ? Date.parse(a.message.createdAt) : NaN;
       const bTime = b.message.createdAt ? Date.parse(b.message.createdAt) : NaN;
       if (Number.isFinite(aTime) && Number.isFinite(bTime) && aTime !== bTime) return aTime - bTime;
+      if (textSegmentBaseId(a.message.id) === textSegmentBaseId(b.message.id)) {
+        const ordinalDiff = textSegmentOrdinal(a.message.id) - textSegmentOrdinal(b.message.id);
+        if (ordinalDiff !== 0) return ordinalDiff;
+      }
       return a.index - b.index;
     })
     .map((entry) => entry.message);
@@ -594,6 +605,153 @@ function upsertMessage(
   if (index === -1) return [...messages, build(undefined)];
   const next = messages.slice();
   next[index] = build(messages[index]);
+  return next;
+}
+
+const TEXT_SEGMENT_SEPARATOR = '::seg:';
+
+function textSegmentBaseId(id: string): string {
+  const index = id.indexOf(TEXT_SEGMENT_SEPARATOR);
+  return index === -1 ? id : id.slice(0, index);
+}
+
+function textSegmentOrdinal(id: string): number {
+  const index = id.indexOf(TEXT_SEGMENT_SEPARATOR);
+  if (index === -1) return 1;
+  const value = Number(id.slice(index + TEXT_SEGMENT_SEPARATOR.length));
+  return Number.isInteger(value) && value > 1 ? value : 1;
+}
+
+function isAssistantTextSegment(message: ConversationMessage, messageId: string): boolean {
+  return (
+    message.role === 'assistant' &&
+    (!message.kind || message.kind === 'text') &&
+    textSegmentBaseId(message.id) === messageId
+  );
+}
+
+function segmentIndices(messages: ConversationMessage[], messageId: string): number[] {
+  const indices: number[] = [];
+  messages.forEach((message, index) => {
+    if (isAssistantTextSegment(message, messageId)) indices.push(index);
+  });
+  return indices;
+}
+
+function hasToolAfter(messages: ConversationMessage[], index: number): boolean {
+  for (let cursor = index + 1; cursor < messages.length; cursor += 1) {
+    const message = messages[cursor];
+    if (message.role === 'tool' || message.kind === 'tool_call' || message.kind === 'tool_result') return true;
+  }
+  return false;
+}
+
+function nextTextSegmentId(messages: ConversationMessage[], messageId: string): string {
+  let highest = 1;
+  messages.forEach((message) => {
+    if (isAssistantTextSegment(message, messageId)) {
+      highest = Math.max(highest, textSegmentOrdinal(message.id));
+    }
+  });
+  return `${messageId}${TEXT_SEGMENT_SEPARATOR}${highest + 1}`;
+}
+
+function resolveTextSegmentId(messages: ConversationMessage[], messageId: string): string {
+  const indices = segmentIndices(messages, messageId);
+  if (indices.length === 0) return messageId;
+  const lastIndex = indices[indices.length - 1];
+  if (!hasToolAfter(messages, lastIndex)) return messages[lastIndex].id;
+  return nextTextSegmentId(messages, messageId);
+}
+
+interface AssistantTextCompletion {
+  content?: string;
+  status: string;
+  modelId?: string;
+  sessionId: string;
+  timestamp: string;
+}
+
+function completeAssistantText(
+  messages: ConversationMessage[],
+  messageId: string,
+  completion: AssistantTextCompletion,
+): ConversationMessage[] {
+  const indices = segmentIndices(messages, messageId);
+  const { content, status, modelId, sessionId, timestamp } = completion;
+  if (indices.length === 0) {
+    if (content === undefined) return messages;
+    const completedAt = timestamp;
+    return [
+      ...messages,
+      {
+        id: messageId,
+        role: 'assistant',
+        content,
+        kind: 'text',
+        status,
+        sessionId,
+        ...(modelId ? { modelId } : {}),
+        startedAt: timestamp,
+        completedAt,
+        createdAt: timestamp,
+      },
+    ];
+  }
+  const lastIndex = indices[indices.length - 1];
+  const last = messages[lastIndex];
+  const completedAt = last.completedAt ?? timestamp;
+  const durationMs = last.durationMs ?? durationBetween(last.startedAt, completedAt);
+  const basePatch: Partial<ConversationMessage> = {
+    status,
+    ...(modelId ? { modelId } : {}),
+    completedAt,
+    ...(durationMs !== undefined ? { durationMs } : {}),
+  };
+  if (content === undefined) {
+    const next = messages.slice();
+    next[lastIndex] = { ...last, ...basePatch };
+    return next;
+  }
+  let tail = content;
+  let cumulative = true;
+  for (let cursor = 0; cursor < indices.length - 1; cursor += 1) {
+    const segment = messages[indices[cursor]];
+    if (segment.content.length > 0 && tail.startsWith(segment.content)) {
+      tail = tail.slice(segment.content.length);
+    } else {
+      cumulative = false;
+      tail = content;
+      break;
+    }
+  }
+  if (hasToolAfter(messages, lastIndex)) {
+    const extra =
+      cumulative && last.content.length > 0 && tail.startsWith(last.content)
+        ? tail.slice(last.content.length)
+        : tail;
+    const next = messages.slice();
+    next[lastIndex] = { ...last, ...basePatch };
+    if (extra.length === 0) return next;
+    return [
+      ...next,
+      {
+        id: nextTextSegmentId(messages, messageId),
+        role: 'assistant',
+        content: extra,
+        kind: 'text',
+        status,
+        sessionId,
+        ...(modelId ? { modelId } : {}),
+        startedAt: timestamp,
+        completedAt,
+        createdAt: timestamp,
+        ...(durationMs !== undefined ? { durationMs } : {}),
+      },
+    ];
+  }
+  const next = messages.slice();
+  next[lastIndex] = { ...last, ...basePatch, content: tail };
   return next;
 }
 
@@ -882,7 +1040,8 @@ export function applySessionEvent(
         : messages;
       const delta = readString(data, ['deltaContent', 'delta', 'text', 'content']) ?? '';
       if (delta.length === 0) return { messages: next, streaming: true };
-      next = upsertMessage(next, messageId, (existing) => {
+      const targetId = resolveTextSegmentId(next, messageId);
+      next = upsertMessage(next, targetId, (existing) => {
         if (
           existing &&
           existing.status &&
@@ -892,7 +1051,7 @@ export function applySessionEvent(
           return existing;
         }
         return {
-          ...(existing ?? { id: messageId, role: 'assistant', content: '', kind: 'text' }),
+          ...(existing ?? { id: targetId, role: 'assistant', content: '', kind: 'text' }),
           role: 'assistant',
           content: `${existing?.content ?? ''}${delta}`,
           kind: existing?.kind ?? 'text',
@@ -974,27 +1133,7 @@ export function applySessionEvent(
       const content = readString(data, ['content', 'text', 'fullContent']);
       const status = readString(data, ['status']) ?? 'complete';
       const modelId = readString(data, ['modelId', 'model_id']);
-      let next = upsertMessage(messages, messageId, (existing) => {
-        const resolved = content ?? existing?.content ?? '';
-        const completedAt = existing?.completedAt ?? timestamp;
-        const durationMs =
-          existing?.durationMs ??
-          readNumber(data, ['durationMs', 'duration_ms']) ??
-          durationBetween(existing?.startedAt, completedAt);
-        return {
-          ...(existing ?? { id: messageId, role: 'assistant', content: resolved, kind: 'text' }),
-          role: 'assistant',
-          content: resolved,
-          kind: existing?.kind === 'reasoning' ? existing.kind : 'text',
-          status,
-          sessionId,
-          ...(modelId ? { modelId } : {}),
-          startedAt: existing?.startedAt ?? timestamp,
-          completedAt,
-          ...(durationMs !== undefined ? { durationMs } : {}),
-          createdAt: existing?.createdAt ?? timestamp,
-        };
-      });
+      let next = completeAssistantText(messages, messageId, { content, status, modelId, sessionId, timestamp });
       const reasoningText = readString(data, ['reasoningText', 'reasoning_text']);
       if (reasoningText !== undefined && reasoningText.trim().length > 0) {
         const reasoningKey = readString(data, ['reasoningId', 'reasoning_id']) ?? messageId;

@@ -130,17 +130,22 @@ The conversation timeline (`frontend/src/features/conversation/`) reproduces the
   usage, file previews, loading rows, and the empty-state carousel.
 - Backend `session_event` stream (delta / tool_call / tool_result / status / error) aligned with these parts.
 
-## Swarm mode
+## Sub-agents
 
-- Type `/swarm [count] [--name name] <task>` in the composer to start orchestration mode (`/swarm-stop` stops it).
-  `swarm_start` creates a swarm and the main agent; the main agent's LLM tools include `spawn_subagent`,
-  `send_agent_message`, `list_agents`, `wait_agent` and `cancel_agent` so it can spawn and coordinate sub-agents.
-- Each sub-agent runs in its own session; engine events are bridged to swarm messages (`swarm_updated` /
-  `swarm_agent_event`). A swarm session opens the `SwarmWorkbench` layout: a top navigation bar switches between
-  Chat and Flow graph (`SwarmGraph`), the left overview lists agents with status counts and Stop swarm, and the
-  right side shows the conversation or the selected agent's result (Done agents preview their written `.html`
-  artifacts, failed agents show the error reason). The sidebar nests sub-agent sessions and swarm tool cards in
-  the main timeline open a sub-agent. See `docs/research/102-swarm-orchestration.md`.
+- Sub-agents work in every ordinary conversation — there is no mode to enable and no command to type
+  (`/swarm` and the orchestration workbench/flow graph were removed). The main agent's LLM tools always include
+  `spawn_subagent`, `send_agent_message`, `list_agents`, `wait_agent` and `cancel_agent`; it decides from the
+  user's message whether to delegate (default 1–3 sub-agents, small tasks done directly) and writes a detailed,
+  self-contained `prompt` for each sub-agent (goal, constraints, expected output, relevant files).
+- Agents talk directly in both directions: `send_agent_message` accepts an agent id, a sub-agent name, `'main'` /
+  `'root'` for the main agent, or `'all'`; messages are queued while the target runs and start a new turn when idle.
+- Each sub-agent runs in its own session (`parentSessionId`, `subagentName`, `subagentRole`); engine events are
+  bridged to agent updates (`swarm_updated` / `swarm_agent_event`), and a finished sub-agent reports back as
+  `Agent <name> finished: ...`. Sub-agent entry points (timeline tool cards, nested sidebar session rows, the
+  `Open sub-agent` context-menu item) navigate straight to `/chats/<childSessionId>`.
+- Output order: tool calls come before the final text reply — assistant text is persisted in segments
+  `text (before tools) → tool_call(s) → text (after tools)`, and the timeline renders them in that order.
+- See `docs/research/102-swarm-orchestration.md`.
 
 ## Round 18 changes
 

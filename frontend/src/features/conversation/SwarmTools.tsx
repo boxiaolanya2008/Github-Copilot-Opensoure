@@ -20,7 +20,7 @@ export interface SwarmAgentEntry {
 const AGENT_ID_KEYS = ['agent_id', 'agentId', 'id'];
 const AGENT_NAME_KEYS = ['name', 'agent_name', 'agentName', 'role_name', 'title'];
 const ROLE_KEYS = ['role', 'agent_role', 'agentRole'];
-const SESSION_ID_KEYS = ['session_id', 'sessionId', 'target_session_id', 'child_session_id'];
+const SESSION_ID_KEYS = ['session_id', 'sessionId', 'target_session_id', 'child_session_id', 'session'];
 const FROM_KEYS = ['from_agent_id', 'fromAgentId', 'from', 'sender', 'sender_id', 'senderId'];
 const TO_KEYS = ['to_agent_id', 'toAgentId', 'to', 'target', 'target_agent_id', 'targetAgentId', 'recipient'];
 const MESSAGE_KEYS = ['message', 'content', 'text', 'prompt', 'body'];
@@ -269,6 +269,7 @@ function CardShell({
       durationMs={message.durationMs}
       defaultExpanded={defaultExpanded}
       cardTestId="swarm-tool-card"
+      plain
       copyText={copyText}
       showCopyButton={false}
       listItemKey={message.toolCallId ?? message.id}
@@ -304,7 +305,7 @@ export function SwarmSpawnToolCard({ message, className, onOpenAgent }: SwarmToo
   const effectiveAgentId = agentId || resultAgentId || sessionId;
   const prompt = messageLabel(record);
   const rawText = degradedText(message);
-  const title = agentName ? `Spawn agent ${agentName}` : status.running ? 'Spawning agent' : 'Spawn agent';
+  const title = agentName ? `Spawn sub-agent ${agentName}` : status.running ? 'Spawning sub-agent' : 'Spawn sub-agent';
   const resultOutput = resultText(message.result);
 
   return (
@@ -323,18 +324,18 @@ export function SwarmSpawnToolCard({ message, className, onOpenAgent }: SwarmToo
           {record ? (
             <>
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="text-body-small text-muted">Agent</span>
-                <span className="min-w-0 truncate text-body-medium text-default" data-testid="swarm-tool-agent-name">
+                <span className="text-body-small leading-body-small text-muted">Agent</span>
+                <span className="min-w-0 truncate text-body-medium leading-body-medium text-default" data-testid="swarm-tool-agent-name">
                   {agentName || '(unnamed)'}
                 </span>
                 {role ? (
-                  <span className="rounded-small bg-muted px-1.5 py-0.5 text-caption text-muted" data-testid="swarm-tool-agent-role">
+                  <span className="rounded-small bg-muted px-1.5 py-0.5 text-caption leading-caption text-muted" data-testid="swarm-tool-agent-role">
                     {role}
                   </span>
                 ) : null}
               </div>
               {sessionId ? (
-                <div className="flex min-w-0 items-center gap-2 text-body-small">
+                <div className="flex min-w-0 items-center gap-2 text-body-small leading-body-small">
                   <span className="shrink-0 text-muted">Session</span>
                   <span className="min-w-0 truncate font-mono text-muted" data-testid="swarm-tool-session-id">
                     {sessionId}
@@ -343,7 +344,7 @@ export function SwarmSpawnToolCard({ message, className, onOpenAgent }: SwarmToo
               ) : null}
               {prompt ? (
                 <div className="min-w-0">
-                  <span className="text-body-small text-muted">Prompt</span>
+                  <span className="text-body-small leading-body-small text-muted">Prompt</span>
                   <p className="mt-0.5 whitespace-pre-wrap break-words text-body-ui leading-body-ui text-default" data-testid="swarm-tool-prompt">
                     {prompt}
                   </p>
@@ -354,8 +355,9 @@ export function SwarmSpawnToolCard({ message, className, onOpenAgent }: SwarmToo
                   type="button"
                   data-testid="swarm-open-agent"
                   data-agent-id={effectiveAgentId}
+                  data-session-id={sessionId || undefined}
                   onClick={() => requestOpenSwarmAgent(onOpenAgent, effectiveAgentId, sessionId || undefined)}
-                  className="inline-flex w-fit cursor-pointer items-center gap-1 rounded-small border border-muted px-2 py-1 text-body-small text-default hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                  className="inline-flex w-fit cursor-pointer items-center gap-1 rounded-small px-1.5 py-0.5 text-body-small leading-body-small text-accent transition-colors hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
                 >
                   View sub-agent
                 </button>
@@ -377,12 +379,14 @@ export function SwarmMessageToolCard({ message, className, onOpenAgent }: SwarmT
   const record = swarmArgumentRecord(message);
   const status = statusOf(message);
   const from = agentDisplay(record, FROM_KEYS);
-  const to = agentDisplay(record, TO_KEYS);
+  const resultRecord = extractResultRecord(message.result);
+  const to = agentDisplay(record, TO_KEYS) || readField(resultRecord, TO_KEYS);
   const content = messageLabel(record);
   const rawText = degradedText(message);
-  const title = status.running ? 'Sending message to agent' : 'Send message to agent';
+  const title = status.running ? 'Sending message to sub-agent' : 'Send message to sub-agent';
   const preview = content.length > 200 ? `${content.slice(0, 200)}…` : content;
   const targetId = to;
+  const targetSessionId = readField(resultRecord, SESSION_ID_KEYS) || undefined;
 
   return (
     <div className={className} data-testid="swarm-tool-variant" data-swarm-variant="message">
@@ -399,7 +403,7 @@ export function SwarmMessageToolCard({ message, className, onOpenAgent }: SwarmT
         <div className="flex flex-col gap-2 px-3 py-2" data-testid="swarm-tool-message-body">
           {record ? (
             <>
-              <div className="flex min-w-0 items-center gap-1.5 text-body-small text-muted" data-testid="swarm-tool-route">
+              <div className="flex min-w-0 items-center gap-1.5 text-body-small leading-body-small text-muted" data-testid="swarm-tool-route">
                 <span className="min-w-0 truncate" data-testid="swarm-tool-from">
                   {from || 'main'}
                 </span>
@@ -412,8 +416,9 @@ export function SwarmMessageToolCard({ message, className, onOpenAgent }: SwarmT
                     type="button"
                     data-testid="swarm-open-agent"
                     data-agent-id={targetId}
-                    onClick={() => requestOpenSwarmAgent(onOpenAgent, targetId)}
-                    className="ml-auto inline-flex shrink-0 cursor-pointer items-center rounded-small border border-muted px-1.5 py-0.5 text-caption text-default hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
+                    data-session-id={targetSessionId}
+                    onClick={() => requestOpenSwarmAgent(onOpenAgent, targetId, targetSessionId)}
+                    className="ml-auto inline-flex w-fit shrink-0 cursor-pointer items-center gap-1 rounded-small px-1.5 py-0.5 text-body-small leading-body-small text-accent transition-colors hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
                   >
                     View sub-agent
                   </button>
@@ -440,7 +445,7 @@ export function SwarmListToolCard({ message, className, onOpenAgent }: SwarmTool
   const status = statusOf(message);
   const agents = extractAgentsFromResult(message.result);
   const rawText = degradedText(message);
-  const title = status.running ? 'Listing agents' : 'List agents';
+  const title = status.running ? 'Listing sub-agents' : 'List sub-agents';
 
   return (
     <div className={className} data-testid="swarm-tool-variant" data-swarm-variant="list">
@@ -455,7 +460,7 @@ export function SwarmListToolCard({ message, className, onOpenAgent }: SwarmTool
       >
         <div className="px-3 py-2" data-testid="swarm-tool-list-body">
           {agents.length > 0 ? (
-            <table className="w-full table-fixed border-collapse text-body-small" data-testid="swarm-agent-table">
+            <table className="w-full table-fixed border-collapse text-body-small leading-body-small" data-testid="swarm-agent-table">
               <thead>
                 <tr className="text-left text-muted">
                   <th className="py-1 pr-2 font-normal">Name</th>
@@ -479,6 +484,7 @@ export function SwarmListToolCard({ message, className, onOpenAgent }: SwarmTool
                           type="button"
                           data-testid="swarm-open-agent"
                           data-agent-id={targetId}
+                          data-session-id={agent.sessionId || undefined}
                           onClick={open}
                           className="block max-w-full cursor-pointer truncate text-left text-default hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-default"
                         >
@@ -497,8 +503,8 @@ export function SwarmListToolCard({ message, className, onOpenAgent }: SwarmTool
               </tbody>
             </table>
           ) : record ? (
-            <p className="text-body-small text-muted" data-testid="swarm-tool-empty">
-              {status.running ? 'Listing agents…' : 'No agents'}
+            <p className="text-body-small leading-body-small text-muted" data-testid="swarm-tool-empty">
+              {status.running ? 'Listing sub-agents…' : 'No sub-agents'}
             </p>
           ) : (
             <DegradedBody text={rawText} />
@@ -518,7 +524,7 @@ export function SwarmWaitToolCard({ message, className }: SwarmToolCardProps) {
   return (
     <div className={className} data-testid="swarm-tool-variant" data-swarm-variant="wait">
       <CardShell
-        title={target ? `${status.running ? 'Waiting for' : 'Waited for'} ${target}` : 'Wait for agent'}
+        title={target ? `${status.running ? 'Waiting for' : 'Waited for'} ${target}` : 'Wait for sub-agent'}
         icon={statusIcon(status.running)}
         statusLabel={status.label}
         statusKind={status.kind}
@@ -531,7 +537,7 @@ export function SwarmWaitToolCard({ message, className }: SwarmToolCardProps) {
             resultOutput ? (
               <ToolCodeView code={resultOutput} language="text" maxHeightClassName="max-h-48" />
             ) : (
-              <p className="text-body-small text-muted">{status.running ? 'Waiting…' : 'No output'}</p>
+              <p className="text-body-small leading-body-small text-muted">{status.running ? 'Waiting…' : 'No output'}</p>
             )
           ) : (
             <DegradedBody text={rawText} />
@@ -551,7 +557,7 @@ export function SwarmCancelToolCard({ message, className }: SwarmToolCardProps) 
   return (
     <div className={className} data-testid="swarm-tool-variant" data-swarm-variant="cancel">
       <CardShell
-        title={target ? `Cancel agent ${target}` : 'Cancel agent'}
+        title={target ? `Cancel sub-agent ${target}` : 'Cancel sub-agent'}
         icon={statusIcon(status.running)}
         statusLabel={status.label}
         statusKind={status.kind}
@@ -564,7 +570,7 @@ export function SwarmCancelToolCard({ message, className }: SwarmToolCardProps) 
             resultOutput ? (
               <ToolCodeView code={resultOutput} language="text" maxHeightClassName="max-h-48" />
             ) : (
-              <p className="text-body-small text-muted">{status.running ? 'Cancelling…' : 'Cancelled'}</p>
+              <p className="text-body-small leading-body-small text-muted">{status.running ? 'Cancelling…' : 'Cancelled'}</p>
             )
           ) : (
             <DegradedBody text={rawText} />

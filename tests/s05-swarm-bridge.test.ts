@@ -292,3 +292,112 @@ describe('S05 swarm bridge', () => {
     expect(types).not.toContain(SWARM_EVENTS.agentEvent);
   });
 });
+
+describe('S05 plain-session bridge delivery', () => {
+  it('syncs the child session record with parentSessionId and wakes the parent with the finished report', () => {
+    state.records.clear();
+    state.records.set(rowKey('sessions', 'sess-parent'), {
+      collection: 'sessions',
+      id: 'sess-parent',
+      data: JSON.stringify({ id: 'sess-parent', title: 'Parent', cwd: '/repo', workspaceId: 'ws-1', status: 'working', isRunning: true }),
+      updated_at: '2027-01-02T00:00:00.000Z',
+    });
+    seedAgent({
+      id: 'agent-child',
+      swarmId: 'sess-parent',
+      parentAgentId: 'agent-main',
+      parentSessionId: 'sess-parent',
+      sessionId: 'sess-child',
+      name: 'Researcher',
+      status: 'running',
+    });
+    seedAgent({
+      id: 'agent-main',
+      swarmId: 'sess-parent',
+      parentAgentId: null,
+      parentSessionId: 'sess-parent',
+      sessionId: 'sess-parent',
+      name: 'Main',
+      role: 'main',
+      status: 'running',
+    });
+    const broadcast = vi.fn();
+    const sendMessage = vi.fn();
+    const bridge = createSwarmBridge({ db, broadcast, manager: { sendMessage } });
+
+    bridge.handlePayload(envelope('sess-child', 'message_completed', SESSION_EVENT_SOURCE_TYPES.message, { messageId: 'm1', content: 'Done: findings' }));
+    const finished = bridge.handleRunStateChange({ sessionId: 'sess-child', runId: 'run-1', phase: 'completed' });
+    expect(finished).toBe(true);
+
+    const childSession = JSON.parse(state.records.get(rowKey('sessions', 'sess-child'))!.data) as Record<string, unknown>;
+    expect(childSession).toMatchObject({ parentSessionId: 'sess-parent', subagentName: 'Researcher' });
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(sendMessage.mock.calls[0][3]).toBe('Agent Researcher finished: Done: findings');
+    expect(sendMessage.mock.calls[0][4]).toEqual({ kind: 'system' });
+    const created = broadcasts(broadcast).filter((p) => p.type === SESSION_EVENTS.created);
+    expect(created.some((p) => p.session_id === 'sess-child')).toBe(true);
+    const updates = broadcasts(broadcast).filter((p) => p.type === SWARM_EVENTS.updated);
+    expect(updates.some((p) => p.sessionId === 'sess-child' && p.status === 'done')).toBe(true);
+  });
+
+  it('wakes the parent session through the attached engine when no manager delivers the report', () => {
+    state.records.clear();
+    state.records.set(rowKey('sessions', 'sess-parent'), {
+      collection: 'sessions',
+      id: 'sess-parent',
+      data: JSON.stringify({ id: 'sess-parent', title: 'Parent', cwd: '/repo', status: 'idle', isRunning: false }),
+      updated_at: '2027-01-02T00:00:00.000Z',
+    });
+    seedAgent({
+      id: 'agent-child',
+      swarmId: 'sess-parent',
+      parentAgentId: 'agent-main',
+      parentSessionId: 'sess-parent',
+      sessionId: 'sess-child',
+      name: 'Researcher',
+      status: 'running',
+    });
+    seedAgent({
+      id: 'agent-main',
+      swarmId: 'sess-parent',
+      parentAgentId: null,
+      parentSessionId: 'sess-parent',
+      sessionId: 'sess-parent',
+      name: 'Main',
+      role: 'main',
+      status: 'done',
+    });
+    const runs: Array<{ sessionId: string; text: string }> = [];
+    const engine = {
+      startRun: vi.fn((sessionId: string, text: string) => {
+        runs.push({ sessionId, text });
+        return { runId: 'r1' };
+      }),
+      cancelRun: vi.fn(() => true),
+      isRunning: vi.fn(() => false),
+    };
+    const broadcast = vi.fn();
+    const bridge = createSwarmBridge({ db, broadcast });
+    bridge.attachToEngine(engine);
+
+    bridge.handlePayload(envelope('sess-child', 'message_completed', SESSION_EVENT_SOURCE_TYPES.message, { messageId: 'm1', content: 'Done: task' }));
+    bridge.handleRunStateChange({ sessionId: 'sess-child', runId: 'run-1', phase: 'completed' });
+
+    expect(runs).toEqual([{ sessionId: 'sess-parent', text: 'Agent Researcher finished: Done: task' }]);
+    const message = storedMessages().find((m) => m.kind === 'system');
+    expect(message).toMatchObject({ content: 'Agent Researcher finished: Done: task', sessionId: 'sess-parent' });
+  });
+
+  it('does not require any SwarmRecord for bridge events of a plain-session sub-agent', () => {
+    state.records.clear();
+    seedAgent({ id: 'agent-child', swarmId: 'sess-parent', parentAgentId: null, parentSessionId: 'sess-parent', sessionId: 'sess-child', status: 'running' });
+    const broadcast = vi.fn();
+    const bridge = createSwarmBridge({ db, broadcast });
+
+    const handled = bridge.handlePayload(envelope('sess-child', 'message_completed', SESSION_EVENT_SOURCE_TYPES.message, { messageId: 'm1', content: 'progress' }));
+    expect(handled).toBe(true);
+    expect(state.records.has(rowKey('swarms', 'sess-parent'))).toBe(false);
+    expect(storedMessages()[0]).toMatchObject({ fromAgentId: 'agent-child', kind: 'assistant', content: 'progress' });
+    expect(storedAgent('agent-child').lastMessage).toBe('progress');
+  });
+});

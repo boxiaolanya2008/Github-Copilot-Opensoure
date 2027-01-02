@@ -308,39 +308,64 @@ export function registerCommands(registry: CommandRegistry, deps: SwarmCommandDe
     return { swarm: result.swarm, agents: result.agents, sessionId: sessionId };
   };
 
+  const resolveGroupForParams = (params: Record<string, unknown>): { groupId: string; swarm: SwarmRecord | undefined } => {
+    const explicitSwarmId = readOptionalString(params, ['swarm_id', 'swarmId']);
+    if (explicitSwarmId) {
+      const swarm = getSwarm(db, explicitSwarmId);
+      if (swarm) return { groupId: swarm.id, swarm };
+      if (readSessionRecord(db, explicitSwarmId)) return { groupId: explicitSwarmId, swarm: undefined };
+      throw swarmError(`Swarm not found: ${explicitSwarmId}`, 'swarm_not_found');
+    }
+    const sessionId = readOptionalString(params, ['session_id', 'sessionId', 'parent_session_id', 'parentSessionId']);
+    if (!sessionId) throw swarmError('swarm_id or session_id is required', 'invalid_params');
+    const found = findAgentBySession(db, sessionId);
+    const rootSwarm = listSwarms(db).find((entry) => entry.rootSessionId === sessionId);
+    if (rootSwarm) return { groupId: rootSwarm.id, swarm: rootSwarm };
+    if (found) return { groupId: found.swarmId, swarm: getSwarm(db, found.swarmId) };
+    return { groupId: sessionId, swarm: undefined };
+  };
+
   const spawnHandler = (params: Record<string, unknown>) => {
-    const swarm = requireSwarm(db, params);
+    const { groupId, swarm } = resolveGroupForParams(params);
     const name = readRequiredString(params, ['name']);
     const prompt = readRequiredString(params, ['prompt']);
     const role = readOptionalString(params, ['role']);
     const modelId = readOptionalString(params, ['model_id', 'modelId']);
     const parentAgentId = readNullableId(params, ['parent_agent_id', 'parentAgentId']);
     const parentId = parentAgentId === undefined ? null : parentAgentId;
-    if (parentId) requireAgentInSwarm(db, swarm.id, parentId);
-    const agent = manager.spawnAgent(swarm.id, {
-      parentAgentId: parentId,
+    if (parentId) {
+      const parent = getAgent(db, parentId);
+      if (!parent) throw swarmError(`Agent not found: ${parentId}`, 'agent_not_found');
+      if (swarm && parent.swarmId !== swarm.id) throw swarmError(`Agent not found: ${parentId}`, 'agent_not_found');
+    }
+    const agent = manager.spawnAgent(groupId, {
+      parentAgentId: parentId ?? (swarm ? null : findAgentBySession(db, groupId)?.id ?? null),
       name,
       prompt,
       ...(role ? { role } : {}),
       ...(modelId ? { modelId } : {}),
     });
     notifySessionsChanged();
-    return { agent, swarm: getSwarm(db, swarm.id) ?? swarm };
+    return { agent, swarm: getSwarm(db, agent.swarmId) ?? swarm ?? null };
   };
 
   const sendHandler = (params: Record<string, unknown>) => {
-    const swarm = requireSwarm(db, params);
+    const { groupId } = resolveGroupForParams(params);
     const content = readRequiredString(params, ['content', 'text', 'message']);
     const fromAgentId = readNullableId(params, ['from_agent_id', 'fromAgentId']);
     const fromId = fromAgentId === undefined ? null : fromAgentId;
-    if (fromId) requireAgentInSwarm(db, swarm.id, fromId);
+    if (fromId && fromId !== 'main' && fromId !== 'root' && !getAgent(db, fromId)) {
+      const bySession = findAgentBySession(db, fromId);
+      if (!bySession) throw swarmError(`Agent not found: ${fromId}`, 'agent_not_found');
+    }
     const toRaw = readNullableId(params, ['to_agent_id', 'toAgentId']);
     let toId: string | null = toRaw === undefined ? null : toRaw;
-    if (toId && toId !== 'all') {
-      const target = requireAgentInSwarm(db, swarm.id, toId);
+    if (toId && toId !== 'all' && toId !== 'main' && toId !== 'root') {
+      const target = getAgent(db, toId) ?? findAgentBySession(db, toId) ?? listAgents(db, groupId).find((agent) => agent.name === toId);
+      if (!target) throw swarmError(`Agent not found: ${toId}`, 'agent_not_found');
       toId = target.id;
     }
-    const message = manager.sendMessage(swarm.id, fromId, toId, content);
+    const message = manager.sendMessage(groupId, fromId, toId, content);
     return { message };
   };
 

@@ -10,6 +10,7 @@ export const SWARM_EVENTS = {
   updated: 'swarm_updated',
   agentEvent: 'swarm_agent_event',
   message: 'swarm_agent_message',
+  agentMessage: 'swarm_agent_message',
 } as const;
 
 export type SwarmAgentStatus = 'idle' | 'running' | 'done' | 'error' | 'aborted';
@@ -31,6 +32,8 @@ export interface SwarmAgentRecord {
   id: string;
   swarmId: string;
   parentAgentId: string | null;
+  parentSessionId?: string;
+  rootSessionId?: string;
   sessionId: string;
   name: string;
   role: string;
@@ -54,6 +57,7 @@ export interface SwarmMessage {
   content: string;
   createdAt: string;
   sessionId?: string;
+  parentSessionId?: string;
 }
 
 export interface CreateSwarmInput {
@@ -65,7 +69,9 @@ export interface CreateSwarmInput {
 
 export interface SwarmAgentInput {
   id?: string;
-  swarmId: string;
+  swarmId?: string;
+  parentSessionId?: string;
+  rootSessionId?: string;
   parentAgentId?: string | null;
   sessionId: string;
   name: string;
@@ -80,7 +86,8 @@ export interface SwarmAgentInput {
 }
 
 export interface AppendMessageInput {
-  swarmId: string;
+  swarmId?: string;
+  parentSessionId?: string;
   fromAgentId: string | null;
   toAgentId: string | null;
   kind?: SwarmMessageKind;
@@ -107,7 +114,7 @@ export function createSwarm(db: DatabaseSync, input: CreateSwarmInput): SwarmRec
   const swarm: SwarmRecord = {
     id: `swarm_${randomUUID()}`,
     rootSessionId: input.rootSessionId,
-    title: (input.title ?? prompt).slice(0, 80) || 'Swarm',
+    title: (input.title ?? prompt).slice(0, 80) || 'Sub-agents',
     prompt,
     createdAt: now,
     updatedAt: now,
@@ -150,6 +157,8 @@ export function updateSwarm(
 function definedFields(input: SwarmAgentInput): Partial<SwarmAgentRecord> {
   const fields: Partial<SwarmAgentRecord> = {};
   if (input.parentAgentId !== undefined) fields.parentAgentId = input.parentAgentId;
+  if (input.parentSessionId !== undefined) fields.parentSessionId = input.parentSessionId;
+  if (input.rootSessionId !== undefined) fields.rootSessionId = input.rootSessionId;
   if (input.sessionId !== undefined) fields.sessionId = input.sessionId;
   if (input.name !== undefined) fields.name = input.name;
   if (input.role !== undefined) fields.role = input.role;
@@ -163,6 +172,23 @@ function definedFields(input: SwarmAgentInput): Partial<SwarmAgentRecord> {
   return fields;
 }
 
+function groupOf(db: DatabaseSync): Map<string, SwarmAgentRecord[]> {
+  const map = new Map<string, SwarmAgentRecord[]>();
+  for (const agent of listRecords<SwarmAgentRecord>(db, SWARM_AGENT_COLLECTION)) {
+    if (!agent || typeof agent.id !== 'string') continue;
+    const keys = new Set<string>();
+    if (agent.swarmId) keys.add(agent.swarmId);
+    if (agent.parentSessionId) keys.add(agent.parentSessionId);
+    if (agent.rootSessionId) keys.add(agent.rootSessionId);
+    for (const key of keys) {
+      const bucket = map.get(key) ?? [];
+      bucket.push(agent);
+      map.set(key, bucket);
+    }
+  }
+  return map;
+}
+
 export function upsertAgent(db: DatabaseSync, input: SwarmAgentInput): SwarmAgentRecord {
   const now = ISO_PREFIX();
   const existing = input.id ? getAgent(db, input.id) : undefined;
@@ -171,10 +197,17 @@ export function upsertAgent(db: DatabaseSync, input: SwarmAgentInput): SwarmAgen
   if (existing) {
     record = { ...existing, ...fields, id: existing.id, swarmId: existing.swarmId, updatedAt: now };
   } else {
+    const swarmId = input.swarmId ?? input.parentSessionId ?? input.sessionId;
     record = {
       id: input.id ?? `agent_${randomUUID()}`,
-      swarmId: input.swarmId,
+      swarmId,
       parentAgentId: input.parentAgentId ?? null,
+      ...(input.parentSessionId !== undefined
+        ? { parentSessionId: input.parentSessionId }
+        : input.swarmId && input.swarmId !== input.sessionId
+          ? { parentSessionId: input.swarmId }
+          : {}),
+      ...(input.rootSessionId !== undefined ? { rootSessionId: input.rootSessionId } : {}),
       sessionId: input.sessionId,
       name: input.name,
       role: input.role ?? 'worker',
@@ -198,19 +231,41 @@ export function upsertAgent(db: DatabaseSync, input: SwarmAgentInput): SwarmAgen
 }
 
 export function getAgent(db: DatabaseSync, agentId: string): SwarmAgentRecord | undefined {
+  if (!agentId) return undefined;
   return getRecord<SwarmAgentRecord>(db, SWARM_AGENT_COLLECTION, agentId);
 }
 
-export function listAgents(db: DatabaseSync, swarmId: string): SwarmAgentRecord[] {
-  return listRecords<SwarmAgentRecord>(db, SWARM_AGENT_COLLECTION)
-    .filter((agent) => agent && agent.swarmId === swarmId)
-    .sort(byCreatedAt);
+export function listAgents(db: DatabaseSync, groupId?: string): SwarmAgentRecord[] {
+  const all = listRecords<SwarmAgentRecord>(db, SWARM_AGENT_COLLECTION)
+    .filter((agent) => agent && typeof agent.id === 'string');
+  if (!groupId) return all.sort((a, b) => a.depth - b.depth || byCreatedAt(a, b));
+  const scope = groupOf(db).get(groupId) ?? [];
+  const seen = new Set<string>();
+  const rows: SwarmAgentRecord[] = [];
+  for (const agent of scope) {
+    if (seen.has(agent.id)) continue;
+    seen.add(agent.id);
+    rows.push(agent);
+  }
+  return rows.sort((a, b) => a.depth - b.depth || byCreatedAt(a, b));
+}
+
+export function listChildAgents(db: DatabaseSync, parentSessionId: string): SwarmAgentRecord[] {
+  if (!parentSessionId) return [];
+  return listAgents(db, parentSessionId).filter((agent) => agent.parentSessionId === parentSessionId || agent.sessionId !== parentSessionId);
 }
 
 export function findAgentBySession(db: DatabaseSync, sessionId: string): SwarmAgentRecord | undefined {
+  if (!sessionId) return undefined;
   const matches = listRecords<SwarmAgentRecord>(db, SWARM_AGENT_COLLECTION).filter((agent) => agent && agent.sessionId === sessionId);
   if (matches.length <= 1) return matches[0];
   return matches.sort((left, right) => byCreatedAt(right, left))[0];
+}
+
+export function findAgentByName(db: DatabaseSync, groupId: string | undefined, name: string): SwarmAgentRecord | undefined {
+  if (!name) return undefined;
+  const rows = listAgents(db, groupId);
+  return rows.find((agent) => agent.name === name);
 }
 
 export function deleteAgent(db: DatabaseSync, agentId: string): boolean {
@@ -225,15 +280,17 @@ export function deleteAgent(db: DatabaseSync, agentId: string): boolean {
 }
 
 export function appendMessage(db: DatabaseSync, input: AppendMessageInput): SwarmMessage {
+  const swarmId = input.swarmId ?? input.parentSessionId ?? '';
   const message: SwarmMessage = {
     id: `smsg_${randomUUID()}`,
-    swarmId: input.swarmId,
+    swarmId,
     fromAgentId: input.fromAgentId,
     toAgentId: input.toAgentId,
     kind: input.kind ?? 'user',
     content: input.content,
     createdAt: ISO_PREFIX(),
     ...(input.sessionId ? { sessionId: input.sessionId } : {}),
+    ...(input.parentSessionId ? { parentSessionId: input.parentSessionId } : {}),
   };
   upsertRecord(db, SWARM_MESSAGE_COLLECTION, message.id, message);
   return message;
@@ -245,9 +302,9 @@ function loadAllMessages(db: DatabaseSync): SwarmMessage[] {
     .sort(byCreatedAt);
 }
 
-export function listMessages(db: DatabaseSync, swarmId: string, agentId?: string): SwarmMessage[] {
+export function listMessages(db: DatabaseSync, groupId: string, agentId?: string): SwarmMessage[] {
   return loadAllMessages(db).filter((message) => {
-    if (message.swarmId !== swarmId) return false;
+    if (message.swarmId !== groupId && message.parentSessionId !== groupId) return false;
     if (!agentId) return true;
     return message.fromAgentId === agentId || message.toAgentId === agentId || message.kind === 'broadcast';
   });
@@ -255,4 +312,10 @@ export function listMessages(db: DatabaseSync, swarmId: string, agentId?: string
 
 export function getAgentMessages(db: DatabaseSync, agentId: string): SwarmMessage[] {
   return loadAllMessages(db).filter((message) => message.fromAgentId === agentId || message.toAgentId === agentId);
+}
+
+export function deleteMessage(db: DatabaseSync, messageId: string): boolean {
+  if (!messageId || !getRecord<SwarmMessage>(db, SWARM_MESSAGE_COLLECTION, messageId)) return false;
+  deleteRecord(db, SWARM_MESSAGE_COLLECTION, messageId);
+  return true;
 }
