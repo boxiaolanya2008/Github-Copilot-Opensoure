@@ -125,7 +125,7 @@ Anthropic 线（同一文件约 707 行）：
 | 递归深度上限 | `SWARM_MAX_DEPTH = 4`（`shared/src/domain/swarm.ts`）；`normalizeSwarmAgent` 把 `depth` 夹在 `0..SWARM_MAX_DEPTH` | 常量与归一化已定义；`SwarmManager.spawnAgent` 目前按父节点 `depth + 1` 写入，尚未在超限时拒绝 |
 | 单次等待上限 | `MAX_WAIT_TIMEOUT_MS = 600_000`、`DEFAULT_WAIT_TIMEOUT_MS = 60_000`、`WAIT_POLL_INTERVAL_MS = 200`（`backend/src/engine/swarmTools.ts`） | 已生效，`timeout_ms` 被 `Math.min(Math.max(x, 0), MAX_WAIT_TIMEOUT_MS)` 夹取 |
 | 工具输出上限 | `MAX_TOOL_OUTPUT_CHARS = 20_000`（`toolsFallback.ts` / `tools.ts`） | 已生效 |
-| 单轮工具调用轮数 | `MAX_TOOL_ROUNDS = 12`（`backend/src/engine/index.ts`） | 已生效；超过后以 `too_many_rounds` 终止该 run，防止子代理与编排器互相调用形成死循环 |
+| 单轮工具调用轮数 | `MAX_TOOL_ROUNDS = 12`（`backend/src/engine/index.ts`） | 已生效；用完 12 轮后引擎追加一次不带 `tools` 的最终汇总调用，避免死循环同时不再因轮次耗尽直接报错 |
 | 子代理数量上限 | 建议常量 `SWARM_MAX_AGENTS`（含 root，默认 16） | **未实现**：S02 的 `SwarmManager.spawnAgent` 未计数拒绝，`SwarmStartParams.maxAgents` 字段仅声明未使用 |
 | 消息大小上限 | 建议常量 `SWARM_MAX_MESSAGE_CHARS`（如 20000） | **未实现**：`sendMessage` 只做非空校验；仅 `lastMessage` 落库时被 `slice(0, 500)` 截断 |
 | 会话权限控制 | 所有工具与内置工具走同一 `executeTool` / `ToolContext` 路径；是否允许调用应由会话权限模式（`manual` / `assisted` / `allow-all`）决定 | **未实现**：当前引擎不按会话权限拦截任何工具调用，swarm 工具也没有单独的门控 |

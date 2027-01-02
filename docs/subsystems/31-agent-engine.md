@@ -113,7 +113,7 @@ createAgentEngine(deps: {
   `records.workspaces.path` → 会话 `cwd`；路径越界/符号链接逃逸一律拒绝。
 - 历史：读取该会话已完成的 user / assistant text 消息（最多 40 条）+ system prompt，system prompt 附带 `Workspace root` 或
   “无工作区则工具不可用”的说明。
-- 轮次：最多 `MAX_TOOL_ROUNDS = 12` 轮工具调用；超过则以 `too_many_rounds` 失败。
+- 轮次：最多 `MAX_TOOL_ROUNDS = 12` 轮工具调用；用完后追加一次不带 `tools` 的最终 `streamChat` 调用（提示已到上限、不再调用工具、直接汇总），结果写入 assistant 消息并正常完成（`turn_end` + `session.idle` + `completed`）；仅当这次最终调用本身失败才 `failRun`。
 
 ## 6. 与 bundle 的边界
 

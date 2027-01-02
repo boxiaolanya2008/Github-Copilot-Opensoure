@@ -414,21 +414,20 @@ export class SwarmManager {
         ...(lastMessage !== undefined ? { lastMessage: lastMessage.slice(0, 500) } : {}),
       });
     }
-    if (existing.status !== updated.status) {
+    if (existing.status !== updated.status || lastMessage !== undefined) {
       const swarm = getSwarm(this.db, updated.swarmId);
-      if (swarm) {
-        this.broadcast({
-          type: SWARM_EVENTS.updated,
-          swarm_id: updated.swarmId,
-          swarmId: updated.swarmId,
-          swarm,
-          agents: listAgents(this.db, updated.swarmId),
-          agent_id: updated.id,
-          agentId: updated.id,
-          status: updated.status,
-          agent: updated,
-        });
-      }
+      this.broadcast({
+        type: SWARM_EVENTS.updated,
+        swarm_id: updated.swarmId,
+        swarmId: updated.swarmId,
+        ...(swarm ? { swarm } : {}),
+        agents: listAgents(this.db, updated.swarmId),
+        agent_id: updated.id,
+        agentId: updated.id,
+        status: updated.status,
+        agent: updated,
+        ...(lastMessage !== undefined ? { lastMessage: lastMessage.slice(0, 500) } : {}),
+      });
     }
     return updated;
   }
@@ -569,7 +568,9 @@ export class SwarmManager {
         break;
       }
       case 'error': {
-        const message = typeof data.message === 'string' ? data.message : 'Agent error';
+        const detail = textValue(data.message) || textValue(data.error);
+        const errorType = textValue(data.errorType);
+        const message = detail ? (errorType ? `[${errorType}] ${detail}` : detail) : 'Agent error';
         this.setAgentStatus(agent.id, 'error', message);
         appendMessage(this.db, {
           swarmId: agent.swarmId,
@@ -585,11 +586,18 @@ export class SwarmManager {
       case 'status': {
         const phase = textValue(data.phase);
         if (phase === 'aborted') {
-          this.setAgentStatus(agent.id, 'aborted');
+          this.setAgentStatus(agent.id, 'aborted', 'Aborted');
           this.promoteSwarmStatus(agent.swarmId);
         } else if (phase === 'idle') {
           const status: SwarmAgentStatus = data.failed === true ? 'error' : data.interrupted === true ? 'aborted' : 'done';
-          this.setAgentStatus(agent.id, status);
+          if (status === 'error') {
+            const reason = textValue(data.message) || textValue(data.error) || 'Agent run failed';
+            this.setAgentStatus(agent.id, 'error', reason);
+          } else if (status === 'aborted') {
+            this.setAgentStatus(agent.id, 'aborted', 'Aborted');
+          } else {
+            this.setAgentStatus(agent.id, 'done');
+          }
           this.promoteSwarmStatus(agent.swarmId);
           this.flushQueue(agent.id);
         }
@@ -670,15 +678,15 @@ export class SwarmManager {
     return this.queues.get(agentId)?.length ?? 0;
   }
 
-  handleRunStateChange(change: { sessionId: string; phase: string }): boolean {
+  handleRunStateChange(change: { sessionId: string; phase: string; error?: string }): boolean {
     const agent = change.sessionId ? findAgentBySession(this.db, change.sessionId) : undefined;
     if (!agent) return false;
     if (change.phase === 'completed') {
       this.setAgentStatus(agent.id, 'done');
     } else if (change.phase === 'failed') {
-      this.setAgentStatus(agent.id, 'error');
+      this.setAgentStatus(agent.id, 'error', textValue(change.error) || 'Agent run failed');
     } else if (change.phase === 'aborted') {
-      this.setAgentStatus(agent.id, 'aborted');
+      this.setAgentStatus(agent.id, 'aborted', 'Aborted');
     } else if (change.phase === 'start') {
       this.setAgentStatus(agent.id, 'running');
     }

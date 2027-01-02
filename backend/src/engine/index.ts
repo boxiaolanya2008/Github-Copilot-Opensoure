@@ -195,8 +195,10 @@ interface ActiveRun {
 const MESSAGE_COLLECTION = 'messages';
 const SESSION_COLLECTION = 'sessions';
 const WORKSPACE_COLLECTION = 'workspaces';
-const MAX_TOOL_ROUNDS = 12;
+export const MAX_TOOL_ROUNDS = 12;
 const ASSISTANT_SEGMENT_SEPARATOR = '\n\n';
+const TOOL_ROUND_LIMIT_SUMMARY_INSTRUCTION =
+  'You have reached the tool call limit. Do not call any more tools. Summarize what you have done and give the final answer now.';
 const HISTORY_MESSAGE_LIMIT = 40;
 export const MAX_FILE_SNAPSHOT_BYTES = 512 * 1024;
 
@@ -634,8 +636,10 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
         return created;
       };
 
-      for (let round = 0; round < MAX_TOOL_ROUNDS; round += 1) {
+      for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
         if (disposed || run.cancelled || run.finished) return;
+        const isFinalSummaryRound = round === MAX_TOOL_ROUNDS;
+        if (isFinalSummaryRound) turnMessages.push({ role: 'user', content: TOOL_ROUND_LIMIT_SUMMARY_INSTRUCTION });
         const assistantContentBeforeRound = assistantContent;
         let roundText = '';
         const reasoningId = `rsn_${randomUUID()}`;
@@ -666,7 +670,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
             provider: resolved.provider,
             model: resolved.model,
             messages: turnMessages,
-            tools: tooling.definitions,
+            ...(isFinalSummaryRound ? {} : { tools: tooling.definitions }),
             sessionId: run.sessionId,
             ...(typeof run.options.reasoningEffort === 'string' && run.options.reasoningEffort.length > 0
               ? { reasoningEffort: run.options.reasoningEffort }
@@ -753,7 +757,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
         }
 
         const roundContent = result.content.length > 0 ? result.content : roundText;
-        const toolCalls: ToolCallSpec[] = result.toolCalls;
+        const toolCalls: ToolCallSpec[] = isFinalSummaryRound ? [] : result.toolCalls;
         const usage = result.usage;
         const separatorBeforeRound =
           assistantContentBeforeRound.length > 0 && roundContent.length > 0 ? ASSISTANT_SEGMENT_SEPARATOR : '';
@@ -944,8 +948,6 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
           });
         }
       }
-
-      failRun(run, new AgentEngineError(`Stopped after ${MAX_TOOL_ROUNDS} tool rounds without a final answer.`, 'too_many_rounds'), 'too_many_rounds');
     } catch (error) {
       if (!run.finished) failRun(run, error, 'engine_error');
     }
