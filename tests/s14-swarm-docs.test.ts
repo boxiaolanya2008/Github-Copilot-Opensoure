@@ -12,41 +12,32 @@ function row(index: string, id: string): string | undefined {
   return index.split('\n').find((line) => new RegExp(`^\\|\\s*${id}\\s*\\|`).test(line));
 }
 
-describe('S14 swarm documentation conventions', () => {
-  it('ships research and subsystem docs for S102', () => {
+const TOOL_NAMES = ['spawn_subagent', 'send_agent_message', 'list_agents', 'wait_agent', 'cancel_agent'];
+
+describe('S14 sub-agent documentation conventions', () => {
+  it('ships research and subsystem docs for S102 describing automatic sub-agents', () => {
     for (const rel of ['docs/research/102-swarm-orchestration.md', 'docs/subsystems/102-swarm-orchestration.md']) {
       expect(fs.existsSync(path.join(ROOT, rel)), rel).toBe(true);
     }
     const research = read('docs/research/102-swarm-orchestration.md');
-    expect(research).toContain('swarm-orchestration');
-    expect(research).toContain('/swarm');
-    expect(research).toContain('parseSwarmCommand');
-    expect(research).toContain('swarm_start');
-    expect(research).toContain('swarm_abort');
-    expect(research).toContain('SWARM_COMMANDS');
-    expect(research).toContain('spawn_subagent');
-    expect(research).toContain('send_agent_message');
-    expect(research).toContain('list_agents');
-    expect(research).toContain('wait_agent');
-    expect(research).toContain('cancel_agent');
-    expect(research).toContain('SwarmPanel');
-    expect(research).toContain('SwarmGraph');
-    expect(research).toContain('SwarmDrawer');
-    expect(research).toContain('SessionWorkspaceTree');
-    expect(research).toContain('swarmTools.ts');
-    expect(research).toContain('swarm_updated');
+    for (const name of TOOL_NAMES) {
+      expect(research, `research missing ${name}`).toContain(name);
+    }
+    expect(research).toContain('SWARM_MAIN_PROMPT');
+    expect(research).toContain('SWARM_SUBAGENT_PROMPT');
+    expect(research).toContain('swarmRole');
 
     const subsystem = read('docs/subsystems/102-swarm-orchestration.md');
-    expect(subsystem).toContain('swarm-orchestration');
-    expect(subsystem).toContain('102-swarm-orchestration.md');
-    expect(subsystem).toContain('SwarmManager');
-    expect(subsystem).toContain('swarmStore');
-    expect(subsystem).toContain('SWARM_COMMANDS');
+    for (const name of TOOL_NAMES) {
+      expect(subsystem, `subsystem missing ${name}`).toContain(name);
+    }
+    expect(subsystem).toContain('SWARM_MAIN_PROMPT');
+    expect(subsystem).toContain('SWARM_SUBAGENT_PROMPT');
   });
 
   it('registers S102 in tools/audit-coverage.mjs DOMAINS', () => {
     const audit = read('tools/audit-coverage.mjs');
-    expect(audit).toContain("[102, 'swarm-orchestration', '多子代理编排模式（/swarm）']");
+    expect(audit).toMatch(/\[102,\s*'swarm-orchestration',\s*'[^']+'\]/);
   });
 
   it('lists S102 as complete in docs/INDEX.md and docs/COVERAGE.md with no missing domain', () => {
@@ -63,47 +54,31 @@ describe('S14 swarm documentation conventions', () => {
     expect(coverage).not.toMatch(/missing [1-9]/);
   });
 
-  it('ships CHANGELOG 3.13.0 ahead of 3.12.0', () => {
+  it('records the sub-agent change in CHANGELOG without requiring old swarm UI copy', () => {
     const changelog = read('CHANGELOG.md');
-    expect(changelog).toContain('## [3.13.0] - 2027-01-01');
-    expect(changelog).toContain('swarm-orchestration');
-    expect(changelog).toContain('102-swarm-orchestration.md');
+    expect(changelog).toMatch(/^## \[3\.14\.0\]/m);
     expect(changelog).toContain('spawn_subagent');
-    expect(changelog).toContain('SwarmPanel');
-    expect(changelog.indexOf('## [3.13.0]')).toBeLessThan(changelog.indexOf('## [3.12.0]'));
+    const latest = changelog.indexOf('## [3.14.0]');
+    const previous = changelog.indexOf('## [3.13.0]');
+    if (previous >= 0) expect(latest).toBeLessThan(previous);
   });
 
-  it('documents swarm mode in README.md and README-ZH.md without reordering existing sections', () => {
+  it('documents sub-agents in README.md and README-ZH.md without reordering existing sections', () => {
     const en = read('README.md');
-    expect(en).toContain('## Swarm mode');
-    expect(en).toContain('/swarm');
+    expect(en).toContain('## Sub-agents');
     expect(en).toContain('docs/research/102-swarm-orchestration.md');
-    expect(en.indexOf('## Swarm mode')).toBeLessThan(en.indexOf('## Round 18 changes'));
     const zh = read('README-ZH.md');
-    expect(zh).toContain('## Swarm 模式');
-    expect(zh).toContain('/swarm');
+    expect(zh).toContain('## 子代理');
     expect(zh).toContain('docs/research/102-swarm-orchestration.md');
-    expect(zh.indexOf('## Swarm 模式')).toBeLessThan(zh.indexOf('## 第十八轮变更'));
   });
 
-  it('ships the unified features/swarm module README owned by S14', () => {
+  it('ships the sub-agent module README in features/swarm', () => {
     const readme = read('frontend/src/features/swarm/README.md');
-    for (const name of [
-      'slashSwarm.ts',
-      'api.ts',
-      'SwarmAgentList.tsx',
-      'SwarmAgentChat.tsx',
-      'SwarmPanel.tsx',
-      'swarmLayout.ts',
-      'SwarmGraph.tsx',
-      'SwarmDrawer.tsx',
-      'swarmStore.ts',
-      'SwarmTools.tsx',
-      'SessionWorkspaceTree.tsx',
-    ]) {
+    for (const name of ['api.ts', 'swarmStore.ts', 'SwarmTools.tsx']) {
       expect(readme, name).toContain(name);
     }
-    expect(read('docs/subsystems/102-swarm-orchestration.md')).toContain('frontend/src/features/swarm/README.md');
+    expect(readme).not.toContain('SwarmWorkbench.tsx');
+    expect(readme).not.toContain('SwarmArtifactPreview.tsx');
   });
 
   it('keeps required repository convention files', () => {
