@@ -250,6 +250,59 @@ describe('engine streams tool argument deltas (OpenAI)', () => {
   });
 });
 
+describe('engine streams pre-tool text ahead of tool deltas', () => {
+  it('keeps text deltas, tool argument deltas and the final text segment in stream order', async () => {
+    const db = createFakeDb();
+    seedProvider(db, 'openai', 'gpt-test');
+    db.kv.set('active_model', JSON.stringify('p1::gpt-test'));
+
+    let requestCount = 0;
+    globalThis.fetch = vi.fn(async () => {
+      requestCount += 1;
+      if (requestCount === 1) {
+        return sseResponse([
+          openAiSse({ choices: [{ delta: { content: 'Checking ' } }] }),
+          openAiSse({ choices: [{ delta: { content: 'the directory.' } }] }),
+          openAiSse({
+            choices: [{ delta: { tool_calls: [{ index: 0, id: 'call_l1', type: 'function', function: { name: 'list_dir', arguments: '{"path":"."}' } }] } }],
+          }),
+          openAiSse({ choices: [{ delta: {}, finish_reason: 'tool_calls' }] }),
+          'data: [DONE]\n\n',
+        ]);
+      }
+      return sseResponse([
+        openAiSse({ choices: [{ delta: { content: 'All done' } }] }),
+        openAiSse({ choices: [{ delta: {}, finish_reason: 'stop' }] }),
+        'data: [DONE]\n\n',
+      ]);
+    }) as unknown as typeof fetch;
+
+    const { engine, events, finished } = createEngineRecorder(db);
+    engine.startRun('s1', 'look around');
+    expect(await finished).toBe('completed');
+
+    const all = events();
+    const textDeltas = all.filter((event) => event.source_type === 'assistant.message_delta');
+    expect(textDeltas.map((event) => event.data.deltaContent).join('')).toBe('Checking the directory.All done');
+    const firstRoundDeltas = textDeltas.slice(0, 2);
+    expect(firstRoundDeltas.every((event) => event.data.messageId === textDeltas[0].data.messageId)).toBe(true);
+    expect(textDeltas[2].data.messageId).not.toBe(textDeltas[0].data.messageId);
+
+    const toolDeltaIndex = all.findIndex((event) => event.source_type === 'assistant.tool_call_delta');
+    const toolStartIndex = all.findIndex((event) => event.source_type === 'tool.execution_start');
+    const toolCompleteIndex = all.findIndex((event) => event.source_type === 'tool.execution_complete');
+    expect(all.indexOf(firstRoundDeltas[1])).toBeLessThan(toolDeltaIndex);
+    expect(toolDeltaIndex).toBeLessThan(toolStartIndex);
+    expect(toolStartIndex).toBeLessThan(toolCompleteIndex);
+    expect(toolCompleteIndex).toBeLessThan(all.indexOf(textDeltas[2]));
+
+    const completed = all.filter((event) => event.type === 'message_completed');
+    expect(completed.map((event) => event.data.content)).toEqual(['Checking the directory.', 'All done']);
+    expect(completed[0].data.messageId).toBe(firstRoundDeltas[0].data.messageId);
+    expect(completed[1].data.messageId).toBe(textDeltas[2].data.messageId);
+  });
+});
+
 describe('engine streams tool argument deltas (Anthropic)', () => {
   it('surfaces input_json_delta fragments and decoded new_string content', async () => {
     const db = createFakeDb();

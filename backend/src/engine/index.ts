@@ -196,7 +196,6 @@ const MESSAGE_COLLECTION = 'messages';
 const SESSION_COLLECTION = 'sessions';
 const WORKSPACE_COLLECTION = 'workspaces';
 export const MAX_TOOL_ROUNDS = 12;
-const ASSISTANT_SEGMENT_SEPARATOR = '\n\n';
 const TOOL_ROUND_LIMIT_SUMMARY_INSTRUCTION =
   'You have reached the tool call limit. Do not call any more tools. Summarize what you have done and give the final answer now.';
 const HISTORY_MESSAGE_LIMIT = 40;
@@ -615,34 +614,34 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
       });
       const turnMessages = buildTurnMessages(history, systemPrompt);
       const assistantMessageId = run.assistantMessageId;
-      let assistantContent = '';
-
-      const ensureAssistantMessage = (): StoredMessage => {
-        const existing = run.pendingMessages.get(assistantMessageId);
-        if (existing) return existing;
-        run.assistantMessageIdUsed = true;
-        const created: StoredMessage = {
-          id: assistantMessageId,
-          sessionId: run.sessionId,
-          role: 'assistant',
-          content: '',
-          kind: 'text',
-          status: 'streaming',
-          modelId: run.modelId,
-          createdAt: nowIso(),
-        };
-        run.pendingMessages.set(assistantMessageId, created);
-        persistMessage(created);
-        return created;
-      };
 
       for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
         if (disposed || run.cancelled || run.finished) return;
         const isFinalSummaryRound = round === MAX_TOOL_ROUNDS;
         if (isFinalSummaryRound) turnMessages.push({ role: 'user', content: TOOL_ROUND_LIMIT_SUMMARY_INSTRUCTION });
-        const assistantContentBeforeRound = assistantContent;
+        const roundMessageId = run.assistantMessageIdUsed ? `msg_${randomUUID()}` : assistantMessageId;
+        let roundMessage: StoredMessage | null = null;
         let roundText = '';
         const reasoningId = `rsn_${randomUUID()}`;
+
+        const ensureRoundMessage = (): StoredMessage => {
+          if (roundMessage) return roundMessage;
+          if (roundMessageId === assistantMessageId) run.assistantMessageIdUsed = true;
+          const created: StoredMessage = {
+            id: roundMessageId,
+            sessionId: run.sessionId,
+            role: 'assistant',
+            content: '',
+            kind: 'text',
+            status: 'streaming',
+            modelId: run.modelId,
+            createdAt: nowIso(),
+          };
+          roundMessage = created;
+          run.pendingMessages.set(roundMessageId, created);
+          persistMessage(created);
+          return created;
+        };
         let reasoningText = '';
         const reasoningState: { message: StoredMessage | null } = { message: null };
         let reasoningStartedAtMs: number | undefined;
@@ -681,18 +680,15 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
             signal: run.abortController.signal,
             onDelta: (text) => {
               if (run.cancelled || run.finished || disposed || text.length === 0) return;
-              const separator =
-                roundText.length === 0 && assistantContent.length > 0 ? ASSISTANT_SEGMENT_SEPARATOR : '';
               roundText += text;
-              assistantContent += `${separator}${text}`;
-              const message = ensureAssistantMessage();
-              message.content = assistantContent;
+              const message = ensureRoundMessage();
+              message.content = roundText;
               message.status = 'streaming';
               persistMessage(message);
               emitEnvelope(
                 buildMessageDeltaEvent(turnContext(run, nowIso()), {
-                  messageId: assistantMessageId,
-                  deltaContent: `${separator}${text}`,
+                  messageId: roundMessageId,
+                  deltaContent: text,
                 }),
               );
             },
@@ -759,20 +755,18 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
         const roundContent = result.content.length > 0 ? result.content : roundText;
         const toolCalls: ToolCallSpec[] = isFinalSummaryRound ? [] : result.toolCalls;
         const usage = result.usage;
-        const separatorBeforeRound =
-          assistantContentBeforeRound.length > 0 && roundContent.length > 0 ? ASSISTANT_SEGMENT_SEPARATOR : '';
-        assistantContent = `${assistantContentBeforeRound}${separatorBeforeRound}${roundContent}`;
 
-        if (toolCalls.length === 0) {
-          const message = ensureAssistantMessage();
-          message.content = assistantContent;
+        const completesRound = toolCalls.length === 0 || roundContent.length > 0;
+        if (completesRound) {
+          const message = roundMessage ?? ensureRoundMessage();
+          message.content = roundContent;
           message.status = 'complete';
           persistMessage(message);
-          run.pendingMessages.delete(assistantMessageId);
+          run.pendingMessages.delete(roundMessageId);
           emitEnvelope(
             buildMessageCompletedEvent(turnContext(run, nowIso()), {
-              messageId: assistantMessageId,
-              content: assistantContent,
+              messageId: roundMessageId,
+              content: roundContent,
               status: 'complete',
               modelId: run.modelId,
               ...(reasoningText.length > 0
@@ -784,11 +778,6 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
                 : {}),
             }),
           );
-        } else if (assistantContent.length > 0) {
-          const message = ensureAssistantMessage();
-          message.content = assistantContent;
-          message.status = 'streaming';
-          persistMessage(message);
         }
 
         if (usage) {
@@ -804,7 +793,7 @@ export function createAgentEngine(deps: AgentEngineDeps): AgentEngine {
             emitEnvelope(
               buildUsageEvent(turnContext(run, nowIso()), {
                 model: resolved.model,
-                messageId: assistantMessageId,
+                messageId: roundMessageId,
                 ...(usage.inputTokens !== undefined ? { inputTokens: usage.inputTokens } : {}),
                 ...(usage.outputTokens !== undefined ? { outputTokens: usage.outputTokens } : {}),
                 ...(usage.cachedTokens !== undefined ? { cachedTokens: usage.cachedTokens } : {}),
