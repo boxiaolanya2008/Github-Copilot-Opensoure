@@ -122,9 +122,6 @@ export function SwarmPanelHost({ swarmId, className }: SwarmPanelHostProps) {
           agents={agents}
           activeAgentId={state.activeAgentId}
           onSelectAgent={(agentId) => swarmActions.selectAgent(resolvedSwarmId, agentId)}
-          onBroadcast={(text) => {
-            void swarmActions.sendMessage(resolvedSwarmId, text, { toAgentId: 'all' }).catch(report);
-          }}
           onStop={() => {
             void swarmActions.abortSwarm(resolvedSwarmId).catch(report);
           }}
@@ -229,7 +226,7 @@ export function SwarmDrawer({ swarmId, onClose, className }: SwarmDrawerProps) {
         data-testid="swarm-drawer-hint"
         className="shrink-0 border-b border-muted px-2 py-1 text-body-small text-muted"
       >
-        Manage agents from the list above the composer.
+        Manage agents from the swarm workbench.
       </div>
       <div className="min-h-0 flex-1 overflow-hidden">
         <SwarmPanelHost swarmId={resolvedSwarmId} />

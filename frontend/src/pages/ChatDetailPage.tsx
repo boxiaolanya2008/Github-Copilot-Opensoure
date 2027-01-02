@@ -17,20 +17,15 @@ import { PlayIcon } from '@/shell/icons';
 import { RightPanel, RightPanelToggle } from '@/features/rightPanel';
 import { sessionActions, sessionStore, useSessionStore } from '@/stores/sessionStore';
 import { EditMessageDialog } from '@/features/conversation/EditMessageDialog';
-import { SwarmDrawer } from '@/features/swarm/SwarmDrawer';
-import { SwarmAgentStripHost } from '@/features/swarm/SwarmAgentStrip';
-import { SwarmAgentChat, type SwarmChatMessage } from '@/features/swarm/SwarmAgentChat';
-import type { SwarmAgentItem } from '@/features/swarm/SwarmAgentList';
+import { SwarmWorkbench, type SwarmWorkbenchTab } from '@/features/swarm/SwarmWorkbench';
 import { rightPanelStore } from '@/stores/rightPanelStore';
-import { swarmActions, swarmStore, useSwarmStore } from '@/stores/swarmStore';
+import { swarmActions, swarmStore } from '@/stores/swarmStore';
 import { OPEN_SWARM_AGENT_EVENT } from '@/features/conversation';
 
 const STEER_PLACEHOLDER = 'Steer this session…';
 const MODEL_SETTINGS_TAB = 'model-providers';
 const SETTINGS_TAB_STORAGE_KEY = 'copilot:settings:active-tab';
 const EMPTY_MESSAGES: ConversationMessage[] = [];
-const EMPTY_SWARM_AGENTS: SwarmAgentItem[] = [];
-const EMPTY_SWARM_MESSAGES: readonly SwarmChatMessage[] = [];
 const sentInitialPrompts = new Set<string>();
 const COMPOSER_BOTTOM_GAP = 64;
 const COMPOSER_BUTTON_GAP = 16;
@@ -152,8 +147,7 @@ export default function ChatDetailPage() {
   const [swarmOpen, setSwarmOpen] = useState(false);
   const [swarmIdOverride, setSwarmIdOverride] = useState<string | null>(null);
   const [activeSwarmChatAgentId, setActiveSwarmChatAgentId] = useState<string | null>(null);
-  const swarmAgentsRecord = useSwarmStore((state) => state.agents);
-  const swarmMessagesByAgent = useSwarmStore((state) => state.messagesByAgent);
+  const [swarmTab, setSwarmTab] = useState<SwarmWorkbenchTab>('chat');
 
   const transcriptRef = useRef<HTMLDivElement>(null);
   const composerAreaRef = useRef<HTMLDivElement>(null);
@@ -326,23 +320,14 @@ export default function ChatDetailPage() {
 
   const sessionSwarmId = readSessionSwarmId(session);
   const activeSwarmId = swarmIdOverride ?? sessionSwarmId;
-  const showSwarmDrawer = swarmOpen;
-  const swarmAgents = useMemo(
-    () =>
-      activeSwarmId
-        ? Object.values(swarmAgentsRecord).filter((agent) => agent.swarmId === activeSwarmId)
-        : EMPTY_SWARM_AGENTS,
-    [swarmAgentsRecord, activeSwarmId],
-  );
-  const activeChatAgent = activeSwarmChatAgentId
-    ? swarmAgents.find((agent) => agent.id === activeSwarmChatAgentId && agent.parentAgentId) ?? null
-    : null;
-  const activeChatMessages: readonly SwarmChatMessage[] = activeChatAgent
-    ? swarmMessagesByAgent[activeChatAgent.id] ?? EMPTY_SWARM_MESSAGES
-    : EMPTY_SWARM_MESSAGES;
+  const showSwarmWorkbench = swarmOpen && Boolean(activeSwarmId);
 
   const handleSelectSwarmAgent = useCallback(
-    (agentId: string) => {
+    (agentId: string | null) => {
+      if (!agentId) {
+        setActiveSwarmChatAgentId(null);
+        return;
+      }
       const state = swarmStore.getState();
       const agent = state.agents[agentId];
       const targetSwarmId = agent?.swarmId ?? activeSwarmId;
@@ -358,6 +343,7 @@ export default function ChatDetailPage() {
     setSwarmIdOverride(null);
     setSwarmOpen(false);
     setActiveSwarmChatAgentId(null);
+    setSwarmTab('chat');
   }, [sessionId]);
 
   useEffect(() => {
@@ -529,13 +515,8 @@ export default function ChatDetailPage() {
     );
   }
 
-  return (
-    <div
-      className="flex h-full min-h-0 min-w-0"
-      data-conversation-session-id={sessionId}
-      data-session-status={session?.status ?? undefined}
-    >
-      <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col" data-window-header="split">
+  const conversationPane = (
+    <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col" data-window-header="split">
         <header
           className="flex h-11 shrink-0 items-center"
           aria-label="Utility"
@@ -577,18 +558,21 @@ export default function ChatDetailPage() {
               type="button"
               data-testid="chat-swarm-toggle"
               aria-label="Swarm"
-              aria-pressed={showSwarmDrawer}
+              aria-pressed={showSwarmWorkbench}
               title="Swarm · /swarm <task>"
               onClick={() => {
                 setSwarmOpen((open) => {
                   const next = !open;
-                  setSwarmIdOverride((current) => (next ? current : null));
+                  if (!next) {
+                    setSwarmIdOverride((current) => (current ? null : current));
+                    setActiveSwarmChatAgentId(null);
+                  }
                   return next;
                 });
                 if (rightPanelStore.getState().isOpen) rightPanelStore.setState({ isOpen: false });
               }}
               className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-small px-2 text-body-ui ${
-                showSwarmDrawer ? 'text-default' : 'text-muted'
+                showSwarmWorkbench ? 'text-default' : 'text-muted'
               } hover:bg-control-transparent-hover hover:text-default`}
             >
               <span className="truncate">Swarm</span>
@@ -626,34 +610,7 @@ export default function ChatDetailPage() {
               style={{ overflowAnchor: 'none', scrollPaddingBottom: composerHeight + COMPOSER_BOTTOM_GAP }}
             >
               <div ref={transcriptRef}>
-                {activeChatAgent ? (
-                  <div data-testid="swarm-agent-chat-main" className="flex min-h-0 min-w-0 flex-col">
-                    <div className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-1.5">
-                      <button
-                        type="button"
-                        data-testid="swarm-agent-chat-back-to-main"
-                        onClick={() => setActiveSwarmChatAgentId(null)}
-                        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-small border border-muted bg-default px-2 text-body-small text-default hover:bg-control-transparent-hover"
-                      >
-                        Back to main chat
-                      </button>
-                      <span className="min-w-0 truncate text-body-small text-muted">
-                        Viewing {activeChatAgent.name}
-                      </span>
-                    </div>
-                    <SwarmAgentChat
-                      agent={activeChatAgent}
-                      agents={swarmAgents}
-                      messages={activeChatMessages}
-                      onBack={() => setActiveSwarmChatAgentId(null)}
-                      onSendMessage={(agentId, text) => {
-                        const targetSwarmId = activeSwarmId ?? swarmStore.getState().activeSwarmId;
-                        if (!targetSwarmId) return;
-                        void swarmActions.sendMessage(targetSwarmId, text, { toAgentId: agentId }).catch(() => {});
-                      }}
-                    />
-                  </div>
-                ) : showEmptyState ? (
+                {showEmptyState ? (
                   <div className="w-full pt-[10px] pb-6" data-conversation-empty-state="">
                     <div className="pr-6 pl-5" data-conversation-row-layout="">
                       <div className="flex min-w-0 flex-col pt-3 pb-2">
@@ -764,28 +721,21 @@ export default function ChatDetailPage() {
                       </span>
                     </div>
                   ) : null}
-                  <SwarmAgentStripHost
-                    swarmId={activeSwarmId}
-                    activeAgentId={activeSwarmChatAgentId}
-                    onSelect={handleSelectSwarmAgent}
+                  <MessageComposer
+                    surface="chat"
+                    placeholder={STEER_PLACEHOLDER}
+                    showFooter={false}
+                    mode={mode}
+                    onModeChange={setMode}
+                    models={composerModels}
+                    onModelChange={setSelectedModelId}
+                    workspaceId={session?.workspaceId ?? activeWorkspaceId ?? undefined}
+                    busy={running}
+                    onStop={handleStop}
+                    onSend={(text, attachments) => void handleSend(text, attachments)}
+                    onSwarmCommand={handleSwarmCommand}
+                    className="pointer-events-auto"
                   />
-                  {activeChatAgent ? null : (
-                    <MessageComposer
-                      surface="chat"
-                      placeholder={STEER_PLACEHOLDER}
-                      showFooter={false}
-                      mode={mode}
-                      onModeChange={setMode}
-                      models={composerModels}
-                      onModelChange={setSelectedModelId}
-                      workspaceId={session?.workspaceId ?? activeWorkspaceId ?? undefined}
-                      busy={running}
-                      onStop={handleStop}
-                      onSend={(text, attachments) => void handleSend(text, attachments)}
-                      onSwarmCommand={handleSwarmCommand}
-                      className="pointer-events-auto"
-                    />
-                  )}
                   <ConversationStatusBar
                     status={statusBarStatus}
                     sessionId={sessionId}
@@ -809,16 +759,30 @@ export default function ChatDetailPage() {
             </div>
           </>
         )}
-      </div>
-      {showSwarmDrawer ? (
-        <SwarmDrawer
+    </div>
+  );
+
+  return (
+    <div
+      className="flex h-full min-h-0 min-w-0"
+      data-conversation-session-id={sessionId}
+      data-session-status={session?.status ?? undefined}
+    >
+      {showSwarmWorkbench ? (
+        <SwarmWorkbench
+          sessionId={sessionId}
           swarmId={activeSwarmId}
-          onClose={() => {
-            setSwarmOpen(false);
-            setSwarmIdOverride(null);
-          }}
+          workspaceId={session?.workspaceId ?? activeWorkspaceId ?? null}
+          title={session?.title}
+          tab={swarmTab}
+          onTabChange={setSwarmTab}
+          selectedAgentId={activeSwarmChatAgentId}
+          onSelectAgent={handleSelectSwarmAgent}
+          mainChat={conversationPane}
         />
-      ) : null}
+      ) : (
+        conversationPane
+      )}
       <RightPanel sessionId={sessionId} />
       <EditMessageDialog
         open={pendingEdit !== null}

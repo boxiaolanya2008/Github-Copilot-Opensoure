@@ -45,13 +45,21 @@ describe('S10 swarm wiring contracts', () => {
     expect(source).toContain("parsed.command === '/swarm-stop'");
     expect(source).toContain('parsed.count');
     expect(source).toContain('parsed.name');
-    expect(source).toContain('SwarmDrawer');
     expect(source).toContain('readSessionSwarmId');
     expect(source).toContain('.swarmId');
     expect(source).toContain('chat-swarm-toggle');
     expect(source).toContain('chat-swarm-notice');
     expect(source).toContain('rightPanelStore.getState().isOpen');
     expect(source).toContain('Could not start the swarm');
+  });
+
+  it('mounts the swarm workbench instead of the standalone drawer', () => {
+    const source = read('frontend/src/pages/ChatDetailPage.tsx');
+    expect(source).toContain("import { SwarmWorkbench, type SwarmWorkbenchTab } from '@/features/swarm/SwarmWorkbench'");
+    expect(source).toContain('<SwarmWorkbench');
+    expect(source).toContain('mainChat={conversationPane}');
+    expect(source).not.toContain('<SwarmDrawer');
+    expect(source).not.toContain('<SwarmAgentStripHost');
   });
 
   it('listens for the S12 tool card and S13 context menu swarm events', () => {
@@ -78,26 +86,25 @@ describe('S10 swarm wiring contracts', () => {
     expect(panel).toContain('Swarm');
   });
 
-  it('renders the horizontal agent strip inside conversation-composer-area above MessageComposer', () => {
+  it('keeps one MessageComposer in conversation-composer-area and no swarm strip above it', () => {
     const source = read('frontend/src/pages/ChatDetailPage.tsx');
     const composerArea = source.indexOf('data-testid="conversation-composer-area"');
-    const strip = source.indexOf('<SwarmAgentStripHost');
     const composer = source.indexOf('<MessageComposer');
-    expect(source).toContain("import { SwarmAgentStripHost } from '@/features/swarm/SwarmAgentStrip'");
     expect(composerArea).toBeGreaterThan(-1);
-    expect(strip).toBeGreaterThan(composerArea);
-    expect(composer).toBeGreaterThan(strip);
+    expect(composer).toBeGreaterThan(composerArea);
+    expect(source.match(/<MessageComposer\b/g)?.length).toBe(1);
+    expect(source).not.toContain('Broadcast to all agents');
+    expect(source).not.toContain("toAgentId: 'all'");
   });
 
-  it('opens the drawer on the selected agent when a strip item is clicked', () => {
-    const strip = read('frontend/src/features/swarm/SwarmAgentStrip.tsx');
-    expect(strip).toContain('data-testid="swarm-agent-strip"');
-    expect(strip).toContain('data-testid={`swarm-agent-item-${agent.id}`}');
-    expect(strip).toContain('swarmActions.selectAgent(swarmId, agentId)');
-    expect(strip).toContain('onClick={() => onSelect?.(agent.id)}');
-    const source = read('frontend/src/pages/ChatDetailPage.tsx');
-    expect(source).toContain('<SwarmAgentStripHost');
-    expect(source).toContain('setSwarmOpen(true)');
+  it('keeps the agent overview and selection inside the workbench', () => {
+    const workbench = read('frontend/src/features/swarm/SwarmWorkbench.tsx');
+    expect(workbench).toContain('data-testid="swarm-overview-sidebar"');
+    expect(workbench).toContain('data-testid={`swarm-agent-item-${agent.id}`}');
+    expect(workbench).toContain('swarmActions.selectAgent(swarmId, agentId)');
+    expect(workbench).toContain('data-testid="swarm-agent-chat-back-to-main"');
+    expect(workbench).not.toContain('Broadcast');
+    expect(workbench).not.toContain("toAgentId: 'all'");
   });
 
   it('keeps SwarmDrawer as a closable, Esc-dismissable 520px drawer with static S07/S08/S09 imports', () => {
@@ -115,7 +122,7 @@ describe('S10 swarm wiring contracts', () => {
     expect(source).not.toContain('import.meta.glob');
     expect(source).not.toContain('SwarmAgentView');
     expect(source).not.toContain('getSwarmRuntime');
-    expect(source).toContain("toAgentId: 'all'");
+    expect(source).not.toContain("toAgentId: 'all'");
     expect(source).toContain('swarm-action-error');
   });
 });

@@ -201,14 +201,13 @@ describe('S08 SwarmPanel', () => {
     expect(html).toContain('/swarm');
   });
 
-  it('renders overview header, status counts and controls without any agent chat or agent list', () => {
+  it('renders overview header, status counts and controls without broadcast or agent chat', () => {
     const html = renderToStaticMarkup(
       createElement(SwarmPanel, {
         swarm: { id: 'swarm-1', title: 'Refactor project', status: 'running' },
         agents,
         activeAgentId: 'child-1',
         onStop: () => {},
-        onBroadcast: () => {},
       }),
     );
     expect(html).toContain('data-testid="swarm-panel"');
@@ -216,8 +215,9 @@ describe('S08 SwarmPanel', () => {
     expect(html).toContain('data-testid="swarm-panel-status"');
     expect(html).toContain('data-testid="swarm-panel-agent-count"');
     expect(html).toContain('4 agents');
-    expect(html).toContain('data-testid="swarm-broadcast-input"');
-    expect(html).toContain('data-testid="swarm-broadcast-send"');
+    expect(html).not.toContain('data-testid="swarm-broadcast-input"');
+    expect(html).not.toContain('data-testid="swarm-broadcast-send"');
+    expect(html).not.toContain('Broadcast');
     expect(html).toContain('data-testid="swarm-stop"');
     expect(html).toContain('data-testid="swarm-panel-summary"');
     expect(html).toContain('data-testid="swarm-panel-count-running"');
@@ -254,11 +254,14 @@ describe('S08 SwarmPanel', () => {
     expect(html).not.toContain('data-testid="swarm-agent-list"');
   });
 
-  it('never imports the agent chat or agent list rendering', () => {
+  it('never imports the agent chat or agent list rendering or broadcast controls', () => {
     const source = fs.readFileSync(path.join(ROOT, 'frontend/src/features/swarm/SwarmPanel.tsx'), 'utf8');
     expect(source).not.toContain('SwarmAgentChat');
     expect(source).not.toContain('messagesByAgent');
     expect(source).not.toContain('swarm-agent-list');
     expect(source).not.toContain('swarm-agent-chat');
+    expect(source).not.toContain('Broadcast');
+    expect(source).not.toContain('onBroadcast');
+    expect(source).not.toContain('swarm-broadcast');
   });
 });

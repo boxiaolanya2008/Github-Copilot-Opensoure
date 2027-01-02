@@ -60,7 +60,7 @@ const storeReady = exists(SWARM_STORE_FILE);
 const panelReady = exists(SWARM_PANEL_FILE) && exists(SWARM_AGENT_LIST_FILE) && exists(SWARM_AGENT_CHAT_FILE);
 const graphReady = exists(SWARM_GRAPH_FILE) && exists(SWARM_LAYOUT_FILE);
 const drawerReady = exists(SWARM_DRAWER_FILE);
-const wireReady = matches(CHAT_DETAIL_FILE, /onSwarmCommand/) && matches(CHAT_DETAIL_FILE, /SwarmDrawer/);
+const wireReady = matches(CHAT_DETAIL_FILE, /onSwarmCommand/) && matches(CHAT_DETAIL_FILE, /SwarmWorkbench/);
 const sidebarReady =
   matches(SESSION_ROW_FILE, /subagent/i) && matches(SIDEBAR_TREE_FILE, /subagent|sub-agent/i);
 const toolCardsReady = exists(SWARM_TOOL_CARDS_FILE) && matches(TOOL_REGISTRY_FILE, /spawn_subagent/);
@@ -285,9 +285,13 @@ describe.skipIf(!panelReady)('S15 ⑤ SwarmPanel / SwarmAgentList / SwarmAgentCh
     expect(strip).toContain('data-agent-depth="1"');
     expect(strip).toContain('aria-selected="true"');
     const page = read(CHAT_DETAIL_FILE);
-    expect(page).toContain('SwarmAgentStripHost');
-    expect(page.indexOf('<SwarmAgentStripHost')).toBeGreaterThan(page.indexOf('conversation-composer-area'));
-    expect(page.indexOf('<SwarmAgentStripHost')).toBeLessThan(page.indexOf('<MessageComposer'));
+    expect(page).toContain('<SwarmWorkbench');
+    expect(page).toContain('mainChat={conversationPane}');
+    expect(page).not.toContain('<SwarmAgentStripHost');
+    expect(page.match(/<MessageComposer\b/g)?.length).toBe(1);
+    const workbench = read('frontend/src/features/swarm/SwarmWorkbench.tsx');
+    expect(workbench).toContain('data-testid="swarm-overview-sidebar"');
+    expect(workbench).toContain('data-testid="swarm-navbar"');
   });
 });
 
@@ -353,7 +357,8 @@ describe.skipIf(!wireReady)('S15 ⑤ ChatDetailPage and RightPanel wiring (owner
     expect(page).toContain('onSwarmCommand');
     expect(page).toContain('startSwarm');
     expect(page).toContain('abortSwarm');
-    expect(page).toContain('SwarmDrawer');
+    expect(page).toContain('SwarmWorkbench');
+    expect(page).not.toContain('<SwarmDrawer');
     const panel = read(RIGHT_PANEL_FILE);
     expect(panel).toMatch(/['"]swarm['"]/);
     expect(panel).toContain('SwarmTab');
