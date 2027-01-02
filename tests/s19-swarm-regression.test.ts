@@ -40,7 +40,7 @@ export const SWARM_CONTRACTS: SwarmContract[] = [
   { id: 'S08-agent-chat', owner: 'sw-frontend-panel', file: 'frontend/src/features/swarm/SwarmAgentChat.tsx', markers: ['swarm-agent-chat', 'swarm-agent-input', 'swarm-agent-send'] },
   { id: 'S09-graph', owner: 'sw-frontend-graph', file: 'frontend/src/features/swarm/SwarmGraph.tsx', markers: ['SwarmGraph', 'swarm-graph'] },
   { id: 'S09-layout', owner: 'sw-frontend-graph', file: 'frontend/src/features/swarm/swarmLayout.ts', markers: ['layoutSwarmGraph'] },
-  { id: 'S10-chat-wire', owner: 'sw-frontend-wire', file: 'frontend/src/pages/ChatDetailPage.tsx', markers: ['onSwarmCommand', 'SwarmDrawer'] },
+  { id: 'S10-chat-wire', owner: 'sw-frontend-wire', file: 'frontend/src/pages/ChatDetailPage.tsx', markers: ['onSwarmCommand', 'SwarmWorkbench'] },
   { id: 'S10-drawer', owner: 'sw-frontend-wire', file: 'frontend/src/features/swarm/SwarmDrawer.tsx', markers: ['SwarmDrawer'] },
   { id: 'S10-right-panel', owner: 'sw-frontend-wire', file: 'frontend/src/features/rightPanel/RightPanel.tsx', markers: ['swarm'] },
   { id: 'S11-i18n', owner: 'sw-i18n', file: 'frontend/src/i18n/catalog.ts', markers: ['Start swarm', 'Stop swarm'] },
