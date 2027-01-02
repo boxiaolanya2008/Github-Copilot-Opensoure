@@ -125,15 +125,19 @@ npm test           # vitest 套件
 - 附件与资源芯片、消息操作（复制/重试/分支等）、错误行、状态栏与 usage、文件预览、加载行、空态轮播。
 - 后端 `session_event` 流（delta / tool_call / tool_result / status / error）与上述部件对齐。
 
-## Swarm 模式
+## 子代理
 
-- 在输入框输入 `/swarm [数量] [--name 名称] 任务` 启动多子代理编排（`/swarm-stop` 停止）。`swarm_start` 创建
-  swarm 与主代理；主代理的 LLM 工具包含 `spawn_subagent`、`send_agent_message`、`list_agents`、`wait_agent`、
-  `cancel_agent`，可派生并调度多个子代理。
-- 每个子代理运行在各自会话中，引擎事件实时桥接为 swarm 消息（`swarm_updated` / `swarm_agent_event`）。swarm 会话
-  使用 `SwarmWorkbench` 工作台布局：顶部导航栏切换 Chat 与 Flow graph（`SwarmGraph`），左侧概览列出 agent、状态计数
-  与 Stop swarm，右侧显示对话或选中子代理的结果（Done 子代理可预览其写入的 `.html` 产物，失败 agent 显示错误原因）。
-  侧栏嵌套子代理会话，主时间线里的 swarm 工具卡片可打开子代理。详见 `docs/research/102-swarm-orchestration.md`。
+- 子代理在每个普通会话中自动可用，无需开启任何模式或输入命令（`/swarm` 与编排工作台/流程图已移除）。主代理的
+  LLM 工具始终包含 `spawn_subagent`、`send_agent_message`、`list_agents`、`wait_agent`、`cancel_agent`；主代理根据
+  用户消息自行决定是否派生（沿用默认 1–3 个、小任务自己做），并为每个子代理写入详细、自包含的 `prompt`
+  （目标、约束、期望输出、相关文件）。
+- 代理之间双向直接通话：`send_agent_message` 接受 agent id、子代理名称、`'main'` / `'root'`（主代理）或 `'all'`；
+  目标运行中消息排队，空闲时启动新一轮。
+- 每个子代理运行在各自会话中（`parentSessionId`、`subagentName`、`subagentRole`），引擎事件实时桥接为子代理更新
+  （`swarm_updated` / `swarm_agent_event`）；完成后以 `Agent <name> finished: ...` 回报父会话。子代理入口（时间线
+  工具卡片、侧栏嵌套会话行、右键 `Open sub-agent`）点击直达 `/chats/<childSessionId>`。
+- 输出顺序：工具调用排在最终文本回复之前——助手文本按段持久化 `text（工具前）→ tool_call(s) → text（工具后）`，
+  时间线按该顺序渲染。详见 `docs/research/102-swarm-orchestration.md`。
 
 ## 第十八轮变更
 

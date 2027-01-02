@@ -2,6 +2,18 @@
 
 All notable changes to the reconstruction workspace are recorded here.
 
+## [3.14.0] - 2027-01-02 — 去编排模式：普通消息自动子代理、代理互发消息、子代理入口直达、工具调用在文本前
+
+### Changed
+- **移除编排模式与流程图（S102 / `swarm-orchestration`）**：删除 `/swarm`、`/swarm-stop` 斜杠命令与 composer `onSwarmCommand` 接入；删除前端工作台/流程图组件 `SwarmWorkbench`、`SwarmDrawer`、`SwarmGraph`、`SwarmPanel`、`SwarmAgentList`、`SwarmAgentStrip`、`SwarmAgentChat`、`SwarmArtifactPreview`、`swarmLayout`；右侧栏移除 Swarm 页签与 Agent graph，会话右键菜单 `View in swarm` 改为 `Open sub-agent`；i18n 删除编排/流程图/工作台/产物预览文案，保留子代理文案。`shared/src/domain/swarm.ts` 的 `SWARM_COMMANDS` / `SwarmGraph` 与后端 `swarm_*` RPC 仅作内部兼容。
+- **普通消息自动调用子代理**：普通会话（无 `parentSessionId` 的根会话）由 `swarmScope` 判定为 `swarmRole: 'main'` 并自动注入 `SWARM_MAIN_PROMPT` 与五个子代理工具（`spawn_subagent`、`send_agent_message`、`list_agents`、`wait_agent`、`cancel_agent`），无需 `swarm_start`；`spawn_subagent` 要求详细、自包含的 `prompt`（目标、约束、期望输出、相关文件/路径、注意点），数量口径保持默认 1–3 个、小任务自己做；`SwarmManager` 改为普通会话可用的子代理注册表（保留类名与导出兼容）。
+- **代理之间直接通话**：`send_agent_message` 的 `agent_id`（别名 `to`）支持 agent id、子代理名称、`'main'` / `'root'`、`'all'`，主↔子、子↔兄弟双向直达目标会话，运行中排队、空闲唤醒；子代理完成后 bridge 以 `Agent <name> finished: <summary>` 系统消息投递父代理并唤醒父会话，失败原因写入 `lastMessage`。
+- **子代理入口点击直达**：`SwarmTools.tsx` 子代理工具卡片（`View sub-agent`）、侧栏嵌套子代理会话行、会话右键 `Open sub-agent` 统一派发 `copilot:open-agent`（`{ agentId, sessionId? }`）；`ChatDetailPage` 解析目标会话后 `navigate('/chats/<childSessionId>')` 打开普通聊天页，不再打开工作台；界面沿用现有主题（只复用既有 CSS tokens/类，不改 `frontend/src/styles/original/**`）。
+- **文档与登记**：`README.md` / `README-ZH.md` 的 `## Swarm mode` / `## Swarm 模式` 改为 `## Sub-agents` / `## 子代理`；改写 `docs/research/102-swarm-orchestration.md`、`docs/subsystems/102-swarm-orchestration.md`、`docs/research/103-swarm-tools-mcp.md`、`docs/subsystems/103-swarm-tools-mcp.md`，新增 `docs/research/104-swarm-redesign.md`、`docs/subsystems/104-swarm-redesign.md`（子代理入口与输出顺序设计）；`tools/audit-coverage.mjs` DOMAINS 102 名称更新为「子代理自动调用与通话（无编排模式）」并新增 104 `swarm-redesign`；`frontend/src/features/swarm/README.md` 改写为子代理数据层说明（`api.ts`、`slashSwarm.ts`、`swarmStore`；UI 组件已删除）。
+
+### Fixed
+- **输出顺序：工具调用排在文本回复之前**：后端 `backend/src/engine/index.ts` 每轮工具调用前/后的助手文本分段写入并广播（`text(工具前) → tool_call(s) → text(工具后)`），不再把工具前文本合并进最终消息；前端 `chatEvents.ts` / `conversationApi.ts` 把同一 `messageId` 在工具行后的续文拆为 `<messageId>::seg:N` 稳定段并处理累积 `message_completed` 全文，`normalizeStoredMessages` / `normalizeConversationMessages` 重载恢复分段，`sortMessages` 同 `createdAt` 按原始顺序与段序稳定；`ConversationTimeline.tsx` 保持输入顺序、多工具折叠、重复 key 去重、仅最后一段流式。测试：`tests/sw6-order-frontend.test.ts`、`tests/sw6-order-timeline.test.ts`、`tests/sw6-subagent-order-e2e.test.ts`。
+
 ## [3.13.0] - 2027-01-01 — Swarm 多子代理编排模式（/swarm）
 
 ### Added

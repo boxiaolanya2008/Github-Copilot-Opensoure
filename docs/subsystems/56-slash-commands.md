@@ -6,9 +6,9 @@
 
 | 文件 | 说明 |
 |---|---|
-| `frontend/src/features/composer/slashCommands.ts` | `SlashCommandDefinition`、`SLASH_COMMANDS`（71 条原版条目 + 项目新增 `/swarm`、`/swarm-stop`，共 73 条）、`filterSlashCommands(query, surface?)` |
+| `frontend/src/features/composer/slashCommands.ts` | `SlashCommandDefinition`、`SLASH_COMMANDS`（71 条原版条目；`/swarm`、`/swarm-stop` 已随编排模式移除）、`filterSlashCommands(query, surface?)` |
 | `tests/slash-commands.test.ts` | 条目数量/关键文案/补齐项/隐藏与员工标记/过滤与排序/表面过滤断言 |
-| `frontend/src/features/swarm/slashSwarm.ts` | `/swarm` 解析纯函数 `parseSwarmCommand(text)` / `isSwarmCommand(text)`（`--name`、建议子代理数量、prompt），`tests/s06-swarm-slash.test.ts` 覆盖 |
+| `frontend/src/features/swarm/slashSwarm.ts` | 已退役的 `/swarm` 解析兼容导出：`parseSwarmCommand(text)` 恒返回 `{ command: null, prompt }`、`isSwarmCommand(text)` 恒 `false`；composer 不再接入，`tests/s06-swarm-slash.test.ts` 断言其不存在于命令表 |
 | `docs/research/56-slash-commands.md` | 原版 bundle 依据、全量条目表与差异说明 |
 
 ## 导出契约
@@ -28,7 +28,7 @@ filterSlashCommands(query: string, surface?: string): SlashCommandDefinition[];
 
 - 别名（`/reset`、`/new`、`/yolo`、`/btw`、`/autopilot`、`/models`、`/gist`）在原版中就是独立条目，按独立条目保留。
 - 所有 `label` / `description` 逐字取自 `assets/useWebSocketTransport-B_zITPWP.js`（`li`、`JU`、`Fle`、`Ile`）；`/review` 与 `/pr-open` 的描述保留原版末尾空格。
-- 项目新增 `/swarm`（Start swarm，紧邻 `/fleet`）与 `/swarm-stop`（Stop swarm）：四个 composer 表面均可用；composer 提交时先经 `onSwarmCommand(parsed)`，未提供回调时回退 `onSubmitCommand`/`onSend` 原文。
+- `/swarm`（Start swarm）与 `/swarm-stop`（Stop swarm）已移除（SW6）：子代理由主代理在普通消息中自动调用，用户不需要手动命令；`MessageComposer` 无 `onSwarmCommand`，普通消息直接走 `onSubmitCommand` / `onSend`。
 
 ## 过滤行为
 

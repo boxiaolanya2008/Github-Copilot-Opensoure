@@ -15,7 +15,7 @@
 | S93 | [PLAN.md](PLAN.md) | present | v2 还原计划与 R01–R40 分工（含 S41 LLM Providers / S42 Get Started / S43–S47 第二轮收敛 / S48–S52 第三轮收敛 / S54–S55 第四轮收敛 / S56–S58 第五轮收敛 / S59–S65 第六轮收敛 / S66–S73 第七轮收敛 / S74–S89 第八轮收敛） |
 | S94 | [SPEC.md](SPEC.md) | present | v2 保真契约与线协议规格 |
 
-## 领域登记表（S01–S102）
+## 领域登记表（S01–S104）
 
 | ID | 成员 | 领域 | 状态 | research | subsystem |
 |---|---|---|---|---|---|
@@ -112,6 +112,8 @@
 | S96 | redo-96 | 第九轮 C 域：PR 页签与桌面标题栏 | complete | [research/96-r9c-pr-titlebar.md](research/96-r9c-pr-titlebar.md) | [subsystems/96-r9c-pr-titlebar.md](subsystems/96-r9c-pr-titlebar.md) |
 | S98 | redo-98 | 第十轮：状态栏菜单（Model/Effort/Context）/ Tokens 缓存命中率 / 会话偏好透传 / @ 不预置 / OAuth 自定义区块 | complete | [research/98-round10.md](research/98-round10.md) | [subsystems/98-round10.md](subsystems/98-round10.md) |
 | S101 | redo-101 | 第十八轮：供应商自定义请求头 / 工作区右键删除与菜单图标 / 会话菜单图标 / 上下文弹层间距 / Pulse 旁 token 箭头 / 消息细节 / 编辑消息回退代码 / 删除状态栏 Retry | complete | [research/101-round18.md](research/101-round18.md) | [subsystems/101-round18.md](subsystems/101-round18.md) |
-| S102 | redo-102 | 多子代理编排模式（/swarm） | complete | [research/102-swarm-orchestration.md](research/102-swarm-orchestration.md) | [subsystems/102-swarm-orchestration.md](subsystems/102-swarm-orchestration.md) |
+| S102 | redo-102 | 子代理自动调用与通话（无编排模式） | complete | [research/102-swarm-orchestration.md](research/102-swarm-orchestration.md) | [subsystems/102-swarm-orchestration.md](subsystems/102-swarm-orchestration.md) |
+| S103 | redo-103 | 子代理工具与 MCP 风格调用协议 | complete | [research/103-swarm-tools-mcp.md](research/103-swarm-tools-mcp.md) | [subsystems/103-swarm-tools-mcp.md](subsystems/103-swarm-tools-mcp.md) |
+| S104 | redo-104 | 子代理入口与输出顺序设计（去编排模式/流程图） | complete | [research/104-swarm-redesign.md](research/104-swarm-redesign.md) | [subsystems/104-swarm-redesign.md](subsystems/104-swarm-redesign.md) |
 
-汇总（生成日期 2027-01-01）：complete 93 / partial 1 / missing 0。
+汇总（生成日期 2027-01-02）：complete 95 / partial 1 / missing 0。
