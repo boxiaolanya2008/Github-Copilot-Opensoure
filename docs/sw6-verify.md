@@ -86,18 +86,20 @@
 - 子代理完成报告未送达父会话/父会话不唤醒（e2e 复现）→ 根因 `bridge.ts` 创建时解构 `deps.manager` 常量，`sessions.ts` 的 `get manager()` 在赋值前为 null；W2 `5e26598` 改为 lazy manager 取值修复，`tests/sw6-subagent-e2e.test.ts` 2/2 通过。
 - `backend/src/commands/swarm.ts` `sendHandler` 对 `to_agent_id 'main'/'root'` 抛 `Agent not found: main` → W2 `2cb80c2` 放行别名，通过（工具层本已支持）。
 
-## 6. 最终验收（master@519eb8f，含 W1–W19 全部合并）
+## 6. 最终验收（master@afeb035，含 W1–W19 全部合并及 W4 回归用例 `82bf338`）
 
-执行环境：worktree `feat/sw6-w20` 合入 `master@519eb8f` 后运行（`node_modules`/`frontend/node_modules` 为指向主仓库的 junction，被 `.gitignore` 忽略，不提交）。
+执行环境：worktree `feat/sw6-w20` 基于 `master@afeb035` 运行后已还原（`node_modules`/`frontend/node_modules` 为指向主仓库的 junction，被 `.gitignore` 忽略，不提交）。`master@afeb035` 已包含 `5e26598`（bridge `currentManager` 惰性读取）、`2cb80c2`（`swarm_send` main/root 别名）、`872cbfe`（W18 两份 e2e）、`72ad01f`（W8 s15 修正）与 `82bf338`（W4 新增 `tests/s05-swarm-bridge.test.ts` lazy manager 2 用例）。
 
 ### 6.1 类型与构建
-- `npm run typecheck`（shared / backend / frontend）：通过。
-- `npm run build`（frontend vite 构建）：通过（4.73s，仅有既有的 >500 kB chunk 体积警告）。
+- `npm run typecheck`（shared / backend / frontend）：通过（exit 0）。
+- `npm run build`（frontend vite 构建）：通过（4.29s，仅有既有的 >500 kB chunk 体积警告）。
 
 ### 6.2 测试
-- 全量 `npx vitest run`：**148 files / 148 passed；1960 tests / 1928 passed / 32 skipped / 0 failed**。
-- 定向验收套件（12 files）：`sw6-subagent-e2e` 2、`sw6-subagent-order-e2e` 1、`sw6-order-frontend` 10、`sw6-order-timeline` 7、`round11-turn-message` 7、`conversation-components` 17(2 skipped)、`s12-swarm-toolcards` 21、`s06-swarm-slash` 8、`s15-swarm-integration` 23(10 skipped)、`s19-swarm-regression` 5、`s10-swarm-wire` 5、`sw5-ux` 6 → **12 files / 100 passed / 12 skipped / 0 failed**。
-- 后端/输出顺序/i18n 套件（13 files）：`backend/test/conversation-events`、`backend/test/streaming-tool-args`、`s04-swarm-tools`、`sw4-swarm-errors`、`s02-swarm-store`、`s03-swarm-commands`、`s05-swarm-bridge`、`s17-swarm-e2e`、`sw2-swarm-live`、`sw3-swarm-runtime`、`sw2-swarm-prompt`、`backend/test/system-prompt`、`s11-swarm-i18n` → **13 files / 183 passed / 1 skipped / 0 failed**。
+- 全量 `npx vitest run`：**148 files / 148 passed；1962 tests / 1930 passed / 32 skipped / 0 failed**。
+- `tests/s05-swarm-bridge.test.ts`（含 W4 新增 lazy manager 2 用例）：15 passed。
+- `tests/sw6-subagent-e2e.test.ts` 2 passed、`tests/sw6-subagent-order-e2e.test.ts` 1 passed（合并后共 3 passed）。
+- 定向验收套件（12 files，前一版运行于 519eb8f）：`sw6-subagent-e2e` 2、`sw6-subagent-order-e2e` 1、`sw6-order-frontend` 10、`sw6-order-timeline` 7、`round11-turn-message` 7、`conversation-components` 17(2 skipped)、`s12-swarm-toolcards` 21、`s06-swarm-slash` 8、`s15-swarm-integration` 23(10 skipped)、`s19-swarm-regression` 5、`s10-swarm-wire` 5、`sw5-ux` 6 → **12 files / 100 passed / 12 skipped / 0 failed**。
+- 后端/输出顺序/i18n 套件（13 files，前一版运行于 519eb8f）：`backend/test/conversation-events`、`backend/test/streaming-tool-args`、`s04-swarm-tools`、`sw4-swarm-errors`、`s02-swarm-store`、`s03-swarm-commands`、`s05-swarm-bridge`、`s17-swarm-e2e`、`sw2-swarm-live`、`sw3-swarm-runtime`、`sw2-swarm-prompt`、`backend/test/system-prompt`、`s11-swarm-i18n` → **13 files / 183 passed / 1 skipped / 0 failed**（82bf338 合入后 s05 为 15 passed，全量 1930 passed 已含）。
 
 ### 6.3 关键验收（最终 master 实测）
 - `rg -n "SwarmWorkbench|SwarmGraph|SwarmDrawer|SwarmPanel|SwarmAgentChat|SwarmArtifactPreview" frontend/src`：无 UI 组件/import 命中；仅剩 `frontend/src/stores/swarmStore.ts` 中类型名 `SwarmGraph*`/`graphBySwarm` 与 `frontend/src/features/swarm/README.md` 的说明文字（无用户可见界面）。
