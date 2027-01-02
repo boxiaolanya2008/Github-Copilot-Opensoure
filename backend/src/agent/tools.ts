@@ -155,13 +155,18 @@ const TOOL_SPECS: ToolSpec[] = [
   {
     name: 'spawn_subagent',
     description:
-      'Spawn a new sub-agent that works on its own task in parallel and reports back. Use when a task can be split into independent parts, or when a delegate should investigate or implement something without blocking the main conversation.',
+      'Start a sub-agent on an independent part of the task. Available automatically in every conversation without any command or mode: decide from the user\'s message whether to delegate, default to 1-3 sub-agents, and do small tasks yourself. Sub-agents cannot see this conversation, so "prompt" must be detailed and self-contained: goal, constraints and scope, expected output, relevant files or paths, and gotchas. The sub-agent reports back as "Agent <name> finished: ...".',
     parameters: {
       type: 'object',
       properties: {
         name: { type: 'string', description: 'Short name for the sub-agent.' },
         role: { type: 'string', description: 'Optional role of the sub-agent (e.g. researcher, implementer).' },
-        prompt: { type: 'string', description: 'Task instructions for the sub-agent.' },
+        description: { type: 'string', description: 'Optional one-line description shown in the UI for this sub-agent.' },
+        prompt: {
+          type: 'string',
+          description:
+            'Detailed, self-contained task instructions: goal, constraints and scope boundaries, expected output, relevant files/paths, and any notes or gotchas.',
+        },
         model_id: { type: 'string', description: 'Optional model id for the sub-agent.' },
       },
       required: ['name', 'prompt'],
@@ -171,11 +176,16 @@ const TOOL_SPECS: ToolSpec[] = [
   {
     name: 'send_agent_message',
     description:
-      'Send a follow-up message or additional instructions to a sub-agent you spawned. Use it to steer, unblock, or ask a sub-agent for a status update while it runs.',
+      'Send a message to another agent: a follow-up or additional instructions to a sub-agent (main agent), or a question, answer, finding or coordination note to the main agent or a sibling sub-agent (sub-agent). Agents can message each other directly in any direction.',
     parameters: {
       type: 'object',
       properties: {
-        agent_id: { type: 'string', description: 'Id of the target sub-agent.' },
+        agent_id: {
+          type: 'string',
+          description:
+            "Target agent: an agent id, a sub-agent name, 'main'/'root' for the main agent, or 'all' to broadcast to every sub-agent.",
+        },
+        to: { type: 'string', description: "Optional alias for agent_id ('main', 'root', 'all', an agent id or a name)." },
         message: { type: 'string', description: 'Message content to deliver.' },
       },
       required: ['agent_id', 'message'],
@@ -185,7 +195,7 @@ const TOOL_SPECS: ToolSpec[] = [
   {
     name: 'list_agents',
     description:
-      'List the sub-agents in the current swarm with their name, role, status and session. Use it to check which sub-agents exist and how far each one has gotten.',
+      'List the main agent and sub-agents of the current conversation with their id, name, role, status and session. Use it to check which sub-agents exist, their ids or names for send_agent_message, and how far each one has gotten.',
     parameters: {
       type: 'object',
       properties: {},
