@@ -159,20 +159,25 @@ export function SwarmGraph({
           <span data-testid="swarm-graph-total" style={{ fontWeight: 600, color: 'var(--text-color-default)' }}>
             {graph.nodes.length} {graph.nodes.length === 1 ? 'agent' : 'agents'}
           </span>
-          {STATUS_ORDER.map((status) => (
-            <span key={status} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              <span
-                aria-hidden="true"
-                style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: '50%',
-                  background: SWARM_STATUS_COLORS[status],
-                }}
-              />
-              {SWARM_STATUS_LABELS[status]} ({statusCounts[status]})
-            </span>
-          ))}
+          <span
+            data-testid="swarm-graph-status-counts"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}
+          >
+            {STATUS_ORDER.map((status) => (
+              <span key={status} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: SWARM_STATUS_COLORS[status],
+                  }}
+                />
+                {SWARM_STATUS_LABELS[status]} ({statusCounts[status]})
+              </span>
+            ))}
+          </span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
           <button
@@ -213,15 +218,33 @@ export function SwarmGraph({
           position: 'relative',
           width: '100%',
           height,
-          overflow: 'hidden',
+          overflowX: 'auto',
+          overflowY: 'auto',
           borderRadius: 8,
           border: '1px solid var(--border-color-muted)',
           background: 'var(--background-color-default)',
         }}
       >
+        {graph.nodes.length === 0 ? (
+          <div
+            data-testid="swarm-graph-empty"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 13,
+              color: 'var(--text-color-muted)',
+              pointerEvents: 'none',
+            }}
+          >
+            No agents yet
+          </div>
+        ) : null}
         <svg
-          width="100%"
-          height={height}
+          width={layout.width}
+          height={layout.height}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
           role="img"
           aria-label="Sub-agent graph"
@@ -230,7 +253,14 @@ export function SwarmGraph({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
-          style={{ display: 'block', cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
+          style={{
+            display: 'block',
+            width: '100%',
+            minWidth: layout.width,
+            cursor: 'grab',
+            touchAction: 'none',
+            userSelect: 'none',
+          }}
         >
           <defs>
             <marker
@@ -291,6 +321,12 @@ export function SwarmGraph({
                   onClick={() => selectNode(placed.id)}
                   style={{ cursor: 'pointer' }}
                 >
+                  {status === 'running' ? (
+                    <circle cx={16} cy={20} r={6} fill="none" stroke={color} strokeWidth={1.5}>
+                      <animate attributeName="r" values="6;14;6" dur="1.6s" repeatCount="indefinite" />
+                      <animate attributeName="opacity" values="0.9;0;0.9" dur="1.6s" repeatCount="indefinite" />
+                    </circle>
+                  ) : null}
                   <rect
                     width={NODE_WIDTH}
                     height={NODE_HEIGHT}
@@ -304,16 +340,37 @@ export function SwarmGraph({
                   <circle cx={16} cy={20} r={4.5} fill={color} />
                   <text
                     x={28}
-                    y={24}
+                    y={21}
                     fontSize={12}
                     fontWeight={600}
                     fill="var(--text-color-default)"
                     dominantBaseline="middle"
                   >
-                    {truncate(node.name, 18)}
+                    {truncate(node.name, 15)}
                   </text>
-                  <text x={12} y={44} fontSize={11} fill="var(--text-color-muted)">
+                  <text
+                    x={NODE_WIDTH - 10}
+                    y={21}
+                    fontSize={12}
+                    fill="var(--text-color-muted)"
+                    textAnchor="end"
+                    dominantBaseline="middle"
+                    aria-hidden="true"
+                  >
+                    ›
+                  </text>
+                  <text x={12} y={37} fontSize={11} fill="var(--text-color-muted)">
                     {truncate(node.role, 22)}
+                  </text>
+                  <text
+                    data-testid={`swarm-graph-node-status-${placed.id}`}
+                    x={12}
+                    y={51}
+                    fontSize={10}
+                    fontWeight={status === 'running' ? 600 : 400}
+                    fill={color}
+                  >
+                    {SWARM_STATUS_LABELS[status]}
                   </text>
                 </g>
               );

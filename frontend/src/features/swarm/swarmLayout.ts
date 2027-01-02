@@ -50,6 +50,7 @@ export interface SwarmLayoutResult {
 export const NODE_WIDTH = 160;
 export const NODE_HEIGHT = 56;
 export const HORIZONTAL_GAP = 24;
+export const COMPACT_HORIZONTAL_GAP = 14;
 export const VERTICAL_GAP = 72;
 export const LAYOUT_PADDING = 32;
 
@@ -121,7 +122,8 @@ export function layoutSwarmGraph(
 
   let widestRow = 1;
   for (const row of rows.values()) widestRow = Math.max(widestRow, row.length);
-  const minWidthForRow = LAYOUT_PADDING * 2 + widestRow * NODE_WIDTH + (widestRow - 1) * HORIZONTAL_GAP;
+  const horizontalGap = widestRow > 5 ? COMPACT_HORIZONTAL_GAP : HORIZONTAL_GAP;
+  const minWidthForRow = LAYOUT_PADDING * 2 + widestRow * NODE_WIDTH + (widestRow - 1) * horizontalGap;
   const width = Math.max(requestedWidth, minWidthForRow);
   const height = Math.max(
     requestedHeight,
