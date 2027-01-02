@@ -98,6 +98,8 @@ rg -n "/swarm|SwarmWorkbench|SwarmGraph|SwarmDrawer|SwarmPanel|SwarmAgentChat|Sw
 4. **文档尚未更新**（W16）：README/README-ZH/CHANGELOG/102/103/56 仍描述编排工作台；`docs/qa/round19` 为历史证据。
 5. **内部错误文案**：`backend/src/agent/tools.ts:723` `'Swarm tool failed'`、`swarmTools.ts:207/505` `'no swarm manager'` —— 非用户界面，可选统一。
 6. **gh 可用性**：本 worktree 中 `gh auth status` 正常；若后续 TLS 不可用按 AGENTS.md 记录本地 commit。
+7. **阻断（W20 #168，W19 #175 复核确认）**：master@1d98ec7 的 `backend/src/swarm/bridge.ts:136/141` 仍为 `const spawn = manager.spawnAgent as unknown as (...)` / `const send = manager.sendMessage as unknown as (...)`，丢失 `this`；`deliverViaManager` 的 flexible 分支（约 516 行）同样丢 `this`。生产路径 `createSwarmToolExecutor(createSwarmToolManagerAdapter(swarmManager))` 下普通会话 `spawn_subagent` 报 `Cannot read properties of undefined (reading 'isLegacySwarm')`。W2 已在 `origin/feat/sw6-w2@7b81b4f` 用 `.bind(manager)` 修复（含 516 行）但未合入 master（`git merge-base --is-ancestor 7b81b4f master` 为假）。处置：合并 feat/sw6-w2（PR #663）或 hotfix 该 3 处 `.bind(manager)`；修后由 W20 用 adapter 路径 probe 复验，W4 在 s04/s05 补 adapter 回归用例。
+8. **合并中间态（master@1d98ec7）核验**：W5（`e755f0b`，后端分段输出顺序）与 W18 的 `tests/sw6-subagent-e2e.test.ts`/`tests/sw6-subagent-order-e2e.test.ts` 尚未合入（W15 的 3 个新测试文件亦未在 master）；W4 未合入（`tests/s04-swarm-tools.test.ts:322` 旧断言 `'active swarm'` 待改为 `'active session context'`；`tests/sw4-swarm-errors.test.ts:186-188` 需按 W5 分段消息改断言，见 board #172）。全部合入后由 W20 按 §5 复跑。
 
 ## 5. 给 W20 的最终验证命令清单
 
