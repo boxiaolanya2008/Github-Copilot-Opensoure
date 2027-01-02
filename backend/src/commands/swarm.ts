@@ -17,6 +17,7 @@ import { createSwarmBridge } from '../swarm/bridge';
 import { createSwarmManager, type SwarmEngine, type SwarmManager } from '../swarm/manager';
 import { findAgentBySession, getAgent, getSwarm, listAgents, listMessages, listSwarms } from '../swarm/store';
 import { getRecord, upsertRecord } from '../db';
+import { getSessionSwarmRuntime } from './sessions';
 
 export interface SwarmCommandDeps {
   db: DatabaseSync;
@@ -125,8 +126,37 @@ export interface SwarmRuntime {
   handleRunStateChange: (change: AgentRunStateChange) => void;
 }
 
+function resolveSessionScope(db: DatabaseSync, sessionId: string | undefined): { swarmId: string; parentAgentId: string } | undefined {
+  if (!sessionId) return undefined;
+  const agent = findAgentBySession(db, sessionId);
+  if (agent) return { swarmId: agent.swarmId, parentAgentId: agent.id };
+  const swarm = listSwarms(db).find((entry) => entry.rootSessionId === sessionId);
+  if (!swarm) return undefined;
+  const root = listAgents(db, swarm.id).find((entry) => entry.parentAgentId === null);
+  return root ? { swarmId: swarm.id, parentAgentId: root.id } : undefined;
+}
+
 export function createSwarmRuntime(deps: SwarmCommandDeps): SwarmRuntime {
   const { db } = deps;
+  const sessionRuntime = deps.engine ? undefined : getSessionSwarmRuntime(db);
+  if (sessionRuntime) {
+    const reused = sessionRuntime.manager as SwarmManager;
+    const reusedEngine = sessionRuntime.engine as unknown as SwarmEngine;
+    const handleRunStateChange = (change: AgentRunStateChange): void => {
+      try {
+        sessionRuntime.bridge.handleRunStateChange(change);
+      } catch {
+        // Swarm sync failures must not interrupt session state updates.
+      }
+      if (change.phase === 'completed' || change.phase === 'failed' || change.phase === 'aborted') {
+        const agent = findAgentBySession(db, change.sessionId);
+        if (agent) reused.flushQueue(agent.id);
+      }
+      const updated = patchSessionRunState(db, change.sessionId, change);
+      if (updated) deps.broadcast({ type: SESSION_EVENTS.updated, session_id: updated.id, session: updated });
+    };
+    return { engine: reusedEngine, manager: reused, handleRunStateChange };
+  }
   const bridge = createSwarmBridge({
     db,
     broadcast: deps.broadcast,
@@ -170,13 +200,21 @@ export function createSwarmRuntime(deps: SwarmCommandDeps): SwarmRuntime {
       onRunStateChange: handleRunStateChange,
       swarmScope: (sessionId) => {
         const agent = findAgentBySession(db, sessionId);
-        return agent
-          ? {
-              swarmId: agent.swarmId,
-              parentAgentId: agent.id,
-              swarmRole: agent.parentAgentId === null ? 'main' : 'subagent',
-            }
-          : undefined;
+        if (agent) {
+          return {
+            swarmId: agent.swarmId,
+            parentAgentId: agent.id,
+            swarmRole: agent.parentAgentId === null ? 'main' : 'subagent',
+          };
+        }
+        const fallback = resolveSessionScope(db, sessionId);
+        if (!fallback) return undefined;
+        const rootAgent = getAgent(db, fallback.parentAgentId);
+        return {
+          swarmId: fallback.swarmId,
+          parentAgentId: fallback.parentAgentId,
+          swarmRole: rootAgent && rootAgent.parentAgentId === null ? 'main' : 'subagent',
+        };
       },
     });
   if (!deps.engine) bridge.attachToEngine(engine as object);
@@ -197,11 +235,14 @@ export function registerCommands(registry: CommandRegistry, deps: SwarmCommandDe
     listAgents: (swarmId?: string) => manager.listAgents(swarmId ?? '') as unknown as SwarmAgentView[],
     abortAgent: (agentId: string) => manager.abortAgent(agentId),
     getAgent: (agentId: string) => manager.getAgent(agentId) as unknown as SwarmAgentView | undefined,
+    findScopeBySession: (sessionId: string) => manager.findScopeBySession(sessionId),
   };
   const scopeForSession = (sessionId: string | undefined) => {
     if (!sessionId) return undefined;
-    const agent = findAgentBySession(db, sessionId);
-    return agent ? { swarmId: agent.swarmId, parentAgentId: agent.id } : undefined;
+    const found = manager.findScopeBySession(sessionId);
+    if (found) return { swarmId: found.swarmId, parentAgentId: found.agentId };
+    const fallback = resolveSessionScope(db, sessionId);
+    return fallback ? { swarmId: fallback.swarmId, parentAgentId: fallback.parentAgentId } : undefined;
   };
   const globalToolExecutor = createSwarmToolExecutor(swarmToolManager);
   setSwarmToolHandler({

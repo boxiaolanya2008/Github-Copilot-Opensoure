@@ -40,10 +40,16 @@ export interface SwarmSendInput {
   message: string;
 }
 
+export interface SwarmSessionScope {
+  swarmId: string;
+  agentId?: string;
+}
+
 export interface SwarmManagerObjectArgs {
   spawnAgent(input: SwarmSpawnInput): SwarmAgentView | string | Promise<SwarmAgentView | string>;
   sendMessage(input: SwarmSendInput): unknown;
   listAgents(swarmId?: string): SwarmAgentView[] | Promise<SwarmAgentView[]>;
+  findScopeBySession?(sessionId: string): SwarmSessionScope | undefined | Promise<SwarmSessionScope | undefined>;
   cancelAgent?(agentId: string): unknown;
   abortAgent?(agentId: string): unknown;
   getAgent?(agentId: string): SwarmAgentView | undefined | Promise<SwarmAgentView | undefined>;
@@ -58,6 +64,7 @@ export interface SwarmManagerPositionalArgs {
   ): SwarmAgentView | string | Promise<SwarmAgentView | string>;
   sendMessage(swarmId: string, fromAgentId: string | null, toAgentId: string | null, content: string): unknown;
   listAgents(swarmId?: string): SwarmAgentView[] | Promise<SwarmAgentView[]>;
+  findScopeBySession?(sessionId: string): SwarmSessionScope | undefined | Promise<SwarmSessionScope | undefined>;
   cancelAgent?(agentId: string): unknown;
   abortAgent?(agentId: string): unknown;
   getAgent?(agentId: string): SwarmAgentView | undefined | Promise<SwarmAgentView | undefined>;
@@ -172,6 +179,19 @@ export function createSwarmToolExecutor(managerLike: SwarmManagerLike | null | u
   const isPositional = (candidate: SwarmManagerLike): candidate is SwarmManagerPositionalArgs =>
     candidate.spawnAgent.length >= 2;
 
+  const resolveScope = async (context?: ToolContext): Promise<{ swarmId?: string; parentAgentId: string | null }> => {
+    const base = scopeOf(context);
+    if (base.swarmId) return { swarmId: base.swarmId, parentAgentId: base.parentAgentId ?? null };
+    const sessionId = context?.sessionId;
+    if (sessionId && manager && typeof manager.findScopeBySession === 'function') {
+      const found = await manager.findScopeBySession(sessionId);
+      if (found && typeof found.swarmId === 'string' && found.swarmId.length > 0) {
+        return { swarmId: found.swarmId, parentAgentId: found.agentId ?? base.parentAgentId ?? null };
+      }
+    }
+    return { swarmId: base.swarmId, parentAgentId: base.parentAgentId ?? null };
+  };
+
   const resolveSwarmId = async (scopeSwarmId: string | undefined, parentAgentId: string | null | undefined): Promise<string | undefined> => {
     if (scopeSwarmId) return scopeSwarmId;
     if (parentAgentId && manager && typeof manager.getAgent === 'function') {
@@ -190,7 +210,7 @@ export function createSwarmToolExecutor(managerLike: SwarmManagerLike | null | u
     if (!prompt) return { ok: false, error: 'spawn_subagent requires a "prompt" argument.' };
     const role = readString(args, 'role');
     const modelId = readString(args, 'model_id') || readString(args, 'modelId');
-    const scope = scopeOf(context);
+    const scope = await resolveScope(context);
     const options = {
       parentAgentId: scope.parentAgentId ?? null,
       name,
@@ -229,7 +249,7 @@ export function createSwarmToolExecutor(managerLike: SwarmManagerLike | null | u
     if (!agentId) return { ok: false, error: 'send_agent_message requires an "agent_id" argument.' };
     const message = readString(args, 'message');
     if (!message) return { ok: false, error: 'send_agent_message requires a "message" argument.' };
-    const scope = scopeOf(context);
+    const scope = await resolveScope(context);
     if (isPositional(manager)) {
       let swarmId = await resolveSwarmId(scope.swarmId, scope.parentAgentId);
       if (!swarmId && typeof manager.getAgent === 'function') {
@@ -253,7 +273,7 @@ export function createSwarmToolExecutor(managerLike: SwarmManagerLike | null | u
 
   const listAllAgents = async (context?: ToolContext): Promise<SwarmAgentView[]> => {
     if (!manager) return [];
-    const scope = scopeOf(context);
+    const scope = await resolveScope(context);
     if (isPositional(manager)) {
       const swarmId = await resolveSwarmId(scope.swarmId, scope.parentAgentId);
       if (swarmId) {
