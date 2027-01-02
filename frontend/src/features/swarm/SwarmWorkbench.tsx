@@ -385,8 +385,6 @@ export function SwarmWorkbench({
     </div>
   ) : null;
 
-  const agentFocus = selectedAgent && !selectedSubAgent ? selectedAgent : null;
-
   return (
     <div
       data-testid="swarm-workbench"
@@ -446,15 +444,6 @@ export function SwarmWorkbench({
           subAgentPane
         ) : (
           <div data-testid="swarm-main-pane" className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {agentFocus ? (
-              <div className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-1">
-                <span className="min-w-0 flex-1 truncate text-body-small text-muted">
-                  {agentFocus.name} · {agentFocus.role || agentFocus.title || 'Agent'} ·{' '}
-                  {SWARM_STATUS_LABELS[agentStatusOf(agentFocus.status)]}
-                </span>
-                <ErrorReason agent={agentFocus} testId={`swarm-agent-detail-error-${agentFocus.id}`} />
-              </div>
-            ) : null}
             {mainChat}
           </div>
         )}
