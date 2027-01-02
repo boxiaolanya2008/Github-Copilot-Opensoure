@@ -21,11 +21,16 @@ export interface SwarmAgentView {
   status?: string;
   sessionId?: string;
   modelId?: string;
+  swarmId?: string;
+  parentAgentId?: string | null;
+  parentSessionId?: string;
   [key: string]: unknown;
 }
 
 export interface SwarmSpawnInput {
   swarmId?: string;
+  sessionId?: string;
+  parentSessionId?: string;
   parentAgentId?: string | null;
   name: string;
   role?: string;
@@ -35,35 +40,48 @@ export interface SwarmSpawnInput {
 
 export interface SwarmSendInput {
   swarmId?: string;
+  sessionId?: string;
+  parentSessionId?: string;
   fromAgentId?: string | null;
+  fromSessionId?: string;
   agentId: string;
+  toAgentId?: string;
+  toAgentName?: string;
+  toSessionId?: string;
   message: string;
 }
 
 export interface SwarmSessionScope {
   swarmId: string;
   agentId?: string;
+  sessionId?: string;
 }
 
 export interface SwarmManagerObjectArgs {
   spawnAgent(input: SwarmSpawnInput): SwarmAgentView | string | Promise<SwarmAgentView | string>;
   sendMessage(input: SwarmSendInput): unknown;
-  listAgents(swarmId?: string): SwarmAgentView[] | Promise<SwarmAgentView[]>;
+  listAgents(groupId?: string): SwarmAgentView[] | Promise<SwarmAgentView[]>;
   findScopeBySession?(sessionId: string): SwarmSessionScope | undefined | Promise<SwarmSessionScope | undefined>;
   cancelAgent?(agentId: string): unknown;
   abortAgent?(agentId: string): unknown;
   getAgent?(agentId: string): SwarmAgentView | undefined | Promise<SwarmAgentView | undefined>;
 }
 
-// Native SwarmManager (backend/src/swarm/manager.ts) call shape: spawnAgent(swarmId, options) and
-// sendMessage(swarmId, fromAgentId, toAgentId, content).
+// Native SwarmManager (backend/src/swarm/manager.ts) call shape: spawnAgent(groupId, options) and
+// sendMessage(groupId, fromAgentId, toAgentId, content).
 export interface SwarmManagerPositionalArgs {
   spawnAgent(
-    swarmId: string,
+    groupId: string,
     options: { parentAgentId?: string | null; name: string; role?: string; prompt: string; modelId?: string },
   ): SwarmAgentView | string | Promise<SwarmAgentView | string>;
-  sendMessage(swarmId: string, fromAgentId: string | null, toAgentId: string | null, content: string): unknown;
-  listAgents(swarmId?: string): SwarmAgentView[] | Promise<SwarmAgentView[]>;
+  sendMessage(
+    groupId: string,
+    fromAgentId: string | null,
+    toAgentId: string | null,
+    content: string,
+    options?: { kind?: string },
+  ): unknown;
+  listAgents(groupId?: string): SwarmAgentView[] | Promise<SwarmAgentView[]>;
   findScopeBySession?(sessionId: string): SwarmSessionScope | undefined | Promise<SwarmSessionScope | undefined>;
   cancelAgent?(agentId: string): unknown;
   abortAgent?(agentId: string): unknown;
@@ -88,6 +106,12 @@ const MAX_WAIT_TIMEOUT_MS = 600_000;
 const WAIT_POLL_INTERVAL_MS = 200;
 const TERMINAL_STATUSES = new Set(['done', 'error', 'aborted', 'failed', 'cancelled', 'completed']);
 
+interface CallerScope {
+  groupId?: string;
+  parentAgentId: string | null;
+  parentSessionId?: string;
+}
+
 function readString(args: Record<string, unknown>, key: string): string {
   const value = args[key];
   return typeof value === 'string' ? value.trim() : '';
@@ -106,7 +130,7 @@ function readNumber(args: Record<string, unknown>, key: string): number | undefi
 function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message.trim().length > 0) return error.message;
   const text = String(error ?? '').trim();
-  return text.length > 0 ? text : 'Swarm tool failed';
+  return text.length > 0 ? text : 'Sub-agent tool failed';
 }
 
 function asAgentView(raw: unknown): SwarmAgentView | null {
@@ -120,6 +144,14 @@ function asAgentView(raw: unknown): SwarmAgentView | null {
       : typeof record.session_id === 'string'
         ? record.session_id
         : undefined;
+  const swarmId =
+    typeof record.swarmId === 'string'
+      ? record.swarmId
+      : typeof record.swarm_id === 'string'
+        ? record.swarm_id
+        : typeof record.parentSessionId === 'string'
+          ? record.parentSessionId
+          : undefined;
   return {
     ...record,
     id,
@@ -127,6 +159,7 @@ function asAgentView(raw: unknown): SwarmAgentView | null {
     ...(typeof record.role === 'string' ? { role: record.role } : {}),
     ...(typeof record.status === 'string' ? { status: record.status } : {}),
     ...(sessionId ? { sessionId } : {}),
+    ...(swarmId ? { swarmId } : {}),
     ...(typeof record.modelId === 'string' ? { modelId: record.modelId } : {}),
   };
 }
@@ -166,40 +199,44 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
 
 export function createSwarmToolExecutor(managerLike: SwarmManagerLike | null | undefined): SWARM_TOOL_EXECUTOR {
   const manager = managerLike ?? null;
-  const scopeOf = (context?: ToolContext): { swarmId?: string; parentAgentId?: string | null } => ({
-    swarmId: context?.swarm?.swarmId,
-    parentAgentId: context?.swarm?.parentAgentId ?? null,
-  });
-
-  const unavailable = (): ToolResult => ({
-    ok: false,
-    error: 'Swarm tools are unavailable: no swarm manager is attached to this session.',
-  });
-
   const isPositional = (candidate: SwarmManagerLike): candidate is SwarmManagerPositionalArgs =>
     candidate.spawnAgent.length >= 2;
 
-  const resolveScope = async (context?: ToolContext): Promise<{ swarmId?: string; parentAgentId: string | null }> => {
-    const base = scopeOf(context);
-    if (base.swarmId) return { swarmId: base.swarmId, parentAgentId: base.parentAgentId ?? null };
+  const unavailable = (): ToolResult => ({
+    ok: false,
+    error: 'Sub-agent tools are unavailable: no swarm manager is attached to this session.',
+  });
+
+  const resolveCaller = async (context?: ToolContext): Promise<CallerScope> => {
+    const base = context?.swarm;
     const sessionId = context?.sessionId;
-    if (sessionId && manager && typeof manager.findScopeBySession === 'function') {
-      const found = await manager.findScopeBySession(sessionId);
-      if (found && typeof found.swarmId === 'string' && found.swarmId.length > 0) {
-        return { swarmId: found.swarmId, parentAgentId: found.agentId ?? base.parentAgentId ?? null };
+    let groupId = base?.swarmId;
+    let parentAgentId = base?.parentAgentId ?? null;
+    if (!parentAgentId && sessionId && manager && typeof manager.findScopeBySession === 'function') {
+      try {
+        const found = await manager.findScopeBySession(sessionId);
+        if (found && typeof found.swarmId === 'string' && found.swarmId.length > 0) {
+          groupId = groupId ?? found.swarmId;
+          parentAgentId = found.agentId ?? null;
+        }
+      } catch {
+        // Scope lookup is best-effort; the raw session id is still a valid caller context.
       }
     }
-    return { swarmId: base.swarmId, parentAgentId: base.parentAgentId ?? null };
+    return {
+      ...(groupId ? { groupId } : {}),
+      parentAgentId,
+      ...(sessionId ? { parentSessionId: sessionId } : {}),
+    };
   };
 
-  const resolveSwarmId = async (scopeSwarmId: string | undefined, parentAgentId: string | null | undefined): Promise<string | undefined> => {
-    if (scopeSwarmId) return scopeSwarmId;
-    if (parentAgentId && manager && typeof manager.getAgent === 'function') {
-      const parent = asAgentView(await manager.getAgent(parentAgentId));
-      const parentSwarmId = parent && typeof parent.swarmId === 'string' ? parent.swarmId : undefined;
-      if (parentSwarmId) return parentSwarmId;
+  const resolveGroupId = async (scope: CallerScope): Promise<string | undefined> => {
+    if (scope.groupId) return scope.groupId;
+    if (scope.parentAgentId && manager && typeof manager.getAgent === 'function') {
+      const parent = asAgentView(await manager.getAgent(scope.parentAgentId));
+      if (parent && typeof parent.swarmId === 'string' && parent.swarmId.length > 0) return parent.swarmId;
     }
-    return undefined;
+    return scope.parentSessionId;
   };
 
   const spawnSubagent = async (args: Record<string, unknown>, context?: ToolContext): Promise<ToolResult> => {
@@ -210,9 +247,10 @@ export function createSwarmToolExecutor(managerLike: SwarmManagerLike | null | u
     if (!prompt) return { ok: false, error: 'spawn_subagent requires a "prompt" argument.' };
     const role = readString(args, 'role');
     const modelId = readString(args, 'model_id') || readString(args, 'modelId');
-    const scope = await resolveScope(context);
+    const scope = await resolveCaller(context);
+    const groupId = await resolveGroupId(scope);
     const options = {
-      parentAgentId: scope.parentAgentId ?? null,
+      parentAgentId: scope.parentAgentId,
       name,
       ...(role ? { role } : {}),
       prompt,
@@ -220,20 +258,41 @@ export function createSwarmToolExecutor(managerLike: SwarmManagerLike | null | u
     };
     let spawned: unknown;
     if (isPositional(manager)) {
-      const swarmId = await resolveSwarmId(scope.swarmId, scope.parentAgentId);
-      if (!swarmId) {
-        return { ok: false, error: 'spawn_subagent needs an active swarm: start one with /swarm first or run it from the main agent session.' };
+      const firstArg = groupId;
+      if (!firstArg) {
+        return {
+          ok: false,
+          error: 'spawn_subagent needs an active session context: call it from a conversation session.',
+        };
       }
-      spawned = await manager.spawnAgent(swarmId, options);
+      try {
+        spawned = await manager.spawnAgent(firstArg, options);
+      } catch (primaryError) {
+        if (!scope.parentSessionId || groupId === scope.parentSessionId) throw primaryError;
+        try {
+          spawned = await (manager as unknown as SwarmManagerObjectArgs).spawnAgent({
+            sessionId: scope.parentSessionId,
+            parentSessionId: scope.parentSessionId,
+            ...options,
+          });
+        } catch {
+          throw primaryError;
+        }
+      }
     } else {
-      spawned = await manager.spawnAgent({ ...(scope.swarmId ? { swarmId: scope.swarmId } : {}), ...options });
+      const sessionId = scope.parentSessionId;
+      spawned = await manager.spawnAgent({
+        ...(groupId ? { swarmId: groupId } : {}),
+        ...(sessionId ? { sessionId, parentSessionId: sessionId } : {}),
+        ...options,
+      });
     }
     const agent = asAgentView(spawned);
     if (!agent) {
       if (typeof spawned === 'string' && spawned.trim().length > 0) {
         return { ok: true, content: `Spawned agent ${name} (${spawned.trim()})` };
       }
-      return { ok: false, error: 'Swarm manager returned no agent for spawn_subagent.' };
+      return { ok: false, error: 'Sub-agent manager returned no agent for spawn_subagent.' };
     }
     const sessionSuffix = agent.sessionId ? ` session=${agent.sessionId}` : '';
     return {
@@ -245,39 +304,67 @@ export function createSwarmToolExecutor(managerLike: SwarmManagerLike | null | u
 
   const sendAgentMessage = async (args: Record<string, unknown>, context?: ToolContext): Promise<ToolResult> => {
     if (!manager) return unavailable();
-    const agentId = readString(args, 'agent_id') || readString(args, 'agentId');
-    if (!agentId) return { ok: false, error: 'send_agent_message requires an "agent_id" argument.' };
-    const message = readString(args, 'message');
+    const target =
+      readString(args, 'agent_id') ||
+      readString(args, 'agentId') ||
+      readString(args, 'to_agent_id') ||
+      readString(args, 'toAgentId') ||
+      readString(args, 'agent_name') ||
+      readString(args, 'agentName') ||
+      readString(args, 'name') ||
+      readString(args, 'to') ||
+      readString(args, 'session_id') ||
+      readString(args, 'sessionId');
+    if (!target) return { ok: false, error: 'send_agent_message requires an "agent_id" argument (agent id, name, session or "all").' };
+    const message = readString(args, 'message') || readString(args, 'content') || readString(args, 'text');
     if (!message) return { ok: false, error: 'send_agent_message requires a "message" argument.' };
-    const scope = await resolveScope(context);
+    const scope = await resolveCaller(context);
+    let groupId = await resolveGroupId(scope);
+    if (!groupId && target !== 'all' && typeof manager.getAgent === 'function') {
+      const targetAgent = asAgentView(await manager.getAgent(target));
+      if (targetAgent && typeof targetAgent.swarmId === 'string' && targetAgent.swarmId.length > 0) groupId = targetAgent.swarmId;
+    }
     if (isPositional(manager)) {
-      let swarmId = await resolveSwarmId(scope.swarmId, scope.parentAgentId);
-      if (!swarmId && typeof manager.getAgent === 'function') {
-        const target = asAgentView(await manager.getAgent(agentId));
-        if (target && typeof target.swarmId === 'string') swarmId = target.swarmId;
+      if (!groupId) {
+        return { ok: false, error: `Cannot resolve which session agent ${target} belongs to.` };
       }
-      if (!swarmId) {
-        return { ok: false, error: `Cannot resolve which swarm agent ${agentId} belongs to.` };
+      try {
+        await manager.sendMessage(groupId, scope.parentAgentId, target, message);
+      } catch (primaryError) {
+        if (!scope.parentSessionId || groupId === scope.parentSessionId) throw primaryError;
+        try {
+          await (manager as unknown as SwarmManagerObjectArgs).sendMessage({
+            sessionId: scope.parentSessionId,
+            parentSessionId: scope.parentSessionId,
+            fromAgentId: scope.parentAgentId,
+            agentId: target,
+            message,
+          });
+        } catch {
+          throw primaryError;
+        }
       }
-      await manager.sendMessage(swarmId, scope.parentAgentId ?? null, agentId, message);
     } else {
       await manager.sendMessage({
-        ...(scope.swarmId ? { swarmId: scope.swarmId } : {}),
-        fromAgentId: scope.parentAgentId ?? null,
-        agentId,
+        ...(groupId ? { swarmId: groupId } : {}),
+        ...(scope.parentSessionId ? { sessionId: scope.parentSessionId, parentSessionId: scope.parentSessionId } : {}),
+        fromAgentId: scope.parentAgentId,
+        agentId: target,
         message,
       });
     }
-    return { ok: true, content: `Sent message to agent ${agentId}`, metadata: { agentId } };
+    const label = target === 'all' ? 'all agents' : `agent ${target}`;
+    return { ok: true, content: `Sent message to ${label}`, metadata: { agentId: target } };
   };
 
   const listAllAgents = async (context?: ToolContext): Promise<SwarmAgentView[]> => {
     if (!manager) return [];
-    const scope = await resolveScope(context);
+    const scope = await resolveCaller(context);
+    const groupId = await resolveGroupId(scope);
     if (isPositional(manager)) {
-      const swarmId = await resolveSwarmId(scope.swarmId, scope.parentAgentId);
-      if (swarmId) {
-        return (await manager.listAgents(swarmId)).map(asAgentView).filter((agent): agent is SwarmAgentView => agent !== null);
+      if (groupId) {
+        const rows = await manager.listAgents(groupId);
+        return (Array.isArray(rows) ? rows : []).map(asAgentView).filter((agent): agent is SwarmAgentView => agent !== null);
       }
       const swarmLister = (manager as unknown as { listSwarms?: () => Array<{ id?: string }> }).listSwarms;
       if (typeof swarmLister === 'function') {
@@ -295,7 +382,7 @@ export function createSwarmToolExecutor(managerLike: SwarmManagerLike | null | u
       }
       return [];
     }
-    const raw = await manager.listAgents(scope.swarmId);
+    const raw = await manager.listAgents(groupId);
     return (Array.isArray(raw) ? raw : []).map(asAgentView).filter((agent): agent is SwarmAgentView => agent !== null);
   };
 
@@ -359,7 +446,7 @@ export function createSwarmToolExecutor(managerLike: SwarmManagerLike | null | u
           ? manager.abortAgent.bind(manager)
           : null;
     if (!runCancel) {
-      return { ok: false, error: 'Swarm manager does not support cancelling agents.' };
+      return { ok: false, error: 'Sub-agent manager does not support cancelling agents.' };
     }
     if (typeof manager.getAgent === 'function') {
       const known = await readAgent(manager, agentId);
@@ -389,7 +476,7 @@ export function createSwarmToolExecutor(managerLike: SwarmManagerLike | null | u
           case 'cancel_agent':
             return await cancelAgent(input, context);
           default:
-            return { ok: false, error: `Unknown swarm tool: ${name}` };
+            return { ok: false, error: `Unknown sub-agent tool: ${name}` };
         }
       } catch (error) {
         return { ok: false, error: errorMessage(error) };
@@ -415,7 +502,7 @@ export async function invokeSwarmToolHandler(
   context: ToolContext,
 ): Promise<ToolResult> {
   if (!handler) {
-    return { ok: false, error: 'Swarm tools are unavailable: no swarm manager is registered.' };
+    return { ok: false, error: 'Sub-agent tools are unavailable: no swarm manager is registered.' };
   }
   try {
     if (typeof handler === 'function') return await handler(name, args, context);
@@ -430,7 +517,7 @@ export async function executeSwarmTool(
   args: Record<string, unknown>,
   context: ToolContext = {},
 ): Promise<ToolResult> {
-  if (!isSwarmToolName(name)) return { ok: false, error: `Unknown swarm tool: ${name}` };
+  if (!isSwarmToolName(name)) return { ok: false, error: `Unknown sub-agent tool: ${name}` };
   const handler = context.swarmHandler ?? registeredHandler;
   return invokeSwarmToolHandler(handler, name, args, context);
 }

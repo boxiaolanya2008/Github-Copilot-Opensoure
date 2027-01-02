@@ -578,13 +578,19 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
       }
       const fallback = swarmManagerRef?.findScopeBySession?.(sessionId);
       const fallbackAgentId = fallback?.agentId;
-      if (!fallback || !fallbackAgentId) return undefined;
-      const rootAgent = swarmManagerRef?.getAgent?.(fallbackAgentId);
-      return {
-        swarmId: fallback.swarmId,
-        parentAgentId: fallbackAgentId,
-        swarmRole: rootAgent && rootAgent.parentAgentId === null ? 'main' : 'subagent',
-      };
+      if (fallback && fallbackAgentId) {
+        const rootAgent = swarmManagerRef?.getAgent?.(fallbackAgentId);
+        return {
+          swarmId: fallback.swarmId,
+          parentAgentId: fallbackAgentId,
+          swarmRole: rootAgent && rootAgent.parentAgentId === null ? 'main' : 'subagent',
+        };
+      }
+      const session = loadSession(db, sessionId);
+      if (session && !session.parentSessionId) {
+        return { swarmId: sessionId, parentAgentId: null, swarmRole: 'main' };
+      }
+      return undefined;
     },
   });
   const swarmBridge = createSwarmBridge({
