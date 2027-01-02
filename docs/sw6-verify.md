@@ -47,6 +47,15 @@
 - [ ] 必需文件存在：`LICENSE`、`README.md`、`README-ZH.md`、`AGENTS.md`、`CHANGELOG.md`
 - [ ] `frontend/src/styles/original/**` 未被修改（`git diff master --stat` 核对）
 
-## 4. 合并后结果（待填）
+## 4. 合并中间态结果（W1/W2/W3/W6/W7/W8/W9/W10/W11/W12/W13/W14/W15/W17/W19 已合入，W4/W5/W16/W18 未合入）
 
-等待 W1–W19 合并进 `master` 后由协调者唤醒执行。
+### 4.1 已通过
+- 后端子代理套件：`tests/s02-swarm-store.test.ts tests/s03-swarm-commands.test.ts tests/s04-swarm-tools.test.ts tests/s05-swarm-bridge.test.ts tests/s17-swarm-e2e.test.ts tests/sw2-swarm-live.test.ts tests/sw3-swarm-runtime.test.ts tests/sw4-swarm-errors.test.ts` → 8 files / 97 passed / 1 skipped（跳过项为 s17 内无浏览器用例）。注意这些用例均未经过 `createSwarmToolManagerAdapter` 生产路径。
+
+### 4.2 阻断问题（待修，已报 board #168）
+- **生产路径普通会话无法 `spawn_subagent`**：`backend/src/swarm/bridge.ts:136/141` 的 `const spawn = manager.spawnAgent as unknown as (...)` / `const send = manager.sendMessage as unknown as (...)` 丢失 `this`。用临时 probe 复现：`createSwarmToolExecutor(createSwarmToolManagerAdapter(swarmManager)).execute('spawn_subagent', { name: 'Researcher', prompt: '...' }, { sessionId: 'sess_plain_1' })` 返回 `{ ok: false, error: "Cannot read properties of undefined (reading 'isLegacySwarm')" }`，且子代理未启动（`started=[]`）。该适配器是 `backend/src/commands/sessions.ts:606` 挂载的全局子代理工具处理器的唯一生产路径，直接影响「普通用户消息自动派生子代理」。修复：`manager.spawnAgent.bind(manager)` / `manager.sendMessage.bind(manager)`（或直接 `manager.spawnAgent(...)`）。probe 文件已删除，修复后需在最终验收重跑同一用例；建议 W4 在 s04/s05 增加 adapter 路径回归用例。
+- 待合入：W4（s04 旧断言 `'active swarm'` 已由 W2 改新文案，需 W4 同步测试）、W5（后端输出顺序，决定 round11 与 sw6-order 后端/前端端到端是否通过）、W16（README/README-ZH/CHANGELOG/102/103/56 与 audit-coverage DOMAINS 102）、W18（sw6-subagent-e2e / sw6-subagent-order-e2e 新测试）。
+
+### 4.3 合并中间态遗留（W19 审计 §4）
+- W11 内部死代码：`swarmStore.ts` 的 `SwarmGraph*/graphBySwarm/buildGraphFromAgents/rebuildGraphs`、`api.ts` 的 `SWARM_COMMANDS.graph`、`slashSwarm.ts` 类型仍含 `'/swarm'`（无用户可见）。
+- 可选：内部错误文案 `'Swarm tool failed'` / `'no swarm manager'` 未统一为子代理语义。
