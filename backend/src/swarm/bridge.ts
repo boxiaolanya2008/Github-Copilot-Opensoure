@@ -317,7 +317,9 @@ function parsePayload(payload: unknown): ParsedEvent | null {
 }
 
 export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
-  const { db, broadcast, manager } = deps;
+  const { db, broadcast } = deps;
+  // sessions.ts attaches the bridge with a manager getter resolved after construction, so read it lazily.
+  const currentManager = (): SwarmManagerLike | null | undefined => deps.manager;
   const lastAssistantText = new Map<string, string>();
   const lastErrorText = new Map<string, string>();
   const attachedEngines = new WeakSet<object>();
@@ -333,6 +335,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
   };
 
   const listGroupAgents = (agent: SwarmAgentRecordLike): SwarmAgentRecordLike[] => {
+    const manager = currentManager();
     if (manager && typeof manager.listAgents === 'function') {
       try {
         const listed = manager.listAgents(agent.parentSessionId ?? agent.swarmId);
@@ -347,6 +350,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
   };
 
   const findAgentBySessionId = (sessionId: string): SwarmAgentRecordLike | null => {
+    const manager = currentManager();
     if (manager && typeof manager.findScopeBySession === 'function' && typeof manager.getAgent === 'function') {
       try {
         const scope = manager.findScopeBySession(sessionId);
@@ -364,6 +368,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
   };
 
   const findAgentById = (agentId: string): SwarmAgentRecordLike | null => {
+    const manager = currentManager();
     if (manager && typeof manager.getAgent === 'function') {
       try {
         const agent = normalizeAgent(manager.getAgent(agentId));
@@ -505,6 +510,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     parent: SwarmAgentRecordLike,
     content: string,
   ): boolean => {
+    const manager = currentManager();
     if (!manager || typeof manager.sendMessage !== 'function') return false;
     const groupId = child.parentSessionId ?? child.swarmId;
     try {
@@ -585,6 +591,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
     broadcastAgentUpdated(updated);
     if (status !== 'aborted') deliverParentReport(updated, text.length > 0 ? text : status);
     const flushQueued = (): void => {
+      const manager = currentManager();
       try {
         if (typeof manager?.onAgentIdle === 'function') {
           manager.onAgentIdle(agent.id);
@@ -606,6 +613,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
   };
 
   const flushAgentQueue = (agent: SwarmAgentRecordLike): void => {
+    const manager = currentManager();
     if (!manager || typeof manager.flushQueue !== 'function') return;
     try {
       manager.flushQueue(agent.id);
@@ -615,6 +623,7 @@ export function createSwarmBridge(deps: SwarmBridgeDeps): SwarmBridge {
   };
 
   const syncSwarmStatus = (swarmId: string): void => {
+    const manager = currentManager();
     if (manager && typeof manager.syncSwarmStatus === 'function') {
       try {
         manager.syncSwarmStatus(swarmId);
