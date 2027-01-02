@@ -247,7 +247,7 @@ describe.skipIf(!panelReady)('S15 ⑤ SwarmPanel / SwarmAgentList / SwarmAgentCh
     expect(chat).toContain('data-testid="swarm-agent-chat"');
     expect(chat).toContain('data-testid="swarm-agent-input"');
     expect(chat).toContain('data-testid="swarm-agent-send"');
-    expect(chat).toContain('data-testid="swarm-agent-message"');
+    expect(chat).toMatch(/<ConversationTimeline|data-testid="swarm-agent-message"/);
   });
 
   it('renders the empty state that points the user to /swarm', async () => {
@@ -290,8 +290,9 @@ describe.skipIf(!panelReady)('S15 ⑤ SwarmPanel / SwarmAgentList / SwarmAgentCh
     expect(page).not.toContain('<SwarmAgentStripHost');
     expect(page.match(/<MessageComposer\b/g)?.length).toBe(1);
     const workbench = read('frontend/src/features/swarm/SwarmWorkbench.tsx');
-    expect(workbench).toContain('data-testid="swarm-overview-sidebar"');
     expect(workbench).toContain('data-testid="swarm-navbar"');
+    expect(page).toContain('SwarmWorkbench');
+    expect(page).not.toContain('data-testid="chat-swarm-toggle"');
   });
 });
 
@@ -352,17 +353,15 @@ describe.skipIf(!drawerReady)('S15 ⑤ SwarmDrawer component (owner: sw-frontend
 });
 
 describe.skipIf(!wireReady)('S15 ⑤ ChatDetailPage and RightPanel wiring (owner: sw-frontend-wire / S10)', () => {
-  it('routes /swarm commands to the swarm store and opens the drawer / right-panel tab', () => {
+  it('routes /swarm commands to the swarm store and opens the workbench', () => {
     const page = read(CHAT_DETAIL_FILE);
     expect(page).toContain('onSwarmCommand');
     expect(page).toContain('startSwarm');
     expect(page).toContain('abortSwarm');
     expect(page).toContain('SwarmWorkbench');
     expect(page).not.toContain('<SwarmDrawer');
-    const panel = read(RIGHT_PANEL_FILE);
-    expect(panel).toMatch(/['"]swarm['"]/);
-    expect(panel).toContain('SwarmTab');
-    expect(panel).toContain('right-panel-swarm-tab');
+    expect(page).not.toContain('data-testid="chat-swarm-toggle"');
+    expect(page).not.toContain('rightPanelStore');
     const drawer = read(SWARM_DRAWER_FILE);
     expect(drawer).toContain('SwarmPanel');
     expect(drawer).toContain('SwarmGraph');
