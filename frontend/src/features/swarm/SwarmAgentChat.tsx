@@ -169,11 +169,9 @@ export function SwarmAgentChat({
 
   const status = SWARM_STATUS_LABELS[agent.status] ? agent.status : 'idle';
   const errorText = status === 'error' ? (agent.lastMessage ?? '').trim() : '';
-  const subtitleParts = [
-    meaningfulRoleOf(agent),
-    agent.modelId,
-    SWARM_STATUS_LABELS[status],
-  ].filter((part): part is string => Boolean(part));
+  const subtitleParts = [meaningfulRoleOf(agent), agent.modelId].filter(
+    (part): part is string => Boolean(part),
+  );
 
   const submit = () => {
     const text = draft.trim();
@@ -236,10 +234,11 @@ export function SwarmAgentChat({
         <div
           role="alert"
           data-testid="swarm-agent-error"
-          className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-1.5 text-body-small text-danger"
-          style={{ background: 'var(--background-color-attention-muted, var(--bgColor-attention-muted, rgba(212, 167, 44, 0.12)))' }}
+          title={errorText}
+          className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-1 text-body-small text-danger"
+          style={{ background: 'color-mix(in srgb, var(--true-color-red, #cf222e) 6%, transparent)' }}
         >
-          <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">{errorText}</span>
+          <span className="min-w-0 flex-1 truncate">{errorText}</span>
         </div>
       ) : null}
 
