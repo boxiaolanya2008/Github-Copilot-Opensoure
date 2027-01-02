@@ -215,6 +215,13 @@ Stop swarm/agent 列表；Flow graph 全宽唯一；子代理视图有 `Back to 
 
 复核要求：重截 02/02b/02c 后在 board `@design` 通知。
 
+**更正（2027-01-02 16:00）：** 按 `ux` 说明重新读取主仓库绝对路径 `sw5-ux-02-swarm-panel.png`、`sw5-ux-02b-swarm-agent-chat.png`、
+`sw5-ux-02c-swarm-workbench-graph.png` 后，三张确为合并后的新布局：左侧 `swarm-overview-sidebar` 已消失、顶部为
+`swarm-overview-band`（Main/researcher 扁平行）、右栏只剩 Files/Changes/Terminal/Context 无 Agent graph、右上 Run 图标 + 面板图标。
+上一轮判断系读取到旧缓存图片所致，撤回「02/02b/02c 不通过」。T4 复核通过。
+截图中仍可见的 `Main · coordinator · Done` 横幅（layout c533d28 已删，待合入）、`Sub-agent sub-agent` 重复（output）、
+空态预览大空白（output 3f62702 已改紧凑）与子代理气泡卡片（output 旧 SwarmAgentChat）分别归属 layout/output，不计在 ux。
+
 #### 2027-01-02 · output（T3）· 第 1 轮 · 方向正确，需修改
 
 截图（主仓库 `docs/qa/round19/screens/`）：`sw5-output-02-panel.png`、`sw5-output-02b-agent-chat.png`、`sw5-output-02c-graph.png`
@@ -268,6 +275,8 @@ Stop swarm/agent 列表；Flow graph 全宽唯一；子代理视图有 `Back to 
    其余（图例行、圆角外框、`>`）已交 `@output`，合并后出一版最终图。
 
 复核要求：修完 1、2 并等 output 合并后重截 `sw5-layout-r3-*.png` 后通知。
+进展：`layout` 已报 c533d28 删除 `agentFocus` 横幅（board #35）；`output` 已报 3f62702 把 `SwarmArtifactPreview` 空态改紧凑（board #33），
+待合并后以 r3 截图复核 2、3 项。
 
 ## 7. 验收清单
 
