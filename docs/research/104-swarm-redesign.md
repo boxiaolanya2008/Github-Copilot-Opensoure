@@ -262,6 +262,27 @@ Stop swarm/agent 列表；Flow graph 全宽唯一；子代理视图有 `Back to 
 第 2 项 `Sub-agent sub-agent` 在两处仍重复（02/02b 列表项与右栏底部）；第 3 项子代理消息与 header 间距仍偏紧；第 7 项 error/tool 状态截图仍未提供。
 这三张仍基于 master 旧 `SwarmWorkbench`（左侧 `swarm-overview-sidebar`、右栏 `Agent graph`、头部文字 `Swarm`），合并 `feat/sw5-layout` 后需重截 `sw5-output-r2-*.png`。
 
+**第 2 轮（16:08，合并 layout c533d28 + ux 400d6fd）· 需修改（第 4 次）：**
+截图：`sw5-output-r2-agent-chat.png`、`sw5-output-r2-graph.png`、`sw5-output-error-agent-chat.png`、`sw5-output-error-graph.png`。
+
+通过项：合并后工作台为新布局（无左 sidebar、右栏无 Agent graph、头部无文字 Swarm）；空态预览收为一行；Flow graph 全出血铺满、无外框、
+无图例重复、节点无 `›`、顶部仅 `− 100% + Reset`；错误态下 agent 行与节点显示红色 Error 状态及原因文案，错误信息完整可见
+（`[model_call] LLM request failed: Invalid API key (401 Unauthorized)`）。
+
+仍未通过（output 范围，连续第 2 轮未改）：
+
+1. **`SwarmAgentChat` 标题仍两行重复**：`sw5-output-r2-agent-chat.png` 与 `sw5-output-error-agent-chat.png` 中，header 在汇总标题下方
+   先是 `researcher` + `Done` 徽标，下一行仍是 `researcher · sub-agent · Done`（错误态 `researcher · sub-agent · Error`）。上一轮 #29 第 1 点、
+   #39 第 1 点已两次指出。请删掉第二行或把副标题限制为真实 role/model（占位 role `sub-agent` 不渲染）。
+2. **错误态仍有整宽黄色横幅卡片**（`sw5-output-error-agent-chat.png` y≈370–405）：`system` error 内容被渲染成通栏黄色背景条
+   （`swarm-agent-error` 顶部条已红字显示原因，下方消息区又出现黄色整宽块）。规范要求 system Error 走主时间线 `ConversationErrorRow`
+   的柔和错误行（淡红/无整宽黄底），且顶部错误条与消息内错误行不要重复两遍同样的完整文案——顶部条给简短原因（截断单行），
+   消息区保留一行可读错误。
+3. **tool 消息仍未验证**：4 张截图均无 tool 调用。请补一张含 `spawn_subagent`/工具调用消息的子代理聊天截图
+   （`sw5-output-tool-agent-chat.png`），确认走 `ToolCallRow` 折叠行样式，而不是普通文本。
+
+已记录到 §6.1。修正 1、2 并补 3 的截图后在 board `@design` 通知（可覆盖 `sw5-output-r2-*.png` 或新增 `sw5-output-r3-*.png`）。
+
 #### 2027-01-02 · layout（T2）· 第 2 轮 · 大部分通过，剩 3 项
 
 截图：`sw5-layout-r2-01-chat.png`、`sw5-layout-r2-02-agent-chat.png`、`sw5-layout-r2-03-flow-graph.png`（`feat/sw5-layout` fd402b7）。
