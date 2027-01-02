@@ -12,7 +12,7 @@ export interface SlashCommandDefinition {
 // assets/useWebSocketTransport-B_zITPWP.js: `li` (session commands), `JU` (client
 // commands) and `Fle`/`Ile` (MCP commands). Aliases in the original are separate
 // entries (/reset, /new, /yolo, /btw, /autopilot, /models, /gist), so they are
-// kept as separate rows here too. `/swarm` and `/swarm-stop` are project additions (swarm orchestration mode).
+// kept as separate rows here too.
 export const SLASH_COMMANDS: SlashCommandDefinition[] = [
   { command: '/review', label: 'Run code review', description: 'Review changes in the current session. ', surfaces: [], keywords: ['review', 'code review', 'self-review', 'findings'] },
   { command: '/mcp', label: 'Manage MCP servers', description: 'Manage MCP servers in this session.', surfaces: [], keywords: ['mcp', 'servers', 'tools', 'reload', 'refresh'] },
@@ -61,8 +61,6 @@ export const SLASH_COMMANDS: SlashCommandDefinition[] = [
   { command: '/goal', label: 'Set autopilot goal', description: 'Set a persistent objective for autopilot to work towards.', surfaces: ['workspace', 'chat', 'home', 'draft'], keywords: ['goal', 'objective', 'autopilot'] },
   { command: '/autopilot', label: 'Set autopilot goal', description: 'Alias for /goal. Set a persistent objective for autopilot to work towards.', surfaces: ['workspace', 'chat', 'home', 'draft'], keywords: ['goal', 'objective', 'autopilot'] },
   { command: '/fleet', label: 'Deploy Fleet', description: 'Deploy multiple agents to work in parallel. Accepts a message after the command.', surfaces: ['workspace', 'chat', 'home', 'draft'], keywords: ['fleet', 'parallel', 'agents', 'delegate'] },
-  { command: '/swarm', label: 'Start swarm', description: 'Start orchestration mode with multiple sub-agents. Accepts a message after the command.', surfaces: ['workspace', 'chat', 'home', 'draft'], keywords: ['swarm', 'orchestrate', 'parallel', 'subagent', 'agents', 'fleet', 'delegate'] },
-  { command: '/swarm-stop', label: 'Stop swarm', description: 'Stop and abort the active swarm and all of its sub-agents.', surfaces: ['workspace', 'chat', 'home', 'draft'], keywords: ['swarm', 'stop', 'abort', 'cancel', 'subagent', 'agents'] },
   { command: '/init', label: 'Initialize instructions', description: 'Initialize Copilot instructions for this repository.', surfaces: ['workspace', 'draft'], keywords: ['init', 'initialize', 'instructions', 'copilot-instructions'] },
   { command: '/chronicle', label: 'Chronicle', description: 'View session history and activity chronicle.', surfaces: ['workspace', 'chat', 'home', 'draft'], keywords: ['chronicle', 'history', 'activity', 'log'] },
   { command: '/chronicle standup', label: 'Chronicle standup', description: 'Get a report on your work from the last day.', surfaces: ['workspace', 'chat', 'home', 'draft'], keywords: ['chronicle', 'standup', 'summary', 'daily'] },
