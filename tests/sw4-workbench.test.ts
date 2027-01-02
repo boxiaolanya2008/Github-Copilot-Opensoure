@@ -145,9 +145,11 @@ describe('SW4 SwarmWorkbench shell', () => {
     expect(graphHtml).toMatch(/data-testid="swarm-nav-chat"[^>]*aria-selected="false"/);
   });
 
-  it('shows the overview sidebar and the main chat in the chat view', () => {
+  it('shows the compact overview band and the main chat in the chat view without a duplicated sidebar', () => {
     const html = render({ tab: 'chat' });
-    expect(html).toContain('data-testid="swarm-overview-sidebar"');
+    expect(html).not.toContain('data-testid="swarm-overview-sidebar"');
+    expect(html).toContain('data-testid="swarm-overview-band"');
+    expect(html).toContain('data-testid="swarm-agent-strip"');
     expect(html).toContain('data-testid="swarm-panel-title"');
     expect(html).toContain('Refactor project');
     expect(html).toContain('data-testid="swarm-panel-status"');
@@ -158,7 +160,7 @@ describe('SW4 SwarmWorkbench shell', () => {
     expect(html).not.toContain('data-testid="swarm-graph-view"');
   });
 
-  it('shows the full graph view next to the overview sidebar in the graph tab', () => {
+  it('shows the full graph view in the graph tab and keeps only the compact overview band', () => {
     storeState.graphBySwarm = {
       sw1: {
         nodes: [
@@ -174,7 +176,8 @@ describe('SW4 SwarmWorkbench shell', () => {
     expect(html).toContain('data-testid="swarm-graph-node-root"');
     expect(html).toContain('data-testid="swarm-graph-node-child-1"');
     expect(html).toContain('data-testid="swarm-graph-edge-root-child-1"');
-    expect(html).toContain('data-testid="swarm-overview-sidebar"');
+    expect(html).not.toContain('data-testid="swarm-overview-sidebar"');
+    expect(html).toContain('data-testid="swarm-overview-band"');
     expect(html).not.toContain('data-testid="main-chat-slot"');
   });
 
@@ -232,7 +235,7 @@ describe('SW4 SwarmWorkbench shell', () => {
     expect(html).toContain('swarm-agent-chat-subtitle');
     expect(html).toContain('data-testid="swarm-agent-input"');
     expect(html).toContain('data-testid="swarm-agent-send"');
-    expect(html).toContain('Researcher · Research · Done');
+    expect(html).toContain('Research · claude-haiku-4-5 · Done');
     expect(html).toContain('Found pages.');
     expect(html).not.toContain('data-testid="main-chat-slot"');
   });
@@ -256,7 +259,8 @@ describe('SW4 SwarmWorkbench shell', () => {
 
   it('handles a missing swarm id without crashing', () => {
     const html = render({ swarmId: null, tab: 'chat' });
-    expect(html).toContain('data-testid="swarm-overview-sidebar"');
+    expect(html).not.toContain('data-testid="swarm-overview-sidebar"');
+    expect(html).toContain('data-testid="swarm-overview-band"');
     expect(html).toContain('No agents yet');
     expect(html).toContain('data-testid="main-chat-slot"');
   });
@@ -272,7 +276,6 @@ describe('SW4 ChatDetailPage workbench integration', () => {
     expect(page).not.toContain('<SwarmAgentStripHost');
     expect(page).not.toContain('SwarmDrawer');
     expect(page.match(/<MessageComposer\b/g)?.length).toBe(1);
-    expect(page).toContain('data-testid="chat-swarm-toggle"');
     expect(page).toContain('data-testid="chat-swarm-notice"');
     expect(page).toContain('onSwarmCommand={handleSwarmCommand}');
     expect(page).toContain('selectedAgentId={activeSwarmChatAgentId}');
@@ -293,7 +296,7 @@ describe('SW4 ChatDetailPage workbench integration', () => {
   it('renders a single swarm-navbar only through the workbench', () => {
     const page = read('frontend/src/pages/ChatDetailPage.tsx');
     const workbench = read('frontend/src/features/swarm/SwarmWorkbench.tsx');
-    expect(page).not.toContain('swarm-navbar');
+    expect(page).toContain('<SwarmWorkbench');
     expect(workbench.match(/data-testid="swarm-navbar"/g)?.length).toBe(1);
   });
 

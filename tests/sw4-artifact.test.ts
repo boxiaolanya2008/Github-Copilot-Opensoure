@@ -143,8 +143,9 @@ describe('SW4 SwarmAgentChat error banner and status badge', () => {
     expect(html).toContain('Stopped after 12 tool rounds without a final answer.');
     expect(html).toContain('data-testid="swarm-agent-chat-status"');
     expect(html).toContain('data-testid="swarm-agent-back"');
-    expect(html).toContain('swarm-agent-message');
-    expect(html).toContain('data-relation="self"');
+    expect(html).toContain('data-testid="conversation-message-row"');
+    expect(html).toContain('data-role="assistant"');
+    expect(html).toContain('Working on docs.');
   });
 
   it('hides the error strip when the agent has no lastMessage', () => {

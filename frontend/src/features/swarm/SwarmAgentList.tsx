@@ -1,4 +1,4 @@
-import { Avatar, StatusBadge, type StatusTone } from '@/components/ui';
+import { StatusBadge, type StatusTone } from '@/components/ui';
 import { cn } from '@/components/ui';
 
 export type SwarmAgentStatus = 'idle' | 'running' | 'done' | 'error' | 'aborted';
@@ -44,6 +44,25 @@ export const SWARM_STATUS_TONES: Record<SwarmAgentStatus, StatusTone> = {
 
 const INDENT_CLASSES = ['', 'pl-4', 'pl-8', 'pl-12'];
 
+const STATUS_DOT_COLORS: Record<SwarmAgentStatus, string> = {
+  idle: 'var(--true-color-gray, #8b949e)',
+  running: 'var(--true-color-blue, #2f81f7)',
+  done: 'var(--true-color-green, #2da44e)',
+  error: 'var(--true-color-red, #cf222e)',
+  aborted: 'var(--true-color-orange, #d29922)',
+};
+
+const ACTIVE_ROW_BACKGROUND =
+  'linear-gradient(90deg, color-mix(in srgb, var(--true-color-blue, #2f81f7) 10%, transparent), transparent 70%)';
+
+const PLACEHOLDER_ROLES = new Set(['agent', 'sub-agent', 'main-agent', 'main agent']);
+
+export function meaningfulRoleOf(agent: Pick<SwarmAgentItem, 'role' | 'title'>): string | null {
+  const role = (agent.role || agent.title || '').trim();
+  if (!role || PLACEHOLDER_ROLES.has(role.toLowerCase())) return null;
+  return role;
+}
+
 function indentClassOf(depth: number): string {
   return INDENT_CLASSES[Math.min(depth, INDENT_CLASSES.length - 1)];
 }
@@ -83,7 +102,7 @@ export function SwarmAgentList({ agents, activeAgentId, onSelect, className }: S
       data-testid="swarm-agent-list"
       role="listbox"
       aria-label="Swarm agents"
-      className={cn('flex min-h-0 flex-col gap-1 overflow-y-auto p-2', className)}
+      className={cn('flex min-h-0 flex-col overflow-y-auto p-2', className)}
     >
       {tree.map(({ agent, depth }) => {
         const active = agent.id === activeAgentId;
@@ -99,16 +118,21 @@ export function SwarmAgentList({ agents, activeAgentId, onSelect, className }: S
             data-status={status}
             onClick={() => onSelect?.(agent.id)}
             className={cn(
-              'flex w-full min-w-0 cursor-pointer flex-col gap-1 rounded-medium p-2 text-left text-default transition-colors',
+              'flex w-full min-w-0 cursor-pointer flex-col gap-1 border-b border-muted py-2 pr-2 text-left text-default transition-colors',
               indentClassOf(depth),
               active ? 'bg-control-transparent-selected' : 'bg-transparent hover:bg-control-transparent-hover',
             )}
+            style={active ? { background: ACTIVE_ROW_BACKGROUND } : undefined}
           >
             <span className="flex min-w-0 items-center gap-2">
-              <Avatar fullName={agent.name} size={20} />
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 rounded-full"
+                style={{ background: STATUS_DOT_COLORS[status] }}
+              />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-body-ui font-semibold">{agent.name}</span>
-                <span className="truncate text-body-small text-muted">{agent.role || agent.title || 'Agent'}</span>
+                <span className="truncate text-body-small text-muted">{meaningfulRoleOf(agent) ?? (agent.parentAgentId ? 'Sub-agent' : 'Main agent')}</span>
               </span>
             </span>
             <span className="flex items-center justify-between gap-2">

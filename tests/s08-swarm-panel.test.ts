@@ -159,16 +159,15 @@ describe('S08 SwarmAgentChat', () => {
       }),
     );
     expect(html).toContain('data-testid="swarm-agent-chat"');
-    expect(html).toContain('Researcher · Research · Done');
-    expect(html.match(/data-testid="swarm-agent-message"/g)?.length).toBe(5);
-    expect(html).toContain('data-kind="user"');
-    expect(html).toContain('data-kind="assistant"');
-    expect(html).toContain('data-kind="system"');
-    expect(html).toContain('data-relation="self"');
-    expect(html).toContain('data-relation="parent"');
+    expect(html).toContain('swarm-agent-chat-subtitle');
+    expect(html).not.toContain('Researcher · Research');
+    expect(html.match(/data-testid="conversation-message-row"/g)?.length).toBe(5);
+    expect(html).toContain('data-testid="user-message-bubble"');
+    expect(html).toContain('data-role="assistant"');
+    expect(html).toContain('data-testid="system-notice-row"');
+    expect(html).toContain('data-testid="tool-call-row"');
     expect(html).toContain('Parent · Lead');
-    expect(html).toContain('<details');
-    expect(html).toContain('<summary');
+    expect(html).toContain('Agent Scraper finished.');
     expect(html).toContain('data-testid="swarm-agent-input"');
     expect(html).toContain('data-testid="swarm-agent-send"');
     expect(html).toContain('Found <strong>three</strong> pages.');

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { cn } from '@/components/ui';
-import { MarkdownLite } from '@/features/conversation/MarkdownLite';
-import { SWARM_STATUS_LABELS, SWARM_STATUS_TONES, type SwarmAgentItem } from './SwarmAgentList';
-import { StatusBadge } from '@/components/ui';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { cn, StatusBadge } from '@/components/ui';
+import { ConversationTimeline } from '@/features/conversation/ConversationTimeline';
+import { parseToolArguments } from '@/features/conversation/toolTitles';
+import type { ConversationMessage } from '@/features/conversation/types';
+import { meaningfulRoleOf, SWARM_STATUS_LABELS, SWARM_STATUS_TONES, type SwarmAgentItem } from './SwarmAgentList';
 
 export type SwarmMessageKind = 'user' | 'assistant' | 'system' | 'tool' | 'broadcast';
 
@@ -26,19 +27,13 @@ export interface SwarmAgentChatProps {
   className?: string;
 }
 
-const KIND_LABELS: Record<SwarmMessageKind, string> = {
-  user: 'User',
-  assistant: 'Assistant',
-  system: 'System',
-  tool: 'Tool call',
-  broadcast: 'Broadcast',
-};
+type SenderRelation = 'self' | 'parent' | 'child' | 'user' | 'system' | 'other';
 
 function senderLabelOf(
   message: SwarmChatMessage,
   agent: SwarmAgentItem,
   agentsById: Map<string, SwarmAgentItem>,
-): { label: string; relation: 'self' | 'parent' | 'child' | 'user' | 'system' | 'other' } {
+): { label: string; relation: SenderRelation } {
   if (message.kind === 'user') return { label: 'User', relation: 'user' };
   if (message.kind === 'system') return { label: 'System', relation: 'system' };
   const fromId = message.fromAgentId ?? null;
@@ -52,23 +47,88 @@ function senderLabelOf(
   return { label: sender ? sender.name : fromId, relation: 'other' };
 }
 
-const RELATION_CLASSES: Record<string, string> = {
-  self: 'self-start bg-muted',
-  parent: 'self-start bg-neutral-muted',
-  child: 'self-start bg-accent-muted',
-  user: 'ml-auto bg-accent-muted',
-  system: 'self-start bg-attention-muted italic',
-  other: 'self-start bg-muted',
-};
+const TOOL_CONTENT_PATTERN =
+  /^Tool(?:\s+call)?\s*:?\s*([A-Za-z0-9_.-]+)(?:\s+(started|completed|failed|succeeded))?\s*:?\s*([\s\S]*)$/i;
 
-const RELATION_ACCENT: Record<string, string> = {
-  self: '',
-  parent: '#8b949e',
-  child: '#2f81f7',
-  user: '',
-  system: '#d29922',
-  other: '',
-};
+interface ParsedSwarmTool {
+  toolName?: string;
+  arguments?: unknown;
+  result?: unknown;
+  success?: boolean;
+  status?: string;
+}
+
+export function parseSwarmToolContent(content: string): ParsedSwarmTool {
+  const text = content.trim();
+  const match = TOOL_CONTENT_PATTERN.exec(text);
+  if (!match) {
+    const parsed = parseToolArguments(text);
+    return parsed ? { arguments: parsed } : { result: text };
+  }
+  const toolName = match[1];
+  const phase = (match[2] ?? '').toLowerCase();
+  const rest = (match[3] ?? '').trim();
+  const payload = rest.length > 0 ? (parseToolArguments(rest) ?? rest) : undefined;
+  if (phase === 'started') return { toolName, arguments: payload, status: 'running' };
+  if (phase === 'failed') return { toolName, result: payload, success: false, status: 'failed' };
+  if (phase === 'completed' || phase === 'succeeded') return { toolName, result: payload, success: true, status: 'complete' };
+  return { toolName, result: payload };
+}
+
+function isSystemError(content: string): boolean {
+  return /^\s*(?:Error:|\[[A-Za-z0-9_]+]\s*)/i.test(content);
+}
+
+export function toConversationMessages(
+  messages: readonly SwarmChatMessage[],
+  agent: SwarmAgentItem,
+  agents: readonly SwarmAgentItem[] = [],
+): ConversationMessage[] {
+  const agentsById = new Map(agents.map((item) => [item.id, item]));
+  const conversation: ConversationMessage[] = [];
+  for (const message of messages) {
+    const sender = senderLabelOf(message, agent, agentsById);
+    const showSender = sender.relation === 'parent' || sender.relation === 'child' || sender.relation === 'other';
+    if (showSender) {
+      conversation.push({
+        id: `${message.id}:sender`,
+        role: 'system',
+        kind: 'system',
+        content: sender.label,
+        createdAt: message.createdAt,
+      });
+    }
+    if (message.kind === 'tool') {
+      conversation.push({
+        id: message.id,
+        role: 'tool',
+        kind: 'tool_call',
+        content: message.content,
+        createdAt: message.createdAt,
+        ...parseSwarmToolContent(message.content),
+      });
+      continue;
+    }
+    if (message.kind === 'system') {
+      conversation.push({
+        id: message.id,
+        role: 'system',
+        kind: isSystemError(message.content) ? 'error' : 'system',
+        content: message.content,
+        createdAt: message.createdAt,
+      });
+      continue;
+    }
+    conversation.push({
+      id: message.id,
+      role: message.kind === 'assistant' ? 'assistant' : 'user',
+      kind: 'text',
+      content: message.content,
+      createdAt: message.createdAt,
+    });
+  }
+  return conversation;
+}
 
 export function SwarmAgentChat({
   agent,
@@ -81,6 +141,11 @@ export function SwarmAgentChat({
 }: SwarmAgentChatProps) {
   const [draft, setDraft] = useState('');
   const listRef = useRef<HTMLDivElement | null>(null);
+
+  const conversationMessages = useMemo(
+    () => (agent ? toConversationMessages(messages, agent, agents) : []),
+    [messages, agent, agents],
+  );
 
   useEffect(() => {
     const node = listRef.current;
@@ -102,9 +167,11 @@ export function SwarmAgentChat({
     );
   }
 
-  const agentsById = new Map(agents.map((item) => [item.id, item]));
   const status = SWARM_STATUS_LABELS[agent.status] ? agent.status : 'idle';
   const errorText = status === 'error' ? (agent.lastMessage ?? '').trim() : '';
+  const subtitleParts = [meaningfulRoleOf(agent), agent.modelId].filter(
+    (part): part is string => Boolean(part),
+  );
 
   const submit = () => {
     const text = draft.trim();
@@ -127,8 +194,11 @@ export function SwarmAgentChat({
       style={{ background: 'var(--background-color-default)' }}
     >
       <div
-        className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-2"
-        style={{ background: 'var(--background-color-default)' }}
+        className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-1.5"
+        style={{
+          background:
+            'linear-gradient(90deg, color-mix(in srgb, var(--true-color-blue, #2f81f7) 7%, transparent), transparent 60%)',
+        }}
       >
         {onBack ? (
           <button
@@ -136,27 +206,27 @@ export function SwarmAgentChat({
             data-testid="swarm-agent-back"
             aria-label="Back to agents"
             onClick={onBack}
-            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-medium border border-muted bg-default text-muted hover:bg-control-transparent-hover"
+            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-medium text-muted hover:bg-control-transparent-hover hover:text-default"
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M10 3.5 5.5 8l4.5 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-body-ui font-semibold text-default">{agent.name}</span>
-            <StatusBadge
-              tone={SWARM_STATUS_TONES[status]}
-              data-testid="swarm-agent-chat-status"
-              data-swarm-status={status}
-            >
-              {SWARM_STATUS_LABELS[status]}
-            </StatusBadge>
-          </span>
-          <span data-testid="swarm-agent-chat-subtitle" className="truncate text-body-small text-muted">
-            {agent.name} · {agent.role || agent.title || 'Agent'} · {SWARM_STATUS_LABELS[status]}
-          </span>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="truncate text-body-ui font-semibold text-default">{agent.name}</span>
+          <StatusBadge
+            tone={SWARM_STATUS_TONES[status]}
+            data-testid="swarm-agent-chat-status"
+            data-swarm-status={status}
+          >
+            {SWARM_STATUS_LABELS[status]}
+          </StatusBadge>
+          {subtitleParts.length > 0 ? (
+            <span data-testid="swarm-agent-chat-subtitle" className="min-w-0 truncate text-body-small text-muted">
+              {subtitleParts.join(' · ')}
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -164,74 +234,26 @@ export function SwarmAgentChat({
         <div
           role="alert"
           data-testid="swarm-agent-error"
-          className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-1.5 text-body-small text-danger"
-          style={{ background: 'var(--background-color-attention-muted, var(--bgColor-attention-muted, rgba(212, 167, 44, 0.12)))' }}
+          title={errorText}
+          className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-1 text-body-small text-danger"
+          style={{ background: 'color-mix(in srgb, var(--true-color-red, #cf222e) 6%, transparent)' }}
         >
-          <span className="min-w-0 flex-1 break-words whitespace-pre-wrap">{errorText}</span>
+          <span className="min-w-0 flex-1 truncate">{errorText}</span>
         </div>
       ) : null}
 
       <div
         ref={listRef}
         data-testid="swarm-agent-messages"
-        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3"
+        className="min-h-0 flex-1 overflow-y-auto py-2"
       >
-        {messages.length === 0 ? (
-          <p className="text-body-ui text-muted">No messages from this agent yet.</p>
-        ) : (
-          messages.map((message) => {
-            const sender = senderLabelOf(message, agent, agentsById);
-            if (message.kind === 'tool') {
-              return (
-                <details
-                  key={message.id}
-                  data-testid="swarm-agent-message"
-                  data-kind="tool"
-                  data-relation={sender.relation}
-                  className="w-full max-w-full overflow-hidden rounded-medium border border-muted bg-default"
-                >
-                  <summary className="cursor-pointer px-3 py-2 text-body-small text-muted">
-                    {KIND_LABELS.tool} · {sender.label}
-                  </summary>
-                  <pre className="overflow-x-auto whitespace-pre-wrap break-words border-t border-muted p-2 text-body-small text-default">
-                    {message.content}
-                  </pre>
-                </details>
-              );
-            }
-            const isUser = sender.relation === 'user';
-            const isSystem = sender.relation === 'system';
-            return (
-              <div
-                key={message.id}
-                data-testid="swarm-agent-message"
-                data-kind={message.kind}
-                data-relation={sender.relation}
-                className={cn(
-                  'flex max-w-full min-w-0 flex-col gap-1 rounded-large px-3 py-2 text-body-medium text-default',
-                  isUser ? 'w-fit' : 'w-full',
-                  isSystem ? 'border border-muted' : '',
-                  RELATION_CLASSES[sender.relation],
-                )}
-                style={{
-                  borderLeft: RELATION_ACCENT[sender.relation]
-                    ? `3px solid ${RELATION_ACCENT[sender.relation]}`
-                    : undefined,
-                }}
-              >
-                <span className="text-body-small font-medium text-muted">
-                  {sender.label}
-                  {message.kind === 'broadcast' ? ` · ${KIND_LABELS.broadcast}` : ''}
-                </span>
-                {isSystem ? (
-                  <span className="whitespace-pre-wrap break-words">{message.content}</span>
-                ) : (
-                  <MarkdownLite text={message.content} />
-                )}
-              </div>
-            );
-          })
-        )}
+        <ConversationTimeline
+          messages={conversationMessages}
+          sessionId={agent.id}
+          streaming={status === 'running'}
+          emptyMessage="No messages from this agent yet."
+          hints={[]}
+        />
       </div>
 
       <div className="flex shrink-0 items-end gap-2 border-t border-muted px-3 py-2">

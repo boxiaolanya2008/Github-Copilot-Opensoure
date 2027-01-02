@@ -47,6 +47,17 @@ const ZOOM_STEP = 0.2;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
+const VISUALLY_HIDDEN_STYLE: CSSProperties = {
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0, 0, 0, 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
+
 const ZOOM_BUTTON_STYLE: CSSProperties = {
   minWidth: 28,
   padding: '4px 8px',
@@ -54,8 +65,8 @@ const ZOOM_BUTTON_STYLE: CSSProperties = {
   lineHeight: '18px',
   fontWeight: 600,
   color: 'var(--text-color-default)',
-  background: 'var(--background-color-default)',
-  border: '1px solid var(--border-color-muted)',
+  background: 'transparent',
+  border: '1px solid transparent',
   borderRadius: 6,
   cursor: 'pointer',
 };
@@ -76,7 +87,6 @@ export function SwarmGraph({
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const markerId = `swarm-arrow-${uid}`;
   const gridId = `swarm-grid-${uid}`;
-  const shadowId = `swarm-node-shadow-${uid}`;
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number } | null>(null);
@@ -158,6 +168,7 @@ export function SwarmGraph({
         gap: 8,
         width: '100%',
         minWidth: 0,
+        minHeight: 0,
         color: 'var(--text-color-default)',
       }}
     >
@@ -165,31 +176,19 @@ export function SwarmGraph({
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           gap: 12,
           fontSize: 12,
           color: 'var(--text-color-muted)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <span data-testid="swarm-graph-total" style={{ fontWeight: 600, color: 'var(--text-color-default)' }}>
+        <div style={{ ...VISUALLY_HIDDEN_STYLE, position: 'absolute' }}>
+          <span data-testid="swarm-graph-total">
             {graph.nodes.length} {graph.nodes.length === 1 ? 'agent' : 'agents'}
           </span>
-          <span
-            data-testid="swarm-graph-status-counts"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}
-          >
+          <span data-testid="swarm-graph-status-counts">
             {STATUS_ORDER.map((status) => (
-              <span key={status} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    background: SWARM_STATUS_COLORS[status],
-                  }}
-                />
+              <span key={status}>
                 {SWARM_STATUS_LABELS[status]} ({statusCounts[status]})
               </span>
             ))}
@@ -242,12 +241,12 @@ export function SwarmGraph({
         style={{
           position: 'relative',
           width: '100%',
-          height,
+          flex: '1 1 auto',
+          minHeight: height,
           overflowX: 'auto',
           overflowY: 'auto',
-          borderRadius: 8,
-          border: '1px solid var(--border-color-muted)',
-          background: 'var(--background-color-default)',
+          background:
+            'radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--true-color-blue, #2f81f7) 6%, transparent), transparent 60%), var(--background-color-default)',
         }}
       >
         {graph.nodes.length === 0 ? (
@@ -311,11 +310,14 @@ export function SwarmGraph({
               <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--true-color-blue, #2f81f7)" />
             </marker>
             <pattern id={gridId} width="24" height="24" patternUnits="userSpaceOnUse">
-              <circle cx="1" cy="1" r="1" fill="var(--border-color-muted)" opacity="0.55" />
+              <circle cx="1" cy="1" r="1" fill="var(--border-color-muted)" opacity="0.4" />
             </pattern>
-            <filter id={shadowId} x="-20%" y="-20%" width="140%" height="150%">
-              <feDropShadow dx="0" dy="1.5" stdDeviation="2" floodColor="#000" floodOpacity="0.12" />
-            </filter>
+            {STATUS_ORDER.map((status) => (
+              <linearGradient key={status} id={`swarm-node-fill-${status}-${uid}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={SWARM_STATUS_COLORS[status]} stopOpacity="0.12" />
+                <stop offset="100%" stopColor={SWARM_STATUS_COLORS[status]} stopOpacity="0.02" />
+              </linearGradient>
+            ))}
           </defs>
           <rect
             x="0"
@@ -371,24 +373,24 @@ export function SwarmGraph({
                   <rect
                     width={NODE_WIDTH}
                     height={NODE_HEIGHT}
-                    rx={10}
-                    ry={10}
+                    rx={12}
+                    ry={12}
                     fill="var(--background-color-default)"
                     stroke={color}
-                    strokeWidth={active ? 2.25 : onPath ? 1.5 : 1}
-                    filter={`url(#${shadowId})`}
-                    opacity={status === 'idle' && !onPath ? 0.88 : 1}
+                    strokeOpacity={active ? 0.9 : onPath ? 0.6 : 0.35}
+                    strokeWidth={active ? 1.75 : 1}
+                    opacity={status === 'idle' && !onPath ? 0.85 : 1}
                   />
                   <rect
                     width={NODE_WIDTH}
                     height={NODE_HEIGHT}
-                    rx={10}
-                    ry={10}
-                    fill={color}
-                    opacity={active ? 0.12 : onPath ? 0.06 : 0}
+                    rx={12}
+                    ry={12}
+                    fill={`url(#swarm-node-fill-${status}-${uid})`}
+                    opacity={active || status === 'running' ? 1 : 0.7}
                     pointerEvents="none"
                   />
-                  <rect x={1.5} y={10} width={3} height={NODE_HEIGHT - 20} rx={1.5} fill={color} opacity={active || status === 'running' ? 1 : 0.65} />
+                  <rect x={1.5} y={12} width={3} height={NODE_HEIGHT - 24} rx={1.5} fill={color} opacity={active || status === 'running' ? 1 : 0.6} />
                   <circle cx={18} cy={20} r={4.5} fill={color} />
                   <text
                     x={30}
@@ -399,17 +401,6 @@ export function SwarmGraph({
                     dominantBaseline="middle"
                   >
                     {truncate(node.name, 14)}
-                  </text>
-                  <text
-                    x={NODE_WIDTH - 12}
-                    y={21}
-                    fontSize={13}
-                    fill="var(--text-color-muted)"
-                    textAnchor="end"
-                    dominantBaseline="middle"
-                    aria-hidden="true"
-                  >
-                    ›
                   </text>
                   <text x={18} y={36} fontSize={11} fill="var(--text-color-muted)">
                     {truncate(node.role, 22)}

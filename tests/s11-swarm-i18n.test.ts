@@ -267,7 +267,7 @@ describe('S11 swarm i18n: catalog entries', () => {
     const path = 'frontend/src/pages/ChatDetailPage.tsx';
     if (!exists(path)) return;
     const source = read(path);
-    if (!source.includes('chat-swarm-notice') && !source.includes('chat-swarm-toggle')) return;
+    if (!source.includes('chat-swarm-notice')) return;
     const notices = [
       catalog.swarm.unavailable,
       catalog.swarm.noSwarmRunning,
@@ -276,7 +276,7 @@ describe('S11 swarm i18n: catalog entries', () => {
       catalog.swarm.missingTaskHint,
       catalog.swarm.starting,
       catalog.swarm.started,
-      catalog.swarm.buttonTitle,
+      ...(source.includes('chat-swarm-toggle') ? [catalog.swarm.buttonTitle] : []),
     ];
     for (const value of notices) {
       expect(source, `${path} should contain ${value}`).toContain(value);

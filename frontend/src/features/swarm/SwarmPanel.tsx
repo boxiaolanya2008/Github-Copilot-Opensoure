@@ -29,6 +29,17 @@ export interface SwarmPanelProps {
 
 const STATUS_ORDER: SwarmAgentStatus[] = ['running', 'done', 'error', 'idle', 'aborted'];
 
+const STATUS_DOT_COLORS: Record<SwarmAgentStatus, string> = {
+  running: 'var(--true-color-blue, #2f81f7)',
+  done: 'var(--true-color-green, #2da44e)',
+  error: 'var(--true-color-red, #cf222e)',
+  idle: 'var(--true-color-gray, #8b949e)',
+  aborted: 'var(--true-color-orange, #d29922)',
+};
+
+const HEADER_GRADIENT =
+  'linear-gradient(135deg, color-mix(in srgb, var(--true-color-blue, #2f81f7) 10%, transparent), transparent 60%)';
+
 function isAgentStatus(value: unknown): value is SwarmAgentStatus {
   return typeof value === 'string' && value in SWARM_STATUS_LABELS;
 }
@@ -70,7 +81,7 @@ export function SwarmPanel({
       data-swarm-id={resolvedSwarmId}
       className={cn('flex h-full min-h-0 flex-col bg-default', className)}
     >
-      <header className="flex shrink-0 flex-col gap-2 border-b border-muted p-2">
+      <header className="flex shrink-0 flex-col gap-2 border-b border-muted px-2 py-2" style={{ background: HEADER_GRADIENT }}>
         <div className="flex min-w-0 items-center gap-2">
           <span data-testid="swarm-panel-title" className="min-w-0 flex-1 truncate text-body-ui font-semibold text-default">
             {title}
@@ -86,7 +97,8 @@ export function SwarmPanel({
             data-testid="swarm-stop"
             disabled={!onStop}
             onClick={() => onStop?.()}
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-small bg-control-transparent-selected px-2 text-body-small font-semibold text-danger hover:bg-control-transparent-hover"
+            className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-small px-2 text-body-small font-semibold text-danger hover:bg-control-transparent-hover"
+            style={{ opacity: onStop ? 1 : 0.5 }}
           >
             Stop swarm
           </button>
@@ -95,7 +107,7 @@ export function SwarmPanel({
 
       <div
         data-testid="swarm-panel-summary"
-        className="flex shrink-0 flex-wrap items-center gap-2 border-b border-muted px-2 py-1 text-body-small text-muted"
+        className="flex shrink-0 flex-wrap items-center gap-3 border-b border-muted px-2 py-1.5 text-body-small text-muted"
       >
         {STATUS_ORDER.map((status) => (
           <span
@@ -104,6 +116,11 @@ export function SwarmPanel({
             data-status={status}
             className="inline-flex items-center gap-1"
           >
+            <span
+              aria-hidden="true"
+              className="size-2 shrink-0 rounded-full"
+              style={{ background: STATUS_DOT_COLORS[status] }}
+            />
             <span>{SWARM_STATUS_LABELS[status]}</span>
             <span className="font-semibold text-default">{counts[status]}</span>
           </span>

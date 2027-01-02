@@ -3,6 +3,7 @@ import { cn, StatusBadge } from '@/components/ui';
 import { swarmActions, useSwarmStore } from '@/stores/swarmStore';
 import {
   buildSwarmAgentTree,
+  meaningfulRoleOf,
   SWARM_STATUS_LABELS,
   SWARM_STATUS_TONES,
   type SwarmAgentItem,
@@ -48,9 +49,13 @@ export function SwarmAgentStrip({ agents, activeAgentId, onSelect, className }: 
     <div
       data-testid="swarm-agent-strip"
       className={cn(
-        'pointer-events-auto mb-2 flex min-w-0 flex-col overflow-hidden rounded-large border border-muted bg-default',
+        'pointer-events-auto mb-2 flex min-w-0 flex-col overflow-hidden border-b border-muted',
         className,
       )}
+      style={{
+        background:
+          'linear-gradient(180deg, color-mix(in srgb, var(--true-color-blue, #2f81f7) 5%, transparent), transparent 70%)',
+      }}
     >
       <div className="flex min-w-0 items-center gap-2 px-2 py-1">
         <button
@@ -80,13 +85,13 @@ export function SwarmAgentStrip({ agents, activeAgentId, onSelect, className }: 
         <div
           role="listbox"
           aria-label="Swarm agents"
-          className="flex max-h-48 min-w-0 flex-col gap-1 overflow-x-auto overflow-y-auto border-t border-muted p-1"
+          className="flex max-h-48 min-w-0 flex-col overflow-x-auto overflow-y-auto border-t border-muted"
         >
           {tree.map(({ agent, depth }) => {
             const active = agent.id === activeAgentId;
             const status = SWARM_STATUS_LABELS[agent.status] ? agent.status : 'idle';
             const preview = previewOf(agent.lastMessage);
-            const role = agent.role || agent.title || 'Agent';
+            const role = meaningfulRoleOf(agent);
             return (
               <button
                 key={agent.id}
@@ -99,10 +104,18 @@ export function SwarmAgentStrip({ agents, activeAgentId, onSelect, className }: 
                 title={`${agent.name} · ${SWARM_STATUS_LABELS[status]}`}
                 onClick={() => onSelect?.(agent.id)}
                 className={cn(
-                  'flex w-full min-w-0 shrink-0 cursor-pointer flex-col gap-1 rounded-medium py-1 pr-2 pl-2 text-left text-default transition-colors',
+                  'flex w-full min-w-0 shrink-0 cursor-pointer flex-col gap-0.5 border-b border-muted py-1.5 pr-2 pl-2 text-left text-default transition-colors',
                   indentClassOf(depth),
                   active ? 'bg-control-transparent-selected' : 'bg-transparent hover:bg-control-transparent-hover',
                 )}
+                style={
+                  active
+                    ? {
+                        background:
+                          'linear-gradient(90deg, color-mix(in srgb, var(--true-color-blue, #2f81f7) 10%, transparent), transparent 70%)',
+                      }
+                    : undefined
+                }
               >
                 <span className="flex min-w-0 items-center gap-1">
                   <span
@@ -114,7 +127,9 @@ export function SwarmAgentStrip({ agents, activeAgentId, onSelect, className }: 
                   <span className="shrink-0 text-body-small text-muted">
                     {agent.parentAgentId ? 'Sub-agent' : 'Main agent'}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-body-small text-muted">{role}</span>
+                  {role ? (
+                    <span className="min-w-0 flex-1 truncate text-body-small text-muted">{role}</span>
+                  ) : null}
                   {agent.modelId ? (
                     <span
                       data-testid={`swarm-agent-model-${agent.id}`}

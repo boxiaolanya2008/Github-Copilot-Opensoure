@@ -108,7 +108,7 @@ describe('SW3 SwarmAgentStrip collapsible agent list', () => {
   it('keeps the sub-agent chat and composer available from the main conversation', () => {
     const page = read('frontend/src/pages/ChatDetailPage.tsx');
     const body = page.indexOf('data-testid="conversation-body"');
-    const composerArea = page.indexOf('data-testid="conversation-composer-area"');
+    const composerArea = page.indexOf('<div data-testid="conversation-composer-area"');
     const composer = page.indexOf('<MessageComposer');
     expect(body).toBeGreaterThan(-1);
     expect(composerArea).toBeGreaterThan(body);

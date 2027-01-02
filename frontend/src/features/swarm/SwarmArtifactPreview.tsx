@@ -174,16 +174,26 @@ export function SwarmArtifactPreview({
   }, [sessionId, workspaceId, reloadKey]);
 
   const showFrame = !loading && path !== null && content !== null;
+  const compact = !showFrame;
 
   return (
     <div
       data-testid="swarm-artifact-preview"
+      data-compact={compact ? 'true' : 'false'}
       className={cn(
-        'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-medium border border-muted bg-default',
+        'flex min-w-0 flex-col overflow-hidden',
+        compact ? 'shrink-0' : 'min-h-0 flex-1',
         className,
       )}
+      style={{ background: 'var(--background-color-default)' }}
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-muted px-2 py-1.5">
+      <div
+        className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-1.5"
+        style={{
+          background:
+            'linear-gradient(90deg, color-mix(in srgb, var(--true-color-blue, #2f81f7) 5%, transparent), transparent 55%)',
+        }}
+      >
         <span className="min-w-0 flex-1 truncate text-body-small text-muted">
           {agentName ? `${agentName} · ` : ''}
           {path ?? 'Artifact preview'}
@@ -194,7 +204,7 @@ export function SwarmArtifactPreview({
           aria-label="Reload preview"
           disabled={!sessionId}
           onClick={() => setReloadKey((value) => value + 1)}
-          className="inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-small border border-muted bg-default px-2 text-body-small text-default hover:bg-control-transparent-hover"
+          className="inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-small px-2 text-body-small text-default hover:bg-control-transparent-hover"
           style={{ opacity: sessionId ? 1 : 0.5 }}
         >
           Reload
@@ -202,8 +212,8 @@ export function SwarmArtifactPreview({
       </div>
       {loading ? (
         <div
-          className="flex min-h-0 flex-1 items-center justify-center p-4 text-body-ui text-muted"
-          style={{ minHeight: 240 }}
+          className="flex shrink-0 items-center justify-center p-3 text-center text-body-ui text-muted"
+          style={{ flex: '0 0 auto' }}
         >
           Loading preview…
         </div>
@@ -227,8 +237,8 @@ export function SwarmArtifactPreview({
       ) : (
         <div
           data-testid="swarm-artifact-empty"
-          className="flex min-h-0 flex-1 items-center justify-center p-4 text-body-ui text-muted"
-          style={{ minHeight: 240 }}
+          className="flex shrink-0 items-center justify-center p-3 text-center text-body-ui text-muted"
+          style={{ flex: '0 0 auto' }}
         >
           No HTML output yet. Generated files appear here when the agent finishes.
         </div>
