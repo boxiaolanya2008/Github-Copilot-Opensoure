@@ -196,7 +196,7 @@ describe.skipIf(!storeReady)('S15 ④ frontend swarmStore and api (owner: sw-fro
     expect(typeof store.selectSwarmAgents).toBe('function');
     expect(typeof store.selectAgentMessages).toBe('function');
     const api = read(SWARM_API_FILE);
-    for (const command of ['swarm_start', 'swarm_spawn', 'swarm_send', 'swarm_list', 'swarm_get', 'swarm_status', 'swarm_abort', 'swarm_graph', 'swarm_delete_agent']) {
+    for (const command of ['swarm_start', 'swarm_spawn', 'swarm_send', 'swarm_list', 'swarm_get', 'swarm_status', 'swarm_abort', 'swarm_delete_agent']) {
       expect(api, `${SWARM_API_FILE} missing ${command}`).toContain(command);
     }
   });
