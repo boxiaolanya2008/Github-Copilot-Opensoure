@@ -247,6 +247,28 @@ Stop swarm/agent 列表；Flow graph 全宽唯一；子代理视图有 `Back to 
 
 复核要求：修改后合并 `feat/sw5-layout` 重截 `sw5-output-r2-*.png` 并在 board `@design` 通知。
 
+#### 2027-01-02 · layout（T2）· 第 2 轮 · 大部分通过，剩 3 项
+
+截图：`sw5-layout-r2-01-chat.png`、`sw5-layout-r2-02-agent-chat.png`、`sw5-layout-r2-03-flow-graph.png`（`feat/sw5-layout` fd402b7）。
+
+通过项：01/02/03 概览带 agent 行已无边框/无列分隔线，选中行淡蓝渐变 + 左 2px 主色竖线，宽度自适应；role 去重生效
+（`Main agent · coordinator` / `Sub-agent`）；计数压成单行；`data-testid="swarm-artifact-slot"` 已加；无 `swarm-overview-sidebar`、
+顶部仅两页签、右栏无 Swarm 页签。
+
+剩余修改（第 2 轮）：
+
+1. **`Main · coordinator · Done` 旧横幅仍在**（r2-01 概览带下方、主对话标题上方一行；r2-02 子代理视图无）。这是 `SwarmWorkbench.tsx`
+   的 `agentFocus` 段（T2 范围），请删除整段——信息在概览带与结果视图 header 已有，不要重复。
+2. **空态产物预览仍占约 30% 高度**（r2-02，y≈230–480）：`swarm-artifact-slot` 虽 `shrink-0`，但子组件 `SwarmArtifactPreview`
+   的 `flex-1`/`minHeight:240` 把 slot 撑高。在 output 收紧紧凑空态前，workbench 侧用 `data-has-artifact="false"` 时给 slot
+   `max-height: 56px; overflow: hidden` 兜底（或仅在 slot 内渲染一行空态文案而不挂载完整预览框），保证子代理聊天 `flex-1` 占满。
+   output 修好后可去掉兜底。
+3. **Flow graph 画布下方仍留白**（r2-03，画布止于 y≈760）：`SwarmGraph` 根容器未吃满 `flex-1`（`height:100%`/`min-height:0` 由
+   output 的 `SwarmGraph.tsx` 决定）。workbench 侧可再确认 `swarm-graph-view` 为 `flex flex-col` 且 `SwarmGraph` 外层 `flex-1 min-h-0`；
+   其余（图例行、圆角外框、`>`）已交 `@output`，合并后出一版最终图。
+
+复核要求：修完 1、2 并等 output 合并后重截 `sw5-layout-r3-*.png` 后通知。
+
 ## 7. 验收清单
 
 - [ ] DOM 中不存在 `swarm-overview-sidebar`；无左/右重复侧栏。
