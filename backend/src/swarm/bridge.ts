@@ -61,6 +61,8 @@ export interface SwarmManagerLike {
   onAgentIdle?: (agentId: string) => unknown;
   flushQueue?: (agentId: string) => void;
   syncSwarmStatus?: (swarmId: string) => unknown;
+  findScopeBySession?: (sessionId: string) => { swarmId: string; agentId?: string } | undefined;
+  getAgent?: (agentId: string) => SwarmAgentRecordLike | undefined;
 }
 
 export interface SwarmToolManagerAdapter {
@@ -76,12 +78,14 @@ export interface SwarmToolManagerAdapter {
   listAgents(swarmId?: string): SwarmAgentShape[];
   cancelAgent(agentId: string): unknown;
   getAgent(agentId: string): SwarmAgentShape | undefined;
+  findScopeBySession?(sessionId: string): { swarmId: string; agentId?: string } | undefined;
 }
 
 export interface SwarmToolManagerSource {
   getAgent(agentId: string): SwarmAgentRecordLike | undefined;
   listAgents(swarmId: string): SwarmAgentRecordLike[];
   listSwarms?: () => Array<{ id: string }>;
+  findScopeBySession?: (sessionId: string) => { swarmId: string; agentId?: string } | undefined;
   spawnAgent: (...args: never[]) => unknown;
   sendMessage: (...args: never[]) => unknown;
   abortAgent(agentId: string): unknown;
@@ -141,7 +145,28 @@ export function createSwarmToolManagerAdapter(manager: SwarmToolManagerSource): 
     getAgent(agentId) {
       return manager.getAgent(agentId) as SwarmAgentShape | undefined;
     },
+    findScopeBySession(sessionId) {
+      if (typeof manager.findScopeBySession === 'function') {
+        return manager.findScopeBySession(sessionId);
+      }
+      const agent = readAgentsSafe(manager).find((entry) => entry.sessionId === sessionId);
+      if (agent) return { swarmId: agent.swarmId, agentId: agent.id };
+      const swarms = typeof manager.listSwarms === 'function' ? manager.listSwarms() : [];
+      const swarm = swarms.find((entry) => (entry as { rootSessionId?: string }).rootSessionId === sessionId);
+      if (!swarm) return undefined;
+      const root = manager.listAgents(swarm.id).find((entry) => entry.parentAgentId === null);
+      return root ? { swarmId: swarm.id, agentId: root.id } : undefined;
+    },
   };
+}
+
+function readAgentsSafe(manager: SwarmToolManagerSource): SwarmAgentRecordLike[] {
+  const swarms = typeof manager.listSwarms === 'function' ? manager.listSwarms() : [];
+  const rows: SwarmAgentRecordLike[] = [];
+  for (const swarm of swarms) {
+    for (const agent of manager.listAgents(swarm.id)) rows.push(agent);
+  }
+  return rows;
 }
 
 export interface SwarmBridgeDeps {

@@ -419,9 +419,14 @@ export class SwarmManager {
       if (swarm) {
         this.broadcast({
           type: SWARM_EVENTS.updated,
+          swarm_id: updated.swarmId,
           swarmId: updated.swarmId,
           swarm,
           agents: listAgents(this.db, updated.swarmId),
+          agent_id: updated.id,
+          agentId: updated.id,
+          status: updated.status,
+          agent: updated,
         });
       }
     }
@@ -430,6 +435,16 @@ export class SwarmManager {
 
   getAgent(agentId: string): SwarmAgentRecord | undefined {
     return getAgent(this.db, agentId);
+  }
+
+  findScopeBySession(sessionId: string): { swarmId: string; agentId: string } | undefined {
+    if (!sessionId) return undefined;
+    const agent = findAgentBySession(this.db, sessionId);
+    if (agent) return { swarmId: agent.swarmId, agentId: agent.id };
+    const swarm = listSwarms(this.db).find((entry) => entry.rootSessionId === sessionId);
+    if (!swarm) return undefined;
+    const root = listAgents(this.db, swarm.id).find((entry) => entry.parentAgentId === null);
+    return root ? { swarmId: swarm.id, agentId: root.id } : undefined;
   }
 
   getSwarm(swarmId: string): SwarmRecord | undefined {
@@ -741,6 +756,7 @@ export class SwarmManager {
     if (!swarm) return;
     this.broadcast({
       type: SWARM_EVENTS.updated,
+      swarm_id: swarmId,
       swarmId,
       swarm,
       agents: listAgents(this.db, swarmId),

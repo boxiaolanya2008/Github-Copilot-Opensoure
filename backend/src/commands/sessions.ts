@@ -84,6 +84,10 @@ export function getSessionSwarmBridge(db: DatabaseSync): ReturnType<typeof creat
   return swarmRuntimes.get(db)?.bridge;
 }
 
+export function getSessionSwarmRuntime(db: DatabaseSync): SessionSwarmRuntime | undefined {
+  return swarmRuntimes.get(db);
+}
+
 function sessionError(message: string, code: string): Error & { code: string } {
   const error = new Error(message) as Error & { code: string };
   error.code = code;
@@ -558,22 +562,31 @@ export function registerCommands(registry: CommandRegistry, deps: SessionCommand
     broadcast({ type: SESSION_EVENTS.updated, session_id: session.id, session: updated });
   };
 
+  let swarmManagerRef: SwarmManagerLike | null = null;
   const engine = createAgentEngine({
     db,
     broadcast: forwardSessionEvent,
     onRunStateChange: handleRunStateChange,
     swarmScope: (sessionId) => {
       const agent = findAgentBySession(db, sessionId);
-      return agent
-        ? {
-            swarmId: agent.swarmId,
-            parentAgentId: agent.id,
-            swarmRole: agent.parentAgentId === null ? 'main' : 'subagent',
-          }
-        : undefined;
+      if (agent) {
+        return {
+          swarmId: agent.swarmId,
+          parentAgentId: agent.id,
+          swarmRole: agent.parentAgentId === null ? 'main' : 'subagent',
+        };
+      }
+      const fallback = swarmManagerRef?.findScopeBySession?.(sessionId);
+      const fallbackAgentId = fallback?.agentId;
+      if (!fallback || !fallbackAgentId) return undefined;
+      const rootAgent = swarmManagerRef?.getAgent?.(fallbackAgentId);
+      return {
+        swarmId: fallback.swarmId,
+        parentAgentId: fallbackAgentId,
+        swarmRole: rootAgent && rootAgent.parentAgentId === null ? 'main' : 'subagent',
+      };
     },
   });
-  let swarmManagerRef: SwarmManagerLike | null = null;
   const swarmBridge = createSwarmBridge({
     db,
     broadcast,
