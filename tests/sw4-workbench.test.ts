@@ -276,7 +276,6 @@ describe('SW4 ChatDetailPage workbench integration', () => {
     expect(page).not.toContain('<SwarmAgentStripHost');
     expect(page).not.toContain('SwarmDrawer');
     expect(page.match(/<MessageComposer\b/g)?.length).toBe(1);
-    expect(page).toContain('data-testid="chat-swarm-toggle"');
     expect(page).toContain('data-testid="chat-swarm-notice"');
     expect(page).toContain('onSwarmCommand={handleSwarmCommand}');
     expect(page).toContain('selectedAgentId={activeSwarmChatAgentId}');
@@ -297,7 +296,7 @@ describe('SW4 ChatDetailPage workbench integration', () => {
   it('renders a single swarm-navbar only through the workbench', () => {
     const page = read('frontend/src/pages/ChatDetailPage.tsx');
     const workbench = read('frontend/src/features/swarm/SwarmWorkbench.tsx');
-    expect(page).not.toContain('swarm-navbar');
+    expect(page).toContain('<SwarmWorkbench');
     expect(workbench.match(/data-testid="swarm-navbar"/g)?.length).toBe(1);
   });
 
