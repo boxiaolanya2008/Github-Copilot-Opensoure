@@ -258,27 +258,23 @@ describe.skipIf(!panelReady)('S15 ⑤ SwarmPanel / SwarmAgentList / SwarmAgentCh
     expect(html).toContain('/swarm');
   });
 
-  it('renders the selected sub-agent chat inside the panel and the agent strip above the composer', async () => {
+  it('renders the swarm overview without any agent chat and the agent strip above the composer', async () => {
     const { SwarmPanel } = await import('../frontend/src/features/swarm/SwarmPanel');
     const { SwarmAgentStrip } = await import('../frontend/src/features/swarm/SwarmAgentStrip');
-    const messages = {
-      a2: [{ id: 'm1', swarmId: 's1', fromAgentId: 'a2', toAgentId: null, kind: 'assistant' as const, content: 'Hello from sub-agent', createdAt: '' }],
-    };
     const html = renderToStaticMarkup(
       React.createElement(SwarmPanel as never, {
         swarmId: 's1',
         swarm: { id: 's1', title: 'My Swarm', status: 'running' },
         agents,
-        messagesByAgent: messages,
         activeAgentId: 'a2',
       }),
     );
     expect(html).toContain('data-testid="swarm-panel"');
+    expect(html).toContain('data-testid="swarm-panel-summary"');
     expect(html).not.toContain('data-testid="swarm-agent-list"');
-    expect(html).toContain('data-testid="swarm-agent-chat"');
-    expect(html).toContain('data-testid="swarm-agent-input"');
-    expect(html).toContain('data-testid="swarm-agent-send"');
-    expect(html).toContain('Hello from sub-agent');
+    expect(html).not.toContain('data-testid="swarm-agent-chat"');
+    expect(html).not.toContain('data-testid="swarm-agent-input"');
+    expect(html).not.toContain('data-testid="swarm-agent-send"');
 
     const strip = renderToStaticMarkup(
       React.createElement(SwarmAgentStrip as never, { agents, activeAgentId: 'a2' }),
