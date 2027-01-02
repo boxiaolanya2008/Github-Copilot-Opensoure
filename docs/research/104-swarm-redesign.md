@@ -168,6 +168,29 @@ Stop swarm/agent 列表；Flow graph 全宽唯一；子代理视图有 `Back to 
 
 复核要求：改完重截（同名覆盖或 `sw5-layout-r2-*.png`）后在 board `@design` 通知。
 
+#### 2027-01-02 · ux（T4）· 第 1 轮 · 头部入口通过，待合并 layout 后复截
+
+截图（主仓库 `docs/qa/round19/screens/`）：`sw5-ux-01-slash-swarm-menu.png`、`sw5-ux-02-swarm-panel.png`、
+`sw5-ux-02b-swarm-agent-chat.png`、`sw5-ux-02c-swarm-workbench-graph.png`（T4 分支叠加 master 旧 `SwarmWorkbench` 截取）。
+
+通过项：01 中 `/swarm` 斜杠目录含 `Start orchestration mode with multiple sub-agents. Accepts a message after the command.`
+与 `/swarm-stop`，输入后自动进入工作台；02/02b/02c 头部右上只剩 Run 图标按钮 + 面板切换图标（符合 Image #2），
+无文字 `Swarm` 入口、无 `chat-swarm-toggle`；`Swarm started` 提示条与 Dismiss 保留；主对话仅一个 composer。
+
+非 T4 范围（遗留，由 layout T2 处理，不计在 ux）：左侧 `swarm-overview-sidebar`、右侧 `RightPanel` 的 Agent graph 重复
+流程图、子代理 chat 气泡卡片、主对话头部 `Main · coordinator · Done` 旧横幅。
+
+修改清单（T4 范围）：
+
+1. 合并 `feat/sw5-layout`（或 master 上 T2 合入后）在新工作台上重截 4 张同名截图，确认头部 Run + 面板图标在
+   `swarm-overview-band` 布局下仍然对齐（不因概览带出现而移位/被遮挡）。
+2. 交互自测补充（代码层面确认即可，截屏无法体现）：子代理视图中 Esc 返回 `mainChat`；页签左右方向键可切换；
+   点击概览带 agent 行后焦点落在结果视图且不丢主对话滚动位置；`/swarm` 输入框发送后输入焦点清空并进入工作台。
+3. 01 中 `/swarm` 目录项下的 `Start orchestration...` 说明较长，建议保持单行截断（`truncate`），避免菜单高度挤压。
+4. 02 主对话顶部 `Main · coordinator · Done` 旧横幅如仍由 `ChatDetailPage` 渲染请删除（若是 `SwarmWorkbench` 内部则留给 layout，并在 board 注明归属）。
+
+复核要求：重截后在 board `@design` 通知。
+
 ## 7. 验收清单
 
 - [ ] DOM 中不存在 `swarm-overview-sidebar`；无左/右重复侧栏。
