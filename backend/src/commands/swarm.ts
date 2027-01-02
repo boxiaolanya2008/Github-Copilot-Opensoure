@@ -354,13 +354,13 @@ export function registerCommands(registry: CommandRegistry, deps: SwarmCommandDe
     const content = readRequiredString(params, ['content', 'text', 'message']);
     const fromAgentId = readNullableId(params, ['from_agent_id', 'fromAgentId']);
     const fromId = fromAgentId === undefined ? null : fromAgentId;
-    if (fromId && !getAgent(db, fromId)) {
+    if (fromId && fromId !== 'main' && fromId !== 'root' && !getAgent(db, fromId)) {
       const bySession = findAgentBySession(db, fromId);
       if (!bySession) throw swarmError(`Agent not found: ${fromId}`, 'agent_not_found');
     }
     const toRaw = readNullableId(params, ['to_agent_id', 'toAgentId']);
     let toId: string | null = toRaw === undefined ? null : toRaw;
-    if (toId && toId !== 'all') {
+    if (toId && toId !== 'all' && toId !== 'main' && toId !== 'root') {
       const target = getAgent(db, toId) ?? findAgentBySession(db, toId) ?? listAgents(db, groupId).find((agent) => agent.name === toId);
       if (!target) throw swarmError(`Agent not found: ${toId}`, 'agent_not_found');
       toId = target.id;
