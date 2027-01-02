@@ -47,6 +47,17 @@ const ZOOM_STEP = 0.2;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
+const VISUALLY_HIDDEN_STYLE: CSSProperties = {
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0, 0, 0, 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
+
 const ZOOM_BUTTON_STYLE: CSSProperties = {
   minWidth: 28,
   padding: '4px 8px',
@@ -157,6 +168,7 @@ export function SwarmGraph({
         gap: 8,
         width: '100%',
         minWidth: 0,
+        minHeight: 0,
         color: 'var(--text-color-default)',
       }}
     >
@@ -164,31 +176,19 @@ export function SwarmGraph({
         style={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
+          justifyContent: 'flex-end',
           gap: 12,
           fontSize: 12,
           color: 'var(--text-color-muted)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <span data-testid="swarm-graph-total" style={{ fontWeight: 600, color: 'var(--text-color-default)' }}>
+        <div style={{ ...VISUALLY_HIDDEN_STYLE, position: 'absolute' }}>
+          <span data-testid="swarm-graph-total">
             {graph.nodes.length} {graph.nodes.length === 1 ? 'agent' : 'agents'}
           </span>
-          <span
-            data-testid="swarm-graph-status-counts"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}
-          >
+          <span data-testid="swarm-graph-status-counts">
             {STATUS_ORDER.map((status) => (
-              <span key={status} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 8,
-                    height: 8,
-                    borderRadius: '50%',
-                    background: SWARM_STATUS_COLORS[status],
-                  }}
-                />
+              <span key={status}>
                 {SWARM_STATUS_LABELS[status]} ({statusCounts[status]})
               </span>
             ))}
@@ -241,13 +241,12 @@ export function SwarmGraph({
         style={{
           position: 'relative',
           width: '100%',
-          height,
+          flex: '1 1 auto',
+          minHeight: height,
           overflowX: 'auto',
           overflowY: 'auto',
-          borderRadius: 10,
-          border: '1px solid var(--border-color-muted)',
           background:
-            'radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--true-color-blue, #2f81f7) 5%, transparent), transparent 60%), var(--background-color-default)',
+            'radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--true-color-blue, #2f81f7) 6%, transparent), transparent 60%), var(--background-color-default)',
         }}
       >
         {graph.nodes.length === 0 ? (
@@ -402,17 +401,6 @@ export function SwarmGraph({
                     dominantBaseline="middle"
                   >
                     {truncate(node.name, 14)}
-                  </text>
-                  <text
-                    x={NODE_WIDTH - 12}
-                    y={21}
-                    fontSize={13}
-                    fill="var(--text-color-muted)"
-                    textAnchor="end"
-                    dominantBaseline="middle"
-                    aria-hidden="true"
-                  >
-                    ›
                   </text>
                   <text x={18} y={36} fontSize={11} fill="var(--text-color-muted)">
                     {truncate(node.role, 22)}
