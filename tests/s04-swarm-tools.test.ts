@@ -304,9 +304,9 @@ describe('S04 swarm tool executor', () => {
     expect(abortCalls).toEqual(['agent_1']);
   });
 
-  it('reports a clear error when a positional manager has no swarm to spawn into', async () => {
+  it('reports a clear error when a positional manager has no session context to spawn into', async () => {
     const positional = {
-      spawnAgent(_swarmId: string, _options: unknown) {
+      spawnAgent(_groupId: string, _options: unknown) {
         throw new Error('Swarm not found');
       },
       sendMessage() {
@@ -317,9 +317,10 @@ describe('S04 swarm tool executor', () => {
       },
     };
     const executor = createSwarmToolExecutor(positional);
-    const result = await executor.execute('spawn_subagent', { name: 'orphan', prompt: 'no swarm' }, {});
+    const result = await executor.execute('spawn_subagent', { name: 'orphan', prompt: 'no session' }, {});
     expect(result.ok).toBe(false);
-    expect(result.error).toContain('active swarm');
+    expect(result.error).toContain('active session context');
+    expect(result.error).not.toContain('/swarm');
   });
 
   it('fails cancel_agent for an unknown agent instead of reporting success', async () => {
@@ -485,5 +486,96 @@ describe('S04 main agent swarm tool integration', () => {
     } finally {
       engine.dispose();
     }
+  });
+});
+
+describe('S04 plain-session sub-agent tools', () => {
+  it('spawns a sub-agent from a plain session id with no swarm scope or swarm_start', async () => {
+    const { SwarmManager } = await import('../backend/src/swarm/manager');
+    const store = await import('../backend/src/swarm/store');
+    const db = engineDb as never;
+    engineDb.records.set('sessions\u0000sess_plain', {
+      collection: 'sessions',
+      id: 'sess_plain',
+      data: JSON.stringify({ id: 'sess_plain', title: 'Plain', workspaceId: 'ws-plain', modelId: 'prov::plain' }),
+      updated_at: '2027-01-02T00:00:00.000Z',
+    });
+    const runs: Array<{ sessionId: string; text: string }> = [];
+    const manager = new SwarmManager({
+      db,
+      broadcast: () => undefined,
+      engine: {
+        startRun: (sessionId: string, text: string) => {
+          runs.push({ sessionId, text });
+          return { runId: `run_${runs.length}` };
+        },
+        cancelRun: () => true,
+        isRunning: () => true,
+      },
+    });
+
+    const executor = createSwarmToolExecutor(manager);
+    const spawned = await executor.execute('spawn_subagent', { name: 'Researcher', role: 'researcher', prompt: 'Read the docs' }, { sessionId: 'sess_plain' });
+    expect(spawned.ok).toBe(true);
+    expect(spawned.content).toMatch(/^Spawned agent Researcher \(agent_[^)]+\) session=sess_swarm_/);
+    const metadata = spawned.metadata as Record<string, unknown>;
+    expect(typeof metadata.agentId).toBe('string');
+    expect(String(metadata.sessionId)).toMatch(/^sess_swarm_/);
+
+    const childSession = JSON.parse(engineDb.records.get(`sessions\u0000${String(metadata.sessionId)}`)!.data) as Record<string, unknown>;
+    expect(childSession).toMatchObject({ parentSessionId: 'sess_plain', subagentName: 'Researcher', subagentRole: 'researcher' });
+    expect(store.listSwarms(db)).toEqual([]);
+    const child = manager.getAgent(String(metadata.agentId))!;
+    expect(child.parentSessionId).toBe('sess_plain');
+    expect(child.parentAgentId).toBeTruthy();
+    expect(runs).toEqual([{ sessionId: String(metadata.sessionId), text: 'Read the docs' }]);
+
+    const listed = await executor.execute('list_agents', {}, { sessionId: 'sess_plain' });
+    expect(listed.ok).toBe(true);
+    expect(listed.content).toContain('Researcher');
+    expect(listed.content).toContain('Main');
+
+    const root = store.listAgents(db, 'sess_plain').find((agent) => agent.parentAgentId === null)!;
+    (manager as unknown as { engine: { isRunning: () => boolean } }).engine.isRunning = () => false;
+    const toMain = await executor.execute('send_agent_message', { agent_id: 'main', message: 'Ready for review' }, { sessionId: String(metadata.sessionId) });
+    expect(toMain.ok).toBe(true);
+    expect(runs.at(-1)).toMatchObject({ sessionId: 'sess_plain', text: 'Ready for review' });
+    expect(manager.listMessages('sess_plain').some((message) => message.toAgentId === root.id && message.content === 'Ready for review')).toBe(true);
+
+    const cancelled = await executor.execute('cancel_agent', { agent_id: child.id }, { sessionId: 'sess_plain' });
+    expect(cancelled.ok).toBe(true);
+    expect(manager.getAgent(child.id)?.status).toBe('aborted');
+  });
+
+  it('sends messages from a sub-agent to a sibling and to all agents by name/id/all', async () => {
+    const { SwarmManager } = await import('../backend/src/swarm/manager');
+    const db = engineDb as never;
+    const runs: Array<{ sessionId: string; text: string }> = [];
+    let running = false;
+    const manager = new SwarmManager({
+      db,
+      broadcast: () => undefined,
+      engine: {
+        startRun: (sessionId: string, text: string) => {
+          runs.push({ sessionId, text });
+          return { runId: `run_${runs.length}` };
+        },
+        cancelRun: () => true,
+        isRunning: () => running,
+      },
+    });
+    const executor = createSwarmToolExecutor(manager);
+    const one = (await executor.execute('spawn_subagent', { name: 'One', prompt: 'A' }, { sessionId: 'sess_root' })).metadata as Record<string, string>;
+    const two = (await executor.execute('spawn_subagent', { name: 'Two', prompt: 'B' }, { sessionId: 'sess_root' })).metadata as Record<string, string>;
+    runs.length = 0;
+
+    const byName = await executor.execute('send_agent_message', { agent_id: 'Two', message: 'Please check the parser' }, { sessionId: one.sessionId });
+    expect(byName.ok).toBe(true);
+    expect(runs.at(-1)).toMatchObject({ sessionId: two.sessionId, text: 'Please check the parser' });
+
+    const all = await executor.execute('send_agent_message', { agent_id: 'all', message: 'Everyone sync' }, { sessionId: one.sessionId });
+    expect(all.ok).toBe(true);
+    expect(runs.slice(-2).map((run) => run.sessionId)).toEqual([one.sessionId, two.sessionId]);
+    expect(manager.listMessages('sess_root').filter((message) => message.content === 'Everyone sync').map((message) => message.toAgentId).sort()).toEqual([one.agentId, two.agentId].sort());
   });
 });

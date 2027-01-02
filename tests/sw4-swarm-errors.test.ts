@@ -183,9 +183,15 @@ describe('SW4 engine final summary after the tool round limit', () => {
     ).toBe(true);
     expect(events.some((envelope) => envelope.event?.type === 'status' && envelope.event?.data?.turnState === 'complete')).toBe(true);
 
-    const assistant = storedMessages().find((message) => message.id === started.assistantMessageId);
-    expect(assistant?.status).toBe('complete');
-    expect(String(assistant?.content)).toContain('Final summary.');
+    const segments = storedMessages()
+      .filter((message) => message.sessionId === started.sessionId && message.role === 'assistant' && message.kind === 'text')
+      .sort((left, right) => Number(left.sequence ?? 0) - Number(right.sequence ?? 0) || String(left.createdAt).localeCompare(String(right.createdAt)) || String(left.id).localeCompare(String(right.id)));
+    expect(segments.length).toBeGreaterThanOrEqual(2);
+    expect(segments.every((segment) => segment.status === 'complete')).toBe(true);
+    expect(String(segments[0].content)).not.toContain('Final summary.');
+    const last = segments[segments.length - 1];
+    expect(String(last.content)).toContain('Final summary.');
+    expect(segments.some((segment) => segment.id === started.assistantMessageId)).toBe(true);
   });
 });
 
@@ -297,5 +303,53 @@ describe('SW4 swarms orchestration prompts', () => {
     expect(SWARM_SUBAGENT_PROMPT).toMatch(/<!-- =====/);
     expect(SWARM_SUBAGENT_PROMPT).toMatch(/specific reason/i);
     expect(SWARM_SUBAGENT_PROMPT).toMatch(/finish quickly/i);
+  });
+});
+
+describe('SW4 sub-agent prompts and tool schemas (auto delegation)', () => {
+  it('main prompt delegates automatically in a plain conversation without any command and demands detailed briefs', () => {
+    expect(SWARM_MAIN_PROMPT).not.toMatch(/\/swarm/);
+    expect(SWARM_MAIN_PROMPT).toMatch(/every ordinary conversation|any command|no command/i);
+    expect(SWARM_MAIN_PROMPT).toMatch(/detailed|self-contained/i);
+    expect(SWARM_MAIN_PROMPT).toMatch(/goal/i);
+    expect(SWARM_MAIN_PROMPT).toMatch(/constraints/i);
+    expect(SWARM_MAIN_PROMPT).toMatch(/expected output/i);
+    expect(SWARM_MAIN_PROMPT).toMatch(/files, paths|files or paths/i);
+    expect(SWARM_MAIN_PROMPT).toMatch(/gotchas/i);
+    expect(SWARM_MAIN_PROMPT).toMatch(/'main'|'root'/);
+    expect(SWARM_MAIN_PROMPT).toMatch(/'all'/);
+    expect(SWARM_MAIN_PROMPT).toContain('send_agent_message');
+    expect(SWARM_MAIN_PROMPT).toContain('finished:');
+  });
+
+  it('sub-agent prompt lets it message the main agent and siblings directly and reply', () => {
+    expect(SWARM_SUBAGENT_PROMPT).not.toMatch(/\/swarm/);
+    expect(SWARM_SUBAGENT_PROMPT).toContain("'main'");
+    expect(SWARM_SUBAGENT_PROMPT).toContain("'all'");
+    expect(SWARM_SUBAGENT_PROMPT).toMatch(/sibling/i);
+    expect(SWARM_SUBAGENT_PROMPT).toMatch(/reply/i);
+    expect(SWARM_SUBAGENT_PROMPT).toMatch(/coordinate/i);
+    expect(SWARM_SUBAGENT_PROMPT).toContain('finished:');
+  });
+
+  it('tool definitions describe automatic sub-agent usage and main/all targets, with no /swarm wording', async () => {
+    const fallback = await import('../backend/src/engine/toolsFallback');
+    const byName = new Map(fallback.FALLBACK_TOOL_DEFINITIONS.map((definition) => [definition.name, definition]));
+    const spawn = byName.get('spawn_subagent');
+    expect(spawn?.description).toMatch(/without any command|Available automatically/i);
+    expect(spawn?.description).toMatch(/prompt.*detailed|detailed/i);
+    expect(spawn?.description).toContain('Agent <name> finished:');
+    const spawnProps = spawn?.parameters as { properties?: Record<string, unknown>; required?: string[] };
+    expect(spawnProps.properties?.description).toBeDefined();
+    expect(spawnProps.required).toEqual(['name', 'prompt']);
+    const send = byName.get('send_agent_message');
+    expect(send?.description).toMatch(/sibling/i);
+    expect(send?.description).toMatch(/main agent/i);
+    const sendProps = send?.parameters as { properties?: Record<string, unknown>; required?: string[] };
+    expect(sendProps.properties?.to).toBeDefined();
+    expect(sendProps.required).toEqual(['agent_id', 'message']);
+    for (const definition of fallback.FALLBACK_TOOL_DEFINITIONS) {
+      expect(definition.description ?? '').not.toMatch(/\/swarm/);
+    }
   });
 });
