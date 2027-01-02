@@ -159,7 +159,7 @@ describe('S08 SwarmAgentChat', () => {
       }),
     );
     expect(html).toContain('data-testid="swarm-agent-chat"');
-    expect(html).toContain('Researcher · Research · Done');
+    expect(html).toContain('Research · Done');
     expect(html.match(/data-testid="conversation-message-row"/g)?.length).toBe(5);
     expect(html).toContain('data-testid="user-message-bubble"');
     expect(html).toContain('data-role="assistant"');

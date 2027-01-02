@@ -235,7 +235,7 @@ describe('SW4 SwarmWorkbench shell', () => {
     expect(html).toContain('swarm-agent-chat-subtitle');
     expect(html).toContain('data-testid="swarm-agent-input"');
     expect(html).toContain('data-testid="swarm-agent-send"');
-    expect(html).toContain('Researcher · Research · Done');
+    expect(html).toContain('Research · claude-haiku-4-5 · Done');
     expect(html).toContain('Found pages.');
     expect(html).not.toContain('data-testid="main-chat-slot"');
   });

@@ -3,6 +3,7 @@ import { cn, StatusBadge } from '@/components/ui';
 import { swarmActions, useSwarmStore } from '@/stores/swarmStore';
 import {
   buildSwarmAgentTree,
+  meaningfulRoleOf,
   SWARM_STATUS_LABELS,
   SWARM_STATUS_TONES,
   type SwarmAgentItem,
@@ -90,7 +91,7 @@ export function SwarmAgentStrip({ agents, activeAgentId, onSelect, className }: 
             const active = agent.id === activeAgentId;
             const status = SWARM_STATUS_LABELS[agent.status] ? agent.status : 'idle';
             const preview = previewOf(agent.lastMessage);
-            const role = agent.role || agent.title || 'Agent';
+            const role = meaningfulRoleOf(agent);
             return (
               <button
                 key={agent.id}
@@ -126,7 +127,9 @@ export function SwarmAgentStrip({ agents, activeAgentId, onSelect, className }: 
                   <span className="shrink-0 text-body-small text-muted">
                     {agent.parentAgentId ? 'Sub-agent' : 'Main agent'}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-body-small text-muted">{role}</span>
+                  {role ? (
+                    <span className="min-w-0 flex-1 truncate text-body-small text-muted">{role}</span>
+                  ) : null}
                   {agent.modelId ? (
                     <span
                       data-testid={`swarm-agent-model-${agent.id}`}

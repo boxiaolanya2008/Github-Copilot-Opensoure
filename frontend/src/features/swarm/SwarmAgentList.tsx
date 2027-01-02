@@ -55,6 +55,14 @@ const STATUS_DOT_COLORS: Record<SwarmAgentStatus, string> = {
 const ACTIVE_ROW_BACKGROUND =
   'linear-gradient(90deg, color-mix(in srgb, var(--true-color-blue, #2f81f7) 10%, transparent), transparent 70%)';
 
+const PLACEHOLDER_ROLES = new Set(['agent', 'sub-agent', 'main-agent', 'main agent']);
+
+export function meaningfulRoleOf(agent: Pick<SwarmAgentItem, 'role' | 'title'>): string | null {
+  const role = (agent.role || agent.title || '').trim();
+  if (!role || PLACEHOLDER_ROLES.has(role.toLowerCase())) return null;
+  return role;
+}
+
 function indentClassOf(depth: number): string {
   return INDENT_CLASSES[Math.min(depth, INDENT_CLASSES.length - 1)];
 }
@@ -124,7 +132,7 @@ export function SwarmAgentList({ agents, activeAgentId, onSelect, className }: S
               />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-body-ui font-semibold">{agent.name}</span>
-                <span className="truncate text-body-small text-muted">{agent.role || agent.title || 'Agent'}</span>
+                <span className="truncate text-body-small text-muted">{meaningfulRoleOf(agent) ?? (agent.parentAgentId ? 'Sub-agent' : 'Main agent')}</span>
               </span>
             </span>
             <span className="flex items-center justify-between gap-2">

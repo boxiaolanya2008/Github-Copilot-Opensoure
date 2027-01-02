@@ -3,7 +3,7 @@ import { cn, StatusBadge } from '@/components/ui';
 import { ConversationTimeline } from '@/features/conversation/ConversationTimeline';
 import { parseToolArguments } from '@/features/conversation/toolTitles';
 import type { ConversationMessage } from '@/features/conversation/types';
-import { SWARM_STATUS_LABELS, SWARM_STATUS_TONES, type SwarmAgentItem } from './SwarmAgentList';
+import { meaningfulRoleOf, SWARM_STATUS_LABELS, SWARM_STATUS_TONES, type SwarmAgentItem } from './SwarmAgentList';
 
 export type SwarmMessageKind = 'user' | 'assistant' | 'system' | 'tool' | 'broadcast';
 
@@ -169,6 +169,11 @@ export function SwarmAgentChat({
 
   const status = SWARM_STATUS_LABELS[agent.status] ? agent.status : 'idle';
   const errorText = status === 'error' ? (agent.lastMessage ?? '').trim() : '';
+  const subtitleParts = [
+    meaningfulRoleOf(agent),
+    agent.modelId,
+    SWARM_STATUS_LABELS[status],
+  ].filter((part): part is string => Boolean(part));
 
   const submit = () => {
     const text = draft.trim();
@@ -210,20 +215,20 @@ export function SwarmAgentChat({
             </svg>
           </button>
         ) : null}
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-body-ui font-semibold text-default">{agent.name}</span>
-            <StatusBadge
-              tone={SWARM_STATUS_TONES[status]}
-              data-testid="swarm-agent-chat-status"
-              data-swarm-status={status}
-            >
-              {SWARM_STATUS_LABELS[status]}
-            </StatusBadge>
-          </span>
-          <span data-testid="swarm-agent-chat-subtitle" className="truncate text-body-small text-muted">
-            {agent.name} · {agent.role || agent.title || 'Agent'} · {SWARM_STATUS_LABELS[status]}
-          </span>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <span className="truncate text-body-ui font-semibold text-default">{agent.name}</span>
+          <StatusBadge
+            tone={SWARM_STATUS_TONES[status]}
+            data-testid="swarm-agent-chat-status"
+            data-swarm-status={status}
+          >
+            {SWARM_STATUS_LABELS[status]}
+          </StatusBadge>
+          {subtitleParts.length > 0 ? (
+            <span data-testid="swarm-agent-chat-subtitle" className="min-w-0 truncate text-body-small text-muted">
+              {subtitleParts.join(' · ')}
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -241,7 +246,7 @@ export function SwarmAgentChat({
       <div
         ref={listRef}
         data-testid="swarm-agent-messages"
-        className="min-h-0 flex-1 overflow-y-auto"
+        className="min-h-0 flex-1 overflow-y-auto py-2"
       >
         <ConversationTimeline
           messages={conversationMessages}
