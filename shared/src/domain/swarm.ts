@@ -4,6 +4,7 @@ export const SWARM_COLLECTION = 'swarms';
 export const SWARM_AGENT_COLLECTION = 'swarm_agents';
 export const SWARM_MESSAGE_COLLECTION = 'swarm_messages';
 
+// Compatibility RPC names kept for older callers; the UI and normal conversations no longer require them.
 export const SWARM_COMMANDS = {
   start: 'swarm_start',
   spawn: 'swarm_spawn',
@@ -19,7 +20,8 @@ export const SWARM_COMMANDS = {
 export const SWARM_EVENTS = {
   updated: 'swarm_updated',
   agentEvent: 'swarm_agent_event',
-  message: 'swarm_message',
+  message: 'swarm_agent_message',
+  agentMessage: 'swarm_agent_message',
 } as const;
 
 export const SWARM_TOOL_NAMES = [
@@ -61,6 +63,8 @@ export interface SwarmAgentRecord {
   updatedAt: string;
   lastMessage?: string;
   depth: number;
+  parentSessionId?: string;
+  rootSessionId?: string;
 }
 
 export interface SwarmRecord {
@@ -83,6 +87,7 @@ export interface SwarmMessage {
   content: string;
   createdAt: string;
   sessionId?: string;
+  parentSessionId?: string;
 }
 
 export interface SwarmGraphNode {
@@ -125,6 +130,8 @@ export interface SwarmSpawnParams {
   swarm_id?: string;
   sessionId?: string;
   session_id?: string;
+  parentSessionId?: string;
+  parent_session_id?: string;
   parentAgentId?: string | null;
   parent_agent_id?: string | null;
   name?: string;
@@ -137,16 +144,26 @@ export interface SwarmSpawnParams {
 
 export interface SwarmSpawnResponse {
   agent: SwarmAgentRecord;
-  swarm: SwarmRecord;
+  swarm: SwarmRecord | null;
 }
 
 export interface SwarmSendParams {
   swarmId?: string;
   swarm_id?: string;
+  sessionId?: string;
+  session_id?: string;
+  parentSessionId?: string;
+  parent_session_id?: string;
   fromAgentId?: string;
   from_agent_id?: string;
+  fromSessionId?: string;
+  from_session_id?: string;
   toAgentId?: string | null;
   to_agent_id?: string | null;
+  toAgentName?: string | null;
+  to_agent_name?: string | null;
+  toSessionId?: string | null;
+  to_session_id?: string | null;
   content: string;
   kind?: SwarmMessageKind;
 }
@@ -236,7 +253,9 @@ export function normalizeSwarmAgent(raw: unknown, now = new Date().toISOString()
   if (!isRecord(raw)) return null;
   const id = pickString(raw, ['id', 'agentId', 'agent_id']);
   if (!id) return null;
-  const swarmId = pickString(raw, ['swarmId', 'swarm_id']) ?? '';
+  const parentSessionId = pickString(raw, ['parentSessionId', 'parent_session_id']);
+  const rootSessionId = pickString(raw, ['rootSessionId', 'root_session_id', 'parentSessionId', 'parent_session_id']);
+  const swarmId = pickString(raw, ['swarmId', 'swarm_id']) ?? parentSessionId ?? '';
   const createdAt = pickString(raw, ['createdAt', 'created_at']) ?? now;
   const updatedAt = pickString(raw, ['updatedAt', 'updated_at']) ?? createdAt;
   const parentRaw = raw.parentAgentId !== undefined ? raw.parentAgentId : raw.parent_agent_id;
@@ -259,6 +278,8 @@ export function normalizeSwarmAgent(raw: unknown, now = new Date().toISOString()
     updatedAt,
     depth,
   };
+  if (parentSessionId) record.parentSessionId = parentSessionId;
+  if (rootSessionId) record.rootSessionId = rootSessionId;
   const modelId = pickString(raw, ['modelId', 'model_id', 'model']);
   if (modelId) record.modelId = modelId;
   const lastMessage = typeof raw.lastMessage === 'string' ? raw.lastMessage : typeof raw.last_message === 'string' ? raw.last_message : undefined;
@@ -307,6 +328,8 @@ export function normalizeSwarmMessage(raw: unknown): SwarmMessage | null {
   };
   const sessionId = pickString(raw, ['sessionId', 'session_id']);
   if (sessionId) message.sessionId = sessionId;
+  const parentSessionId = pickString(raw, ['parentSessionId', 'parent_session_id']);
+  if (parentSessionId) message.parentSessionId = parentSessionId;
   return message;
 }
 
@@ -349,3 +372,6 @@ export function deriveSwarmStatus(agents: readonly SwarmAgentRecord[], fallback:
   if (agents.every((agent) => agent.status === 'aborted')) return 'aborted';
   return 'done';
 }
+
+export type SubagentRecord = SwarmAgentRecord;
+export type SubagentMessage = SwarmMessage;
