@@ -286,6 +286,16 @@ Stop swarm/agent 列表；Flow graph 全宽唯一；子代理视图有 `Back to 
 进展：`layout` 已报 c533d28 删除 `agentFocus` 横幅（board #35）；`output` 已报 3f62702 把 `SwarmArtifactPreview` 空态改紧凑（board #33），
 待合并后以 r3 截图复核 2、3 项。
 
+**第 3 轮（16:05，`feat/sw5-layout` c533d28 + `feat/sw5-output` bd4d217 合并 worktree）· 通过：**
+截图 `sw5-layout-r3-01-chat.png` / `-02-agent-chat.png` / `-03-flow-graph.png`。
+01：概览带单行 header（标题/Running/2 agents/色点计数/Stop swarm）+ 无边框扁平行（`Main agent · coordinator` 选中淡蓝渐变 + 左竖线、
+`Sub-agent`），主对话上方 `Main · coordinator · Done` 横幅已删除，无左 `swarm-overview-sidebar`，右栏仅 Files/Changes/Terminal/Context。
+02：`Back to main chat` + `researcher` + `Sub-agent` + `Done` 单行；空态产物预览收为一行细线提示；子代理聊天 `flex-1` 占满底部输入栏。
+03：Flow graph 全宽全出血点阵画布铺满高度、顶部仅 `− 100% + Reset`、节点无 `>`。
+残留非 T2 项：02 中 `SwarmAgentChat` 自身第二行 `researcher · sub-agent · Done`（output，已在 #39 给 output）；01 标题行右侧文字
+`Swarm` 按钮来自该 worktree 未合并 ux 分支，`ux` 已删除 `chat-swarm-toggle`，合并后消失。
+结论：T2 通过，可 `[done]`。
+
 ## 7. 验收清单
 
 - [ ] DOM 中不存在 `swarm-overview-sidebar`；无左/右重复侧栏。
