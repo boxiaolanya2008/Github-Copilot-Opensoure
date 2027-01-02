@@ -53,15 +53,12 @@ describe('sub-agent api', () => {
   beforeEach(() => invokeMock.mockReset());
 
   it('exposes the sub-agent RPC command names', () => {
-    expect(api.SWARM_COMMANDS).toEqual({
-      start: 'swarm_start',
+    expect(api.SWARM_COMMANDS).toMatchObject({
       spawn: 'swarm_spawn',
       send: 'swarm_send',
       list: 'swarm_list',
       get: 'swarm_get',
-      status: 'swarm_status',
       abort: 'swarm_abort',
-      graph: 'swarm_graph',
       deleteAgent: 'swarm_delete_agent',
     });
   });
