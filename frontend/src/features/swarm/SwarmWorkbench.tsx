@@ -37,13 +37,21 @@ const STATUS_DOT_CLASSES: Record<SwarmAgentStatus, string> = {
   aborted: 'bg-neutral-muted',
 };
 
-const INDENT_CLASSES = ['', 'pl-4', 'pl-8', 'pl-12'];
+const SUMMARY_DOT_COLORS: Record<SwarmAgentStatus, string> = {
+  idle: 'var(--true-color-gray, #8b949e)',
+  running: 'var(--true-color-blue, #2f81f7)',
+  done: 'var(--true-color-green, #2da44e)',
+  error: 'var(--true-color-red, #cf222e)',
+  aborted: 'var(--true-color-orange, #d29922)',
+};
+
 const STATUS_ORDER: SwarmAgentStatus[] = ['running', 'done', 'error', 'idle', 'aborted'];
 const EMPTY_MESSAGES: readonly SwarmChatMessage[] = [];
+const AGENT_ITEM_MAX_WIDTH = 280;
 
-function indentClassOf(depth: number): string {
-  return INDENT_CLASSES[Math.min(depth, INDENT_CLASSES.length - 1)];
-}
+const NAV_TAB_BASE = 'inline-flex h-7 shrink-0 cursor-pointer items-center px-2 text-body-small font-semibold';
+const NAV_TAB_ACTIVE = 'bg-control-transparent-selected text-default';
+const NAV_TAB_IDLE = 'bg-transparent text-muted hover:bg-control-transparent-hover hover:text-default';
 
 function isSwarmAgent(item: SwarmAgentItem | SwarmAgent): item is SwarmAgent {
   return typeof (item as SwarmAgent).swarmId === 'string';
@@ -143,64 +151,72 @@ export function SwarmWorkbench({
     ? ((messagesByAgent[selectedSubAgent.id] ?? EMPTY_MESSAGES) as readonly SwarmChatMessage[])
     : EMPTY_MESSAGES;
 
-  const sidebar = (
-    <aside
-      data-testid="swarm-overview-sidebar"
-      className="flex h-full min-h-0 w-60 shrink-0 flex-col border-r border-muted bg-default"
+  const overviewBand = (
+    <section
+      data-testid="swarm-overview-band"
+      className="flex shrink-0 flex-col border-b border-muted"
+      style={{
+        background:
+          'linear-gradient(135deg, color-mix(in srgb, var(--true-color-blue, #2f81f7) 9%, transparent), transparent 58%)',
+      }}
     >
-      <header className="flex shrink-0 flex-col gap-2 border-b border-muted p-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            data-testid="swarm-panel-title"
-            className="min-w-0 flex-1 truncate text-body-ui font-semibold text-default"
-          >
-            {displayTitle}
-          </span>
-          <StatusBadge tone={SWARM_STATUS_TONES[swarmStatus]} data-testid="swarm-panel-status">
-            {SWARM_STATUS_LABELS[swarmStatus]}
-          </StatusBadge>
+      <div className="flex h-10 min-w-0 items-center gap-2 px-3">
+        <span
+          data-testid="swarm-panel-title"
+          className="min-w-0 max-w-64 shrink truncate text-body-ui font-semibold text-default"
+        >
+          {displayTitle}
+        </span>
+        <StatusBadge tone={SWARM_STATUS_TONES[swarmStatus]} data-testid="swarm-panel-status">
+          {SWARM_STATUS_LABELS[swarmStatus]}
+        </StatusBadge>
+        <span data-testid="swarm-panel-agent-count" className="shrink-0 text-body-small text-muted">
+          {agents.length} {agents.length === 1 ? 'agent' : 'agents'}
+        </span>
+        <span aria-hidden="true" className="h-4 w-px shrink-0" style={{ background: 'var(--border-color-muted)' }} />
+        <div
+          data-testid="swarm-panel-summary"
+          className="flex min-w-0 flex-1 items-center gap-3 overflow-x-auto text-body-small text-muted"
+          style={{ scrollbarWidth: 'none' }}
+        >
+          {STATUS_ORDER.map((status) => (
+            <span
+              key={status}
+              data-testid={`swarm-panel-count-${status}`}
+              data-status={status}
+              className="inline-flex shrink-0 items-center gap-1"
+            >
+              <span
+                aria-hidden="true"
+                className="inline-block shrink-0 rounded-full"
+                style={{ width: 6, height: 6, background: SUMMARY_DOT_COLORS[status] }}
+              />
+              <span>{SWARM_STATUS_LABELS[status]}</span>
+              <span className="font-semibold text-default">{counts[status]}</span>
+            </span>
+          ))}
         </div>
-        <div className="flex min-w-0 items-center gap-2">
-          <span data-testid="swarm-panel-agent-count" className="min-w-0 flex-1 truncate text-body-small text-muted">
-            {agents.length} {agents.length === 1 ? 'agent' : 'agents'}
-          </span>
-          <button
-            type="button"
-            data-testid="swarm-stop"
-            disabled={!swarmId}
-            onClick={() => {
-              if (swarmId) void swarmActions.abortSwarm(swarmId).catch(() => {});
-            }}
-            className="inline-flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-small bg-control-transparent-selected px-2 text-body-small font-semibold text-danger hover:bg-control-transparent-hover"
-          >
-            Stop swarm
-          </button>
-        </div>
-      </header>
-      <div
-        data-testid="swarm-panel-summary"
-        className="flex shrink-0 flex-wrap items-center gap-2 border-b border-muted px-2 py-1 text-body-small text-muted"
-      >
-        {STATUS_ORDER.map((status) => (
-          <span
-            key={status}
-            data-testid={`swarm-panel-count-${status}`}
-            data-status={status}
-            className="inline-flex items-center gap-1"
-          >
-            <span>{SWARM_STATUS_LABELS[status]}</span>
-            <span className="font-semibold text-default">{counts[status]}</span>
-          </span>
-        ))}
+        <button
+          type="button"
+          data-testid="swarm-stop"
+          disabled={!swarmId}
+          onClick={() => {
+            if (swarmId) void swarmActions.abortSwarm(swarmId).catch(() => {});
+          }}
+          className="inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-small px-2 text-body-small font-semibold text-danger hover:bg-control-transparent-hover"
+        >
+          Stop swarm
+        </button>
       </div>
       <div
         data-testid="swarm-agent-strip"
         role="listbox"
         aria-label="Swarm agents"
-        className="flex min-h-0 min-w-0 flex-1 flex-col gap-1 overflow-y-auto p-1"
+        className="flex min-w-0 items-stretch overflow-x-auto border-t border-muted"
+        style={{ scrollbarWidth: 'none' }}
       >
         {tree.length === 0 ? (
-          <span className="p-2 text-body-small text-muted">No agents yet</span>
+          <span className="px-3 py-2 text-body-small text-muted">No agents yet</span>
         ) : (
           tree.map(({ agent, depth }) => {
             const active = agent.id === effectiveSelectedId;
@@ -221,10 +237,14 @@ export function SwarmWorkbench({
                   selectAgent(agent.parentAgentId ? agent.id : null);
                 }}
                 className={cn(
-                  'flex w-full min-w-0 shrink-0 cursor-pointer flex-col gap-1 rounded-medium py-1 pr-2 pl-2 text-left text-default transition-colors',
-                  indentClassOf(depth),
+                  'flex min-w-0 shrink-0 cursor-pointer flex-col gap-1 py-2 pr-3 text-left text-default transition-colors',
                   active ? 'bg-control-transparent-selected' : 'bg-transparent hover:bg-control-transparent-hover',
                 )}
+                style={{
+                  maxWidth: AGENT_ITEM_MAX_WIDTH,
+                  paddingLeft: 12 + Math.min(depth, 3) * 10,
+                  borderRight: '1px solid var(--border-color-muted)',
+                }}
               >
                 <span className="flex min-w-0 items-center gap-1">
                   <span
@@ -232,7 +252,7 @@ export function SwarmWorkbench({
                     data-testid={`swarm-agent-status-dot-${agent.id}`}
                     className={cn('size-2 shrink-0 rounded-full', STATUS_DOT_CLASSES[status])}
                   />
-                  <span className="min-w-0 flex-1 truncate text-body-ui font-semibold">{agent.name}</span>
+                  <span className="min-w-0 truncate text-body-ui font-semibold">{agent.name}</span>
                   <StatusBadge
                     tone={SWARM_STATUS_TONES[status]}
                     data-testid={`swarm-agent-status-${agent.id}`}
@@ -268,7 +288,7 @@ export function SwarmWorkbench({
           })
         )}
       </div>
-    </aside>
+    </section>
   );
 
   const subAgentPane = selectedSubAgent ? (
@@ -277,13 +297,19 @@ export function SwarmWorkbench({
       data-agent-id={selectedSubAgent.id}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
-      <header className="flex shrink-0 flex-col gap-1 border-b border-muted p-2">
+      <header
+        className="flex shrink-0 flex-col gap-1 border-b border-muted px-3 py-1"
+        style={{
+          background:
+            'linear-gradient(90deg, color-mix(in srgb, var(--true-color-blue, #2f81f7) 6%, transparent), transparent 65%)',
+        }}
+      >
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             data-testid="swarm-agent-chat-back-to-main"
             onClick={() => selectAgent(null)}
-            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-small border border-muted bg-default px-2 text-body-small text-default hover:bg-control-transparent-hover"
+            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-small px-2 text-body-small text-muted hover:bg-control-transparent-hover hover:text-default"
           >
             Back to main chat
           </button>
@@ -342,12 +368,7 @@ export function SwarmWorkbench({
           data-testid="swarm-nav-chat"
           aria-selected={activeTab === 'chat'}
           onClick={() => changeTab('chat')}
-          className={cn(
-            'inline-flex h-7 shrink-0 cursor-pointer items-center rounded-small px-2 text-body-small font-semibold',
-            activeTab === 'chat'
-              ? 'bg-control-transparent-selected text-default'
-              : 'bg-transparent text-muted hover:bg-control-transparent-hover hover:text-default',
-          )}
+          className={cn(NAV_TAB_BASE, activeTab === 'chat' ? NAV_TAB_ACTIVE : NAV_TAB_IDLE)}
         >
           Chat
         </button>
@@ -357,22 +378,21 @@ export function SwarmWorkbench({
           data-testid="swarm-nav-graph"
           aria-selected={activeTab === 'graph'}
           onClick={() => changeTab('graph')}
-          className={cn(
-            'inline-flex h-7 shrink-0 cursor-pointer items-center rounded-small px-2 text-body-small font-semibold',
-            activeTab === 'graph'
-              ? 'bg-control-transparent-selected text-default'
-              : 'bg-transparent text-muted hover:bg-control-transparent-hover hover:text-default',
-          )}
+          className={cn(NAV_TAB_BASE, activeTab === 'graph' ? NAV_TAB_ACTIVE : NAV_TAB_IDLE)}
         >
           Flow graph
         </button>
       </nav>
+      {overviewBand}
       <div className="flex min-h-0 min-w-0 flex-1">
-        {sidebar}
         {activeTab === 'graph' ? (
           <div
             data-testid="swarm-graph-view"
-            className="min-h-0 min-w-0 flex-1 overflow-auto p-2"
+            className="min-h-0 min-w-0 flex-1 overflow-auto p-3"
+            style={{
+              background:
+                'radial-gradient(circle at 15% 0%, color-mix(in srgb, var(--true-color-blue, #2f81f7) 6%, transparent), transparent 60%)',
+            }}
           >
             <SwarmGraph
               graph={graph}
@@ -388,7 +408,7 @@ export function SwarmWorkbench({
         ) : (
           <div data-testid="swarm-main-pane" className="flex min-h-0 min-w-0 flex-1 flex-col">
             {agentFocus ? (
-              <div className="flex shrink-0 items-center gap-2 border-b border-muted px-2 py-1">
+              <div className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-1">
                 <span className="min-w-0 flex-1 truncate text-body-small text-muted">
                   {agentFocus.name} · {agentFocus.role || agentFocus.title || 'Agent'} ·{' '}
                   {SWARM_STATUS_LABELS[agentStatusOf(agentFocus.status)]}
