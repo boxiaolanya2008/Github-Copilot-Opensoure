@@ -179,11 +179,18 @@ export function SwarmArtifactPreview({
     <div
       data-testid="swarm-artifact-preview"
       className={cn(
-        'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-medium border border-muted bg-default',
+        'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
         className,
       )}
+      style={{ background: 'var(--background-color-default)' }}
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-muted px-2 py-1.5">
+      <div
+        className="flex shrink-0 items-center gap-2 border-b border-muted px-3 py-1.5"
+        style={{
+          background:
+            'linear-gradient(90deg, color-mix(in srgb, var(--true-color-blue, #2f81f7) 5%, transparent), transparent 55%)',
+        }}
+      >
         <span className="min-w-0 flex-1 truncate text-body-small text-muted">
           {agentName ? `${agentName} · ` : ''}
           {path ?? 'Artifact preview'}
@@ -194,7 +201,7 @@ export function SwarmArtifactPreview({
           aria-label="Reload preview"
           disabled={!sessionId}
           onClick={() => setReloadKey((value) => value + 1)}
-          className="inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-small border border-muted bg-default px-2 text-body-small text-default hover:bg-control-transparent-hover"
+          className="inline-flex h-7 shrink-0 cursor-pointer items-center justify-center rounded-small px-2 text-body-small text-default hover:bg-control-transparent-hover"
           style={{ opacity: sessionId ? 1 : 0.5 }}
         >
           Reload
