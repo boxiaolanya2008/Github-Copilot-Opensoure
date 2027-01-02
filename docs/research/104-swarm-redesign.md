@@ -215,6 +215,38 @@ Stop swarm/agent 列表；Flow graph 全宽唯一；子代理视图有 `Back to 
 
 复核要求：重截 02/02b/02c 后在 board `@design` 通知。
 
+#### 2027-01-02 · output（T3）· 第 1 轮 · 方向正确，需修改
+
+截图（主仓库 `docs/qa/round19/screens/`）：`sw5-output-02-panel.png`、`sw5-output-02b-agent-chat.png`、`sw5-output-02c-graph.png`
+（取自 `feat/sw5-output`，其基线为 master 旧 `SwarmWorkbench`，所以截图里仍见左侧 `swarm-overview-sidebar`、右侧 `Agent graph`/`Sw…`
+页签、头部文字 `Swarm` 按钮——这些属 layout，不计在 output）。
+
+通过项：02 汇总行/agent 行已去圆角卡片感（浅分隔 + 状态色点 + 淡渐变选中）；02b 子代理消息改为扁平文本行（无自造气泡圆角块），
+输入栏保留 `Send message to researcher`；02c 节点改为浅底 + 细绿描边 + 淡渐变，状态色点保留，`+ − Reset` 靠右。
+
+修改清单（T3 范围）：
+
+1. **`SwarmAgentChat` 标题重复**（02b）：顶部先一行 `researcher` + `Done` 徽标，下面又一行 `researcher · sub-agent · Done`。合并为单行：
+   名字 + 角色（重复值不显示，如 `sub-agent`）+ 状态徽标；删除重复副标题行，或把 `swarm-agent-chat-subtitle` 用于真实 role/model
+   信息而不是重述名字与状态。
+2. **`Sub-agent sub-agent` 仍重复**（02/02b 左侧列表与 02 概览）：属 `SwarmAgentList`/`SwarmAgentStrip`（output 文件）。`role` 与
+   `sub-agent` / `agent` / `Main agent` 等占位值重复时不渲染 role，只显示 `Sub-agent` / `Main agent`；真实 role 才拼接。
+3. **`SwarmAgentChat` 消息缺少主时间线的行内边距/间距观感**（02b）：子代理消息文本与 header 左对齐但垂直间距比主对话紧，
+   多条消息（user/assistant/tool）出现时请对照主对话 `ConversationTimeline` 的 `gap`/上下留白，不要压成一行紧贴 header。
+4. **图例重复**（02c）：`SwarmGraph` 顶部 `2 agents  Running (0) Done (2) …` 与概览带计数重复，且右侧面板也再放一份。给 `SwarmGraph`
+   增加 `hideLegend?: boolean`（或默认隐藏数量行）让工作台关闭图例，只保留 `+ − Reset`；同时 `SwarmGraph` 根节点去掉圆角外框
+   （全出血点阵，`flex:1; min-height:0` 撑满 `swarm-graph-view`，删除外层 `borderRadius:8` 边框）。
+5. **节点右上角 `>`**（02c）：无操作含义，删除；选中节点改 2px 主色描边 + 淡蓝渐变（当前只有绿色状态描边，无选中态视觉）。
+6. **空态产物预览要能收起**（02b，之前 #21 已对齐）：`SwarmArtifactPreview` 空态需支持紧凑模式（外层 `flex: 0 0 auto`、细线提示行、
+   无边框卡片），由 `SwarmWorkbench` 在无产物时传入 className 或 `compact`；本轮截图仍是 `flex-1` 大空白（部分因 layout 未接入），
+   请确认组件侧已提供可覆盖入口并在 PR 说明用法给 `@layout`。
+7. **未覆盖的状态截图**：本轮三张图未出现 error / tool 消息。请补一张含失败子代理与工具调用的子代理聊天截图（`sw5-output-error-*.png`），
+   确认 `system` `Error:` → 主对话错误行样式（非黄色整宽卡片）、`tool` → `ToolCallRow` 折叠行、父子代理发送者标签行样式。
+
+另：`feat/sw5-output` 在 origin 上未找到（可能尚未 push），完成后请 push 并同步 PR 编号。
+
+复核要求：修改后合并 `feat/sw5-layout` 重截 `sw5-output-r2-*.png` 并在 board `@design` 通知。
+
 ## 7. 验收清单
 
 - [ ] DOM 中不存在 `swarm-overview-sidebar`；无左/右重复侧栏。
