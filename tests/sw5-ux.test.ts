@@ -96,6 +96,20 @@ describe('SW5 ChatDetailPage interaction polish', () => {
     expect(page).toContain("window.removeEventListener('keydown', handleKeyDown)");
   });
 
+  it('switches Chat / Flow graph tabs with Left/Right arrows while focus is in the tab bar', () => {
+    expect(page).toContain("(event.key === 'ArrowLeft' || event.key === 'ArrowRight')");
+    expect(page).toContain('target?.closest(\'[data-testid="swarm-navbar"]\')');
+    expect(page).toContain("const next: SwarmWorkbenchTab = swarmTab === 'chat' ? 'graph' : 'chat'");
+    expect(page).toContain('[data-testid="swarm-nav-graph"]');
+    expect(page).toContain('[data-testid="swarm-nav-chat"]');
+  });
+
+  it('requests composer focus after /swarm starts the workbench', () => {
+    const start = page.slice(page.indexOf("if (typeof swarmActions.startSwarm !== 'function')"));
+    expect(start).toContain('setSwarmOpen(true);');
+    expect(start).toContain('setSwarmFocusRequest((count) => count + 1);');
+  });
+
   it('remembers the main chat scroll position across Chat / Flow graph tab switches', () => {
     expect(page).toContain("previousSwarmTabRef.current = swarmTab");
     expect(page).toContain("if (previous === 'chat')");

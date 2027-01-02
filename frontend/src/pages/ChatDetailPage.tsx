@@ -411,8 +411,19 @@ export default function ChatDetailPage() {
   useEffect(() => {
     if (!showSwarmWorkbench) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || pendingEdit) return;
       const target = event.target as HTMLElement | null;
+      if ((event.key === 'ArrowLeft' || event.key === 'ArrowRight') && target?.closest('[data-testid="swarm-navbar"]')) {
+        event.preventDefault();
+        const next: SwarmWorkbenchTab = swarmTab === 'chat' ? 'graph' : 'chat';
+        setSwarmTab(next);
+        requestAnimationFrame(() => {
+          document
+            .querySelector<HTMLElement>(next === 'graph' ? '[data-testid="swarm-nav-graph"]' : '[data-testid="swarm-nav-chat"]')
+            ?.focus();
+        });
+        return;
+      }
+      if (event.key !== 'Escape' || event.defaultPrevented || pendingEdit) return;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
       if (activeSwarmChatAgentId) {
@@ -524,6 +535,7 @@ export default function ChatDetailPage() {
         return false;
       }
       setSwarmOpen(true);
+      setSwarmFocusRequest((count) => count + 1);
       setSwarmNotice('Swarm starting…');
       void swarmActions
         .startSwarm(sessionId, parsed.prompt, {
